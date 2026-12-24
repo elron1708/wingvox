@@ -18,6 +18,12 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and a local OpenRouter cap of 50 chat attempts per day. Screenshot sharing applies to the whole crew.
 
+## Patch v1.2.1
+
+**Deutsch:** Bugfix- und Performance-Runde, Spiel-Bilder werden vor dem Senden auf max. 1024 px verkleinert und als JPEG komprimiert, OpenRouter-Pool nur noch mit Modellen mit Bilderkennung (Vision), und ein neues Onboarding-Fenster führt beim ersten Start durch die Einrichtung. Details im [Release v1.2.1](https://github.com/elron1708/wingvox/releases/tag/v1.2.1).
+
+**English:** Bug-fix and performance round, game images are downscaled to max. 1024 px and JPEG-compressed before sending, the OpenRouter pool now only contains vision-capable models, and a new onboarding window guides you through setup on first start. Details in the [v1.2.1 release](https://github.com/elron1708/wingvox/releases/tag/v1.2.1).
+
 ## Patch v1.2.0
 
 **Deutsch:** Automatisches Selbst-Update mit SHA-256-Prüfsumme aus dem Release, sicherem Tausch über `Wingvox.exe.alt`, Rückrollung bei Fehlern, Startmeldung nach der Aktualisierung und neuem Schalter **Automatische Updates** in den Einstellungen. Details im [Release v1.2.0](https://github.com/elron1708/wingvox/releases/tag/v1.2.0).
