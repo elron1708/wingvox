@@ -5,6 +5,19 @@
 Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein kleiner Begleiter, der dir während des Spielens Fragen zu Galaxy Unwritten beantwortet, dir Stellen zeigt und auf Wunsch auf deinen Bildschirm schaut. Das Programm verbindet sich dafür direkt mit dem KI-Anbieter deiner Wahl (mit deinem eigenen Schlüssel) oder läuft komplett lokal mit Ollama auf deinem PC.
 
 
+## Besatzung einrichten (Entwicklungsstand)
+
+1. Im Spiel unter **AI companions** bis zu acht Begleiter einladen.
+2. Unter **Einrichtung** Anbieter, gegebenenfalls Schlüssel und den ersten Namen eintragen.
+3. Unter **Besatzung** die weiteren Namen genau wie im Spiel eintragen. Unbenutzte Plätze leer lassen.
+4. **Start** verbindet die Crew. Unter **Protokoll** steht der Name vor jeder Meldung. Zum Ändern der Crew zuerst **Stopp** drücken.
+
+Jeder Begleiter hat einen eigenen Verlauf und eine eigene MCP-Verbindung. Alle teilen sich ein Modell. Die Crew fragt es nacheinander an. Mehr aktive Begleiter können Wartezeiten und Kosten erhöhen. Wingvox begrenzt OpenRouter auf 50 Chatversuche pro Kalendertag und Konfiguration, einschließlich Tests und Ausweichmodellen. Nur eine Wingvox-Instanz pro Konfiguration verwenden. Für andere Anbieter gilt diese Sperre nicht.
+
+Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI für das aktuelle Benutzerkonto. Auf einem anderen PC den Schlüssel neu einrichten. Bei aktivierter Bildschirmfreigabe können alle Begleiter Spielbilder an den gewählten Anbieter senden. Dafür ist ein bildfähiges Modell nötig.
+
+**English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and a local OpenRouter cap of 50 chat attempts per day. Screenshot sharing applies to the whole crew.
+
 ## Neu in v1.1.0 / What's new in v1.1.0
 
 🇬🇧 **English version below ↓**

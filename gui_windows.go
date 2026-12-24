@@ -33,10 +33,10 @@ import (
 )
 
 var (
-	farbeHintergrund = walk.RGB(10, 24, 40)    // dunkles Glas-Blau
-	farbeText        = walk.RGB(232, 241, 250) // helle Schrift
-	farbeLeise       = walk.RGB(155, 182, 207) // Hinweise
-	farbeOrange      = walk.RGB(255, 138, 42)  // Akzent
+	farbeHintergrund = walk.RGB(243, 246, 250) // heller Hintergrund
+	farbeText        = walk.RGB(22, 43, 68)    // dunkle Schrift
+	farbeLeise       = walk.RGB(65, 87, 113)   // Hinweise
+	farbeOrange      = walk.RGB(183, 70, 9)    // Akzent
 )
 
 type logZeile struct {
@@ -45,11 +45,13 @@ type logZeile struct {
 }
 
 type app struct {
-	version  string
-	sprache  string
-	cfgPath  string
-	cfg      config.Config
-	firstRun bool
+	pages     []*walk.TabPage
+	pageNames [][2]string
+	version   string
+	sprache   string
+	cfgPath   string
+	cfg       config.Config
+	firstRun  bool
 
 	// Sprache / Update-Hinweis
 	spracheCombo  *walk.ComboBox
@@ -82,7 +84,6 @@ type app struct {
 
 	// gefuehrter Start
 	startBereich      *walk.Composite
-	startToggle       *walk.PushButton
 	anbieterCombo     *walk.ComboBox
 	anbieterIDs       []string
 	anbieterHinweis   *walk.TextLabel
@@ -97,10 +98,10 @@ type app struct {
 	keinKontoBtn      *walk.PushButton
 	anleitungLabel    *walk.TextLabel
 	keinKeyLabel      *walk.TextLabel
+	crew              [7]*walk.LineEdit
 	nameEdit          *walk.LineEdit
 	testBtn           *walk.PushButton
 	testStatusLabel   *walk.TextLabel
-	startBigBtn       *walk.PushButton
 
 	// Steuerung
 	statusLabel   *walk.Label
@@ -118,7 +119,6 @@ type app struct {
 	protokoll *walk.TextEdit
 
 	// Mehr Einstellungen
-	settingsToggle  *walk.PushButton
 	settingsBereich *walk.Composite
 	modellCombo     *walk.ComboBox
 	modellHinweis   *walk.TextLabel
@@ -153,7 +153,7 @@ type app struct {
 
 	// Laufzeit
 	mu        sync.Mutex
-	ctrl      *companion.Controller
+	ctrl      *crewGroup
 	client    *mcp.Client
 	lokalInst *lokal.Instanz
 
@@ -273,13 +273,6 @@ func runGUIIntern(version string) int {
 	a.aktualisiereLokalEmpfehlung()
 	a.protokolliere(a.t("Wingvox %s gestartet."), version)
 	a.leeresProtokoll()
-	if !firstRun && cfg.EinfuehrungZu {
-		a.startBereich.SetVisible(false)
-		weich(a.startToggle.SetText(a.t("Erste Schritte anzeigen")))
-	} else {
-		a.startBereich.SetVisible(true)
-		weich(a.startToggle.SetText(a.t("Erste Schritte ausblenden")))
-	}
 	a.mw.Show()
 	weich(a.mw.SetFocus())
 	if err := a.mw.Activate(); err != nil {
@@ -341,8 +334,8 @@ func (a *app) baueFenster() error {
 	}
 	a.bgBrush = bg
 	mw.SetBackground(bg)
-	weich(mw.SetMinMaxSize(walk.Size{Width: 820, Height: 640}, walk.Size{}))
-	weich(mw.SetSize(walk.Size{Width: 980, Height: 900}))
+	weich(mw.SetMinMaxSize(walk.Size{Width: 740, Height: 520}, walk.Size{}))
+	weich(mw.SetSize(walk.Size{Width: 920, Height: 720}))
 
 	if ico, err := walk.NewIconFromResourceId(2); err == nil {
 		weich(mw.SetIcon(ico))
@@ -366,17 +359,6 @@ func (a *app) baueFenster() error {
 		return err
 	}
 
-	// Kopf
-	kopfZeile := pruefeWert(walk.NewComposite(mw))
-	kopfLayout := walk.NewVBoxLayout()
-	weich(kopfLayout.SetMargins(walk.Margins{}))
-	weich(kopfLayout.SetSpacing(0))
-	weich(kopfZeile.SetLayout(kopfLayout))
-	a.mustLabel(kopfZeile, AppName, a.schriftTitel, farbeOrange)
-	a.mustLabel(kopfZeile, AppUntertitel, a.schriftNormal, farbeLeise)
-
-	// Umschalter fuer den gefuehrten Start und Knopf fuer die Anleitung. Beide
-	// liegen ausserhalb des Bereichs, damit sie auch eingeklappt sichtbar bleiben.
 	kopfKnoepfe, err := walk.NewComposite(mw)
 	if err != nil {
 		return err
@@ -386,25 +368,8 @@ func (a *app) baueFenster() error {
 	weich(kopfKnoepfeLay.SetSpacing(8))
 	weich(kopfKnoepfe.SetLayout(kopfKnoepfeLay))
 
-	toggle, err := walk.NewPushButton(kopfKnoepfe)
-	if err != nil {
-		return err
-	}
-	a.startToggle = toggle
-	toggle.SetFont(a.schriftButton)
-	toggle.Clicked().Attach(func() {
-		sichtbar := !a.startBereich.Visible()
-		a.startBereich.SetVisible(sichtbar)
-		a.cfg.EinfuehrungZu = !sichtbar
-		if sichtbar {
-			weich(a.startToggle.SetText(a.t("Erste Schritte ausblenden")))
-		} else {
-			weich(a.startToggle.SetText(a.t("Erste Schritte anzeigen")))
-		}
-		a.speichereStill()
-	})
-	weich(kopfKnoepfeLay.SetStretchFactor(toggle, 1))
-
+	a.mustLabel(kopfKnoepfe, AppName, a.schriftTitel, farbeOrange)
+	pruefeWert(walk.NewHSpacer(kopfKnoepfe))
 	anleitungBtn, err := walk.NewPushButton(kopfKnoepfe)
 	if err != nil {
 		return err
@@ -417,7 +382,8 @@ func (a *app) baueFenster() error {
 	sprachLbl := pruefeWert(walk.NewLabel(kopfKnoepfe))
 	sprachLbl.SetFont(a.schriftNormal)
 	a.merkeText(sprachLbl, "Sprache / Language:")
-	sprachCombo := pruefeWert(walk.NewComboBox(kopfKnoepfe))
+	sprachCombo := pruefeWert(walk.NewDropDownBox(kopfKnoepfe))
+	weich(sprachCombo.SetMinMaxSize(walk.Size{Width: 120}, walk.Size{Width: 160}))
 	sprachCombo.SetFont(a.schriftNormal)
 	weich(sprachCombo.SetModel([]string{"Deutsch", "English"}))
 	weich(sprachCombo.SetCurrentIndex(0))
@@ -433,29 +399,56 @@ func (a *app) baueFenster() error {
 	a.baueUpdateBanner(mw)
 
 	// Bereich 1: gefuehrter Start
-	a.baueStartBereich(mw)
-
-	// Steuerung
 	a.baueSteuerung(mw)
-
-	// Protokoll
-	a.mustLabel(mw, "Protokoll", a.schriftAbschnitt, farbeOrange)
-	te, err := walk.NewTextEdit(mw)
-	if err != nil {
-		return err
+	tabs := pruefeWert(walk.NewTabWidget(mw))
+	weich(layout.SetStretchFactor(tabs, 5))
+	page := func(de, en string, scroll bool) walk.Container {
+		t := pruefeWert(walk.NewTabPage())
+		a.pages = append(a.pages, t)
+		a.pageNames = append(a.pageNames, [2]string{de, en})
+		title := de
+		if a.sprache == "en" {
+			title = en
+		}
+		muss(t.SetTitle("   " + title + "   "))
+		muss(t.SetLayout(walk.NewVBoxLayout()))
+		muss(tabs.Pages().Add(t))
+		if !scroll {
+			return t
+		}
+		v := pruefeWert(walk.NewScrollView(t))
+		v.SetScrollbars(false, true)
+		l := walk.NewVBoxLayout()
+		muss(l.SetSpacing(10))
+		muss(v.SetLayout(l))
+		return v
 	}
+	setup := page("Einrichtung", "Setup", true)
+	a.baueStartBereich(setup)
+	pruefeWert(walk.NewVSpacer(setup))
+	crew := page("Besatzung", "Crew", true)
+	a.mustLabel(crew, "02   –   08     •     Galaxy Unwritten", a.schriftNormal, farbeOrange)
+	hint := "Platz 1 steht unter Einrichtung. Weitere Begleiter im Spiel einladen und die Namen hier exakt übernehmen. Leere Plätze bleiben frei. Alle teilen Modell und Tageslimit."
+	a.mustTextLabel(crew, hint, farbeLeise)
+	grid := a.newFormGrid(crew)
+	for i := range a.crew {
+		e := pruefeWert(walk.NewLineEdit(grid.parent))
+		a.crew[i] = e
+		e.SetFont(a.schriftNormal)
+		e.EditingFinished().Attach(func() { a.speichereStill() })
+		grid.addRow(a, fmt.Sprintf("%02d", i+2), e)
+	}
+	pruefeWert(walk.NewVSpacer(crew))
+	a.baueChat(page("Testchat", "Test chat", false))
+	logs := page("Protokoll", "Activity", false)
+	te := pruefeWert(walk.NewTextEditWithStyle(logs, win.WS_VSCROLL|win.ES_AUTOVSCROLL))
 	a.protokoll = te
-	weich(te.SetReadOnly(true))
+	muss(te.SetReadOnly(true))
 	te.SetFont(a.schriftNormal)
-	// Textfeld bleibt hell fuer guten Kontrast; dunkler Hintergrund dominiert das Fenster.
-	mainLayout, _ := mw.Layout().(*walk.BoxLayout)
-	if mainLayout != nil {
-		weich(mainLayout.SetStretchFactor(te, 3))
-	}
-
-	// Mehr Einstellungen
-	a.baueEinstellungen(mw)
-
+	settings := page("Einstellungen", "Settings", true)
+	a.baueEinstellungen(settings)
+	pruefeWert(walk.NewVSpacer(settings))
+	muss(tabs.SetCurrentIndex(0))
 	// Info-Fusszeile mit Info-Knopf (zeigt die fuenf Verantwortungs-Saetze).
 	fussZeile := pruefeWert(walk.NewComposite(mw))
 	fussLay := walk.NewHBoxLayout()
@@ -466,8 +459,7 @@ func (a *app) baueFenster() error {
 	a.infoLabel = lbl
 	lbl.SetFont(a.schriftNormal)
 	lbl.SetTextColor(farbeLeise)
-	a.merkeText(lbl, "Inoffizielles Fan-Werkzeug. Nicht vom Entwickler von Galaxy Unwritten erstellt oder unterstützt.\n"+
-		"Hinweis: Dein Schlüssel bleibt lokal. Es werden keine Daten hochgeladen – nur die Anfragen an den von dir gewählten Anbieter.")
+	weich(lbl.SetText("Galaxy Unwritten   ·   Wingvox " + a.version))
 	weich(fussLay.SetStretchFactor(lbl, 1))
 	hilfeBtn := pruefeWert(walk.NewPushButton(fussZeile))
 	a.hilfeBtn = hilfeBtn
@@ -537,23 +529,16 @@ func (a *app) zeigeAnleitung() {
 }
 
 func (a *app) baueStartBereich(parent walk.Container) {
-	c, err := walk.NewComposite(parent)
-	if err != nil {
-		return
-	}
+	c := pruefeWert(walk.NewComposite(parent))
 	a.startBereich = c
 	lay := walk.NewVBoxLayout()
 	weich(lay.SetMargins(walk.Margins{}))
-	weich(lay.SetSpacing(4))
+	weich(lay.SetSpacing(9))
 	weich(c.SetLayout(lay))
 
 	a.mustLabel(c, "Schritt 1: Anbieter wählen", a.schriftAbschnitt, farbeText)
-	a.mustTextLabel(c, "Am einfachsten ohne Kosten: OpenRouter (nur kostenlose Modelle) oder der Lokal-Modus. Bei Google Gemini ist die Gratis-Stufe in der EU (EWR) oft eingeschränkt.", farbeOrange)
 
-	combo, err := walk.NewDropDownBox(c)
-	if err != nil {
-		return
-	}
+	combo := pruefeWert(walk.NewDropDownBox(c))
 	a.anbieterCombo = combo
 	combo.SetFont(a.schriftNormal)
 	namen := []string{}
@@ -593,6 +578,10 @@ func (a *app) baueStartBereich(parent walk.Container) {
 		}
 		neuID := a.gewaehlterAnbieter()
 		if neuID != a.cfg.Anbieter {
+			a.cfg.BildschirmAnsehen = false
+			a.aktualisiereBildschirmSchalter()
+			weich(a.keyEdit.SetText(""))
+			weich(a.customKey.SetText(""))
 			// Modell passt nicht mehr zum neuen Anbieter: neu vorschlagen lassen.
 			weich(a.modellCombo.SetText(""))
 			if neuID == "custom" {
@@ -616,7 +605,7 @@ func (a *app) baueStartBereich(parent walk.Container) {
 	a.lokalBox = lb
 	lbLay := walk.NewVBoxLayout()
 	weich(lbLay.SetMargins(walk.Margins{}))
-	weich(lbLay.SetSpacing(4))
+	weich(lbLay.SetSpacing(9))
 	weich(lb.SetLayout(lbLay))
 	a.lokalEmpfehlung = a.mustTextLabel(lb, "", farbeText)
 	a.aktualisiereLokalEmpfehlung()
@@ -683,15 +672,10 @@ func (a *app) baueStartBereich(parent walk.Container) {
 	a.merkeText(tbtn, "Verbindung testen")
 	tbtn.Clicked().Attach(func() { a.starteVerbindungstest() })
 	a.testStatusLabel = a.mustTextLabel(c, "", farbeText)
-	sbtn := pruefeWert(walk.NewPushButton(c))
-	a.startBigBtn = sbtn
-	sbtn.SetFont(a.schriftGross)
-	a.merkeText(sbtn, "Jetzt starten")
-	sbtn.Clicked().Attach(func() { a.starteBegleiter() })
 }
 
 func (a *app) baueSteuerung(parent walk.Container) {
-	a.mustLabel(parent, "Steuerung", a.schriftAbschnitt, farbeOrange)
+
 	row := pruefeWert(walk.NewComposite(parent))
 	rowLay := walk.NewHBoxLayout()
 	weich(rowLay.SetMargins(walk.Margins{}))
@@ -736,6 +720,8 @@ func (a *app) baueSteuerung(parent walk.Container) {
 		oeffneLink(url)
 	})
 
+}
+func (a *app) baueChat(parent walk.Container) {
 	// Begleiter testen: kleine Eingabe direkt im Hauptfenster, ohne Spielstart.
 	a.mustLabel(parent, "Begleiter testen", a.schriftAbschnitt, farbeOrange)
 	chatRow := pruefeWert(walk.NewComposite(parent))
@@ -766,26 +752,11 @@ func (a *app) baueSteuerung(parent walk.Container) {
 }
 
 func (a *app) baueEinstellungen(parent walk.Container) {
-	tgl := pruefeWert(walk.NewPushButton(parent))
-	a.settingsToggle = tgl
-	tgl.SetFont(a.schriftButton)
-	a.merkeText(tgl, "Mehr Einstellungen anzeigen")
-	tgl.Clicked().Attach(func() {
-		sichtbar := !a.settingsBereich.Visible()
-		a.settingsBereich.SetVisible(sichtbar)
-		if sichtbar {
-			weich(tgl.SetText(a.t("Mehr Einstellungen ausblenden")))
-		} else {
-			weich(tgl.SetText(a.t("Mehr Einstellungen anzeigen")))
-		}
-	})
-
 	c := pruefeWert(walk.NewComposite(parent))
 	a.settingsBereich = c
-	c.SetVisible(false)
 	lay := walk.NewVBoxLayout()
 	weich(lay.SetMargins(walk.Margins{}))
-	weich(lay.SetSpacing(4))
+	weich(lay.SetSpacing(9))
 	weich(c.SetLayout(lay))
 
 	grid := a.newFormGrid(c)
@@ -806,6 +777,14 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	a.customURL = pruefeWert(walk.NewLineEdit(grid2.parent))
 	a.customURL.SetFont(a.schriftNormal)
 	weich(a.customURL.SetCueBanner(a.t("https://…/v1")))
+	a.customURL.TextChanged().Attach(func() {
+		if !a.loading && a.gewaehlterAnbieter() == "custom" {
+			weich(a.customKey.SetText(""))
+			a.cfg.BildschirmAnsehen = false
+			a.aktualisiereBildschirmSchalter()
+			weich(a.keyEdit.SetText(""))
+		}
+	})
 	a.customURL.EditingFinished().Attach(func() { a.speichereStill() })
 	grid2.addRow(a, "Basis-URL:", a.customURL)
 	a.customKey = pruefeWert(walk.NewLineEdit(grid2.parent))
@@ -841,6 +820,15 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	a.bildschirmBtn = bBtn
 	bBtn.SetFont(a.schriftButton)
 	bBtn.Clicked().Attach(func() {
+		if !a.cfg.BildschirmAnsehen {
+			msg := "Alle Begleiter dürfen Spielbilder an das ausgewählte Modell senden. Bei Cloud-Anbietern verlassen die Bilder deinen PC. Erlauben?"
+			if a.sprache == "en" {
+				msg = "All companions may send game screenshots to the selected model. Cloud providers receive these images. Allow?"
+			}
+			if walk.MsgBox(a.mw, AppName, msg, walk.MsgBoxYesNo|walk.MsgBoxIconWarning|walk.MsgBoxDefButton2) != walk.DlgCmdYes {
+				return
+			}
+		}
 		a.cfg.BildschirmAnsehen = !a.cfg.BildschirmAnsehen
 		a.aktualisiereBildschirmSchalter()
 		a.speichereStill()
@@ -1062,6 +1050,9 @@ func (a *app) ladeConfigInFelder() {
 	weich(a.keyEdit.SetText(c.Schluessel))
 	weich(a.customKey.SetText(c.Schluessel))
 	weich(a.nameEdit.SetText(c.BegleiterName))
+	for i, e := range a.crew {
+		weich(e.SetText(c.Weitere[i]))
+	}
 	weich(a.customURL.SetText(c.BasisURL))
 	weich(a.warteEdit.SetText(strconv.Itoa(c.WarteSekunden)))
 	weich(a.bildschirmBtn.SetText(a.bildschirmText(c.BildschirmAnsehen)))
@@ -1124,9 +1115,20 @@ func (a *app) ticker() {
 			hatteController = true
 			snap := c.Snapshot()
 			a.ui(func() {
+				if snap.Anbieter == "openrouter" {
+					snap.AnfragenHeute = a.cfg.AnfragenHeute
+				}
 				a.aktSnap = snap
 				a.hatSnap = true
 				a.zeigeSnapshot(snap)
+				if !snap.Laeuft && !a.stopping {
+					a.mu.Lock()
+					same := a.ctrl == c
+					a.mu.Unlock()
+					if same {
+						a.stoppeBegleiter()
+					}
+				}
 			})
 		}
 	}
@@ -1401,6 +1403,9 @@ func (a *app) setzeEinstellungenAktiv(aktiv bool) {
 		return
 	}
 	a.anbieterCombo.SetEnabled(aktiv)
+	a.keyEdit.SetEnabled(aktiv)
+	a.testBtn.SetEnabled(aktiv)
+	a.hilfeBtn.SetEnabled(aktiv)
 	if a.modellCombo != nil {
 		a.modellCombo.SetEnabled(aktiv)
 	}
@@ -1420,6 +1425,9 @@ func (a *app) setzeEinstellungenAktiv(aktiv bool) {
 	}
 	if a.nameEdit != nil {
 		a.nameEdit.SetEnabled(aktiv)
+		for _, e := range a.crew {
+			e.SetEnabled(aktiv)
+		}
 	}
 	if a.spielOrdnerEdit != nil {
 		a.spielOrdnerEdit.SetEnabled(aktiv)
@@ -1441,28 +1449,20 @@ func (a *app) aktualisiereVerbindungsKnopf() {
 			weich(a.controlBtn.SetText(a.t("Abbrechen")))
 			a.controlBtn.SetEnabled(true)
 		}
-		weich(a.startBigBtn.SetText(a.t("Verbinde …")))
-		a.startBigBtn.SetEnabled(false)
 		return
 	}
 	if a.stopping {
 		a.setzeEinstellungenAktiv(false)
 		weich(a.controlBtn.SetText(a.t("Stoppt …")))
 		a.controlBtn.SetEnabled(false)
-		a.startBigBtn.SetEnabled(false)
 		return
 	}
 	a.controlBtn.SetEnabled(true)
-	a.startBigBtn.SetEnabled(true)
 	if aktiv {
 		a.setzeEinstellungenAktiv(false)
 		weich(a.controlBtn.SetText(a.t("Stopp")))
-		weich(a.startBigBtn.SetText(a.t("Läuft bereits")))
-		a.startBigBtn.SetEnabled(false)
 	} else {
 		a.setzeEinstellungenAktiv(true)
 		weich(a.controlBtn.SetText(a.t("Start")))
-		weich(a.startBigBtn.SetText(a.t("Jetzt starten")))
-		a.startBigBtn.SetEnabled(true)
 	}
 }

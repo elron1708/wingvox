@@ -53,14 +53,15 @@ type anMsg struct {
 }
 
 type anBlock struct {
-	Type         string          `json:"type"`
-	Text         string          `json:"text,omitempty"`
-	ID           string          `json:"id,omitempty"`
-	Name         string          `json:"name,omitempty"`
-	Input        json.RawMessage `json:"input,omitempty"`
-	ToolUseID    string          `json:"tool_use_id,omitempty"`
-	Content      string          `json:"content,omitempty"`
-	CacheControl *anCacheControl `json:"cache_control,omitempty"`
+	Source       map[string]string `json:"source,omitempty"`
+	Type         string            `json:"type"`
+	Text         string            `json:"text,omitempty"`
+	ID           string            `json:"id,omitempty"`
+	Name         string            `json:"name,omitempty"`
+	Input        json.RawMessage   `json:"input,omitempty"`
+	ToolUseID    string            `json:"tool_use_id,omitempty"`
+	Content      string            `json:"content,omitempty"`
+	CacheControl *anCacheControl   `json:"cache_control,omitempty"`
 }
 
 type anTool struct {
@@ -131,6 +132,10 @@ func (c *anthropicClient) Chat(ctx context.Context, req Request) (*Response, err
 				anfuegen("user", []anBlock{{Type: "text", Text: m.Content}})
 			}
 		case "user":
+			if m.Image != "" {
+				anfuegen("user", []anBlock{{Type: "image", Source: map[string]string{"type": "base64", "media_type": m.MIME, "data": m.Image}}})
+				continue
+			}
 			anfuegen("user", []anBlock{{Type: "text", Text: m.Content}})
 		case "assistant":
 			var bloecke []anBlock

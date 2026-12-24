@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -38,6 +39,9 @@ func basisPruefen(basis, presetID string) (string, error) {
 	u, err := url.Parse(basis)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", fmt.Errorf("Die Basis-URL ist ungueltig. Sie muss mit http:// oder https:// beginnen.")
+	}
+	if u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.Fragment != "" || u.Scheme == "http" && !strings.EqualFold(u.Hostname(), "localhost") && !net.ParseIP(u.Hostname()).IsLoopback() {
+		return "", fmt.Errorf("Externe Anbieter benötigen HTTPS ohne Zugangsdaten in der URL.")
 	}
 	return basis, nil
 }

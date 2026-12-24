@@ -193,12 +193,13 @@ func FiltereFreieModelle(roh []OpenRouterModell) []ModelInfo {
 // OpenRouterClient ist ein vollwertiger Anbieter: Modell-Liste laden, hart auf
 // kostenlose Modelle filtern, bei 429/Modellfehler automatisch weiterschalten.
 type OpenRouterClient struct {
-	basisURL   string
-	apiKey     string
-	hc         *http.Client
-	logf       func(string)
-	jetzt      func() time.Time
-	cacheDauer time.Duration
+	BeforeAttempt func() error
+	basisURL      string
+	apiKey        string
+	hc            *http.Client
+	logf          func(string)
+	jetzt         func() time.Time
+	cacheDauer    time.Duration
 
 	mu        sync.Mutex
 	roh       []OpenRouterModell
@@ -245,13 +246,6 @@ func (c *OpenRouterClient) ensureModelle(ctx context.Context, immerNeu bool) err
 	}
 
 	if err := c.modelleHolen(ctx); err != nil {
-		c.mu.Lock()
-		habe = c.modelleOK
-		c.mu.Unlock()
-		if habe {
-			c.logf("OpenRouter: Modell-Liste konnte nicht neu geladen werden. Ich nutze die zuletzt geprueften kostenlosen Modelle.")
-			return nil
-		}
 		return err
 	}
 	return nil
@@ -341,9 +335,10 @@ func (c *OpenRouterClient) kandidaten(mitWerkzeugen bool) []ModelInfo {
 				mitTools = append(mitTools, m)
 			}
 		}
-		if len(mitTools) > 0 {
-			liste = mitTools
+		if len(mitTools) == 0 {
+			return nil
 		}
+		liste = mitTools
 	}
 	start := 0
 	for i, m := range liste {
@@ -457,6 +452,11 @@ func (c *OpenRouterClient) Chat(ctx context.Context, req Request) (*Response, er
 			"Accept":        "application/json",
 			"Authorization": "Bearer " + c.apiKey,
 			"X-Title":       "Wingvox",
+		}
+		if c.BeforeAttempt != nil {
+			if err := c.BeforeAttempt(); err != nil {
+				return nil, err
+			}
 		}
 		antwort, err := openAIChat(ctx, c.hc, c.chatURL(), headers, k.ID, "max_tokens", "OpenRouter", "openrouter", req)
 		if err == nil {

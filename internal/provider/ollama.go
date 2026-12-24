@@ -94,6 +94,7 @@ func (c *OllamaClient) Models() []ModelInfo {
 }
 
 type ollamaMessage struct {
+	Images    []string         `json:"images,omitempty"`
 	Role      string           `json:"role"`
 	Content   string           `json:"content"`
 	ToolCalls []ollamaToolCall `json:"tool_calls,omitempty"`
@@ -145,6 +146,9 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 	}
 	for _, m := range req.Messages {
 		om := ollamaMessage{Role: m.Role, Content: m.Content}
+		if m.Image != "" {
+			om.Images = []string{m.Image}
+		}
 		if m.Role == "tool" {
 			om.ToolName = m.Name
 		}

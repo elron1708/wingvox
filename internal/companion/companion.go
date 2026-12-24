@@ -6,9 +6,11 @@ package companion
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"galaxyspar/internal/startuplog"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -612,6 +614,7 @@ func (c *Controller) warten(ctx context.Context, waitTool mcp.Tool) (string, err
 func (c *Controller) modellTurn(ctx context.Context, history []provider.Message, modellTools []provider.ToolDef, mcpTools []mcp.Tool) ([]provider.Message, error) {
 	// System-Prompt und Werkzeugliste bleiben waehrend der Sitzung byte-gleich.
 	systemPrompt := SystemPrompt(c.cfg.BildschirmAnsehen)
+	var image *provider.Message
 	nachschlagenStichwort := map[string]string{}
 	for runde := 0; runde < MaxModellRunden; runde++ {
 		if ctx.Err() != nil {
@@ -620,11 +623,18 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		// Verlauf kuerzen: letzte 12 Nachrichten, Werkzeug-Ergebnisse auf 400 Zeichen.
 		history = TrimHistory(history, VerlaufMaxNachrichten, ToolErgebnisMaxZeichen)
 
-		c.zaehleAnfrage()
+		if _, managed := c.model.(interface{ ManagedQuota() }); !managed {
+			c.zaehleAnfrage()
+		}
+		messages := history
+		if image != nil {
+			messages = append(append([]provider.Message(nil), history...), *image)
+			image = nil
+		}
 		c.protokoll("info", c.t("Anfrage an Anbieter %s geschickt (Modell %s).", c.cfg.Anbieter, c.aktuellesModell()))
 		antwort, err := c.model.Chat(ctx, provider.Request{
 			System:      systemPrompt,
-			Messages:    history,
+			Messages:    messages,
 			Tools:       modellTools,
 			Temperature: provider.StandardTemperatur,
 			MaxTokens:   provider.StandardMaxTokens,
@@ -670,7 +680,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			if !strings.EqualFold(strings.TrimSpace(tc.Name), "say") {
 				nurSay = false
 			}
-			ergebnis := c.fuehreToolAus(ctx, tc, mcpTools)
+			ergebnis := c.fuehreToolAus(ctx, tc, mcpTools, &image)
 			if strings.EqualFold(strings.TrimSpace(tc.Name), "nachschlagen") {
 				nachschlagenStichwort[tc.ID] = stichwortAusArgumenten(argumentAlsMap(tc.Arguments))
 			}
@@ -787,7 +797,7 @@ func (c *Controller) nachschlagen(ctx context.Context, stichwort string, tools [
 		if treffer := c.handbuch.Durchsuchen(stichwort); strings.TrimSpace(treffer) != "" {
 			return treffer
 		}
-		return "Kein passender Abschnitt zu „" + stichwort + "“ im lokalen Handbuch gefunden."
+
 	}
 
 	tool, ok := FindeTool(tools, "handbook")
@@ -848,7 +858,7 @@ func tokenHinweis(u provider.Usage, sprache string) string {
 // fuehreToolAus prueft die Werkzeug-Erlaubnis erneut, ruft das Werkzeug auf
 // und schreibt das Ergebnis ins Protokoll. Antworten ueber say werden mit
 // "Begleiter sagt:" protokolliert; Modelltext ohne say nur als Gedanke.
-func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mcpTools []mcp.Tool) string {
+func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mcpTools []mcp.Tool, image **provider.Message) string {
 	name := strings.TrimSpace(tc.Name)
 	erlaubt := ErlaubteTools(mcpTools, c.cfg.BildschirmAnsehen)
 	tool, ok := FindeTool(erlaubt, name)
@@ -875,6 +885,22 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 	if res == nil {
 		return ""
+	}
+	if !res.IsError && c.cfg.BildschirmAnsehen && strings.EqualFold(tool.Name, "look") {
+		for _, part := range res.Content {
+			if part.Type != "image" || len(part.Data) > 8<<20 {
+				continue
+			}
+			b, err := base64.StdEncoding.DecodeString(part.Data)
+			if err != nil {
+				continue
+			}
+			mime := http.DetectContentType(b)
+			if mime == "image/jpeg" || mime == "image/png" || mime == "image/webp" {
+				*image = &provider.Message{Role: "user", Content: "Spielansicht (look)", Image: part.Data, MIME: mime}
+				break
+			}
+		}
 	}
 	text := strings.TrimSpace(res.Text())
 	if res.IsError {

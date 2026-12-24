@@ -4,7 +4,7 @@ package lokal
 
 import (
 	"os"
-	"os/exec"
+	"time"
 
 	"galaxyspar/internal/winproc"
 	"strings"
@@ -16,16 +16,14 @@ func SpielLaeuft() bool {
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("GALAXY_SPAR_SPIEL_LAEUFT"))); v == "1" || v == "true" || v == "ja" {
 		return true
 	}
-	cmd := exec.Command("tasklist", "/FO", "CSV", "/NH")
-	winproc.Hide(cmd)
-	out, err := cmd.Output()
+	out, err := winproc.OutputMitTimeout(4*time.Second, "tasklist", "/FO", "CSV", "/NH")
 	if err != nil {
 		return false
 	}
 	for _, zeile := range strings.Split(string(out), "\n") {
 		zeile = strings.ToLower(zeile)
 		// Galaxy Unwritten bzw. dessen Prozessnamen.
-		if strings.Contains(zeile, "galaxy") || strings.Contains(zeile, "unwritten") {
+		if strings.Contains(zeile, "galaxy") && strings.Contains(zeile, "unwritten") {
 			return true
 		}
 	}

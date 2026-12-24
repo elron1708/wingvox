@@ -7,11 +7,13 @@ package wissen
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -57,7 +59,11 @@ func Laden(pfad string) *Index {
 
 // Speichern schreibt den Index als JSON-Datei. Der Ordner wird bei Bedarf
 // angelegt.
+var speichernMu sync.Mutex
+
 func (idx *Index) Speichern(pfad string) error {
+	speichernMu.Lock()
+	defer speichernMu.Unlock()
 	if idx == nil {
 		return errors.New("kein Index")
 	}
@@ -453,7 +459,12 @@ func SpielordnerEinlesen(idx *Index, spielordner string) int {
 		if i >= 50 {
 			break
 		}
-		daten, err := os.ReadFile(pfad)
+		f, err := os.Open(pfad)
+		if err != nil {
+			continue
+		}
+		daten, err := io.ReadAll(io.LimitReader(f, (2<<20)+1))
+		f.Close()
 		if err != nil || len(daten) == 0 || len(daten) > 2*1024*1024 {
 			continue
 		}

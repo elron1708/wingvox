@@ -131,10 +131,6 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 		cfg.GrakaSchonen = emp.GrakaSchonen
 	}
 	cfg.Normalize()
-	if err := config.Save(cfgPfad, cfg); err != nil {
-		return cfg, err
-	}
-
 	if fortschritt != nil {
 		fortschritt(Fortschritt{Phase: "test", Modell: modell.ID, Text: "Verbindungs-Test mit " + modell.Anzeige + " läuft …"})
 	}
@@ -142,6 +138,10 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 	if err := inst.ChatTest(ctx, modell.ID, leise); err != nil {
 		return cfg, err
 	}
+	if err := config.Save(cfgPfad, cfg); err != nil {
+		return cfg, err
+	}
+
 	if fortschritt != nil {
 		fortschritt(Fortschritt{Phase: "fertig", Modell: modell.ID, Text: "Lokal-Modus ist eingerichtet: " + modell.Anzeige + " (" + cfg.GrakaSchonen + ")."})
 	}

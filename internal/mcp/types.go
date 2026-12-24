@@ -60,6 +60,13 @@ func (r *ToolResult) Text() string {
 	if len(teile) == 0 && len(r.StructuredContent) > 0 && string(r.StructuredContent) != "null" {
 		return string(r.StructuredContent)
 	}
+	if len(teile) == 0 {
+		for _, c := range r.Content {
+			if c.Type == "image" {
+				return "Bild empfangen (kein Text)."
+			}
+		}
+	}
 	return strings.Join(teile, "\n")
 }
 
@@ -111,6 +118,9 @@ func ParseToolResult(raw json.RawMessage) (*ToolResult, error) {
 					}
 				}
 			}
+		}
+		if len(res.Content) == 0 && len(res.StructuredContent) == 0 && !res.IsError && !strings.Contains(string(raw), `"content"`) {
+			res.StructuredContent = raw
 		}
 		return &res, nil
 	}
