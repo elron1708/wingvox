@@ -1,0 +1,41 @@
+// Package lokal steuert den Lokal-Modus (Ollama) des Wingvoxs:
+// eine eigene Ollama-Instanz auf 127.0.0.1:11435 mit KV-Cache-Tweaks,
+// Modell-Katalog, Empfehlung, Grafikspeicher-/Spiel-Erkennung, Pull mit
+// Fortschritt und Einrichtung.
+package lokal
+
+import "fmt"
+
+const (
+	// Host und Port der eigenen Instanz. Die Nutzer-Instanz auf 11434 bleibt unangetastet.
+	Host = "127.0.0.1"
+	Port = 11435
+	// BasisURL ist die interne Adresse des Lokal-Profils.
+	BasisURL = "http://127.0.0.1:11435"
+
+	// Feste Anfrage-Werte fuer den Lokal-Modus.
+	NumCtx           = 16384
+	NumPredict       = 300
+	KeepAliveSitzung = "30m"
+)
+
+// Fehler ist ein einfacher Fehler mit Titel und "Was du jetzt tust".
+type Fehler struct {
+	Titel  string
+	WasTun string
+}
+
+func (f *Fehler) Error() string {
+	if f.WasTun == "" {
+		return f.Titel
+	}
+	return f.Titel + " Was du jetzt tust: " + f.WasTun
+}
+
+func fehlerf(titel, wasTun string) *Fehler {
+	return &Fehler{Titel: titel, WasTun: wasTun}
+}
+
+func fehlerfFormat(format string, args ...any) *Fehler {
+	return &Fehler{Titel: fmt.Sprintf(format, args...)}
+}

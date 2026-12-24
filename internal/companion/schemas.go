@@ -1,0 +1,224 @@
+package companion
+
+import (
+	"encoding/json"
+	"sort"
+	"strings"
+
+	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/provider"
+)
+
+type toolSchema struct {
+	Type       string                     `json:"type"`
+	Properties map[string]json.RawMessage `json:"properties"`
+	Required   []string                   `json:"required"`
+}
+
+func leseSchema(t mcp.Tool) (toolSchema, bool) {
+	var s toolSchema
+	raw := strings.TrimSpace(string(t.InputSchema))
+	if raw == "" || raw == "null" || raw == "{}" {
+		return s, false
+	}
+	if err := json.Unmarshal(t.InputSchema, &s); err != nil {
+		return toolSchema{}, false
+	}
+	return s, true
+}
+
+// FindeTool sucht ein Werkzeug nach Namen (ohne Gross-/Kleinschreibung).
+func FindeTool(tools []mcp.Tool, name string) (mcp.Tool, bool) {
+	for _, t := range tools {
+		if strings.EqualFold(strings.TrimSpace(t.Name), name) {
+			return t, true
+		}
+	}
+	return mcp.Tool{}, false
+}
+
+// TakePilotArgumentName ermittelt den Argumentnamen fuer take_pilot aus dem
+// Schema von tools/list. Bevorzugt den ueblichen Namen "pilot"; fehlt er,
+// wird das Schema ausgewertet (required, dann einzige Eigenschaft).
+func TakePilotArgumentName(tool mcp.Tool) string {
+	kandidaten := []string{"pilot", "name", "pilotName", "pilot_name", "character", "companion"}
+	schema, ok := leseSchema(tool)
+	if !ok || len(schema.Properties) == 0 {
+		return "pilot"
+	}
+	hat := func(k string) bool {
+		for p := range schema.Properties {
+			if strings.EqualFold(p, k) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, k := range kandidaten {
+		if hat(k) {
+			if schema.Required != nil {
+				for _, r := range schema.Required {
+					if strings.EqualFold(r, k) {
+						return exakterSchluessel(schema.Properties, k)
+					}
+				}
+			}
+		}
+	}
+	// Nichts Bevorzugtes: required-Feld, sonst die einzige Eigenschaft.
+	if len(schema.Required) == 1 {
+		return exakterSchluessel(schema.Properties, schema.Required[0])
+	}
+	for _, r := range schema.Required {
+		for _, k := range kandidaten {
+			if strings.EqualFold(r, k) {
+				return exakterSchluessel(schema.Properties, r)
+			}
+		}
+	}
+	if len(schema.Properties) == 1 {
+		for p := range schema.Properties {
+			return p
+		}
+	}
+	for _, k := range kandidaten {
+		if hat(k) {
+			return exakterSchluessel(schema.Properties, k)
+		}
+	}
+	return "pilot"
+}
+
+func exakterSchluessel(props map[string]json.RawMessage, name string) string {
+	for p := range props {
+		if strings.EqualFold(p, name) {
+			return p
+		}
+	}
+	return name
+}
+
+// WaitHatContinuous sagt, ob wait den Schalter continuous annimmt. Ist kein
+// Schema vorhanden, wird es vorsichtig versucht (der Aufruf hat einen Fallback).
+func WaitHatContinuous(tool mcp.Tool) bool {
+	schema, ok := leseSchema(tool)
+	if !ok || len(schema.Properties) == 0 {
+		return true
+	}
+	for p := range schema.Properties {
+		if strings.EqualFold(p, "continuous") {
+			return true
+		}
+	}
+	return false
+}
+
+// WaitSekundenName liefert den Argumentnamen fuer die Wartezeit in Sekunden.
+func WaitSekundenName(tool mcp.Tool) string {
+	kandidaten := []string{"seconds", "duration", "timeout", "wait_seconds"}
+	schema, ok := leseSchema(tool)
+	if !ok || len(schema.Properties) == 0 {
+		return "seconds"
+	}
+	for _, k := range kandidaten {
+		for p := range schema.Properties {
+			if strings.EqualFold(p, k) {
+				return p
+			}
+		}
+	}
+	return "seconds"
+}
+
+// SayArgumentName bevorzugt den ueblichen Namen "text" fuer das say-Werkzeug.
+func SayArgumentName(tool mcp.Tool) string {
+	props := []string{"text", "message", "content", "speech", "antwort"}
+	schema, ok := leseSchema(tool)
+	if ok && len(schema.Properties) > 0 {
+		for _, k := range props {
+			for p := range schema.Properties {
+				if strings.EqualFold(p, k) {
+					return p
+				}
+			}
+		}
+		for p := range schema.Properties {
+			return p
+		}
+	}
+	// Ohne Schema: uebliche Namen der Reihe nach probieren.
+	return ""
+}
+
+// LokalesNachschlagenTool ist das feste lokale Werkzeug fuer das Handbuch.
+// Das gleichnamige Spiel-Werkzeug "handbook" wird dem Modell nicht angeboten.
+func LokalesNachschlagenTool() mcp.Tool {
+	return mcp.Tool{
+		Name:        "nachschlagen",
+		Description: "Sucht ein Stichwort im lokalen Handbuch und liefert nur den passenden Abschnitt.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"stichwort":{"type":"string","description":"Gesuchtes Stichwort oder Thema"}},"required":["stichwort"]}`),
+	}
+}
+
+// ErlaubteTools filtert die Werkzeugliste fuer das Modell, entfernt das
+// Spiel-Werkzeug handbook und haengt das lokale Werkzeug nachschlagen an.
+// Die Ausgabe ist alphabetisch nach Werkzeugname sortiert und damit stabil.
+func ErlaubteTools(tools []mcp.Tool, lookErlaubt bool) []mcp.Tool {
+	out := make([]mcp.Tool, 0, len(tools)+1)
+	for _, t := range tools {
+		name := strings.ToLower(strings.TrimSpace(t.Name))
+		if !lookErlaubt && name == "look" {
+			continue
+		}
+		if name == "handbook" || name == "nachschlagen" {
+			continue
+		}
+		out = append(out, t)
+	}
+	out = append(out, LokalesNachschlagenTool())
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
+// ToolNamen liefert die Namen in stabiler (sortierter) Reihenfolge.
+func ToolNamen(tools []mcp.Tool) []string {
+	namen := make([]string, 0, len(tools))
+	for _, t := range tools {
+		namen = append(namen, t.Name)
+	}
+	sort.Strings(namen)
+	return namen
+}
+
+// AlsProviderTools uebersetzt die MCP-Werkzeuge in die Anbieter-Schnittstelle.
+func AlsProviderTools(tools []mcp.Tool) []provider.ToolDef {
+	out := make([]provider.ToolDef, 0, len(tools))
+	for _, t := range tools {
+		schema := t.InputSchema
+		if len(strings.TrimSpace(string(schema))) == 0 {
+			schema = json.RawMessage(`{"type":"object","properties":{}}`)
+		}
+		out = append(out, provider.ToolDef{
+			Name:        t.Name,
+			Description: t.Description,
+			Schema:      schema,
+		})
+	}
+	return out
+}
+
+// argumentAlsMap wandelt die Argumente eines Werkzeugaufrufs in eine Map.
+// Kaputtes JSON oder Nicht-Objekte ergeben eine leere Map.
+func argumentAlsMap(roh string) map[string]any {
+	roh = strings.TrimSpace(roh)
+	if roh == "" {
+		return map[string]any{}
+	}
+	var m map[string]any
+	if json.Unmarshal([]byte(roh), &m) != nil || m == nil {
+		return map[string]any{}
+	}
+	return m
+}

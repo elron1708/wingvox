@@ -1,0 +1,261 @@
+package provider
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+// geminiClient spricht die Google-Gemini-API (generateContent mit
+// functionDeclarations). Der Schluessel geht als Header x-goog-api-key mit,
+// nicht in die URL (damit er nicht in Protokollen oder Fehlermeldungen landet).
+type geminiClient struct {
+	baseURL      string
+	apiKey       string
+	model        string
+	alternativen []string
+	hc           *http.Client
+	anbieterName string
+}
+
+func (c *geminiClient) ActiveModel() string { return c.model }
+
+func (c *geminiClient) Models() []ModelInfo {
+	out := []ModelInfo{{ID: c.model, Name: c.model, SupportsTools: true}}
+	for _, a := range c.alternativen {
+		if a != "" && a != c.model {
+			out = append(out, ModelInfo{ID: a, Name: a, SupportsTools: true})
+		}
+	}
+	return out
+}
+
+type gmAnfrage struct {
+	Contents          []gmContent   `json:"contents"`
+	SystemInstruction *gmInhalt     `json:"systemInstruction,omitempty"`
+	Tools             []gmToolGroup `json:"tools,omitempty"`
+	GenerationConfig  *gmGenConfig  `json:"generationConfig,omitempty"`
+}
+
+type gmInhalt struct {
+	Parts []gmPart `json:"parts"`
+}
+
+type gmContent struct {
+	Role  string   `json:"role,omitempty"`
+	Parts []gmPart `json:"parts"`
+}
+
+type gmPart struct {
+	Text             string              `json:"text,omitempty"`
+	FunctionCall     *gmFunctionCall     `json:"functionCall,omitempty"`
+	FunctionResponse *gmFunctionResponse `json:"functionResponse,omitempty"`
+	ThoughtSignature string              `json:"thoughtSignature,omitempty"`
+	Thought          bool                `json:"thought,omitempty"`
+}
+
+type gmFunctionCall struct {
+	Name string         `json:"name"`
+	Args map[string]any `json:"args,omitempty"`
+}
+
+type gmFunctionResponse struct {
+	Name     string         `json:"name"`
+	Response map[string]any `json:"response"`
+}
+
+type gmToolGroup struct {
+	FunctionDeclarations []gmFunctionDecl `json:"functionDeclarations"`
+}
+
+type gmFunctionDecl struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description,omitempty"`
+	Parameters  json.RawMessage `json:"parameters,omitempty"`
+}
+
+type gmGenConfig struct {
+	Temperature     *float64 `json:"temperature,omitempty"`
+	MaxOutputTokens int      `json:"maxOutputTokens,omitempty"`
+}
+
+type gmAntwort struct {
+	Candidates []struct {
+		Content      gmContentAntwort `json:"content"`
+		FinishReason string           `json:"finishReason"`
+	} `json:"candidates"`
+	PromptFeedback *struct {
+		BlockReason string `json:"blockReason"`
+	} `json:"promptFeedback"`
+	UsageMetadata struct {
+		PromptTokenCount     int `json:"promptTokenCount"`
+		CandidatesTokenCount int `json:"candidatesTokenCount"`
+		TotalTokenCount      int `json:"totalTokenCount"`
+	} `json:"usageMetadata"`
+	ModelVersion string `json:"modelVersion"`
+}
+
+type gmContentAntwort struct {
+	Role  string   `json:"role"`
+	Parts []gmPart `json:"parts"`
+}
+
+func generateContentURL(base, modell string) string {
+	b := strings.TrimRight(strings.TrimSpace(base), "/")
+	if !strings.HasSuffix(b, "/v1beta") && !strings.HasSuffix(b, "/v1") {
+		b += "/v1beta"
+	}
+	m := strings.TrimPrefix(strings.TrimSpace(modell), "models/")
+	return b + "/models/" + url.PathEscape(m) + ":generateContent"
+}
+
+// Chat fuehrt einen generateContent-Aufruf aus.
+func (c *geminiClient) Chat(ctx context.Context, req Request) (*Response, error) {
+	anfrage := gmAnfrage{Contents: []gmContent{}}
+	// Aufeinanderfolgende user-Teile (z. B. Werkzeug-Ergebnis + naechstes
+	// Ereignis) teilen sich einen user-Turn.
+	anhang := func(rolle string, parts ...gmPart) {
+		if n := len(anfrage.Contents); n > 0 && rolle == "user" && anfrage.Contents[n-1].Role == "user" {
+			anfrage.Contents[n-1].Parts = append(anfrage.Contents[n-1].Parts, parts...)
+			return
+		}
+		anfrage.Contents = append(anfrage.Contents, gmContent{Role: rolle, Parts: parts})
+	}
+	if strings.TrimSpace(req.System) != "" {
+		anfrage.SystemInstruction = &gmInhalt{Parts: []gmPart{{Text: req.System}}}
+	}
+	for _, m := range req.Messages {
+		switch m.Role {
+		case "system":
+			if strings.TrimSpace(m.Content) != "" {
+				anhang("user", gmPart{Text: m.Content})
+			}
+		case "user":
+			anhang("user", gmPart{Text: m.Content})
+		case "assistant":
+			parts := []gmPart{}
+			if strings.TrimSpace(m.Content) != "" {
+				parts = append(parts, gmPart{Text: m.Content})
+			}
+			for _, tc := range m.ToolCalls {
+				args := map[string]any{}
+				if err := json.Unmarshal([]byte(tc.Arguments), &args); err != nil || args == nil {
+					args = map[string]any{}
+				}
+				parts = append(parts, gmPart{
+					FunctionCall:     &gmFunctionCall{Name: tc.Name, Args: args},
+					ThoughtSignature: tc.ThoughtSignature,
+				})
+			}
+			if len(parts) > 0 {
+				anfrage.Contents = append(anfrage.Contents, gmContent{Role: "model", Parts: parts})
+			}
+		case "tool":
+			anhang("user", gmPart{FunctionResponse: &gmFunctionResponse{
+				Name:     m.Name,
+				Response: map[string]any{"result": m.Content},
+			}})
+		default:
+			anhang("user", gmPart{Text: m.Content})
+		}
+	}
+	if len(anfrage.Contents) == 0 {
+		return nil, &APIError{Anbieter: c.anbieterName, Art: "bad_request", Nachricht: "Keine Nachrichten fuer das Modell vorhanden."}
+	}
+
+	if len(req.Tools) > 0 {
+		dekls := make([]gmFunctionDecl, 0, len(req.Tools))
+		for _, t := range req.Tools {
+			dekls = append(dekls, gmFunctionDecl{
+				Name:        t.Name,
+				Description: t.Description,
+				Parameters:  schemaOderLeer(t.Schema),
+			})
+		}
+		anfrage.Tools = []gmToolGroup{{FunctionDeclarations: dekls}}
+	}
+
+	tokens := req.MaxTokens
+	if tokens <= 0 {
+		tokens = StandardMaxTokens
+	}
+	gen := &gmGenConfig{MaxOutputTokens: tokens}
+	if req.Temperature > 0 && hatTemperatur("gemini", c.model) {
+		temp := req.Temperature
+		gen.Temperature = &temp
+	}
+	anfrage.GenerationConfig = gen
+
+	headers := map[string]string{
+		"x-goog-api-key": c.apiKey,
+		"Accept":         "application/json",
+	}
+	status, respHeader, antwortBody, err := doJSON(ctx, c.hc, http.MethodPost, generateContentURL(c.baseURL, c.model), headers, anfrage, c.anbieterName)
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status >= 300 {
+		ae := fehlerAusAntwort(c.anbieterName, status, respHeader, antwortBody)
+		ae.Nachricht = Redact(ae.Nachricht, c.apiKey)
+		return nil, ae
+	}
+	var out gmAntwort
+	if err := json.Unmarshal(antwortBody, &out); err != nil {
+		return nil, &APIError{Anbieter: c.anbieterName, Status: status, Art: "parse", Nachricht: "Antwort des Anbieters war kein gueltiges JSON."}
+	}
+	if out.PromptFeedback != nil && out.PromptFeedback.BlockReason != "" {
+		return nil, &APIError{
+			Anbieter:  c.anbieterName,
+			Status:    status,
+			Art:       "blocked",
+			Nachricht: "Der Anbieter hat die Anfrage blockiert (Grund: " + out.PromptFeedback.BlockReason + ").",
+		}
+	}
+	erg := &Response{
+		Model: c.model,
+		Usage: Usage{
+			InputTokens:  out.UsageMetadata.PromptTokenCount,
+			OutputTokens: out.UsageMetadata.CandidatesTokenCount,
+		},
+	}
+	if out.ModelVersion != "" {
+		erg.Model = out.ModelVersion
+	}
+	if len(out.Candidates) == 0 {
+		return erg, nil
+	}
+	kand := out.Candidates[0]
+	erg.FinishReason = kand.FinishReason
+	var text strings.Builder
+	nr := 0
+	for _, teil := range kand.Content.Parts {
+		if teil.FunctionCall != nil {
+			if strings.TrimSpace(teil.FunctionCall.Name) == "" {
+				continue
+			}
+			nr++
+			args := "{}"
+			if teil.FunctionCall.Args != nil {
+				if b, err := json.Marshal(teil.FunctionCall.Args); err == nil {
+					args = string(b)
+				}
+			}
+			erg.ToolCalls = append(erg.ToolCalls, ToolCall{
+				ID:               fmt.Sprintf("call_%d_%s", nr, teil.FunctionCall.Name),
+				Name:             teil.FunctionCall.Name,
+				Arguments:        args,
+				ThoughtSignature: teil.ThoughtSignature,
+			})
+			continue
+		}
+		// Denk-Teile (thought=true) sind keine sichtbare Antwort.
+		if teil.Text != "" && !teil.Thought {
+			text.WriteString(teil.Text)
+		}
+	}
+	erg.Text = text.String()
+	return erg, nil
+}

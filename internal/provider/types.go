@@ -1,0 +1,76 @@
+// Package provider enthaelt die Anbieter-Schicht des Wingvoxs:
+// fertige Anbieter-Presets, einen OpenAI-kompatiblen Client, einen Anthropic-
+// Messages-Client, einen Gemini-Client und den vollwertigen OpenRouter-Anbieter
+// (nur kostenlose Modelle, automatischer Wechsel bei 429/Modellfehler).
+// Nur Go-Standardbibliothek.
+package provider
+
+import (
+	"context"
+	"encoding/json"
+)
+
+// Message ist eine Nachricht im anbieterneutralen Format.
+type Message struct {
+	Role       string     `json:"role"` // "user", "assistant", "tool" (System steht getrennt in Request.System)
+	Content    string     `json:"content"`
+	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+	Name       string     `json:"name,omitempty"` // Werkzeugname bei role "tool"
+}
+
+// ToolCall ist ein Werkzeugaufruf des Modells.
+type ToolCall struct {
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	Arguments        string `json:"arguments"` // JSON-Objekt als Text
+	ThoughtSignature string `json:"-"`         // nur Gemini: undurchsichtige Signatur, muss zurueckgegeben werden
+}
+
+// ToolDef beschreibt ein Werkzeug fuer das Modell (Name, Beschreibung, JSON-Schema).
+type ToolDef struct {
+	Name        string
+	Description string
+	Schema      json.RawMessage
+}
+
+// Request ist eine Modellanfrage.
+type Request struct {
+	System      string
+	Messages    []Message
+	Tools       []ToolDef
+	Temperature float64 // 0 = Standard (Companion setzt 0.2)
+	MaxTokens   int     // 0 = Standard (800)
+}
+
+// Usage sind die gemeldeten Token-Zahlen (nur zur Anzeige, nie Pflicht).
+type Usage struct {
+	InputTokens  int `json:"inputTokens,omitempty"`
+	OutputTokens int `json:"outputTokens,omitempty"`
+}
+
+// Response ist die Modellantwort.
+type Response struct {
+	Text         string
+	ToolCalls    []ToolCall
+	FinishReason string
+	Usage        Usage
+	Model        string // tatsaechlich benutztes Modell (bei OpenRouter nach Wechsel)
+}
+
+// ModelInfo beschreibt ein verfuegbares Modell (v. a. OpenRouter).
+type ModelInfo struct {
+	ID            string `json:"id"`
+	Name          string `json:"name,omitempty"`
+	Free          bool   `json:"free"`
+	SupportsTools bool   `json:"supportsTools"`
+	ContextLength int    `json:"contextLength,omitempty"`
+}
+
+// ChatModel ist die gemeinsame Schnittstelle aller Anbieter-Clients.
+// Das Paket C (Oberflaeche) und die Begleiter-Schleife sprechen nur hierueber.
+type ChatModel interface {
+	Chat(ctx context.Context, req Request) (*Response, error)
+	ActiveModel() string
+	Models() []ModelInfo
+}

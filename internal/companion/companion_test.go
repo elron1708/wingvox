@@ -1,0 +1,527 @@
+package companion
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"galaxyspar/internal/config"
+	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/provider"
+)
+
+// --- Test-Doubles ---------------------------------------------------------
+
+type toolCall struct {
+	name string
+	args map[string]any
+}
+
+type fakeHost struct {
+	mu             sync.Mutex
+	tools          []mcp.Tool
+	calls          []toolCall
+	continuousN    int
+	secondsN       int
+	blockStarted   chan struct{}
+	blockOnce      sync.Once
+	takeErr        error
+	ergebnisLaenge int
+}
+
+func (h *fakeHost) ListTools(ctx context.Context) ([]mcp.Tool, error) {
+	return h.tools, nil
+}
+
+func (h *fakeHost) CallTool(ctx context.Context, name string, args map[string]any) (*mcp.ToolResult, error) {
+	kopie := map[string]any{}
+	for k, v := range args {
+		kopie[k] = v
+	}
+	h.mu.Lock()
+	h.calls = append(h.calls, toolCall{name: name, args: kopie})
+	var contN, secN int
+	if name == "wait" {
+		if c, _ := args["continuous"].(bool); c {
+			h.continuousN++
+			contN = h.continuousN
+		} else {
+			h.secondsN++
+			secN = h.secondsN
+		}
+	}
+	h.mu.Unlock()
+
+	switch name {
+	case "wait":
+		if c, _ := args["continuous"].(bool); c {
+			if contN == 1 {
+				return textErgebnis("Ereignis 1: Ein Fremder grüßt dich."), nil
+			}
+			return fehlerErgebnis("continuous wird nicht unterstützt"), nil
+		}
+		if secN == 1 {
+			return textErgebnis("Ereignis 2: Eine Tür geht auf."), nil
+		}
+		h.blockOnce.Do(func() {
+			if h.blockStarted != nil {
+				close(h.blockStarted)
+			}
+		})
+		<-ctx.Done()
+		return nil, ctx.Err()
+	case "take_pilot":
+		if h.takeErr != nil {
+			return nil, h.takeErr
+		}
+		return textErgebnis("ok"), nil
+	case "say":
+		return textErgebnis("gesagt"), nil
+	case "show":
+		n := h.ergebnisLaenge
+		if n <= 0 {
+			n = 600
+		}
+		return textErgebnis(strings.Repeat("s", n)), nil
+	default:
+		return textErgebnis("erledigt"), nil
+	}
+}
+
+func (h *fakeHost) aufrufe() []toolCall {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]toolCall(nil), h.calls...)
+}
+
+func textErgebnis(s string) *mcp.ToolResult {
+	return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: s}}}
+}
+
+func fehlerErgebnis(s string) *mcp.ToolResult {
+	return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: s}}, IsError: true}
+}
+
+func testWerkzeuge() []mcp.Tool {
+	return []mcp.Tool{
+		{Name: "pilots", InputSchema: []byte(`{"type":"object","properties":{}}`)},
+		{Name: "take_pilot", InputSchema: []byte(`{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}`)},
+		{Name: "wait", InputSchema: []byte(`{"type":"object","properties":{"continuous":{"type":"boolean"},"seconds":{"type":"integer"}}}`)},
+		{Name: "say", InputSchema: []byte(`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}`)},
+		{Name: "look", InputSchema: []byte(`{"type":"object","properties":{"target":{"type":"string"}}}`)},
+		{Name: "show", InputSchema: []byte(`{"type":"object","properties":{"text":{"type":"string"}}}`)},
+		{Name: "handbook", InputSchema: []byte(`{"type":"object","properties":{}}`)},
+	}
+}
+
+type fakeModel struct {
+	mu     sync.Mutex
+	calls  int
+	reqs   []provider.Request
+	fehler error
+}
+
+func (m *fakeModel) ActiveModel() string { return "test-modell" }
+func (m *fakeModel) Models() []provider.ModelInfo {
+	return []provider.ModelInfo{{ID: "test-modell", Name: "Testmodell", Free: true}}
+}
+
+func (m *fakeModel) Chat(ctx context.Context, req provider.Request) (*provider.Response, error) {
+	m.mu.Lock()
+	m.calls++
+	n := m.calls
+	m.reqs = append(m.reqs, kopiereAnfrage(req))
+	f := m.fehler
+	m.mu.Unlock()
+	if f != nil {
+		return nil, f
+	}
+	switch n {
+	case 1:
+		// Modell versucht look, obwohl der Schalter AUS ist.
+		return &provider.Response{
+			Text:      "Ich schaue kurz.",
+			ToolCalls: []provider.ToolCall{{ID: "t1", Name: "look", Arguments: `{"target":"raum"}`}},
+		}, nil
+	case 2:
+		return &provider.Response{
+			ToolCalls: []provider.ToolCall{{ID: "t2", Name: "say", Arguments: `{"text":"Hallo Spieler, ich bin Stern."}`}},
+		}, nil
+	case 3:
+		return &provider.Response{
+			ToolCalls: []provider.ToolCall{
+				{ID: "t3", Name: "show", Arguments: `{"text":"Karte"}`},
+				{ID: "t4", Name: "say", Arguments: `{"text":"Karte gezeigt."}`},
+			},
+		}, nil
+	case 4:
+		return &provider.Response{Text: "Nur Text ohne Tool"}, nil
+	default:
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+}
+
+func (m *fakeModel) anfragen() []provider.Request {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]provider.Request(nil), m.reqs...)
+}
+
+func kopiereAnfrage(req provider.Request) provider.Request {
+	req.Tools = append([]provider.ToolDef(nil), req.Tools...)
+	msgs := make([]provider.Message, len(req.Messages))
+	for i, m := range req.Messages {
+		msgs[i] = m
+		msgs[i].ToolCalls = append([]provider.ToolCall(nil), m.ToolCalls...)
+	}
+	req.Messages = msgs
+	return req
+}
+
+// --- Tests ----------------------------------------------------------------
+
+func TestSchemasUndLookSchalter(t *testing.T) {
+	tools := testWerkzeuge()
+	tp, _ := FindeTool(tools, "take_pilot")
+	if got := TakePilotArgumentName(tp); got != "name" {
+		t.Fatalf("take_pilot-Argumentname: erwartet name, kam %q", got)
+	}
+	// Ueblicher Name "pilot" wird bevorzugt.
+	tp2 := mcp.Tool{Name: "take_pilot", InputSchema: []byte(`{"type":"object","properties":{"pilot":{"type":"string"},"extra":{"type":"string"}},"required":["pilot","extra"]}`)}
+	if got := TakePilotArgumentName(tp2); got != "pilot" {
+		t.Fatalf("take_pilot-Argumentname: erwartet pilot, kam %q", got)
+	}
+	if got := TakePilotArgumentName(mcp.Tool{Name: "take_pilot"}); got != "pilot" {
+		t.Fatalf("Fallback-Argumentname: erwartet pilot, kam %q", got)
+	}
+
+	wait, _ := FindeTool(tools, "wait")
+	if !WaitHatContinuous(wait) {
+		t.Fatalf("wait mit continuous-Eigenschaft nicht erkannt")
+	}
+	ohneCont := mcp.Tool{Name: "wait", InputSchema: []byte(`{"type":"object","properties":{"seconds":{"type":"integer"}}}`)}
+	if WaitHatContinuous(ohneCont) {
+		t.Fatalf("wait ohne continuous-Eigenschaft falsch erkannt")
+	}
+	if got := WaitSekundenName(ohneCont); got != "seconds" {
+		t.Fatalf("WaitSekundenName: %q", got)
+	}
+
+	mitLook := ErlaubteTools(tools, true)
+	ohneLook := ErlaubteTools(tools, false)
+	if _, ok := FindeTool(mitLook, "look"); !ok {
+		t.Fatalf("look muss bei Schalter AN in der Liste sein")
+	}
+	if _, ok := FindeTool(ohneLook, "look"); ok {
+		t.Fatalf("look muss bei Schalter AUS entfernt sein")
+	}
+	if len(ohneLook) != len(tools)-1 {
+		t.Fatalf("ErlaubteTools entfernt falsche Anzahl: %d statt %d", len(tools)-1, len(ohneLook))
+	}
+	pt := AlsProviderTools(ohneLook)
+	for _, p := range pt {
+		if p.Name == "look" {
+			t.Fatalf("look darf nicht an den Anbieter gehen")
+		}
+	}
+}
+
+func TestVerlaufKuerzen(t *testing.T) {
+	lang := strings.Repeat("ä", 1000)
+	var verlauf []provider.Message
+	for i := 0; i < 10; i++ {
+		id := "call-" + string(rune('a'+i))
+		verlauf = append(verlauf,
+			provider.Message{Role: "user", Content: "Ereignis " + string(rune('A'+i))},
+			provider.Message{Role: "assistant", ToolCalls: []provider.ToolCall{{ID: id, Name: "look", Arguments: `{}`}}},
+			provider.Message{Role: "tool", ToolCallID: id, Name: "look", Content: lang},
+			provider.Message{Role: "assistant", Content: "Antwort " + string(rune('A'+i))},
+		)
+	}
+	gekuerzt := TrimHistory(verlauf, VerlaufMaxNachrichten, ToolErgebnisMaxZeichen)
+	if len(gekuerzt) > VerlaufMaxNachrichten {
+		t.Fatalf("zu lang: %d Nachrichten (max %d)", len(gekuerzt), VerlaufMaxNachrichten)
+	}
+	if len(gekuerzt) == 0 {
+		t.Fatalf("Verlauf leer")
+	}
+	if gekuerzt[0].Role == "tool" {
+		t.Fatalf("Verlauf beginnt mit Werkzeug-Ergebnis (verwaist)")
+	}
+	if !strings.HasPrefix(gekuerzt[0].Content, "Ereignis ") {
+		t.Fatalf("Verlauf beginnt nicht mit Ereignis: %+v", gekuerzt[0])
+	}
+	letzte := gekuerzt[len(gekuerzt)-1]
+	if letzte.Role != "assistant" || letzte.Content != "Antwort J" {
+		t.Fatalf("letzte Nachricht falsch: %+v", letzte)
+	}
+	for _, m := range gekuerzt {
+		if m.Role == "tool" {
+			if utf8.RuneCountInString(m.Content) > ToolErgebnisMaxZeichen {
+				t.Fatalf("Werkzeug-Ergebnis nicht auf %d Zeichen gekappt: %d", ToolErgebnisMaxZeichen, utf8.RuneCountInString(m.Content))
+			}
+			if !strings.HasSuffix(m.Content, "…") {
+				t.Fatalf("gekapptes Ergebnis ohne Auslassungszeichen")
+			}
+		}
+	}
+	// Original darf nicht veraendert werden.
+	if utf8.RuneCountInString(verlauf[2].Content) != 1000 {
+		t.Fatalf("Original-Verlauf wurde veraendert")
+	}
+}
+
+type entladeModel struct {
+	*fakeModel
+	entladen bool
+}
+
+func (m *entladeModel) Entlade(context.Context) error {
+	m.entladen = true
+	return nil
+}
+
+func TestSitzungsendeEntlaedtLokalesModell(t *testing.T) {
+	host := &fakeHost{tools: testWerkzeuge(), blockStarted: make(chan struct{})}
+	model := &entladeModel{fakeModel: &fakeModel{}}
+	cfg := config.Config{Anbieter: "ollama", Modell: "qwen3.5:4b-q4_K_M", BegleiterName: "Stern", WarteSekunden: 7}
+	ctrl, err := New(cfg, host, model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctrl.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-host.blockStarted:
+	case <-time.After(5 * time.Second):
+		ctrl.Stop()
+		t.Fatal("Schleife kam nicht bis zum Warten")
+	}
+	ctrl.Stop()
+	ctrl.Warte()
+	if !model.entladen {
+		t.Fatal("Lokales Modell wurde am Sitzungsende nicht entladen")
+	}
+}
+
+func TestBegleiterSchleifeKomplett(t *testing.T) {
+	host := &fakeHost{tools: testWerkzeuge(), blockStarted: make(chan struct{})}
+	model := &fakeModel{}
+	cfg := config.Config{
+		Anbieter:          "gemini",
+		Schluessel:        "schluessel-total-geheim-123",
+		BegleiterName:     "Stern",
+		BildschirmAnsehen: false,
+		WarteSekunden:     7,
+	}
+	ctrl, err := New(cfg, host, model)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := ctrl.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+
+	select {
+	case <-host.blockStarted:
+	case <-time.After(5 * time.Second):
+		ctrl.Stop()
+		t.Fatalf("Schleife kam nicht bis zum zweiten Warten. Logs: %+v", ctrl.Snapshot().Protokoll)
+	}
+
+	// Waehrend des Wartens: Status "wartet" und laeuft.
+	snap := ctrl.Snapshot()
+	if !snap.Laeuft || snap.Status != StatusWartet {
+		t.Fatalf("Status waehrend Warten falsch: running=%v status=%q", snap.Laeuft, snap.Status)
+	}
+	if snap.LetztesEreignis.IsZero() {
+		t.Fatalf("LetztesEreignis nicht gesetzt")
+	}
+	ctrl.Stop()
+	ctrl.Warte()
+
+	snap = ctrl.Snapshot()
+	if snap.Laeuft || snap.Status != StatusGetrennt {
+		t.Fatalf("Status nach Stopp falsch: running=%v status=%q", snap.Laeuft, snap.Status)
+	}
+
+	// --- Host-Aufrufe pruefen ---
+	calls := host.aufrufe()
+	if len(calls) == 0 || calls[0].name != "take_pilot" {
+		t.Fatalf("erster Aufruf muss take_pilot sein: %+v", calls)
+	}
+	if calls[0].args["name"] != "Stern" {
+		t.Fatalf("take_pilot Argument falsch: %+v", calls[0].args)
+	}
+	var waits []toolCall
+	for _, c := range calls {
+		if c.name == "look" {
+			t.Fatalf("look wurde trotz Schalter AUS aufgerufen: %+v", c)
+		}
+		if c.name == "wait" {
+			waits = append(waits, c)
+		}
+	}
+	if len(waits) != 4 {
+		t.Fatalf("erwartet 4 wait-Aufrufe (2x continuous, 2x seconds), kamen %d: %+v", len(waits), waits)
+	}
+	if waits[0].args["continuous"] != true || waits[1].args["continuous"] != true {
+		t.Fatalf("erst continuous=true versuchen: %+v", waits[:2])
+	}
+	if waits[2].args["seconds"] != 7 || waits[3].args["seconds"] != 7 {
+		t.Fatalf("Fallback muss seconds=7 nutzen: %+v", waits[2:])
+	}
+	if _, hatCont := waits[2].args["continuous"]; hatCont {
+		t.Fatalf("Fallback-Aufruf darf kein continuous enthalten")
+	}
+
+	// --- Modell-Anfragen pruefen ---
+	reqs := model.anfragen()
+	if len(reqs) != 4 {
+		t.Fatalf("erwartet 4 Modell-Anfragen, kamen %d", len(reqs))
+	}
+	for i, r := range reqs {
+		if r.Temperature != provider.StandardTemperatur {
+			t.Fatalf("Anfrage %d: Temperatur %v statt %v", i+1, r.Temperature, provider.StandardTemperatur)
+		}
+		if r.MaxTokens != provider.StandardMaxTokens {
+			t.Fatalf("Anfrage %d: MaxTokens %d statt %d", i+1, r.MaxTokens, provider.StandardMaxTokens)
+		}
+		if !strings.Contains(r.System, "say") || !strings.Contains(r.System, "GALAXY UNWRITTEN") {
+			t.Fatalf("System-Prompt unvollstaendig: %q", r.System)
+		}
+		for _, tl := range r.Tools {
+			if tl.Name == "look" {
+				t.Fatalf("Anfrage %d: look wurde dem Modell angeboten, obwohl Schalter AUS", i+1)
+			}
+		}
+	}
+	if len(reqs[0].Tools) != 6 {
+		t.Fatalf("Modell muss 6 Werkzeuge ohne look sehen, sind %d", len(reqs[0].Tools))
+	}
+	// Anfrage 2: look-Aufruf wurde abgelehnt und als Tool-Ergebnis zurueckgegeben.
+	letzte1 := reqs[1].Messages[len(reqs[1].Messages)-1]
+	if letzte1.Role != "tool" || letzte1.ToolCallID != "t1" || !strings.Contains(letzte1.Content, "nicht erlaubt") {
+		t.Fatalf("abgelehnter look-Aufruf nicht sauber zurueckgegeben: %+v", letzte1)
+	}
+	// Anfrage 3 enthaelt das zweite Ereignis.
+	letzte2 := reqs[2].Messages[len(reqs[2].Messages)-1]
+	if letzte2.Role != "user" || !strings.Contains(letzte2.Content, "Ereignis 2") {
+		t.Fatalf("zweites Ereignis fehlt im Verlauf: %+v", letzte2)
+	}
+	// Anfrage 4: langes show-Ergebnis ist auf 400 Zeichen gekappt.
+	var showMsg *provider.Message
+	for i := range reqs[3].Messages {
+		m := &reqs[3].Messages[i]
+		if m.Role == "tool" && m.Name == "show" {
+			showMsg = m
+		}
+	}
+	if showMsg == nil {
+		t.Fatalf("show-Ergebnis fehlt im Verlauf: %+v", reqs[3].Messages)
+	}
+	if utf8.RuneCountInString(showMsg.Content) > 400 {
+		t.Fatalf("show-Ergebnis nicht auf 400 Zeichen gekappt: %d", utf8.RuneCountInString(showMsg.Content))
+	}
+	for i, r := range reqs {
+		if len(r.Messages) > VerlaufMaxNachrichten {
+			t.Fatalf("Anfrage %d: %d Nachrichten (max %d)", i+1, len(r.Messages), VerlaufMaxNachrichten)
+		}
+	}
+
+	// --- Protokoll pruefen ---
+	var alleTexte []string
+	hatSay1, hatSay2, hatGedanke, hatFallback, hatLookGesperrt := false, false, false, false, false
+	for _, e := range snap.Protokoll {
+		alleTexte = append(alleTexte, e.Text)
+		if e.Art == "antwort" && e.Text == "Begleiter sagt: Hallo Spieler, ich bin Stern." {
+			hatSay1 = true
+		}
+		if e.Art == "antwort" && e.Text == "Begleiter sagt: Karte gezeigt." {
+			hatSay2 = true
+		}
+		if e.Art == "antwort" && strings.Contains(e.Text, "Nur Text") {
+			t.Fatalf("Modelltext ohne say darf nicht als Antwort protokolliert werden: %q", e.Text)
+		}
+		if e.Art == "gedanke" && strings.Contains(e.Text, "Nur Text ohne Tool") && strings.Contains(e.Text, "ohne say") {
+			hatGedanke = true
+		}
+		if strings.Contains(e.Text, "Dauer-Warten") && strings.Contains(e.Text, "7 Sekunden") {
+			hatFallback = true
+		}
+		if strings.Contains(e.Text, "gesperrt oder unbekannt") && strings.Contains(e.Text, "look") {
+			hatLookGesperrt = true
+		}
+	}
+	if !hatSay1 || !hatSay2 {
+		t.Fatalf("say-Antworten fehlen im Protokoll: say1=%v say2=%v logs=%+v", hatSay1, hatSay2, snap.Protokoll)
+	}
+	if !hatGedanke {
+		t.Fatalf("Modelltext ohne say nicht als Gedanke protokolliert")
+	}
+	if !hatFallback {
+		t.Fatalf("Fallback-Log (continuous -> seconds) fehlt")
+	}
+	if !hatLookGesperrt {
+		t.Fatalf("look-Sperre nicht protokolliert")
+	}
+	alle := strings.Join(alleTexte, "\n")
+	if strings.Contains(alle, cfg.Schluessel) {
+		t.Fatalf("Schluessel ist im Protokoll gelandet!")
+	}
+}
+
+func TestStartOhneNameUndSchluesselImFehler(t *testing.T) {
+	model := &fakeModel{}
+	host := &fakeHost{tools: testWerkzeuge(), blockStarted: make(chan struct{})}
+	ctrl, err := New(config.Config{Anbieter: "gemini", BegleiterName: "  "}, host, model)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := ctrl.Start(context.Background()); err == nil {
+		t.Fatalf("Start ohne Begleiter-Name muss fehlschlagen")
+	}
+	snap := ctrl.Snapshot()
+	if snap.Laeuft {
+		t.Fatalf("Controller darf nach fehlgeschlagenem Start nicht laufen")
+	}
+	if snap.Fehler == "" || snap.WasTun == "" {
+		t.Fatalf("Fehler/WasTun fehlen: %+v", snap)
+	}
+
+	// Schluessel in einer Fehlermeldung des Spiels/Anbieters wird unkenntlich gemacht.
+	geheim := "sk-super-geheim-987654"
+	host2 := &fakeHost{tools: testWerkzeuge(), blockStarted: make(chan struct{}), takeErr: errors.New("kaputt mit " + geheim)}
+	model2 := &fakeModel{}
+	ctrl2, err := New(config.Config{Anbieter: "gemini", Schluessel: geheim, BegleiterName: "Stern", WarteSekunden: 7}, host2, model2)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := ctrl2.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	ctrl2.Warte()
+	snap2 := ctrl2.Snapshot()
+	if snap2.Laeuft {
+		t.Fatalf("Controller muss nach Fehler beendet sein")
+	}
+	if snap2.Fehler == "" || snap2.WasTun == "" {
+		t.Fatalf("Fehler/WasTun fehlen nach Anbieter-/Spiel-Fehler: %+v", snap2)
+	}
+	alle := snap2.Fehler + "\n" + snap2.WasTun
+	for _, e := range snap2.Protokoll {
+		alle += "\n" + e.Text
+	}
+	if strings.Contains(alle, geheim) {
+		t.Fatalf("Schluessel steht in Fehler/Protokoll: %s", alle)
+	}
+	if !strings.Contains(alle, "***") {
+		t.Fatalf("Schluessel nicht als *** unkenntlich gemacht: %s", alle)
+	}
+}

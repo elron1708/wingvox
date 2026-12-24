@@ -1,0 +1,313 @@
+package provider
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// Feste Anfrage-Werte des Lokal-Modus (Ollama).
+const (
+	OllamaBasisURL    = "http://127.0.0.1:11435"
+	OllamaNumCtx      = 16384
+	OllamaNumPredict  = 300
+	OllamaKeepAlive   = "30m"
+	OllamaTemperatur  = 0.0
+	OllamaPresencePen = 0.0
+)
+
+// OllamaClient spricht die EIGENE Ollama-Instanz auf 127.0.0.1:11435 ueber
+// die native Chat-API (/api/chat) an. Er erzwingt die festen Anfrage-Werte,
+// ein Semaphor (nur eine Anfrage gleichzeitig), JSON-Schema-Zwang fuer
+// Werkzeug-Aufrufe und entlaedt das Modell am Sitzungsende (keep_alive 0).
+type OllamaClient struct {
+	baseURL string
+	model   string
+	leise   bool // true: num_gpu=0 (nur CPU, "Grafikkarte schonen: leise")
+	hc      *http.Client
+
+	sem chan struct{} // Semaphor: Kapazitaet 1
+}
+
+// NewOllamaClient baut den Lokal-Client. Die Basis-URL wird intern auf den
+// eigenen Port 11435 gesetzt, sofern nichts anderes (nur fuer Tests) uebergeben wird.
+func NewOllamaClient(baseURL, model string, leise bool, hc *http.Client) *OllamaClient {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if baseURL == "" {
+		baseURL = OllamaBasisURL
+	}
+	if hc == nil {
+		hc = defaultHTTPClient()
+	}
+	return &OllamaClient{
+		baseURL: baseURL,
+		model:   strings.TrimSpace(model),
+		leise:   leise,
+		hc:      hc,
+		sem:     make(chan struct{}, 1),
+	}
+}
+
+func (c *OllamaClient) ActiveModel() string { return c.model }
+
+// Models liefert die installierten Modelle ueber /api/tags der eigenen Instanz.
+func (c *OllamaClient) Models() []ModelInfo {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/tags", nil)
+	if err != nil {
+		return nil
+	}
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+	var antwort struct {
+		Models []struct {
+			Name  string `json:"name"`
+			Model string `json:"model"`
+		} `json:"models"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&antwort) != nil {
+		return nil
+	}
+	out := make([]ModelInfo, 0, len(antwort.Models))
+	for _, m := range antwort.Models {
+		name := m.Name
+		if name == "" {
+			name = m.Model
+		}
+		if name != "" {
+			out = append(out, ModelInfo{ID: name, Name: name, Free: true})
+		}
+	}
+	return out
+}
+
+type ollamaMessage struct {
+	Role      string           `json:"role"`
+	Content   string           `json:"content"`
+	ToolCalls []ollamaToolCall `json:"tool_calls,omitempty"`
+	ToolName  string           `json:"tool_name,omitempty"`
+}
+
+type ollamaToolCall struct {
+	Function struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	} `json:"function"`
+}
+
+// Werkzeug-Schema fuer JSON-Schema-Zwang: ein Objekt mit Werkzeugname und
+// Argumenten. Ollama liefert das Ergebnis dann als JSON im Content oder als tool_calls.
+func ollamaToolFormat(tools []ToolDef) json.RawMessage {
+	namen := make([]string, 0, len(tools))
+	for _, t := range tools {
+		namen = append(namen, t.Name)
+	}
+	schema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"tool": map[string]any{
+				"type": "string",
+				"enum": namen,
+			},
+			"arguments": map[string]any{"type": "object"},
+		},
+		"required": []string{"tool", "arguments"},
+	}
+	b, _ := json.Marshal(schema)
+	return b
+}
+
+// Chat stellt eine Anfrage an die eigene Ollama-Instanz.
+func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error) {
+	// Nur eine Anfrage gleichzeitig (Semaphor).
+	select {
+	case c.sem <- struct{}{}:
+		defer func() { <-c.sem }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	messages := make([]ollamaMessage, 0, len(req.Messages)+1)
+	if strings.TrimSpace(req.System) != "" {
+		messages = append(messages, ollamaMessage{Role: "system", Content: req.System})
+	}
+	for _, m := range req.Messages {
+		om := ollamaMessage{Role: m.Role, Content: m.Content}
+		if m.Role == "tool" {
+			om.ToolName = m.Name
+		}
+		for _, tc := range m.ToolCalls {
+			var otc ollamaToolCall
+			otc.Function.Name = tc.Name
+			args := strings.TrimSpace(tc.Arguments)
+			if args == "" {
+				args = "{}"
+			}
+			// arguments muss ein JSON-Objekt sein.
+			var probe map[string]any
+			if json.Unmarshal([]byte(args), &probe) != nil {
+				args = "{}"
+			}
+			otc.Function.Arguments = json.RawMessage(args)
+			om.ToolCalls = append(om.ToolCalls, otc)
+		}
+		messages = append(messages, om)
+	}
+
+	numPredict := req.MaxTokens
+	if numPredict <= 0 || numPredict > OllamaNumPredict {
+		numPredict = OllamaNumPredict
+	}
+	options := map[string]any{
+		"num_ctx":          OllamaNumCtx,
+		"num_predict":      numPredict,
+		"temperature":      OllamaTemperatur,
+		"presence_penalty": OllamaPresencePen,
+	}
+	if c.leise {
+		options["num_gpu"] = 0
+	}
+
+	payload := map[string]any{
+		"model":      c.model,
+		"stream":     false,
+		"think":      false,
+		"keep_alive": OllamaKeepAlive,
+		"messages":   messages,
+		"options":    options,
+	}
+	if len(req.Tools) > 0 {
+		tools := make([]map[string]any, 0, len(req.Tools))
+		for _, t := range req.Tools {
+			schema := schemaOderLeer(t.Schema)
+			tools = append(tools, map[string]any{
+				"type": "function",
+				"function": map[string]any{
+					"name":        t.Name,
+					"description": t.Description,
+					"parameters":  schema,
+				},
+			})
+		}
+		payload["tools"] = tools
+		// JSON-Schema-Zwang fuer Werkzeug-Aufrufe (Ollama format).
+		payload["format"] = ollamaToolFormat(req.Tools)
+	}
+
+	daten, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/chat", bytes.NewReader(daten))
+	if err != nil {
+		return nil, err
+	}
+	hreq.Header.Set("Content-Type", "application/json")
+	resp, err := c.hc.Do(hreq)
+	if err != nil {
+		return nil, fmt.Errorf("Die eigene Ollama-Instanz auf %s ist nicht erreichbar: %w", c.baseURL, err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("Ollama meldete HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var antwort struct {
+		Model   string `json:"model"`
+		Message struct {
+			Role      string           `json:"role"`
+			Content   string           `json:"content"`
+			ToolCalls []ollamaToolCall `json:"tool_calls"`
+		} `json:"message"`
+		DoneReason    string `json:"done_reason"`
+		PromptEvalCnt int    `json:"prompt_eval_count"`
+		EvalCount     int    `json:"eval_count"`
+	}
+	if err := json.Unmarshal(body, &antwort); err != nil {
+		return nil, fmt.Errorf("Ollama lieferte keine gueltige Antwort: %w", err)
+	}
+	out := &Response{
+		Text:         strings.TrimSpace(antwort.Message.Content),
+		Model:        antwort.Model,
+		FinishReason: antwort.DoneReason,
+		Usage:        Usage{InputTokens: antwort.PromptEvalCnt, OutputTokens: antwort.EvalCount},
+	}
+	if out.Model == "" {
+		out.Model = c.model
+	}
+	for idx, tc := range antwort.Message.ToolCalls {
+		name := tc.Function.Name
+		if name == "" {
+			continue
+		}
+		args := strings.TrimSpace(string(tc.Function.Arguments))
+		if args == "" || args == "null" {
+			args = "{}"
+		}
+		out.ToolCalls = append(out.ToolCalls, ToolCall{
+			ID:        fmt.Sprintf("ollama-%d", idx),
+			Name:      name,
+			Arguments: args,
+		})
+	}
+	// JSON-Schema-Zwang: Content kann das Werkzeug-Objekt {"tool":..,"arguments":..} sein.
+	if len(out.ToolCalls) == 0 && len(req.Tools) > 0 && strings.HasPrefix(out.Text, "{") {
+		var huelle struct {
+			Tool      string          `json:"tool"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if json.Unmarshal([]byte(out.Text), &huelle) == nil && huelle.Tool != "" {
+			args := strings.TrimSpace(string(huelle.Arguments))
+			if args == "" || args == "null" {
+				args = "{}"
+			}
+			out.ToolCalls = append(out.ToolCalls, ToolCall{
+				ID:        "ollama-0",
+				Name:      huelle.Tool,
+				Arguments: args,
+			})
+			out.Text = ""
+		}
+	}
+	return out, nil
+}
+
+// Entlade ladt das Modell aktiv aus dem Speicher (keep_alive 0, Sitzungsende).
+func (c *OllamaClient) Entlade(ctx context.Context) error {
+	payload, _ := json.Marshal(map[string]any{"model": c.model, "keep_alive": 0})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/generate", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("Ollama Entladen meldete HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// OllamaSemaphore liefert das Semaphor (fuer Tests: Kapazitaet 1).
+func (c *OllamaClient) OllamaSemaphore() chan struct{} { return c.sem }
+
+var _ ChatModel = (*OllamaClient)(nil)
