@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	"galaxyspar/internal/winproc"
 )
 
 const (
@@ -78,7 +80,9 @@ func registrySteamPath() string {
 	if runtime.GOOS != "windows" {
 		return ""
 	}
-	out, err := exec.Command("reg", "query", `HKCU\Software\Valve\Steam`, "/v", "SteamPath").Output()
+	cmd := exec.Command("reg", "query", `HKCU\Software\Valve\Steam`, "/v", "SteamPath")
+	winproc.Hide(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return ""
 	}

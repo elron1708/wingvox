@@ -1,0 +1,233 @@
+package texte
+
+// Anleitung liefert das eingebaute Handbuch in der gewaehlten Sprache.
+func Anleitung(sprache string) string {
+	if Normalisiere(sprache) == "en" {
+		return anleitungEN
+	}
+	return anleitungDE
+}
+
+const anleitungDE = `Wingvox – Schritt für Schritt
+
+Schritt 1: Wingvox herunterladen und starten
+1. Lade dir Wingvox herunter und doppelklicke auf Wingvox.exe.
+2. Es öffnet sich das Fenster Wingvox – ohne Installation und ohne Browser.
+3. Oben siehst du den geführten Start mit vier Schritten. Unten stehen Steuerung, Protokoll und die Fußzeile mit dem Info-Knopf (dort findest du alle rechtlichen Hinweise).
+Wichtig: Wingvox ist ein inoffizielles Hobby-Projekt und hängt nicht mit dem Spiel-Entwickler oder den KI-Anbietern zusammen. Du nutzt deinen eigenen Schlüssel und dein eigenes Konto auf eigene Verantwortung.
+
+Schritt 2: Anbieter wählen (die kostenlose Empfehlung steht zuerst)
+1. Wähle in der Liste deinen KI-Anbieter. Ganz oben stehen die empfohlenen Anbieter: OpenRouter (nur kostenlose Modelle) und Google Gemini (AI Studio). Darunter findest du weitere Anbieter und ganz unten Eigener Endpunkt.
+2. Willst du kein Konto und keinen Schlüssel? Dann wähle den Lokal-Modus (siehe Schritt 6).
+3. Bei OpenRouter gibt es kostenlose Modelle mit einer Tagesgrenze von ca. 50 Anfragen pro Tag. Nach einer einmaligen Zahlung von 10 Dollar Guthaben steigt die Grenze auf ca. 1.000 Anfragen pro Tag. Wingvox wählt bei OpenRouter automatisch nur kostenlose Modelle aus – es entstehen keine Token-Kosten. Bei OpenRouter zeigt das Fenster, welches kostenlose Modell gerade aktiv ist und wie viele Anfragen du heute schon verbraucht hast.
+4. Bei Google Gemini (AI Studio): In der EU (EWR) lässt Google die Gemini-Schnittstelle für solche Programme nur mit einem Projekt mit aktivierter Abrechnung zu – die Gratis-Stufe kann hier eingeschränkt sein. Ob und wie viel Gemini kostet, hängt von deinem Google-Projekt und den aktuellen Bedingungen ab. Wingvox kann keine dauerhaft kostenlose Nutzung von Gemini zusagen.
+
+Schritt 3: Eigenen Schlüssel eintragen
+1. Füge deinen API-Schlüssel in das Feld ein (das Feld zeigt ihn verdeckt an).
+2. Hast du noch keinen? Klicke auf „Ich habe noch kein Konto“ – Wingvox zeigt dir eine Kurzanleitung und öffnet die offizielle Seite des Anbieters.
+Hinweis: Die Anbieter können ihre kostenlosen Angebote und Limits jederzeit ändern. Es gelten immer die Bedingungen des Anbieters. Verwende nur offizielle Seiten und lege deinen Schlüssel nie weiter.
+
+Hilfe, wenn du noch kein Konto hast:
+• OpenRouter (empfohlen, nur kostenlose Modelle):
+  1. Öffne https://openrouter.ai im Browser.
+  2. Klicke oben rechts auf Sign in und erstelle ein Konto (z. B. mit Google oder E-Mail).
+  3. Klicke oben rechts auf dein Profil und dann auf Keys (direkt: https://openrouter.ai/keys).
+  4. Klicke auf Create Key, gib einen Namen ein (z. B. „Wingvox“) und erstelle den Schlüssel.
+  5. Kopiere den Schlüssel sofort (er wird nur einmal angezeigt) und füge ihn in Wingvox ein.
+• OpenCode (Konto und kostenlose Modelle):
+  1. Öffne https://opencode.ai im Browser.
+  2. Klicke auf Sign up / Anmelden und erstelle ein Konto.
+  3. Bestätige deine E-Mail bzw. folge den Anmeldeschritten.
+  4. Kostenlose Modelle (z. B. Big Pickle) gibt es in der OpenCode-App; sie können sich ändern. In Wingvox trägst du beim Anbieter OpenCode Zen deinen Schlüssel aus der Console ein (Guthaben nötig) – oder du nutzt für kostenlose Modelle OpenRouter bzw. den Lokal-Modus.
+  Tipp: Der OpenCode-Anbieter in Wingvox ist für OpenCode Zen (Guthaben) und OpenCode Go (Abo) gedacht. Die kostenlosen Modelle der OpenCode-App laufen nicht über diesen API-Schlüssel.
+• DeepSeek (sehr günstig):
+  1. Öffne https://platform.deepseek.com im Browser.
+  2. Erstelle ein Konto und melde dich an.
+  3. Lade unter Top up etwas Guthaben auf (schon kleine Beträge reichen lange).
+  4. Gehe zu API keys (https://platform.deepseek.com/api_keys) und klicke auf Create new API key.
+  5. Wichtig: Der Schlüssel wird nur einmal angezeigt. Kopiere ihn sofort und lege ihn sicher ab (z. B. in einem Passwort-Manager). Danach kannst du ihn in Wingvox einfügen.
+  6. DeepSeek ist kostenpflichtig, aber sehr günstig; wiederholter Text wird automatisch billiger (Prefix-Caching).
+• Google AI Studio (Gemini):
+  1. Öffne https://aistudio.google.com im Browser und melde dich mit einem Google-Konto an.
+  2. Klicke auf Get API key (bzw. https://aistudio.google.com/app/apikey) und erstelle einen Schlüssel.
+  3. Kopiere den Schlüssel und füge ihn in Wingvox beim Anbieter Google Gemini (AI Studio) ein.
+  4. EU-Hinweis: In der EU (EWR) lässt Google die Gemini-Schnittstelle für solche Programme nur mit einem Projekt mit aktivierter Abrechnung zu – die Gratis-Stufe kann hier eingeschränkt sein. Bei der kostenlosen Stufe darf Google Eingaben zur Produktverbesserung verwenden.
+  5. Ob und wie viel Gemini kostet, hängt von deinem Google-Projekt und den aktuellen Bedingungen ab. Wingvox kann keine dauerhaft kostenlose Nutzung von Gemini zusagen.
+
+Schritt 4: „Verbindung testen“
+1. Klicke auf „Verbindung testen“. Wingvox prüft deinen Schlüssel und die Verbindung zum Spiel.
+2. Steht dort „Alles bereit“, ist alles gut.
+Falls etwas nicht klappt: Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst.
+• Schlüssel falsch: Prüfe, ob du den ganzen Schlüssel ohne Leerzeichen eingefügt hast und ob er zum gewählten Anbieter gehört. Erstelle notfalls beim Anbieter einen neuen Schlüssel.
+• Spiel nicht gefunden: Klicke unter „Mehr Einstellungen“ auf „Spielordner wählen …“ und wähle den Ordner von Galaxy Unwritten (dort liegt die Spiel-EXE bzw. die .mcpb-Datei).
+• Ollama läuft nicht: Klicke im Lokal-Modus erneut auf „Lokale KI einrichten (kostenlos, ohne Konto)“. Prüfe, ob genug Speicherplatz frei ist und ob ein Virenprogramm den Start blockiert. Danach „Verbindung testen“.
+
+Schritt 5: Begleiter-Name eingeben und starten
+1. Gib genau den Namen ein, den du im Spiel unter „AI companions“ angelegt hast (z. B. „Nova“).
+2. Klicke auf „Jetzt starten“ (oder oben auf Start).
+3. Start: Der Begleiter nimmt im Spiel Platz und hört zu. Im Protokoll siehst du, was passiert.
+4. Stopp: Klicke auf Stopp, wenn du aufhören willst. Der Begleiter wird sauber getrennt.
+5. Mit „Erste Schritte anzeigen/ausblenden“ kannst du den geführten Start später wieder öffnen bzw. einklappen.
+Falls der Begleiter schläft oder nicht reagiert: Tippe im Spiel continue und drücke in Wingvox Stopp und danach wieder Start. Prüfe, ob der Name genau wie im Spiel geschrieben ist.
+Checkliste vor dem Start:
+• Im Spiel unter „AI companions“ ist der Begleiter angelegt und hat die Rolle Helper.
+• Unter Speaks up steht Only when asked (nicht „Always“), damit der Begleiter nicht ungefragt dazwischenredet und Tokens verbraucht.
+• BRAIN-Warnung: Die BRAIN-Autonomie beim lokalen Modell ist schwächer als bei Cloud-Modellen – für selbstständige Aufgaben lieber ein Cloud-Modell wählen oder die Aufgabe klein halten.
+• Auto-Disconnect bei langen Ruhephasen ist im Spiel aktiviert (bzw. du drückst in Pausen manuell Stopp), damit keine unnötigen Anfragen laufen.
+• Budget-Regler-Irrtum geklärt: Der Budget-Regler im Spiel begrenzt nur Spiel-Credits, nicht die Token deines KI-Anbieters. Deine API-Kosten siehst du beim Anbieter.
+
+Schritt 6: Lokal-Modus (optional) – Anleitung für deine lokale KI
+Beim Lokal-Modus läuft die KI komplett auf deinem eigenen PC – ohne Konto, ohne Schlüssel, ohne Cloud. Wingvox nutzt dafür eine eigene Ollama-Instanz auf 127.0.0.1:11435; du musst nichts in einer anderen Ollama-App eintragen.
+So einfach geht's:
+1. Wähle in Schritt 1 den Anbieter Lokal (Ollama).
+2. Klicke auf den großen Knopf „Lokale KI einrichten (kostenlos, ohne Konto)“ (im Assistenten und in den Einstellungen).
+3. Bestätige den Download mit der angezeigten Größe. Wingvox prüft bzw. startet die eigene Ollama-Instanz, lädt das empfohlene Modell herunter (Fortschrittsbalken im Fenster) und macht einen kurzen Verbindungstest.
+4. Danach zeigt Wingvox „Lokale KI ist eingerichtet“. Du kannst wie gewohnt „Verbindung testen“ und „Jetzt starten“ klicken.
+5. Auf stärkeren PCs bietet Wingvox danach den Wechsel auf das stärkere Modell Qwen3 8B an. Die Warnung nennt Speicherbedarf und Tempo: 8B braucht mindestens 16 GB Grafikspeicher, ist langsamer und belastet die Grafikkarte deutlich mehr.
+Wichtig: Der erste Download ist einige Gigabyte groß (ca. 2,5 GB für das 4B-Modell, ca. 5,2 GB für das 8B-Modell). Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
+
+Modell-Empfehlung nach Grafikspeicher:
+• 16 GB oder mehr: Qwen3 8B (stärker, ca. 5,2 GB), ausgewogen (GPU).
+• 8–12 GB: Qwen3.5 4B (ca. 2,5 GB), ausgewogen (GPU).
+• ca. 6 GB oder unbekannt: Qwen3.5 4B, leise (CPU).
+Faustregel: Spielst du in hoher Auflösung/episch, nimm das kleine Modell oder den CPU-Betrieb – sonst konkurriert das Modell mit dem Spiel um Grafikspeicher und Bildrate.
+
+Grafikkarte schonen (unter „Mehr Einstellungen“):
+• ausgewogen: Modell nutzt die Grafikkarte mit, Antworten kommen schneller.
+• leise (CPU): Modell läuft nur auf dem Prozessor, die Grafikkarte bleibt für das Spiel frei. Langsamer, aber leiser und sparsamer.
+
+Automatische Optimierungen: Wingvox stellt das lokale Modell automatisch feinabgestimmt für das Spiel ein (kurze Antworten, wenig Speicherbedarf, entlädt es nach 30 Minuten Pause und beim Stoppen sofort).
+
+Ehrliche Grenzen: Der Lokal-Modus ist praktisch und kostenlos, aber bei BRAIN-Autonomie schwächer als ein Cloud-Modell. Für Fragen zum Spiel und einfache Befehle reicht das kleine Modell gut aus; komplexe mehrstufige Aufgaben lösen Cloud-Modelle besser.
+
+Freiwilliger Tipp für leise Grafikkarten: Wenn deine Grafikkarte unter Last laut wird, kannst du ihr Leistungslimit senken (Terminal als Administrator): nvidia-smi -pl <Wattzahl>. Das braucht Admin-Rechte, senkt den Verbrauch um ca. 15–25 % bei nur 1–3 % Tempo-Verlust. Welche Wattzahl deine Karte erlaubt, zeigt nvidia-smi -q -d POWER.
+
+Schritt 7: Anbieter-Vergleich und Tipps
+Anbieter-Vergleich (praktische Tipps, Stand 1.1.0):
+| Anbieter | Kosten / Kontingent | Stärken | Merken |
+| --- | --- | --- | --- |
+| OpenRouter (nur kostenlose Modelle) | ca. 50 Anfragen/Tag gratis; nach 10 $ Guthaben ca. 1.000/Tag | viele Modelle, einfachster Einstieg | Wingvox filtert auf kostenlose Modelle; Tagesanzeige im Fenster beachten |
+| Google Gemini (AI Studio) | Gratis-Stufe in der EU/EWR oft nur mit Abrechnungsprojekt | schnell, gut für längere Texte | Kontingent und Preise hängen vom Google-Projekt ab; nichts dauerhaft Gratis zugesagt |
+| OpenCode Zen | Guthaben nötig; kostenlose Modelle nur in der OpenCode-App | viele Modelle über ein Konto | Schlüssel aus der OpenCode-Konsole |
+| OpenCode Go | im Abo enthalten | feste Monatskosten, großes Kontingent | Nutzung nach den Limits des Abos |
+| OpenAI | kostenpflichtig nach Tokens | sehr gute Qualität | kein kostenloses Kontingent |
+| Anthropic Claude | kostenpflichtig nach Tokens | gute Texte und Werkzeugaufrufe | kein kostenloses Kontingent |
+| Groq | großzügige Gratis-Stufe mit Rate-Limits | sehr schnelle Antworten | Limits pro Minute/Tag; bei 429 kurz warten |
+| Cerebras | Gratis-Stufe mit Rate-Limits | extrem schnelle Antworten | Kontingent kann sich kurzfristig ändern |
+| Mistral | Gratis-Stufe mit Rate-Limits | europäischer Anbieter | Grenzen pro Minute/Monat prüfen |
+| xAI Grok | kostenpflichtig nach Tokens | schnelle Antworten | Guthaben im Konto nötig |
+| Hugging Face | Gratis-Stufe mit kleinem Monatskontingent | viele offene Modelle | Limit pro Monat |
+| DeepSeek | kostenpflichtig, sehr günstig | gutes Preis-Leistungs-Verhältnis | wiederholter Text wird automatisch billiger; Schlüssel nur einmal sichtbar |
+| Lokal (Ollama) | 0 €, nur Strom | offline, privat, kein Konto, unbegrenzt | braucht ca. 2,5–5,2 GB Speicher und leistet bei komplexen Aufgaben weniger |
+| Eigener Endpunkt | je nach eigener Schnittstelle | volle Freiheit | Basis-URL, Modell und Schlüssel selbst eintragen |
+
+Empfehlung: Am längsten spielst du mit lokaler KI (unbegrenzt, 0 €). Kostenlos in der Cloud: OpenRouter mit einem zweiten kostenlosen Anbieter als Reserve (z. B. Gemini oder Groq). Wer gar nicht warten will, nimmt einen günstigen Bezahl-Anbieter wie DeepSeek.
+Tipps zum Sparen:
+• Lass „Bildschirm ansehen“ (look) aus, wenn du es nicht brauchst – das spart Anfragen und Tokens.
+• Im Spiel unter Speaks up „Only when asked“ wählen, damit der Begleiter nicht ungefragt redet.
+• Bei 429/Rate-Limit kurz warten, Modell wechseln oder Guthaben aufladen.
+• Der Budget-Regler im Spiel begrenzt nur Spiel-Credits, nicht die Token deines KI-Anbieters.
+• Nutze nur offizielle Anbieter-Seiten und lege deinen Schlüssel nie öffentlich ab. Der Schlüssel steht nur in deiner config.json und nie in der Protokolldatei.
+
+Schritt 8: Protokoll – was Wingvox tut
+Hier kannst du jederzeit nachsehen, was Wingvox tut. Jeder Eintrag wird zusätzlich mit Uhrzeit in die Datei wingvox-protokoll.txt neben Wingvox geschrieben (ohne API-Schlüssel). Bei 1 MB wird die Datei rotiert: die alte wird zu wingvox-protokoll.alt. Der Knopf „Protokoll-Datei öffnen“ zeigt die Datei. Typische Einträge sind „Verbindung zum Spiel aufgebaut“, „Anfrage an Anbieter … geschickt (Modell …)“, „Antwort erhalten“, die say-Aktion im Spiel und benutzte Werkzeuge.
+
+Schritt 9: Begleiter testen (ohne Spiel starten)
+Im Hauptfenster gibt es das kleine Eingabefeld „Begleiter testen“ mit einem Knopf. Tippe eine Frage ein und drücke Enter oder den Knopf. Wingvox schickt sie mit einer kurzen festen System-Anweisung (Rolle wie im Spielbetrieb), aber ohne Werkzeuge (kein look), ohne Spielverbindung und ohne say-Aktion. Bei Cloud-Anbietern siehst du Antwort, Dauer und ungefähre Token/Kosten, im Lokal-Modus nur die Dauer. Fragen zählen beim Tageszähler mit.
+
+Schritt 10: Automatisch starten
+Unter „Mehr Einstellungen“ gibt es die Option „Automatisch starten, wenn Galaxy Unwritten startet“. Wingvox prüft alle paar Sekunden, ob das Spiel läuft, verbindet automatisch und trennt bei Spielende wieder. Der Status zeigt dann „Automatisch verbunden“; nach dem Spielende bleibt Wingvox in der Warteposition für den nächsten Spielstart. Ist die Option aus, passiert nichts.
+
+Schritt 11: Geht nicht? Hier prüfen
+Der Knopf „Geht nicht? Hier prüfen“ führt der Reihe nach Prüfschritte aus: Spiel gefunden?, Schlüssel gültig? (Mini-Testanfrage), Modell/Anbieter erreichbar?, Lokale KI läuft (falls Lokal-Modus)? und Verbindung zum Spiel?. Kleinigkeiten repariert Wingvox selbst (Ollama-Instanz neu starten, Verbindung neu aufbauen). Am Ende steht „Alles bereit.“ oder eine klare Ansage, welcher Schritt noch fehlt.
+
+Neu in Version 1.1.0:
+• Sprache: Oben rechts schaltest du sofort zwischen Deutsch und English um. Die Auswahl wird gespeichert.
+• Update-Hinweis: Ist auf GitHub eine neuere Version verfügbar, erscheint oben ein deutlicher Hinweis mit „Download öffnen“.
+• Klartext-Fehler: Falscher Schlüssel, Rate-Limit, fehlende Internetverbindung und leeres Guthaben werden verständlich erklärt.
+• OpenRouter-Tageslimit: Ab 40 Anfragen am Tag zeigt das Fenster die verbleibenden kostenlosen Anfragen; bei 50 erscheint ein Hinweis mit Link zum Aufladen.
+• Infobereich (Tray): Das X fragt einmal, ob Wingvox in den Infobereich minimiert oder beendet werden soll. Über das Tray-Symbol gibt es Öffnen, Start, Stopp und Beenden.
+• Lokale KI in einem Klick: Der Knopf „Lokale KI einrichten (kostenlos, ohne Konto)“ bestätigt die Download-Größe, richtet alles ein und zeigt danach „Lokale KI ist eingerichtet“ samt Modellwechsel auf das stärkere 8B-Modell mit klarer Warnung.
+• Protokolldatei: Jeder Eintrag landet zusätzlich in wingvox-protokoll.txt (ohne Schlüssel, Rotation bei 1 MB nach wingvox-protokoll.alt); „Protokoll-Datei öffnen“ zeigt sie.
+• Begleiter testen: Kleines Eingabefeld im Hauptfenster testet den Anbieter ohne das Spiel; Fragen zählen beim Tageszähler mit.
+• Geht nicht? Hier prüfen: Automatische Prüfung der Reihe nach mit Reparatur kleiner Probleme und klarer Ansage, was fehlt.
+• Automatisch starten: Unter „Mehr Einstellungen“ startet Wingvox den Begleiter automatisch, sobald das Spiel läuft, und trennt bei Spielende.
+`
+
+const anleitungEN = `Step 6: Local mode (optional) – Guide to your local AI
+In local mode the AI runs entirely on your own PC – no account, no key, no cloud. Wingvox uses its own Ollama instance on 127.0.0.1:11435; you do not need to enter anything in another Ollama app.
+This is how easy it is:
+1. In step 1 select the provider Local (Ollama).
+2. Click the large button “Set up local AI (free, no account)” (in the assistant and in the settings).
+3. Confirm the download with the displayed size. Wingvox checks or starts its own Ollama instance, downloads the recommended model (progress bar in the window) and runs a quick connection test.
+4. Wingvox then shows “Local AI is set up”. You can click “Test connection” and “Start now” as usual.
+5. On stronger PCs Wingvox then offers to switch to the stronger model Qwen3 8B. The warning names memory and speed: 8B needs at least 16 GB of video memory, is slower and puts much more load on the graphics card.
+Important: The first download is several gigabytes (about 2.5 GB for the 4B model, about 5.2 GB for the 8B model). You need internet and free disk space. After that everything runs offline.
+
+Model recommendation by video memory:
+• 16 GB or more: Qwen3 8B (stronger, about 5.2 GB), balanced mode (GPU).
+• 8–12 GB: Qwen3.5 4B (about 2.5 GB), balanced mode (GPU).
+• about 6 GB or unknown: Qwen3.5 4B, quiet mode (CPU).
+Rule of thumb: if you play at high resolution/epic settings, use the small model or CPU mode – otherwise the model competes with the game for video memory and frame rate.
+
+Spare the graphics card (under “More settings”):
+• balanced: the model also uses the graphics card, answers are faster.
+• quiet (CPU): the model runs only on the processor, leaving the graphics card free for the game. Slower, but quieter and more economical.
+
+Automatic optimisations: Wingvox tunes the local model automatically, fine-tuned for the game (short answers, low memory use, unloads the model after 30 minutes of inactivity and immediately when you press Stop).
+
+Honest limits: Local mode is practical and free, but weaker than a cloud model for BRAIN autonomy. For game questions and simple commands the small model is sufficient; complex multi-step tasks are better solved by cloud models.
+
+Optional tip for quiet graphics cards: if your graphics card gets loud under load, you can lower its power limit (open a terminal as administrator): nvidia-smi -pl <watts>. This requires admin rights, lowers consumption by about 15–25 % with only 1–3 % speed loss. Which wattage your card allows is shown by nvidia-smi -q -d POWER.
+
+Step 7: Provider comparison and tips
+Provider comparison (practical tips, as of 1.1.0):
+| Provider | Cost / quota | Strengths | Keep in mind |
+| --- | --- | --- | --- |
+| OpenRouter (free models only) | about 50 requests/day free; after 10 USD credit about 1,000/day | many models, easiest start | Wingvox filters to free models; watch the daily display in the window |
+| Google Gemini (AI Studio) | free tier in the EU/EEA often only with a billing project | fast, good for longer texts | quota and prices depend on your Google project; no permanent free use promised |
+| OpenCode Zen | credit required; free models only in the OpenCode app | many models via one account | key from the OpenCode console |
+| OpenCode Go | included in the subscription | fixed monthly cost, large quota | usage subject to the subscription limits |
+| OpenAI | paid per token | very high quality | no free quota |
+| Anthropic Claude | paid per token | good text and tool calls | no free quota |
+| Groq | generous free tier with rate limits | very fast answers | limits per minute/day; on 429 wait briefly |
+| Cerebras | free tier with rate limits | extremely fast inference | quota can change at short notice |
+| Mistral | free tier with rate limits | European provider | check limits per minute/month |
+| xAI Grok | paid per token | fast answers | credit required in your account |
+| Hugging Face | free tier with a small monthly quota | many open models | monthly limit |
+| DeepSeek | paid, very inexpensive | good value for money | repeated text becomes cheaper automatically; key shown only once |
+| Local (Ollama) | 0 EUR, only electricity | offline, private, no account, unlimited | needs about 2.5–5.2 GB disk space and is weaker on complex tasks |
+| Custom endpoint | depends on your own endpoint | full freedom | enter base URL, model and key yourself |
+
+Recommendation: you can play longest with local AI (unlimited, 0 EUR). Free in the cloud: OpenRouter with a second free provider as backup (e.g. Gemini or Groq). If you do not want to wait at all, use an inexpensive paid provider such as DeepSeek.
+Tips to save quota:
+• Leave “View screen” (look) off if you do not need it – this saves requests and tokens.
+• In the game under Speaks up choose “Only when asked” so the companion does not talk unasked.
+• On 429/rate limit wait briefly, switch model or top up credit.
+• The budget slider in the game only limits game credits, not your AI provider's tokens.
+• Only use official provider pages and never expose your key publicly. The key is stored only in your config.json and never in the log file.
+
+Step 8: Log file – what Wingvox is doing
+Here you can always look up what Wingvox is doing. Every entry is also written with a timestamp to wingvox-protokoll.txt next to Wingvox (without API keys). At 1 MB the file is rotated: the old one becomes wingvox-protokoll.alt. The “Open log file” button shows the file. Typical entries are “Connection to game established”, “Request sent to provider … (model …)”, “Response received”, the say action in the game and used tools.
+
+Step 9: Test companion (without starting the game)
+In the main window there is a small input field “Test companion” and a button. Type a question and press Enter or the button. Wingvox sends it with a short fixed system prompt (same role as in game operation), but without tools (no look), without a game connection and without a say action. With cloud providers you see answer, duration and approximate tokens/cost; in local mode only the duration. Questions count towards the daily counter.
+
+Step 10: Start automatically
+Under “More settings” there is the option “Start automatically when Galaxy Unwritten starts”. Wingvox checks every few seconds whether the game is running, connects automatically and disconnects when the game ends. The status then shows “Automatically connected”; after the game ends Wingvox waits for the next game start. If the option is off, nothing happens.
+
+Step 11: Not working? Check here
+The button “Not working? Check here” runs checks in order: Game found?, Key valid? (mini test request), Model/provider reachable?, Local AI running (if local mode)? and Connection to game? Wingvox repairs small problems itself (restart Ollama instance, rebuild connection). At the end it says “Everything ready.” or clearly names the missing step.
+
+New in version 1.1.0:
+• Language: top right switches immediately between Deutsch and English. The choice is saved.
+• Update notice: if a newer version is available on GitHub, a clear banner appears at the top with “Open download”.
+• Plain-language errors: wrong key, rate limit, no internet connection and empty credit are explained clearly.
+• OpenRouter daily limit: from 40 requests per day the window shows the remaining free requests; at 50 a notice with a link to top up credit appears.
+• Notification area (tray): the X asks once whether Wingvox should minimize to the notification area or exit. The tray icon gives you Open, Start, Stop and Exit.
+• Local AI in one click: the button “Set up local AI (free, no account)” confirms the download size, sets everything up and then shows “Local AI is set up” including a model switch to the stronger 8B model with a clear warning.
+• Log file: every entry is also written to wingvox-protokoll.txt (without keys, rotated at 1 MB to wingvox-protokoll.alt); “Open log file” shows it.
+• Test companion: small input field in the main window tests the provider without the game; questions count towards the daily counter.
+• Not working? Check here: automatic checks in order with repair of small problems and a clear statement of what is missing.
+• Start automatically: under “More settings” Wingvox starts the companion automatically as soon as the game is running and disconnects when the game ends.
+`

@@ -1,78 +1,43 @@
-<p align="center">
-  <img src="banner.png" alt="Wingvox – KI-Begleiter für Galaxy Unwritten">
-</p>
+# Wingvox
 
-<h1 align="center">Wingvox</h1>
+**KI-Begleiter für Galaxy Unwritten (inoffiziell)**
 
-<p align="center">
-  <strong>KI-Begleiter für Galaxy Unwritten (inoffiziell)</strong><br>
-  Dein Begleiter im Spiel – mit dem KI-Anbieter deiner Wahl, auch komplett kostenlos.<br>
-  Eine einzige .exe, keine Installation, keine Telemetrie.
-</p>
+Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein kleiner Begleiter, der dir während des Spielens Fragen zu Galaxy Unwritten beantwortet, dir Stellen zeigt und auf Wunsch auf deinen Bildschirm schaut. Das Programm verbindet sich dafür direkt mit dem KI-Anbieter deiner Wahl (mit deinem eigenen Schlüssel) oder läuft komplett lokal mit Ollama auf deinem PC.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Lizenz-GPLv3-blue" alt="Lizenz: GPLv3">
-  <img src="https://img.shields.io/badge/Plattform-Windows-lightgrey" alt="Plattform: Windows">
-  <img src="https://img.shields.io/badge/Preis-kostenlos-green" alt="Preis: kostenlos">
-  <img src="https://img.shields.io/badge/Telemetrie-keine-brightgreen" alt="Telemetrie: keine">
-</p>
+## Was Wingvox ist und was es tut
 
-<p align="center">
-  <a href="https://github.com/elron1708/wingvox/releases/latest"><strong>⬇️ Wingvox herunterladen (Release-Seite)</strong></a>
-</p>
+- Verbindet sich mit dem eingebauten MCP-Server des Spiels auf deinem PC (kein offener Port, keine Cloud dazwischen).
+- Nimmt den von dir gewählten KI-Anbieter mit **deinem eigenen API-Schlüssel** als Gehirn.
+- Hat das Spiel-Handbuch eingebaut und schlägt nur nach, wenn es nötig ist – das spart viele Tokens.
+- Hört mit `wait(continuous=true)` zu, statt dauernd neue Anfragen zu schicken.
+- Hat `look` (Bildschirm ansehen) standardmäßig **aus** – nur wenn du es einschaltest.
+- Bietet einen 1-Klick-Lokal-Modus mit eigener Ollama-Instanz (kein Konto, kein Schlüssel, keine Kosten).
+- Speichert alle Einstellungen und deinen Schlüssel nur lokal in `config.json` neben der Programmdatei.
 
----
-
-## ✨ Was Wingvox kann
-
-- 🎙️ **Begleiter an Bord holen:** Wingvox verbindet sich mit dem eingebauten MCP-Server von Galaxy Unwritten und lässt deinen KI-Begleiter mitfliegen – er beantwortet Fragen, zeigt dir Stellen und hilft im Spiel.
-- 💸 **Token-Spar-Technik:** Das Programm baut sich aus **deiner eigenen** Spiel-Installation ein lokales Nachschlagewerk und schlägt nur nach, wenn es nötig ist. Dazu kommen gekürzte Tool-Ergebnisse, ein verdichteter Verlauf und ein byte-stabiler Anfrage-Anfang fürs Zwischenspeichern (Caching) beim Anbieter – das alles senkt den Verbrauch deutlich.
-- 🔇 **Ruhiges Zuhören:** Die Hörschleife nutzt `wait(continuous=true)` statt Dauer-Anfragen. `look` (auf deinen Bildschirm schauen) ist standardmäßig **aus** und wird nur aktiv, wenn du es einschaltest.
-- 🏠 **Lokal-Modus ohne Konto:** Auf Wunsch läuft alles komplett auf deinem PC über eine eigene Ollama-Instanz – kein Schlüssel, keine Cloud, keine Kosten.
-- 🔑 **Dein Schlüssel bleibt deiner:** Alle Einstellungen und dein API-Schlüssel liegen nur lokal in `config.json` neben der Programmdatei.
-
-## 🔌 Anbieter – du hast die Wahl
-
-| Anbieter | Hinweis |
-|---|---|
-| **OpenRouter** | ⭐ Empfehlung für Kostenlos-Nutzer: Wingvox nutzt **ausschließlich Gratis-Modelle** und wechselt bei einem Limit automatisch aufs nächste freie Modell |
-| **Google Gemini** | Eigener Schlüssel aus dem AI Studio |
-| **DeepSeek** | Eigener Schlüssel, mit Prefix-Caching besonders sparsam |
-| **OpenAI, Anthropic, Groq, Mistral, Cerebras, Hugging Face, xAI** | Jeweils mit eigenem Schlüssel |
-| **OpenCode (Zen/Go)** | Mit deinem OpenCode-Konto |
-| **Ollama (lokal)** | Komplett offline auf deinem PC, Einrichtung per Knopfdruck |
-| **Eigener Endpunkt** | Jeder OpenAI-kompatible Server |
-
-> ℹ️ Ein Abo-Login (z. B. von ChatGPT oder Claude) funktioniert in fremden Programmen nicht – Wingvox arbeitet deshalb immer mit deinem eigenen API-Schlüssel.
-
-## 🚀 So einfach geht's
-
-1. **Herunterladen:** `Wingvox.exe` von der [Release-Seite](https://github.com/elron1708/wingvox/releases/latest) laden
-2. **Starten:** Doppelklick – keine Installation nötig
-3. **Assistent folgen:** Anbieter wählen → Schlüssel eintragen → **„Verbindung testen"** → Begleiter-Name vergeben → **Start**
-4. **Jederzeit nachlesen:** Die komplette Schritt-für-Schritt-Anleitung ist fest im Programm eingebaut (Knopf **„Anleitung"**) und steht auch in der [ANLEITUNG.md](ANLEITUNG.md)
-
-## 🔒 Verbindungen – wohin gehen Daten?
+## Verbindungen – wohin gehen Daten?
 
 Wingvox spricht **nur** mit zwei Stellen:
 
-1. **Dem Spiel auf deinem eigenen PC** – über den lokalen MCP-Server im Spielordner (stdio, nur ein lokaler Prozess, kein offener Port, keine Cloud dazwischen)
-2. **Dem von dir gewählten KI-Anbieter** – direkt an dessen offizielle Adresse, mit deinem eigenen Schlüssel und deinem eigenen Konto. Im Lokal-Modus stattdessen nur an deine eigene Ollama-Instanz auf `127.0.0.1`
+1. **Dem Spiel auf deinem eigenen PC** – über den lokalen MCP-Server im Spielordner (stdio, also nur ein lokaler Kindprozess, kein Netzwerk).
+2. **Dem von dir gewählten KI-Anbieter** – direkt an dessen offizielle Adresse, mit deinem eigenen API-Schlüssel und deinem eigenen Konto. Im Lokal-Modus stattdessen nur an deine eigene Ollama-Instanz auf `127.0.0.1`.
 
-Es gibt **keine Telemetrie, kein Tracking und keine Uploads** an den Autor oder Dritte.
+Es gibt **keine Telemetrie, kein Tracking und keine Uploads** an den Autor oder Dritte. Dein Schlüssel bleibt auf deinem PC.
 
-## 🛡️ Virenprüfung
+## Download und Bauen
 
-- **VirusTotal-Bericht zur aktuellen Version:** https://www.virustotal.com/gui/file/879e0134d4049903e4b58e50f7d533923edd50d390cae5e6cfa69836ea945929
-- **Ergebnis: 2 von 70** Scannern melden einen Verdacht – beide sind reine Maschinen-Lern-Heuristiken (Microsoft „Wacatac.B!ml", Trapmine „Malicious.high.ml.score"), ein bekannter Fehlalarm bei neuen, unsignierten Go-Programmen. Die übrigen 68 Scanner melden „sauber".
-- **SHA-256 der Wingvox.exe (v1.0.0):** `879e0134d4049903e4b58e50f7d533923edd50d390cae5e6cfa69836ea945929`
-- Der komplette Quellcode liegt offen in diesem Repo – prüfe alles selbst und baue Wingvox bei Bedarf mit der [BUILD.md](BUILD.md) selbst.
+- **Download:** Die fertige `Wingvox.exe` liegt bei den GitHub-Releases dieses Projekts (einfach herunterladen und per Doppelklick starten, keine Installation nötig).
+- **Selbst bauen:** Der vollständige Quellcode liegt bei. Wie du daraus `Wingvox.exe` baust, steht Schritt für Schritt in [BUILD.md](BUILD.md).
+- **Bedienung:** Eine einfache Anleitung für Einsteiger steht in [ANLEITUNG.md](ANLEITUNG.md).
 
-## 🛠️ Selbst bauen
+## Windows-Warnungen (SmartScreen und Defender)
 
-Der vollständige Quellcode liegt bei. Wie du daraus Schritt für Schritt deine eigene `Wingvox.exe` baust, steht in der [BUILD.md](BUILD.md).
+Wingvox ist ein kostenloses, unsigniertes Hobby-Projekt. Die Release-EXE enthält saubere Windows-Versionsinformationen und wird in der Release-Prüfsumme (`pruefsumme.txt` bzw. `.sha256` beim Release) veröffentlicht; vergleiche die SHA-256 nach dem Download. Windows SmartScreen kann bei unsignierten Programmen trotzdem eine Warnung anzeigen – diese verschwindet ohne gültige Codesignatur nicht garantiert. Schalte Defender oder andere Sicherheitsfunktionen niemals ab und trage keine Ausnahmen ein. Falls Defender einen Fehlalarm meldet, melde ihn bitte bei Microsoft; die Prüfsumme und der vollständige Quellcode helfen beim Nachprüfen.
 
-## ⚖️ Verantwortung und Rechtliches
+## Startprotokoll und Diagnose
+
+Wingvox schreibt früh und dauerhaft nach `%LOCALAPPDATA%\WingVox\startup.log` (falls nicht beschreibbar, in einen Ausweichpfad unter `%TEMP%`). Fehler landen zusätzlich in `wingvox-fehler.txt` neben der Programmdatei. Mit `Wingvox.exe -diagnose` werden ausführliche Startschritte protokolliert; API-Schlüssel und Tokens werden vor dem Schreiben entfernt. Bei einem Startfehler erscheint ein sichtbarer Fehlerdialog. Bitte beim Melden eines Problems die `startup.log` beilegen (vorher auf Schlüssel prüfen).
+
+## Verantwortung und Rechtliches
 
 1. Dieses Programm ist ein inoffizielles, kostenloses Hobby-Projekt. Es steht in keiner Verbindung zum Entwickler von Galaxy Unwritten oder zu den genannten KI-Anbietern und wird von diesen weder unterstuetzt noch empfohlen.
 2. Du nutzt das Programm auf eigene Verantwortung und verwendest ausschliesslich deinen eigenen API-Schluessel und dein eigenes Konto beim jeweiligen Anbieter.
@@ -80,10 +45,27 @@ Der vollständige Quellcode liegt bei. Wie du daraus Schritt für Schritt deine 
 4. Alle Kosten und jeder Verbrauch von Guthaben oder Anfragen entstehen auf deinem eigenen Konto und gehen zu deinen Lasten. Der Autor erhaelt davon nichts und erstattet nichts.
 5. Das Programm wird ohne jede Gewaehrleistung bereitgestellt (siehe GNU-GPLv3-Lizenz). Der Autor haftet nicht fuer dein Handeln mit dem Programm; gesetzlich zwingende Haftung, zum Beispiel bei Vorsatz, bleibt unberuehrt.
 
-## 📄 Lizenz
+## Lizenz
 
 Wingvox ist freie/Open-Source-Software unter der **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas). Der vollständige Lizenztext liegt in [LICENSE](LICENSE).
 
 > **Hinweis:** Wer Wingvox verändert und weitergibt, muss den Quellcode offen und unter der GNU GPLv3 lassen.
 
 Lizenzen der verwendeten Fremdkomponenten und Modelle stehen in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+---
+
+## English (short overview)
+
+Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs completely locally with Ollama. There is no telemetry and no upload to the author; your key stays local in `config.json`.
+
+- **Interface language:** select Deutsch or English right at the top of the window; the manual and all UI texts switch immediately.
+- **Updates:** Wingvox checks once at startup (max. 5 s) for a newer GitHub release and shows a visible notice with a download button. Offline means no message and no delay.
+- **Free limits:** with OpenRouter the window warns from 40 requests per day how many free requests are left; at 50 it shows the daily-limit notice and a link to top up credit.
+- **Plain-language errors:** invalid key, rate limit, missing internet connection and empty balance are shown as clear messages with a concrete next step; the technical original text appears below in small type.
+- **Tray:** closing the window asks once whether to minimize to the notification area or quit. Your choice can be remembered; the tray menu offers Open, Start, Stop and Quit.
+- **Full English manual:** [ANLEITUNG-EN.md](ANLEITUNG-EN.md)
+- **Startup log:** `%LOCALAPPDATA%\WingVox\startup.log` (fallback under `%TEMP%`), errors also in `wingvox-fehler.txt` next to the exe; `-diagnose` adds detailed startup steps; secrets are redacted. A visible error dialog appears on startup failures.
+- **SmartScreen / Defender:** this is a free unsigned hobby build. Clean Windows version info is embedded and the SHA-256 is published with each release, but SmartScreen may still warn without a code signature. Never disable Defender or add exclusions; report false positives to Microsoft.
+
+Wingvox is licensed under the **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas, see [LICENSE](LICENSE)).

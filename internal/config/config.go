@@ -34,6 +34,11 @@ type Config struct {
 	GrakaSchonen      string `json:"grakaSchonen,omitempty"`  // "ausgewogen" (Standard, GPU) oder "leise" (nur CPU, num_gpu=0)
 	SpielOrdner       string `json:"spielOrdner,omitempty"`   // von Hand gewaehlter Spielordner
 	EinfuehrungZu     bool   `json:"einfuehrungZu,omitempty"` // gefuehrter Start eingeklappt
+	Sprache           string `json:"sprache,omitempty"`       // "de" (Standard) oder "en"
+	NichtMehrFragen   bool   `json:"nichtMehrFragen,omitempty"`
+	MinimierenTray    bool   `json:"minimierenTray,omitempty"`    // gemerkte X-Auswahl: true = Infobereich, false = beenden
+	AutostartSpiel    bool   `json:"autostartSpiel,omitempty"`    // Begleiter automatisch starten, wenn das Spiel startet
+	LokalEingerichtet bool   `json:"lokalEingerichtet,omitempty"` // Lokale KI wurde erfolgreich eingerichtet
 }
 
 // Default liefert die Standardwerte: Gemini als Anbieter, look AUS,
@@ -48,6 +53,7 @@ func Default() Config {
 		BildschirmAnsehen: false,
 		WarteSekunden:     StandardWarteSekunden,
 		GrakaSchonen:      "ausgewogen",
+		Sprache:           "de",
 	}
 }
 
@@ -71,6 +77,10 @@ func (c *Config) Normalize() {
 	c.GrakaSchonen = strings.ToLower(strings.TrimSpace(c.GrakaSchonen))
 	if c.GrakaSchonen != "leise" {
 		c.GrakaSchonen = "ausgewogen"
+	}
+	c.Sprache = strings.ToLower(strings.TrimSpace(c.Sprache))
+	if c.Sprache != "en" {
+		c.Sprache = "de"
 	}
 }
 

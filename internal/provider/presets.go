@@ -212,7 +212,7 @@ var presets = []Profil{
 		SchluesselNoetig: false,
 		ModellEingabe:    true,
 		Kostenlos:        true,
-		Hinweis:          "Eigene Ollama-Instanz auf 127.0.0.1:11435 mit Q8_0-KV-Cache, Flash Attention, 1 Parallelität, 16K-Kontext, Temperatur 0, Presence Penalty 0, Thinking aus, JSON-Schema-Zwang und keep_alive 30m (Entladen am Sitzungsende).",
+		Hinweis:          "Eigene Ollama-Instanz auf 127.0.0.1:11435 – automatisch für das Spiel feinabgestimmt (kurze Antworten, wenig Speicherbedarf, Entladen nach 30 Minuten Pause).",
 	},
 	{
 		ID:               "custom",

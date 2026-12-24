@@ -30,7 +30,7 @@ const StandardMaxTokens = 800
 type APIError struct {
 	Anbieter   string
 	Status     int
-	Art        string // "rate_limit", "auth", "model", "bad_request", "server", "network", "parse"
+	Art        string // "rate_limit", "auth", "balance", "model", "bad_request", "server", "network", "parse"
 	Nachricht  string
 	RetryAfter time.Duration
 }
@@ -74,6 +74,8 @@ func classifyStatus(status int) string {
 		return "rate_limit"
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return "auth"
+	case status == http.StatusPaymentRequired:
+		return "balance"
 	case status == http.StatusNotFound:
 		return "model"
 	case status == http.StatusBadRequest || status == http.StatusUnprocessableEntity:

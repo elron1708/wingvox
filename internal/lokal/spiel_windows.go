@@ -5,6 +5,8 @@ package lokal
 import (
 	"os"
 	"os/exec"
+
+	"galaxyspar/internal/winproc"
 	"strings"
 )
 
@@ -14,7 +16,9 @@ func SpielLaeuft() bool {
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("GALAXY_SPAR_SPIEL_LAEUFT"))); v == "1" || v == "true" || v == "ja" {
 		return true
 	}
-	out, err := exec.Command("tasklist", "/FO", "CSV", "/NH").Output()
+	cmd := exec.Command("tasklist", "/FO", "CSV", "/NH")
+	winproc.Hide(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return false
 	}

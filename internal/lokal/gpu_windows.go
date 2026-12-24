@@ -3,16 +3,18 @@
 package lokal
 
 import (
-	"os/exec"
 	"strconv"
 	"strings"
+	"time"
+
+	"galaxyspar/internal/winproc"
 )
 
 // GrafikspeicherGB erkennt den Grafikspeicher unter Windows:
 // bevorzugt nvidia-smi --query-gpu=memory.total, sonst WMI Win32_VideoController.
 func GrafikspeicherGB() (int, bool) {
 	// 1. nvidia-smi (Ausgabe in MiB).
-	if out, err := exec.Command("nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits").Output(); err == nil {
+	if out, err := winproc.OutputMitTimeout(2*time.Second, "nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"); err == nil {
 		best := 0
 		for _, zeile := range strings.Split(string(out), "\n") {
 			zeile = strings.TrimSpace(zeile)
@@ -33,8 +35,8 @@ func GrafikspeicherGB() (int, bool) {
 		}
 	}
 	// 2. WMI Win32_VideoController (AdapterRAM in Bytes).
-	if out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command",
-		"Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty AdapterRAM").Output(); err == nil {
+	if out, err := winproc.OutputMitTimeout(3*time.Second, "powershell", "-NoProfile", "-NonInteractive", "-Command",
+		"Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty AdapterRAM"); err == nil {
 		best := int64(0)
 		for _, zeile := range strings.Split(string(out), "\n") {
 			zeile = strings.TrimSpace(zeile)

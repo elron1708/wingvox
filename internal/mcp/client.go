@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"galaxyspar/internal/startuplog"
 	"io"
 	"os"
 	"os/exec"
@@ -15,6 +16,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"galaxyspar/internal/winproc"
 )
 
 // ClientName und ClientVersion werden beim initialize gemeldet.
@@ -84,6 +87,7 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 		return nil, errors.New("Startbefehl für den Spiel-Server ist leer")
 	}
 	cmd := exec.Command(cfg.Command, cfg.Args...)
+	winproc.Hide(cmd)
 	if cfg.Dir != "" {
 		cmd.Dir = cfg.Dir
 	}
@@ -129,6 +133,7 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 		return nil, fmt.Errorf("Spiel-Server konnte nicht gestartet werden (%s): %w", cfg.Command, err)
 	}
 	go func() {
+		defer startuplog.Recover("mcp-client-1", false)
 		c.waitErr = cmd.Wait()
 		close(c.waitDone)
 	}()

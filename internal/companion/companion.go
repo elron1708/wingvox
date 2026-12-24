@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"galaxyspar/internal/startuplog"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -15,7 +17,9 @@ import (
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/game"
 	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/protokoll"
 	"galaxyspar/internal/provider"
+	"galaxyspar/internal/texte"
 	"galaxyspar/internal/wissen"
 )
 
@@ -58,6 +62,7 @@ type Snapshot struct {
 	LetztesEreignis   time.Time  `json:"letztesEreignis,omitempty"`
 	Fehler            string     `json:"fehler,omitempty"`
 	WasTun            string     `json:"wasTun,omitempty"`
+	Technik           string     `json:"technik,omitempty"`
 	BegleiterName     string     `json:"begleiterName"`
 	Modell            string     `json:"modell"` // aktives Modell (z. B. OpenRouter)
 	Anbieter          string     `json:"anbieter"`
@@ -70,13 +75,15 @@ type Snapshot struct {
 
 // Fehler ist ein uebersetzter Fehler mit einfacher Erklaerung und Tipp.
 type Fehler struct {
-	Titel  string
-	WasTun string
+	Titel   string
+	WasTun  string
+	Technik string
+	Sprache string
 }
 
 func (f *Fehler) Error() string {
 	if f.WasTun != "" {
-		return f.Titel + " Was du jetzt tust: " + f.WasTun
+		return f.Titel + " " + texte.T(f.Sprache, "Was du jetzt tust:") + " " + f.WasTun
 	}
 	return f.Titel
 }
@@ -85,6 +92,8 @@ func (f *Fehler) Error() string {
 // gleichzeitig aufrufbar (Oberflaeche pollt Snapshot waehrend die Schleife laeuft).
 type Controller struct {
 	mu         sync.Mutex
+	spracheMu  sync.RWMutex
+	sprache    string
 	cfg        config.Config
 	host       Host
 	model      provider.ChatModel
@@ -94,6 +103,7 @@ type Controller struct {
 	logs       []LogEntry
 	fehler     string
 	wasTun     string
+	technik    string
 	started    time.Time
 	lastEvent  time.Time
 	logVersion uint64
@@ -126,15 +136,41 @@ func New(cfg config.Config, host Host, model provider.ChatModel) (*Controller, e
 		cfg.AnfragenDatum = heute
 		cfg.AnfragenHeute = 0
 	}
+	sprache := texte.Normalisiere(cfg.Sprache)
 	c := &Controller{
 		cfg:        cfg,
+		sprache:    sprache,
 		host:       host,
 		model:      model,
 		status:     StatusGetrennt,
-		statusText: "Getrennt.",
-		configPfad: config.DefaultPath(),
+		statusText: texte.T(sprache, "Getrennt."),
 	}
 	return c, nil
+}
+
+// SetzeSprache schaltet die Sprache der Status- und Protokolltexte sofort um.
+func (c *Controller) SetzeSprache(sprache string) {
+	s := texte.Normalisiere(sprache)
+	c.spracheMu.Lock()
+	c.sprache = s
+	c.spracheMu.Unlock()
+	c.mu.Lock()
+	c.cfg.Sprache = s
+	if c.status == StatusGetrennt && strings.TrimSpace(c.statusText) != "" {
+		c.statusText = texte.T(s, "Getrennt.")
+	}
+	c.mu.Unlock()
+}
+
+func (c *Controller) spracheJetzt() string {
+	c.spracheMu.RLock()
+	defer c.spracheMu.RUnlock()
+	return texte.Normalisiere(c.sprache)
+}
+
+// t uebersetzt einen Text in die aktuell gewaehlte Sprache.
+func (c *Controller) t(text string, args ...any) string {
+	return texte.T(c.spracheJetzt(), text, args...)
 }
 
 // SetzeKonfigurationspfad legt fest, wo der Tageszaehler bzw. handbuch.json
@@ -168,13 +204,15 @@ func (c *Controller) Start(ctx context.Context) error {
 	cfg.Normalize()
 	c.cfg = cfg
 	if strings.TrimSpace(cfg.BegleiterName) == "" {
-		titel := "Kein Begleiter-Name eingetragen."
-		was := "Trage den Namen ein, den dein Begleiter im Spiel hat, und drücke Start."
+		sprache := c.spracheJetzt()
+		titel := texte.T(sprache, "Kein Begleiter-Name eingetragen.")
+		was := texte.T(sprache, "Trage den Namen ein, den dein Begleiter im Spiel hat, und drücke Start.")
 		c.fehler = titel
 		c.wasTun = was
+		c.technik = ""
 		c.mu.Unlock()
-		c.protokoll("fehler", titel+" Was du jetzt tust: "+was)
-		return &Fehler{Titel: titel, WasTun: was}
+		c.protokoll("fehler", titel+" "+texte.T(sprache, "Was du jetzt tust:")+" "+was)
+		return &Fehler{Titel: titel, WasTun: was, Sprache: sprache}
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -188,16 +226,19 @@ func (c *Controller) Start(ctx context.Context) error {
 	c.logVersion++
 	c.fehler = ""
 	c.wasTun = ""
+	c.technik = ""
 	c.started = time.Now()
 	c.lastEvent = time.Time{}
 	c.status = StatusVerbinde
-	c.statusText = "Verbindung zum Spiel wird aufgebaut."
+	c.statusText = c.t("Verbindung zum Spiel wird aufgebaut.")
 	c.dauerWartenAus = false
 	name := cfg.BegleiterName
 	c.mu.Unlock()
 
-	c.protokoll("info", fmt.Sprintf("Start: Begleiter %q wird übernommen.", name))
+	c.protokoll("info", c.t("Verbindung zum Spiel aufgebaut."))
+	c.protokoll("info", c.t("Start: Begleiter %q wird übernommen.", name))
 	go func() {
+		defer startuplog.Recover("companion-1", false)
 		defer close(done)
 		c.lauf(runCtx)
 	}()
@@ -255,6 +296,7 @@ func (c *Controller) Snapshot() Snapshot {
 		LetztesEreignis:   c.lastEvent,
 		Fehler:            c.fehler,
 		WasTun:            c.wasTun,
+		Technik:           c.technik,
 		BegleiterName:     c.cfg.BegleiterName,
 		Modell:            c.model.ActiveModel(),
 		Anbieter:          c.cfg.Anbieter,
@@ -272,7 +314,7 @@ func (c *Controller) Snapshot() Snapshot {
 
 // protokoll haengt einen Eintrag an; der Schluessel wird vorher entfernt.
 func (c *Controller) protokoll(art, text string) {
-	text = provider.Redact(strings.TrimSpace(text), c.schluessel())
+	text = protokoll.Bereinige(provider.Redact(strings.TrimSpace(text), c.schluessel()))
 	if text == "" {
 		return
 	}
@@ -281,12 +323,16 @@ func (c *Controller) protokoll(art, text string) {
 	}
 	entry := LogEntry{Zeit: time.Now(), Art: art, Text: text}
 	c.mu.Lock()
+	konfig := c.configPfad
 	c.logs = append(c.logs, entry)
 	if len(c.logs) > maxLogEintraege {
 		c.logs = append([]LogEntry(nil), c.logs[len(c.logs)-maxLogEintraege:]...)
 	}
 	c.logVersion++
 	c.mu.Unlock()
+	if strings.TrimSpace(konfig) != "" {
+		_ = protokoll.Neu(protokoll.Pfad(filepath.Dir(konfig))).Schreibe(text)
+	}
 }
 
 func (c *Controller) schluessel() string {
@@ -305,14 +351,16 @@ func (c *Controller) setzeStatus(status, text string) {
 	c.mu.Unlock()
 }
 
-func (c *Controller) setzeFehler(titel, was string) {
+func (c *Controller) setzeFehler(titel, was, technik string) {
 	// Schluessel darf niemals in Fehlermeldungen der Oberflaeche auftauchen.
 	key := c.schluessel()
 	titel = provider.Redact(titel, key)
 	was = provider.Redact(was, key)
+	technik = provider.Redact(technik, key)
 	c.mu.Lock()
 	c.fehler = titel
 	c.wasTun = was
+	c.technik = technik
 	c.mu.Unlock()
 }
 
@@ -334,52 +382,65 @@ func (c *Controller) lauf(ctx context.Context) {
 	if entlader, ok := c.model.(interface{ Entlade(context.Context) error }); ok {
 		ectx, ecancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if eerr := entlader.Entlade(ectx); eerr == nil {
-			c.protokoll("info", "Lokales Modell am Sitzungsende entladen.")
+			c.protokoll("info", c.t("Lokales Modell am Sitzungsende entladen."))
 		}
 		ecancel()
 	}
 	if ctx.Err() != nil {
-		c.setzeStatus(StatusGetrennt, "Gestoppt.")
-		c.protokoll("info", "Begleiter gestoppt.")
+		c.setzeStatus(StatusGetrennt, c.t("Gestoppt."))
+		c.protokoll("info", c.t("Begleiter gestoppt."))
 		return
 	}
 	if err == nil {
-		c.setzeStatus(StatusGetrennt, "Beendet.")
+		c.setzeStatus(StatusGetrennt, c.t("Beendet."))
 		return
 	}
-	titel, was := fehlerZerlegen(err)
-	c.setzeFehler(titel, was)
-	c.setzeStatus(StatusGetrennt, "Fehler – siehe Protokoll.")
+	titel, was, technik := fehlerZerlegenSprache(err, c.spracheJetzt())
+	c.setzeFehler(titel, was, technik)
+	c.setzeStatus(StatusGetrennt, c.t("Fehler – siehe Protokoll."))
 	text := titel
 	if was != "" {
-		text += " Was du jetzt tust: " + was
+		text += " " + c.t("Was du jetzt tust:") + " " + was
+	}
+	if strings.TrimSpace(technik) != "" {
+		text += " " + c.t("Technisch: %s", technik)
 	}
 	c.protokoll("fehler", text)
 }
 
 func fehlerZerlegen(err error) (string, string) {
+	t, w, _ := fehlerZerlegenSprache(err, "de")
+	return t, w
+}
+
+func fehlerZerlegenSprache(err error, sprache string) (string, string, string) {
 	var f *Fehler
 	if errors.As(err, &f) {
-		return f.Titel, f.WasTun
+		return f.Titel, f.WasTun, f.Technik
 	}
-	return "Fehler: " + err.Error(), "Prüfe die Einstellungen, ob das Spiel läuft, und drücke dann wieder Start."
+	return texte.T(sprache, "Beim Spiel ist ein Fehler aufgetreten."),
+		texte.T(sprache, "Prüfe die Einstellungen, ob das Spiel läuft, und drücke dann wieder Start."),
+		err.Error()
 }
 
 func (c *Controller) schleife(ctx context.Context) error {
-	c.setzeStatus(StatusVerbinde, "Werkzeuge des Spiels werden geladen.")
+	sprache := c.spracheJetzt()
+	c.setzeStatus(StatusVerbinde, c.t("Werkzeuge des Spiels werden geladen."))
 	tools, err := c.host.ListTools(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil
 		}
 		return &Fehler{
-			Titel:  "Die Werkzeuge des Spiels konnten nicht geladen werden: " + kurzText(err.Error(), 200),
-			WasTun: "Prüfe, ob das Spiel läuft und der MCP-Server gestartet ist, und drücke dann wieder Start.",
+			Titel:   c.t("Die Werkzeuge des Spiels konnten nicht geladen werden."),
+			WasTun:  c.t("Prüfe, ob das Spiel läuft und der Server gestartet ist, und drücke dann wieder Start."),
+			Technik: kurzText(err.Error(), 300),
+			Sprache: sprache,
 		}
 	}
 
 	// take_pilot mit dem Namen aus der Konfiguration (Argumentname aus dem Schema).
-	c.setzeStatus(StatusVerbinde, fmt.Sprintf("Begleiter %q wird übernommen.", c.cfg.BegleiterName))
+	c.setzeStatus(StatusVerbinde, c.t("Begleiter %q wird übernommen.", c.cfg.BegleiterName))
 	if err := c.uebernehme(ctx, tools); err != nil {
 		if ctx.Err() != nil {
 			return nil
@@ -389,7 +450,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return nil
 	}
-	c.protokoll("info", fmt.Sprintf("Begleiter %q übernommen. Ich warte auf Ereignisse aus dem Spiel.", c.cfg.BegleiterName))
+	c.protokoll("info", c.t("Begleiter %q übernommen. Ich warte auf Ereignisse aus dem Spiel.", c.cfg.BegleiterName))
 
 	// Lokales Handbuch vorbereiten (nur zur Laufzeit, lokal neben config.json).
 	c.handbuchVorbereiten(ctx, tools)
@@ -399,17 +460,18 @@ func (c *Controller) schleife(ctx context.Context) error {
 	sichtbar := ErlaubteTools(tools, c.cfg.BildschirmAnsehen)
 	modellTools := AlsProviderTools(sichtbar)
 	if c.cfg.BildschirmAnsehen {
-		c.protokoll("info", "Bildschirm ansehen ist erlaubt: das Werkzeug look ist für das Modell verfügbar.")
+		c.protokoll("info", c.t("Bildschirm ansehen ist erlaubt: das Werkzeug look ist für das Modell verfügbar."))
 	} else {
-		c.protokoll("info", "Bildschirm ansehen ist aus: das Werkzeug look wird dem Modell nicht angeboten.")
+		c.protokoll("info", c.t("Bildschirm ansehen ist aus: das Werkzeug look wird dem Modell nicht angeboten."))
 	}
-	c.protokoll("info", "Werkzeuge für das Modell: "+strings.Join(ToolNamen(sichtbar), ", "))
+	c.protokoll("info", c.t("Werkzeuge für das Modell: %s", strings.Join(ToolNamen(sichtbar), ", ")))
 
 	waitTool, ok := FindeTool(tools, "wait")
 	if !ok {
 		return &Fehler{
-			Titel:  "Das Spiel bietet das Werkzeug wait nicht an.",
-			WasTun: "Prüfe, ob die richtige Spiel-Erweiterung (MCP-Server) geladen ist, und starte dann das Programm neu.",
+			Titel:   c.t("Das Spiel bietet das Werkzeug wait nicht an."),
+			WasTun:  c.t("Prüfe, ob die richtige Spiel-Erweiterung (Server) geladen ist, und starte dann das Programm neu."),
+			Sprache: sprache,
 		}
 	}
 
@@ -419,15 +481,17 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		c.setzeStatus(StatusWartet, "Wartet auf das nächste Ereignis.")
+		c.setzeStatus(StatusWartet, c.t("Wartet auf das nächste Ereignis."))
 		ereignis, err := c.warten(ctx, waitTool)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
 			return &Fehler{
-				Titel:  "Das Warten auf ein Ereignis hat nicht geklappt: " + kurzText(err.Error(), 200),
-				WasTun: "Prüfe, ob das Spiel noch läuft. Tippe im Spiel notfalls „continue“ und drücke Stopp und danach Start.",
+				Titel:   c.t("Das Warten auf ein Ereignis hat nicht geklappt."),
+				WasTun:  c.t("Prüfe, ob das Spiel noch läuft. Tippe im Spiel notfalls „continue“ und drücke Stopp und danach Start."),
+				Technik: kurzText(err.Error(), 300),
+				Sprache: sprache,
 			}
 		}
 		if ctx.Err() != nil {
@@ -436,14 +500,14 @@ func (c *Controller) schleife(ctx context.Context) error {
 		// Gleiche Status-Meldung des Spiels hintereinander nur einmal uebernehmen.
 		norm := NormalisiereText(ereignis)
 		if norm != "" && norm == letztesEreignisNorm {
-			c.protokoll("info", "Gleiches Ereignis wie zuvor – nicht doppelt übernommen.")
+			c.protokoll("info", c.t("Gleiches Ereignis wie zuvor – nicht doppelt übernommen."))
 			continue
 		}
 		letztesEreignisNorm = norm
 		c.setzeLetztesEreignis(time.Now())
-		c.protokoll("ereignis", "Ereignis aus dem Spiel: "+kurzText(ereignis, 300))
+		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
-		c.setzeStatus(StatusArbeitet, "Denkt über das Ereignis nach.")
+		c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
 		history = append(history, provider.Message{Role: "user", Content: EreignisNachricht(ereignis)})
 		history, err = c.modellTurn(ctx, history, modellTools, tools)
 		if err != nil {
@@ -457,11 +521,13 @@ func (c *Controller) schleife(ctx context.Context) error {
 
 // uebernehme ruft take_pilot mit dem Begleiter-Namen auf.
 func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
+	sprache := c.spracheJetzt()
 	tool, ok := FindeTool(tools, "take_pilot")
 	if !ok {
 		return &Fehler{
-			Titel:  "Das Spiel bietet das Werkzeug take_pilot nicht an.",
-			WasTun: "Prüfe, ob die richtige Spiel-Erweiterung geladen ist. Öffne im Spiel die Konsole mit /mcp oder tippe „pilot guide " + c.cfg.BegleiterName + "“ und starte dann neu.",
+			Titel:   c.t("Das Spiel bietet das Werkzeug take_pilot nicht an."),
+			WasTun:  c.t("Prüfe, ob die richtige Spiel-Erweiterung geladen ist. Öffne im Spiel die Konsole mit /mcp oder tippe „pilot guide %s“ und starte dann neu.", c.cfg.BegleiterName),
+			Sprache: sprache,
 		}
 	}
 	argName := TakePilotArgumentName(tool)
@@ -472,14 +538,18 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 			return nil
 		}
 		return &Fehler{
-			Titel:  fmt.Sprintf("Begleiter %q konnte nicht übernommen werden: %s", name, kurzText(err.Error(), 200)),
-			WasTun: "Prüfe, ob der Name genau so im Spiel angelegt ist. Tippe im Spiel „continue“ und drücke dann Stopp und wieder Start.",
+			Titel:   c.t("Begleiter %q konnte nicht übernommen werden.", name),
+			WasTun:  c.t("Prüfe, ob der Name genau so im Spiel angelegt ist. Tippe im Spiel „continue“ und drücke dann Stopp und wieder Start."),
+			Technik: kurzText(err.Error(), 300),
+			Sprache: sprache,
 		}
 	}
 	if res != nil && res.IsError {
 		return &Fehler{
-			Titel:  fmt.Sprintf("Begleiter %q konnte nicht übernommen werden: %s", name, kurzText(res.Text(), 200)),
-			WasTun: "Prüfe, ob der Name genau so im Spiel angelegt ist. Tippe im Spiel „continue“ und drücke dann Stopp und wieder Start.",
+			Titel:   c.t("Begleiter %q konnte nicht übernommen werden.", name),
+			WasTun:  c.t("Prüfe, ob der Name genau so im Spiel angelegt ist. Tippe im Spiel „continue“ und drücke dann Stopp und wieder Start."),
+			Technik: kurzText(res.Text(), 300),
+			Sprache: sprache,
 		}
 	}
 	return nil
@@ -507,7 +577,7 @@ func (c *Controller) warten(ctx context.Context, waitTool mcp.Tool) (string, err
 	}
 	ergebnis := func(text string) string {
 		if strings.TrimSpace(text) == "" {
-			return "Etwas ist im Spiel passiert."
+			return c.t("Etwas ist im Spiel passiert.")
 		}
 		return text
 	}
@@ -522,10 +592,10 @@ func (c *Controller) warten(ctx context.Context, waitTool mcp.Tool) (string, err
 				return "", ctx.Err()
 			}
 			c.dauerWartenAus = true
-			c.protokoll("info", fmt.Sprintf("Dauer-Warten (wait continuous) ging nicht: %s Ich warte ab jetzt in Schritten von %d Sekunden.", kurzText(err.Error(), 160), c.cfg.WarteSekunden))
+			c.protokoll("info", c.t("Dauer-Warten (wait continuous) ging nicht: %s Ich warte ab jetzt in Schritten von %d Sekunden.", kurzText(err.Error(), 160), c.cfg.WarteSekunden))
 		} else {
 			c.dauerWartenAus = true
-			c.protokoll("info", fmt.Sprintf("Das Werkzeug wait kennt kein continuous. Ich warte in Schritten von %d Sekunden.", c.cfg.WarteSekunden))
+			c.protokoll("info", c.t("Das Werkzeug wait kennt kein continuous. Ich warte in Schritten von %d Sekunden.", c.cfg.WarteSekunden))
 		}
 	}
 
@@ -551,6 +621,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		history = TrimHistory(history, VerlaufMaxNachrichten, ToolErgebnisMaxZeichen)
 
 		c.zaehleAnfrage()
+		c.protokoll("info", c.t("Anfrage an Anbieter %s geschickt (Modell %s).", c.cfg.Anbieter, c.aktuellesModell()))
 		antwort, err := c.model.Chat(ctx, provider.Request{
 			System:      systemPrompt,
 			Messages:    history,
@@ -562,16 +633,17 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			if ctx.Err() != nil {
 				return history, nil
 			}
-			return history, anbieterFehler(err)
+			return history, anbieterFehlerSprache(err, c.spracheJetzt())
 		}
 		if antwort == nil {
 			return history, &Fehler{
-				Titel:  "Der Anbieter hat keine Antwort geliefert.",
-				WasTun: "Prüfe den Anbieter und das Modell und starte den Begleiter neu.",
+				Titel:   c.t("Der Anbieter hat keine Antwort geliefert."),
+				WasTun:  c.t("Prüfe den Anbieter und das Modell und starte den Begleiter neu."),
+				Sprache: c.spracheJetzt(),
 			}
 		}
 
-		c.protokoll("info", fmt.Sprintf("Modell %s hat geantwortet%s.", c.aktuellesModell(), tokenHinweis(antwort.Usage)))
+		c.protokoll("info", c.t("Antwort erhalten: Modell %s hat geantwortet%s.", c.aktuellesModell(), tokenHinweis(antwort.Usage, c.spracheJetzt())))
 
 		// Nachschlage-Ergebnisse bleiben nicht im Verlauf: sobald das Modell
 		// sie in der naechsten Runde benutzt hat, wird nur die Notiz behalten.
@@ -586,9 +658,9 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		if len(antwort.ToolCalls) == 0 {
 			ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
 			if strings.TrimSpace(antwort.Text) != "" {
-				c.protokoll("gedanke", "Text des Modells ohne say (wird nicht gesagt, nur protokolliert): "+kurzText(antwort.Text, 600))
+				c.protokoll("gedanke", c.t("Text des Modells ohne say (wird nicht gesagt, nur protokolliert): %s", kurzText(antwort.Text, 600)))
 			} else {
-				c.protokoll("info", "Das Modell hat nichts gesagt und kein Werkzeug aufgerufen.")
+				c.protokoll("info", c.t("Das Modell hat nichts gesagt und kein Werkzeug aufgerufen."))
 			}
 			return history, nil
 		}
@@ -618,7 +690,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		}
 	}
 	ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
-	c.protokoll("info", fmt.Sprintf("Nach %d Modell-Runden war das Modell noch nicht fertig. Ich warte auf das nächste Ereignis.", MaxModellRunden))
+	c.protokoll("info", c.t("Nach %d Modell-Runden war das Modell noch nicht fertig. Ich warte auf das nächste Ereignis.", MaxModellRunden))
 	return history, nil
 }
 
@@ -672,7 +744,7 @@ func (c *Controller) handbuchVorbereiten(ctx context.Context, tools []mcp.Tool) 
 	if spielOrdner, err := game.FindGameDir(); err == nil && spielOrdner != "" {
 		if n := wissen.SpielordnerEinlesen(idx, spielOrdner); n > 0 {
 			geaendert = true
-			c.protokoll("info", fmt.Sprintf("Lokales Handbuch: %d Abschnitt(e) aus dem Spielordner eingelesen.", n))
+			c.protokoll("info", c.t("Lokales Handbuch: %d Abschnitt(e) aus dem Spielordner eingelesen.", n))
 		}
 	}
 
@@ -682,7 +754,7 @@ func (c *Controller) handbuchVorbereiten(ctx context.Context, tools []mcp.Tool) 
 		if err == nil && res != nil && !res.IsError {
 			if n := idx.Einlesen(res.Text()); n > 0 {
 				geaendert = true
-				c.protokoll("info", fmt.Sprintf("Lokales Handbuch: %d Abschnitt(e) vom Spiel übernommen.", n))
+				c.protokoll("info", c.t("Lokales Handbuch: %d Abschnitt(e) vom Spiel übernommen.", n))
 			}
 		}
 	}
@@ -695,9 +767,9 @@ func (c *Controller) handbuchVorbereiten(ctx context.Context, tools []mcp.Tool) 
 	c.handbuch = idx
 	c.handbuchPfad = pfad
 	if len(idx.Abschnitte) > 0 {
-		c.protokoll("info", fmt.Sprintf("Lokales Nachschlagewerk bereit: %d Abschnitt(e).", len(idx.Abschnitte)))
+		c.protokoll("info", c.t("Lokales Nachschlagewerk bereit: %d Abschnitt(e).", len(idx.Abschnitte)))
 	} else {
-		c.protokoll("info", "Lokales Nachschlagewerk ist noch leer; das Handbuch wird beim ersten Nachschlagen geholt.")
+		c.protokoll("info", c.t("Lokales Nachschlagewerk ist noch leer; das Handbuch wird beim ersten Nachschlagen geholt."))
 	}
 }
 
@@ -761,16 +833,16 @@ func stichwortAusArgumenten(args map[string]any) string {
 func (c *Controller) aktuellesModell() string {
 	m := strings.TrimSpace(c.model.ActiveModel())
 	if m == "" {
-		return "(wird gewählt)"
+		return c.t("(wird gewählt)")
 	}
 	return m
 }
 
-func tokenHinweis(u provider.Usage) string {
+func tokenHinweis(u provider.Usage, sprache string) string {
 	if u.InputTokens == 0 && u.OutputTokens == 0 {
 		return ""
 	}
-	return fmt.Sprintf(" (%d Eingabe-, %d Ausgabe-Token)", u.InputTokens, u.OutputTokens)
+	return texte.T(sprache, " (%d Eingabe-, %d Ausgabe-Token)", u.InputTokens, u.OutputTokens)
 }
 
 // fuehreToolAus prueft die Werkzeug-Erlaubnis erneut, ruft das Werkzeug auf
@@ -781,14 +853,14 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	erlaubt := ErlaubteTools(mcpTools, c.cfg.BildschirmAnsehen)
 	tool, ok := FindeTool(erlaubt, name)
 	if !ok {
-		c.protokoll("info", fmt.Sprintf("Werkzeug %q ist gesperrt oder unbekannt und wird nicht ausgeführt.", name))
-		return "Dieses Werkzeug ist nicht erlaubt oder unbekannt."
+		c.protokoll("info", c.t("Werkzeug %q ist gesperrt oder unbekannt und wird nicht ausgeführt.", name))
+		return c.t("Dieses Werkzeug ist nicht erlaubt oder unbekannt.")
 	}
 	args := argumentAlsMap(tc.Arguments)
 	if strings.EqualFold(tool.Name, "nachschlagen") {
 		stichwort := stichwortAusArgumenten(args)
 		ergebnis := c.nachschlagen(ctx, stichwort, mcpTools)
-		c.protokoll("aktion", "Lokales Nachschlagen: "+kurzText(stichwort, 160))
+		c.protokoll("aktion", c.t("Lokales Nachschlagen: %s", kurzText(stichwort, 160)))
 		return ergebnis
 	}
 	istSay := strings.EqualFold(tool.Name, "say")
@@ -796,10 +868,10 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	res, err := c.host.CallTool(ctx, tool.Name, args)
 	if err != nil {
 		if ctx.Err() != nil {
-			return "Abgebrochen."
+			return c.t("Abgebrochen.")
 		}
-		c.protokoll("fehler", fmt.Sprintf("Werkzeug %s meldete einen Fehler: %s", tool.Name, kurzText(err.Error(), 200)))
-		return "Fehler beim Werkzeug " + tool.Name + ": " + SaubereToolErgebnis(err.Error(), ToolErgebnisMaxZeichen)
+		c.protokoll("fehler", c.t("Werkzeug %s meldete einen Fehler: %s", tool.Name, kurzText(err.Error(), 200)))
+		return c.t("Fehler beim Werkzeug %s: %s", tool.Name, SaubereToolErgebnis(err.Error(), ToolErgebnisMaxZeichen))
 	}
 	if res == nil {
 		return ""
@@ -807,10 +879,10 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	text := strings.TrimSpace(res.Text())
 	if res.IsError {
 		if text == "" {
-			text = "unbekannter Fehler"
+			text = c.t("unbekannter Fehler")
 		}
-		c.protokoll("fehler", fmt.Sprintf("Werkzeug %s hat einen Fehler gemeldet: %s Was du jetzt tust: Prüfe die Eingabe des Modells oder drücke Stopp und Start.", tool.Name, kurzText(text, 200)))
-		return "Fehler: " + SaubereToolErgebnis(text, ToolErgebnisMaxZeichen)
+		c.protokoll("fehler", c.t("Werkzeug %s hat einen Fehler gemeldet: %s Was du jetzt tust: Prüfe die Eingabe des Modells oder drücke Stopp und Start.", tool.Name, kurzText(text, 200)))
+		return c.t("Fehler: %s", SaubereToolErgebnis(text, ToolErgebnisMaxZeichen))
 	}
 
 	if istSay {
@@ -819,15 +891,15 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			gesagt = text
 		}
 		if gesagt == "" {
-			gesagt = "(leere Antwort)"
+			gesagt = c.t("(leere Antwort)")
 		}
-		c.protokoll("antwort", "Begleiter sagt: "+kurzText(gesagt, 800))
+		c.protokoll("antwort", c.t("Begleiter sagt: %s", kurzText(gesagt, 800)))
 		return text
 	}
 	if text == "" {
-		c.protokoll("aktion", "Werkzeug "+tool.Name+" benutzt.")
+		c.protokoll("aktion", c.t("Werkzeug %s benutzt.", tool.Name))
 	} else {
-		c.protokoll("aktion", "Werkzeug "+tool.Name+" benutzt – Ergebnis: "+kurzText(text, 160))
+		c.protokoll("aktion", c.t("Werkzeug %s benutzt – Ergebnis: %s", tool.Name, kurzText(text, 160)))
 	}
 	// Spar-Trick: erst Formatierung/Leerraum saeubern, dann auf 400 Zeichen kappen.
 	return SaubereToolErgebnis(text, ToolErgebnisMaxZeichen)
@@ -861,37 +933,79 @@ func sayText(tool mcp.Tool, args map[string]any) string {
 
 // anbieterFehler uebersetzt Anbieter-Fehler in einfache Sprache mit Tipp.
 func anbieterFehler(err error) error {
+	return anbieterFehlerSprache(err, "de")
+}
+
+// AnbieterFehlerFuer liefert eine sprachabhaengige Klartext-Meldung mit Tipp.
+func AnbieterFehlerFuer(err error, sprache string) error {
+	return anbieterFehlerSprache(err, sprache)
+}
+
+func anbieterFehlerSprache(err error, sprache string) error {
+	fehler := func(titel, was, technik string) *Fehler {
+		return &Fehler{
+			Titel:   texte.T(sprache, titel),
+			WasTun:  texte.T(sprache, was),
+			Technik: provider.Redact(kurzText(technik, 400), ""),
+			Sprache: sprache,
+		}
+	}
 	var ae *provider.APIError
 	if errors.As(err, &ae) {
+		technik := ae.Error()
 		switch ae.Art {
 		case "auth":
-			return &Fehler{
-				Titel:  "Der API-Schlüssel wurde nicht akzeptiert: " + kurzText(ae.Error(), 240),
-				WasTun: "Prüfe, ob der Schlüssel vollständig und ohne Leerzeichen eingetragen ist. Hole notfalls einen neuen Schlüssel und trage ihn neu ein.",
-			}
+			return fehler(
+				"Dein Schlüssel wurde abgelehnt. Prüfe ihn oder hole dir einen neuen.",
+				"Öffne die Einstellungen, prüfe den Schlüssel auf Tippfehler und Leerzeichen oder hole dir beim Anbieter einen neuen Schlüssel und starte dann neu.",
+				technik,
+			)
 		case "rate_limit":
-			return &Fehler{
-				Titel:  "Der Anbieter ist gerade am Limit (zu viele Anfragen): " + kurzText(ae.Error(), 240),
-				WasTun: "Warte eine Minute und drücke dann wieder Start. Bei OpenRouter sind alle kostenlosen Modelle ausprobiert worden; warte, bis das Tageslimit zurückgesetzt ist, oder wähle einen anderen Anbieter.",
-			}
-		case "model":
-			return &Fehler{
-				Titel:  "Das Modell wurde nicht gefunden oder abgelehnt: " + kurzText(ae.Error(), 240),
-				WasTun: "Prüfe den Modellnamen (beim freien Endpunkt) oder wähle ein anderes Modell. Bei OpenRouter waren alle freien Modelle betroffen; versuche es später noch einmal.",
-			}
+			return fehler(
+				"Der Anbieter macht gerade eine Pause (Limit erreicht). Wingvox wechselt bei OpenRouter automatisch das Modell oder wartet kurz.",
+				"Warte einen Moment und drücke dann wieder Start.",
+				technik,
+			)
 		case "network":
-			return &Fehler{
-				Titel:  "Der Anbieter ist nicht erreichbar: " + kurzText(ae.Error(), 240),
-				WasTun: "Prüfe deine Internetverbindung. Bei Ollama muss das Programm auf deinem eigenen PC laufen. Drücke danach wieder Start.",
-			}
+			return fehler(
+				"Keine Verbindung zum Anbieter. Prüfe deine Internetverbindung.",
+				"Prüfe deine Internetverbindung (und beim eigenen Endpunkt die Adresse) und drücke dann wieder Start.",
+				technik,
+			)
+		case "balance":
+			return fehler(
+				"Dein Guthaben beim Anbieter ist leer.",
+				"Lade beim Anbieter Guthaben auf oder wähle einen anderen Anbieter und drücke dann wieder Start.",
+				technik,
+			)
+		case "model":
+			return fehler(
+				"Dieses Modell ist beim Anbieter gerade nicht verfügbar.",
+				"Wähle ein anderes Modell oder prüfe den Modellnamen und drücke dann wieder Start.",
+				technik,
+			)
+		case "bad_request":
+			return fehler(
+				"Der Anbieter konnte die Anfrage nicht annehmen.",
+				"Prüfe Anbieter, Modell und Schlüssel und drücke dann wieder Start.",
+				technik,
+			)
+		case "server":
+			return fehler(
+				"Der Anbieter hat gerade ein Problem.",
+				"Warte einen Moment und drücke dann wieder Start.",
+				technik,
+			)
 		}
-		return &Fehler{
-			Titel:  "Der Anbieter meldet einen Fehler: " + kurzText(ae.Error(), 260),
-			WasTun: "Prüfe Anbieter, Modell, Schlüssel und Guthaben und drücke dann wieder Start.",
-		}
+		return fehler(
+			"Beim Anbieter ist ein Fehler aufgetreten.",
+			"Prüfe Anbieter, Modell, Schlüssel und Guthaben und drücke dann wieder Start.",
+			technik,
+		)
 	}
-	return &Fehler{
-		Titel:  "Der Anbieter meldet einen Fehler: " + kurzText(err.Error(), 260),
-		WasTun: "Prüfe Anbieter, Modell, Schlüssel und Internetverbindung und drücke dann wieder Start.",
-	}
+	return fehler(
+		"Beim Anbieter ist ein Fehler aufgetreten.",
+		"Prüfe Anbieter, Modell, Schlüssel und Internetverbindung und drücke dann wieder Start.",
+		err.Error(),
+	)
 }

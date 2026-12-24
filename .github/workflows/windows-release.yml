@@ -1,0 +1,190 @@
+name: Windows-Build und Starttest (Release-Sperre)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: "1.27.5"
+
+jobs:
+  linux-build:
+    name: "Linux: Tests, Selbsttest, Windows-Release-EXE"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Abhaengigkeiten laden
+        run: go mod download
+      - name: gofmt pruefen
+        run: test -z "$(gofmt -l .)"
+      - name: go vet
+        run: go vet ./...
+      - name: Go-Tests
+        run: go test ./...
+      - name: Selbsttest (Linux)
+        run: |
+          mkdir -p dist
+          go build -trimpath -buildvcs=false -o dist/wingvox-linux .
+          ./dist/wingvox-linux -selftest -selftest-log dist/selbsttest-linux.log
+          tail -n 5 dist/selbsttest-linux.log
+      - name: Ressourcen erzeugen (Manifest, Icon, Versionsinfo)
+        run: go run ./tools/mkwinres
+      - name: Ressourcen unveraendert?
+        run: git diff --exit-code -- app.manifest icon.ico rsrc_windows_amd64.syso
+      - name: Windows-Release-EXE bauen (Linux-Cross-Build)
+        run: |
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false \
+            -ldflags "-H=windowsgui -s -w" -o dist/Wingvox.exe .
+          go run ./tools/checkpe -exe dist/Wingvox.exe
+          (cd dist && sha256sum Wingvox.exe | tee Wingvox.exe.sha256)
+      - name: Reproduzierbarkeit pruefen
+        run: |
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false \
+            -ldflags "-H=windowsgui -s -w" -o dist/Wingvox-wiederholt.exe .
+          sha256sum dist/Wingvox-wiederholt.exe | awk '{print $1}' > dist/wiederholt.sha
+          awk '{print $1}' dist/Wingvox.exe.sha256 > dist/erst.sha
+          diff -u dist/erst.sha dist/wiederholt.sha
+          rm -f dist/Wingvox-wiederholt.exe dist/wiederholt.sha dist/erst.sha
+      - name: Release-Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: wingvox-linux-release
+          path: |
+            dist/Wingvox.exe
+            dist/Wingvox.exe.sha256
+          if-no-files-found: error
+
+  windows-build-and-starttest:
+    name: "Windows: nativer Build, Konsole, Selbsttest, Starttest"
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Abhaengigkeiten laden
+        shell: pwsh
+        run: go mod download
+      - name: go vet
+        shell: pwsh
+        run: go vet ./...
+      - name: Go-Tests
+        shell: pwsh
+        run: go test ./...
+      - name: Ressourcen erzeugen
+        shell: pwsh
+        run: |
+          go run ./tools/mkwinres
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Ressourcen unveraendert?
+        shell: pwsh
+        run: |
+          git diff --exit-code -- app.manifest icon.ico rsrc_windows_amd64.syso
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Konsolen-Diagnosebuild und Selbsttest
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          go build -trimpath -buildvcs=false -o dist\Wingvox-console.exe .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\dist\Wingvox-console.exe -selftest -selftest-log .\dist\selbsttest-windows.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content .\dist\selbsttest-windows.log -Encoding UTF8 | Select-Object -Last 5
+          & .\.github\scripts\starttest.ps1 -Exe .\dist\Wingvox-console.exe -Label "konsolen-diagnose" -AliveSeconds 3 -AllowConsole
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Release-Build (GUI-Subsystem)
+        shell: pwsh
+        run: |
+          go build -trimpath -buildvcs=false -ldflags "-H=windowsgui -s -w" -o dist\Wingvox.exe .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go run ./tools/checkpe -exe dist\Wingvox.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          certutil -hashfile dist\Wingvox.exe SHA256
+      - name: Windows-Starttest (native EXE)
+        shell: pwsh
+        run: |
+          & .\.github\scripts\starttest.ps1 -Exe .\dist\Wingvox.exe -Label "native"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Artefakt nativer Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: wingvox-windows-native
+          path: |
+            dist/Wingvox.exe
+            dist/selbsttest-windows.log
+          if-no-files-found: error
+
+  windows-release-starttest:
+    name: "Windows: Starttest der Linux-Cross-Release-EXE"
+    needs: linux-build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Release-EXE vom Linux-Build laden
+        uses: actions/download-artifact@v4
+        with:
+          name: wingvox-linux-release
+          path: dist
+      - name: Pruefsumme pruefen
+        shell: pwsh
+        run: |
+          $expected = (Get-Content .\dist\Wingvox.exe.sha256 -Raw).Trim().Split()[0].ToLowerInvariant()
+          $actual = (Get-FileHash .\dist\Wingvox.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "erwartet: $expected"
+          Write-Host "tatsaechlich: $actual"
+          if ($expected -ne $actual) { throw "SHA256 stimmt nicht ueberein" }
+      - name: Manifest, Icon und Versionsinfo pruefen
+        shell: pwsh
+        run: |
+          go run ./tools/checkpe -exe .\dist\Wingvox.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows-Starttest (Linux-Cross-Release-EXE)
+        shell: pwsh
+        run: |
+          & .\.github\scripts\starttest.ps1 -Exe .\dist\Wingvox.exe -Label "linux-release"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  release:
+    name: Release (nur nach bestandenem Windows-Starttest)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux-build, windows-build-and-starttest, windows-release-starttest]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Release-EXE und Pruefsumme laden
+        uses: actions/download-artifact@v4
+        with:
+          name: wingvox-linux-release
+          path: release-assets
+      - name: Pruefsumme im Asset pruefen
+        run: |
+          cd release-assets
+          sha256sum -c Wingvox.exe.sha256
+      - name: GitHub-Release veroeffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/Wingvox.exe
+            release-assets/Wingvox.exe.sha256
+          generate_release_notes: true
+          fail_on_unmatched_files: true

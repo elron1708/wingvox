@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"galaxyspar/internal/game"
 	"galaxyspar/internal/selftest"
+	"galaxyspar/internal/startuplog"
 )
 
 // Zentrale Anzeige-Namen des Programms.
@@ -31,13 +33,14 @@ var VerantwortungsSaetze = []string{
 }
 
 // version wird beim Windows-Build gesetzt (kann leer bleiben).
-var version = "0.4.0-paketD2"
+var version = "1.1.0"
 
 func main() {
 	selftestFlag := flag.Bool("selftest", false, "Linux-Selbsttest mit Fake-Spielordner und Test-MCP-Server ausfuehren")
 	leerlaufFlag := flag.Bool("leerlauf", false, "Messmodus: begleiter wartet blockierend am Fake-MCP-Server (fuer Leerlauf-Messung)")
 	gameFlag := flag.String("game", "", "Spielordner von Hand angeben (ueberschreibt die automatische Suche)")
 	logDatei := flag.String("selftest-log", "selbsttest.log", "Logdatei fuer den Selbsttest")
+	diagnose := flag.Bool("diagnose", false, "Ausfuehrliche Startdiagnose in startup.log schreiben")
 
 	// Test-MCP-Server fuer den Selbsttest (wird von der eigenen .exe gestartet).
 	// Muss VOR flag.Parse stehen, weil --fake-mcp kein regulaeres Flag ist.
@@ -82,6 +85,14 @@ func main() {
 		return
 	}
 
+	startzeit := time.Now()
+	startuplog.Init(version)
+	startuplog.SetDiagnose(*diagnose)
+	startuplog.LogSystem(version, startzeit)
+	if *diagnose {
+		startuplog.Log("Diagnosemodus aktiv; Args=%d", len(os.Args))
+	}
+
 	if *leerlaufFlag {
 		selfExe, err := os.Executable()
 		if err != nil {
@@ -96,8 +107,13 @@ func main() {
 	}
 
 	if *gameFlag != "" {
-		_ = os.Setenv(game.EnvGameDir, *gameFlag)
+		if err := os.Setenv(game.EnvGameDir, *gameFlag); err != nil {
+			startuplog.Errorf("Spielordner-Umgebungsvariable konnte nicht gesetzt werden: %v", err)
+		}
+		startuplog.Log("Spielordner per Flag gesetzt: %s", *gameFlag)
 	}
 
-	os.Exit(runGUI(version))
+	code := runGUI(version)
+	startuplog.Log("Prozess beendet mit Exit-Code %d", code)
+	os.Exit(code)
 }

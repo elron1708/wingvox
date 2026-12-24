@@ -17,6 +17,9 @@ import (
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
+	"galaxyspar/internal/startuplog"
+	"galaxyspar/internal/texte"
+	"galaxyspar/internal/winproc"
 	"github.com/lxn/walk"
 )
 
@@ -32,6 +35,14 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	cfg.BegleiterName = strings.TrimSpace(a.nameEdit.Text())
 	cfg.BildschirmAnsehen = a.cfg.BildschirmAnsehen
 	cfg.EinfuehrungZu = a.cfg.EinfuehrungZu
+	cfg.Sprache = a.sprache
+	cfg.NichtMehrFragen = a.cfg.NichtMehrFragen
+	cfg.MinimierenTray = a.cfg.MinimierenTray
+	cfg.AutostartSpiel = a.cfg.AutostartSpiel
+	cfg.LokalEingerichtet = a.cfg.LokalEingerichtet
+	if id != "ollama" {
+		cfg.LokalEingerichtet = false
+	}
 	if a.grakaCombo.CurrentIndex() == 1 {
 		cfg.GrakaSchonen = "leise"
 	} else {
@@ -39,7 +50,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	}
 	cfg.SpielOrdner = strings.TrimSpace(a.spielOrdnerEdit.Text())
 	if cfg.SpielOrdner != "" {
-		_ = os.Setenv(game.EnvGameDir, cfg.SpielOrdner)
+		weich(os.Setenv(game.EnvGameDir, cfg.SpielOrdner))
 	}
 
 	// Warte-Sekunden
@@ -50,7 +61,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 		}
 	} else if n, e := strconv.Atoi(wtxt); e != nil || n < 1 || n > 3600 {
 		if strict {
-			return cfg, fmt.Errorf("Die Warte-Sekunden müssen eine ganze Zahl von 1 bis 3600 sein. Was du jetzt tust: Trage unter „Mehr Einstellungen“ eine Zahl zwischen 1 und 3600 ein, zum Beispiel 300.")
+			return cfg, fmt.Errorf(a.t("Die Warte-Sekunden müssen eine ganze Zahl von 1 bis 3600 sein. Was du jetzt tust: Trage unter „Mehr Einstellungen“ eine Zahl zwischen 1 und 3600 ein, zum Beispiel 300."))
 		}
 		if cfg.WarteSekunden <= 0 {
 			cfg.WarteSekunden = config.StandardWarteSekunden
@@ -66,7 +77,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	case "ollama":
 		cfg.Schluessel = ""
 		if cfg.Modell == "" {
-			gb, bekannt := lokal.GrafikspeicherGB()
+			gb, bekannt := a.grakaDaten()
 			emp := lokal.EmpfehlungFuer(gb, bekannt)
 			cfg.Modell = emp.Modell.ID
 		}
@@ -87,31 +98,34 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 
 	if strict {
 		if cfg.BegleiterName == "" {
-			return cfg, fmt.Errorf("Es fehlt noch der Name deines Begleiters. Was du jetzt tust: Trage in Schritt 3 den Namen ein, den dein Begleiter im Spiel unter „AI companions“ hat.")
+			return cfg, fmt.Errorf(a.t("Es fehlt noch der Name deines Begleiters. Was du jetzt tust: Trage in Schritt 3 den Namen ein, den dein Begleiter im Spiel unter „AI companions“ hat."))
 		}
 		switch id {
 		case "custom":
 			if cfg.BasisURL == "" {
-				return cfg, fmt.Errorf("Es fehlt die Basis-URL für deinen eigenen Endpunkt. Was du jetzt tust: Öffne „Mehr Einstellungen“ und trage bei „Basis-URL“ die Adresse deines Anbieters ein (beginnt mit https://).")
+				return cfg, fmt.Errorf(a.t("Es fehlt die Basis-URL für deinen eigenen Endpunkt. Was du jetzt tust: Öffne „Mehr Einstellungen“ und trage bei „Basis-URL“ die Adresse deines Anbieters ein (beginnt mit https://)."))
 			}
 			if cfg.Modell == "" {
-				return cfg, fmt.Errorf("Es fehlt der Modellname für deinen eigenen Endpunkt. Was du jetzt tust: Öffne „Mehr Einstellungen“ und trage bei „Modell“ den Namen ein, den dein Anbieter verlangt.")
+				return cfg, fmt.Errorf(a.t("Es fehlt der Modellname für deinen eigenen Endpunkt. Was du jetzt tust: Öffne „Mehr Einstellungen“ und trage bei „Modell“ den Namen ein, den dein Anbieter verlangt."))
 			}
 		case "ollama":
 			// kein Schluessel noetig
 		default:
 			if cfg.Schluessel == "" {
-				p, _ := provider.Preset(id)
-				return cfg, fmt.Errorf("Es fehlt noch dein Schlüssel für %s. Was du jetzt tust: Trage ihn in Schritt 2 ein. Falls du noch kein Konto hast, drücke auf „Ich habe noch kein Konto“ – dort steht die Anleitung mit Link (%s).", p.Name, p.KontoLink)
+				p, ok := provider.Preset(id)
+				if !ok {
+					return cfg, fmt.Errorf("Unbekannter Anbieter %q in den Einstellungen.", id)
+				}
+				return cfg, fmt.Errorf(a.t("Es fehlt noch dein Schlüssel für %s. Was du jetzt tust: Trage ihn in Schritt 2 ein. Falls du noch kein Konto hast, drücke auf „Ich habe noch kein Konto“ – dort steht die Anleitung mit Link (%s)."), p.Name, p.KontoLink)
 			}
 		}
 	}
 
 	if err := config.Save(a.cfgPath, cfg); err != nil {
 		if strict {
-			return cfg, fmt.Errorf("Die Einstellungen konnten nicht in config.json gespeichert werden (%v). Was du jetzt tust: Prüfe, ob der Ordner %s beschreibbar ist, und versuche es noch einmal.", err, a.cfgPath)
+			return cfg, fmt.Errorf(a.t("Die Einstellungen konnten nicht in config.json gespeichert werden (%v). Was du jetzt tust: Prüfe, ob der Ordner %s beschreibbar ist, und versuche es noch einmal."), err, a.cfgPath)
 		}
-		return cfg, fmt.Errorf("Die Einstellungen konnten nicht gespeichert werden (%v). Was du jetzt tust: Prüfe, ob der Ordner %s beschreibbar ist.", err, a.cfgPath)
+		return cfg, fmt.Errorf(a.t("Die Einstellungen konnten nicht gespeichert werden (%v). Was du jetzt tust: Prüfe, ob der Ordner %s beschreibbar ist."), err, a.cfgPath)
 	}
 	a.cfg = cfg
 	return cfg, nil
@@ -122,7 +136,7 @@ func (a *app) speichereStill() {
 		return
 	}
 	if _, err := a.sammleConfig(false); err != nil {
-		a.protokolliere("%s", err.Error())
+		a.protokolliere(a.t("%s"), err.Error())
 	}
 	a.aktualisiereAnbieterAnzeige()
 }
@@ -151,22 +165,27 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 		for _, m := range lokal.Katalog {
 			items = append(items, m.ID)
 		}
-		gb, bekannt := lokal.GrafikspeicherGB()
+		gb, bekannt := a.grakaDaten()
 		emp := lokal.EmpfehlungFuer(gb, bekannt)
 		if aktuell == "" || !enthaelt(items, aktuell) {
 			aktuell = emp.Modell.ID
 		}
-		hinweis = fmt.Sprintf("Empfohlen für deinen PC: %s (%s). Die Modelle sind fest im Lokal-Modus hinterlegt.", emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Die Modelle sind fest im Lokal-Modus hinterlegt."), emp.Modell.Anzeige, emp.Modell.GroesseText)
 	case "custom":
 		if aktuell != "" {
 			items = append(items, aktuell)
 		}
-		hinweis = "Basis-URL, Schlüssel und Modell für deinen eigenen Endpunkt trägst du hier unten ein."
+		hinweis = a.t("Basis-URL, Schlüssel und Modell für deinen eigenen Endpunkt trägst du hier unten ein.")
 		if strings.TrimSpace(a.customModell.Text()) == "" && aktuell != "" {
-			a.customModell.SetText(aktuell)
+			weich(a.customModell.SetText(aktuell))
 		}
 	default:
-		p, _ := provider.Preset(id)
+		p, ok := provider.Preset(id)
+		if !ok {
+			startuplog.Errorf("GUI: Unbekannter Anbieter-Preset %q bei Modellvorschlaegen", id)
+			weich(a.modellCombo.SetModel([]string{}))
+			return
+		}
 		if p.StandardModell != "" {
 			items = append(items, p.StandardModell)
 		}
@@ -179,50 +198,50 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 			items = append(items, aktuell)
 		}
 		if p.StandardModell == "" {
-			hinweis = "Leer lassen = automatisch: Das Programm wählt ein kostenloses Modell und merkt sich das aktive Modell."
+			hinweis = a.t("Leer lassen = automatisch: Das Programm wählt ein kostenloses Modell und merkt sich das aktive Modell.")
 		} else {
-			hinweis = "Leer lassen = automatisch (" + p.StandardModell + "). Du kannst auch ein anderes Modell aus der Liste wählen oder eintippen."
+			hinweis = a.t("Leer lassen = automatisch (%s). Du kannst auch ein anderes Modell aus der Liste wählen oder eintippen.", p.StandardModell)
 		}
 	}
 	if len(items) > 0 {
-		_ = a.modellCombo.SetModel(items)
+		weich(a.modellCombo.SetModel(items))
 	} else {
-		_ = a.modellCombo.SetModel([]string{})
+		weich(a.modellCombo.SetModel([]string{}))
 	}
-	_ = a.modellCombo.SetText(aktuell)
-	a.modellHinweis.SetText(hinweis)
+	weich(a.modellCombo.SetText(aktuell))
+	weich(a.modellHinweis.SetText(hinweis))
 }
 
 // zeigeInfo zeigt die fuenf Verantwortungs-Saetze wortgleich zum README.
 func (a *app) zeigeInfo() {
-	text := AppName + "\n" + AppUntertitel + "\n\n" + strings.Join(VerantwortungsSaetze, "\n\n") +
-		"\n\nLizenz: GNU GPLv3 (freie/Open-Source-Software; wer Wingvox verändert und weitergibt, muss den Code offen und unter GPLv3 lassen; vollständiger Text in LICENSE)."
+	text := AppName + "\n" + texte.Untertitel(a.sprache) + "\n\n" + strings.Join(texte.VerantwortungsSaetze(a.sprache), "\n\n") +
+		"\n\n" + a.t("Lizenz: GNU GPLv3 (freie/Open-Source-Software; wer Wingvox verändert und weitergibt, muss den Code offen und unter GPLv3 lassen; vollständiger Text in LICENSE).")
 	walk.MsgBox(a.mw, AppName+" – Info", text, walk.MsgBoxIconInformation)
 }
 
 func (a *app) zeigeKontoHilfe() {
 	id := a.gewaehlterAnbieter()
 	if id == "ollama" {
-		a.anleitungLabel.SetText("Für den Lokal-Modus brauchst du kein Konto und keinen Schlüssel. Klicke in Schritt 1 auf „Lokal einrichten“.")
+		weich(a.anleitungLabel.SetText(a.t("Für den Lokal-Modus brauchst du kein Konto und keinen Schlüssel. Klicke in Schritt 1 auf „Lokal einrichten“.")))
 		return
 	}
 	p, ok := provider.Preset(id)
 	if !ok || id == "custom" {
-		a.anleitungLabel.SetText("Für einen eigenen Endpunkt brauchst du kein Konto bei uns. Frage bei deinem Anbieter nach Schlüssel, Basis-URL und Modellname.")
+		weich(a.anleitungLabel.SetText(a.t("Für einen eigenen Endpunkt brauchst du kein Konto bei uns. Frage bei deinem Anbieter nach Schlüssel, Basis-URL und Modellname.")))
 		return
 	}
-	text := strings.TrimSpace(p.KontoHinweis)
+	text := a.t(strings.TrimSpace(p.KontoHinweis))
 	if link := strings.TrimSpace(p.KontoLink); link != "" {
 		if text != "" {
 			text += "\n"
 		}
-		text += "Offizieller Link: " + link + " (wird im Browser geöffnet)"
+		text += a.t("Offizieller Link: %s (wird im Browser geöffnet)", link)
 	}
 	if text == "" {
-		text = "Eine Anleitung ist für diesen Anbieter leider nicht hinterlegt. Was du jetzt tust: Frage beim Anbieter nach einem API-Schlüssel oder wähle oben OpenRouter oder Google Gemini."
+		text = a.t("Eine Anleitung ist für diesen Anbieter leider nicht hinterlegt. Was du jetzt tust: Frage beim Anbieter nach einem API-Schlüssel oder wähle oben OpenRouter oder Google Gemini.")
 	}
-	a.anleitungLabel.SetText(text)
-	a.protokolliere("Kurzanleitung für %s angezeigt.", p.Name)
+	weich(a.anleitungLabel.SetText(text))
+	a.protokolliere("%s", a.t("Kurzanleitung für %s angezeigt.", a.t(p.Name)))
 	if link := strings.TrimSpace(p.KontoLink); link != "" {
 		oeffneLink(link)
 	}
@@ -232,33 +251,35 @@ func oeffneLink(url string) {
 	if strings.TrimSpace(url) == "" {
 		return
 	}
-	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	winproc.Hide(cmd)
+	weich(cmd.Start())
 }
 
 func (a *app) waehleSpielordner() {
 	dlg := new(walk.FileDialog)
-	dlg.Title = "Spielordner von Galaxy Unwritten wählen"
+	dlg.Title = a.t("Spielordner von Galaxy Unwritten wählen")
 	dlg.InitialDirPath = strings.TrimSpace(a.spielOrdnerEdit.Text())
 	if dlg.InitialDirPath == "" {
 		dlg.InitialDirPath = strings.TrimSpace(os.Getenv(game.EnvGameDir))
 	}
 	accepted, err := dlg.ShowBrowseFolder(a.mw)
 	if err != nil {
-		a.protokolliere("Der Ordner-Dialog konnte nicht geöffnet werden (%v). Was du jetzt tust: Versuche es noch einmal oder starte das Programm neu.", err)
+		a.protokolliere(a.t("Der Ordner-Dialog konnte nicht geöffnet werden (%v). Was du jetzt tust: Versuche es noch einmal oder starte das Programm neu."), err)
 		return
 	}
 	if !accepted || strings.TrimSpace(dlg.FilePath) == "" {
 		return
 	}
 	pfad := strings.TrimSpace(dlg.FilePath)
-	a.spielOrdnerEdit.SetText(pfad)
-	_ = os.Setenv(game.EnvGameDir, pfad)
+	weich(a.spielOrdnerEdit.SetText(pfad))
+	weich(os.Setenv(game.EnvGameDir, pfad))
 	a.cfg.SpielOrdner = pfad
 	if _, e := a.sammleConfig(false); e != nil {
-		a.protokolliere("%s", e.Error())
+		a.protokolliere(a.t("%s"), e.Error())
 		return
 	}
-	a.protokolliere("Spielordner gesetzt: %s. Der Ordner wird ab jetzt für die Erkennung benutzt.", pfad)
+	a.protokolliere(a.t("Spielordner gesetzt: %s. Der Ordner wird ab jetzt für die Erkennung benutzt."), pfad)
 }
 
 // ---------- Fehlertexte ----------
@@ -278,43 +299,65 @@ func fehlerMitSchritt(err error, schritt string) string {
 }
 
 func (a *app) zeigeTestStatus(text string) {
-	a.testStatusLabel.SetText(text)
+	weich(a.testStatusLabel.SetText(text))
 }
 
 func (a *app) meldeFehler(text string) {
-	a.protokolliere("%s", text)
+	a.protokolliere(a.t("%s"), text)
 	a.zeigeTestStatus("⚠ " + text)
-	a.statusDetail.SetText(text)
+	weich(a.statusDetail.SetText(text))
 }
 
 // ---------- Lokal einrichten ----------
 
 func (a *app) starteLokalEinrichtung() {
+	gb, bekannt := a.grakaDaten()
+	emp := lokal.EmpfehlungFuer(gb, bekannt)
+	a.starteLokalEinrichtungMit(emp.Modell, false)
+}
+
+func (a *app) starteLokalWechsel() {
+	var staerker lokal.Modell
+	for _, m := range lokal.Katalog {
+		if m.Rolle == "staerker" {
+			staerker = m
+			break
+		}
+	}
+	if staerker.ID == "" {
+		return
+	}
+	a.starteLokalEinrichtungMit(staerker, true)
+}
+
+func (a *app) starteLokalEinrichtungMit(modell lokal.Modell, wechsel bool) {
 	if a.busyLokal {
 		return
 	}
 	if a.istAktiv() || a.starting {
-		a.meldeFehler("Der Begleiter läuft gerade. Was du jetzt tust: Drücke zuerst auf „Stopp“ und richte dann lokal ein.")
+		a.meldeFehler(a.t("Der Begleiter läuft gerade. Was du jetzt tust: Drücke zuerst auf „Stopp“ und richte dann lokal ein."))
 		return
 	}
 	if _, err := a.sammleConfig(false); err != nil {
-		a.meldeFehler(fehlerMitSchritt(err, "Prüfe deine Eingaben und versuche es noch einmal."))
+		a.meldeFehler(a.fehlerMitSchritt(err, "Prüfe deine Eingaben und versuche es noch einmal."))
 		return
 	}
-	gb, bekannt := lokal.GrafikspeicherGB()
-	emp := lokal.EmpfehlungFuer(gb, bekannt)
+	if !a.bestaetigeLokalDownload(modell, wechsel) {
+		return
+	}
 	a.busyLokal = true
-	a.lokalBtn.SetEnabled(false)
+	a.setzeLokalButtons(false)
 	a.aktualisiereVerbindungsKnopf()
 	a.lokalFortschritt.SetValue(0)
 	a.lokalFortschritt.SetVisible(true)
-	a.protokolliere("Lokal einrichten gestartet: %s, ca. %s. Das kann je nach Internet etwas dauern.", emp.Modell.Anzeige, emp.Modell.GroesseText)
+	a.protokolliere(a.t("Lokale KI einrichten gestartet: %s, ca. %s. Das kann je nach Internet etwas dauern."), modell.Anzeige, modell.GroesseText)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	a.lokalCancel = cancel
 	a.mu.Unlock()
 	go func() {
+		defer startuplog.Recover("actions_windows-go-1", true)
 		defer cancel()
 		var letzterText string
 		letzterBlock := -1
@@ -332,7 +375,7 @@ func (a *app) starteLokalEinrichtung() {
 				text = strings.TrimSpace(f.Status)
 			}
 			if text == "" {
-				text = fmt.Sprintf("Lokales Modell wird vorbereitet … %d %%", pct)
+				text = fmt.Sprintf(a.t("Lokales Modell wird vorbereitet … %d %%"), pct)
 			}
 			block := pct / 5
 			if text == letzterText && block == letzterBlock && time.Since(letzteZeit) < 3*time.Second {
@@ -341,11 +384,11 @@ func (a *app) starteLokalEinrichtung() {
 			letzterText, letzterBlock, letzteZeit = text, block, time.Now()
 			a.ui(func() {
 				a.lokalFortschritt.SetValue(pct)
-				a.protokolliere("%s", text)
+				a.protokolliere(a.t("%s"), text)
 			})
 		}
 		einr := &lokal.Einrichter{}
-		neu, err := lokal.Einrichten(ctx, einr, a.cfgPath, emp.Modell.ID, fortschritt)
+		neu, err := lokal.Einrichten(ctx, einr, a.cfgPath, modell.ID, fortschritt)
 		a.ui(func() {
 			a.mu.Lock()
 			a.lokalCancel = nil
@@ -354,16 +397,28 @@ func (a *app) starteLokalEinrichtung() {
 			a.aktualisiereVerbindungsKnopf()
 			if err != nil {
 				a.lokalFortschritt.SetValue(0)
-				msg := fehlerMitSchritt(err, "Prüfe deine Internetverbindung, schließe das Spiel (falls es läuft) und drücke erneut auf „Lokal einrichten“.")
+				msg := a.fehlerMitSchritt(err, "Prüfe deine Internetverbindung, schließe das Spiel (falls es läuft) und drücke erneut auf „Lokale KI einrichten“.")
 				a.meldeFehler(msg)
 				return
 			}
 			a.lokalFortschritt.SetValue(100)
+			neu.LokalEingerichtet = true
 			a.ladeWerteNachLokal(neu)
-			a.protokolliere("Lokal einrichten fertig: %s ist geladen und bereit. Du kannst jetzt „Verbindung testen“ drücken.", neu.Modell)
-			a.zeigeTestStatus("Lokales Modell ist eingerichtet. Drücke jetzt auf „Verbindung testen“.")
+			a.aktualisiereLokalStatus()
+			a.protokolliere(a.t("Lokale KI ist eingerichtet: %s ist geladen und bereit. Du kannst jetzt „Verbindung testen“ drücken."), neu.Modell)
+			a.zeigeTestStatus(a.t("Lokale KI ist eingerichtet. Drücke jetzt auf „Verbindung testen“."))
 		})
 	}()
+}
+
+// bestaetigeLokalDownload zeigt vor dem Download Modell und Groesse an.
+func (a *app) bestaetigeLokalDownload(modell lokal.Modell, wechsel bool) bool {
+	text := a.t("Lokale KI einrichten: %s\n\nDownload-Groesse: %s\nDer Download braucht Internet, dauert je nach Leitung einige Minuten und belegt dauerhaft Speicherplatz auf deinem PC.", modell.Anzeige, modell.GroesseText)
+	if wechsel {
+		text = a.t("Stärkeres lokales Modell einrichten: %s\n\nDownload-Groesse: %s\nACHTUNG: Das 8B-Modell braucht mindestens 16 GB Grafikspeicher, ist langsamer und belastet die Grafikkarte deutlich mehr. Auf schwächeren PCs besser beim 4B-Modell bleiben.", modell.Anzeige, modell.GroesseText)
+	}
+	res := walk.MsgBox(a.mw, AppName+" – "+a.t("Lokale KI einrichten"), text, walk.MsgBoxIconQuestion|walk.MsgBoxYesNo)
+	return res == walk.DlgCmdYes
 }
 
 func (a *app) ladeWerteNachLokal(neu config.Config) {
@@ -374,27 +429,28 @@ func (a *app) ladeWerteNachLokal(neu config.Config) {
 	}
 	for i, id := range a.anbieterIDs {
 		if id == a.cfg.Anbieter {
-			_ = a.anbieterCombo.SetCurrentIndex(i)
+			weich(a.anbieterCombo.SetCurrentIndex(i))
 			break
 		}
 	}
 	if neu.Schluessel == "" {
-		a.keyEdit.SetText("")
-		a.customKey.SetText("")
+		weich(a.keyEdit.SetText(""))
+		weich(a.customKey.SetText(""))
 	}
 	if neu.Modell != "" {
-		_ = a.modellCombo.SetText(neu.Modell)
+		weich(a.modellCombo.SetText(neu.Modell))
 	}
 	if neu.GrakaSchonen == "leise" {
-		_ = a.grakaCombo.SetCurrentIndex(1)
+		weich(a.grakaCombo.SetCurrentIndex(1))
 	} else {
-		_ = a.grakaCombo.SetCurrentIndex(0)
+		weich(a.grakaCombo.SetCurrentIndex(0))
 	}
 	a.loading = false
 	a.wendeAnbieterAn(false)
 	a.aktualisiereAnbieterAnzeige()
 	// Die uebrigen Eingaben (Name, Wartezeit, Schalter) mit dem neuen Stand sichern.
 	a.speichereStill()
+	a.aktualisiereLokalStatus()
 }
 
 // ---------- Anbieter- und Spielpruefung ----------
@@ -407,7 +463,7 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 		}
 		modelle, err := inst.Modelle(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Prüfe im Task-Manager, ob das Programm noch läuft, starte es notfalls neu und drücke „Verbindung testen“.")
+			return nil, fmt.Errorf(a.t("Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Prüfe im Task-Manager, ob das Programm noch läuft, starte es notfalls neu und drücke „Verbindung testen“."))
 		}
 		modell := strings.TrimSpace(cfg.Modell)
 		if modell == "" {
@@ -421,7 +477,7 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 			}
 		}
 		if !gefunden {
-			return nil, fmt.Errorf("Das lokale Modell %s ist auf diesem PC noch nicht eingerichtet. Was du jetzt tust: Klicke in Schritt 1 auf „Lokal einrichten“ und warte, bis der Fortschrittsbalken fertig ist.", modell)
+			return nil, fmt.Errorf(a.t("Das lokale Modell %s ist auf diesem PC noch nicht eingerichtet. Was du jetzt tust: Klicke in Schritt 1 auf „Lokal einrichten“ und warte, bis der Fortschrittsbalken fertig ist."), modell)
 		}
 	}
 	m, err := provider.New(provider.Settings{
@@ -433,7 +489,7 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 	})
 	if err != nil {
 		msg := provider.Redact(err.Error(), cfg.Schluessel)
-		return nil, fmt.Errorf("%s", msg)
+		return nil, fmt.Errorf(a.t("%s"), msg)
 	}
 	return m, nil
 }
@@ -446,7 +502,7 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 		}
 		modelle, err := inst.Modelle(ctx)
 		if err != nil {
-			return "", fmt.Errorf("Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke auf „Lokal einrichten“ oder starte das Programm neu.")
+			return "", fmt.Errorf(a.t("Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke auf „Lokal einrichten“ oder starte das Programm neu."))
 		}
 		modell := strings.TrimSpace(cfg.Modell)
 		if modell == "" {
@@ -460,10 +516,10 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 			}
 		}
 		if !gefunden {
-			return "", fmt.Errorf("Das lokale Modell %s fehlt noch. Was du jetzt tust: Klicke in Schritt 1 auf „Lokal einrichten“ und warte, bis es fertig ist.", modell)
+			return "", fmt.Errorf(a.t("Das lokale Modell %s fehlt noch. Was du jetzt tust: Klicke in Schritt 1 auf „Lokal einrichten“ und warte, bis es fertig ist."), modell)
 		}
 		if err := inst.ChatTest(ctx, modell, cfg.GrakaSchonen == "leise"); err != nil {
-			return "", fmt.Errorf("%s", fehlerMitSchritt(err, "Klicke auf „Lokal einrichten“ oder wähle ein kleineres Modell."))
+			return "", fmt.Errorf(a.t("%s"), a.fehlerMitSchritt(err, "Klicke auf „Lokal einrichten“ oder wähle ein kleineres Modell."))
 		}
 		return "lokal, Modell " + modell, nil
 	}
@@ -476,7 +532,8 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 		MaxTokens: 8,
 	})
 	if err != nil {
-		msg := provider.Redact(err.Error(), cfg.Schluessel)
+		msg := companion.AnbieterFehlerFuer(err, a.sprache).Error()
+		msg = provider.Redact(msg, cfg.Schluessel)
 		return "", fmt.Errorf("%s", msg)
 	}
 	modell := ""
@@ -487,7 +544,7 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 		modell = cfg.Modell
 	}
 	if modell == "" {
-		modell = "automatisch"
+		modell = a.t("automatisch")
 	}
 	return modell, nil
 }
@@ -499,21 +556,21 @@ func (a *app) spielVerbinden(ctx context.Context, begleiter string) (*mcp.Client
 	}
 	launch, err := game.Detect(dir, game.StandardEntpackBasis())
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s", fehlerMitSchritt(err, "Klicke unter „Mehr Einstellungen“ auf „Spielordner wählen“ und wähle den richtigen Ordner."))
+		return nil, nil, fmt.Errorf(a.t("%s"), a.fehlerMitSchritt(err, "Klicke unter „Mehr Einstellungen“ auf „Spielordner wählen“ und wähle den richtigen Ordner."))
 	}
 	launch = launch.Resolve(begleiter)
 	client, err := mcp.Start(ctx, mcp.Config{Command: launch.Command, Args: launch.Args, Dir: launch.Dir, Env: launch.Env})
 	if err != nil {
-		return nil, nil, fmt.Errorf("Der MCP-Server des Spiels konnte nicht gestartet werden. Was du jetzt tust: Prüfe den Spielordner unter „Mehr Einstellungen“ und ob das Spiel vollständig installiert ist.")
+		return nil, nil, fmt.Errorf(a.t("Der MCP-Server des Spiels konnte nicht gestartet werden. Was du jetzt tust: Prüfe den Spielordner unter „Mehr Einstellungen“ und ob das Spiel vollständig installiert ist."))
 	}
 	if _, err := client.Initialize(ctx); err != nil {
-		client.Close()
-		return nil, nil, fmt.Errorf("Der MCP-Server des Spiels hat sich nicht gemeldet. Was du jetzt tust: Prüfe, ob das Spiel vollständig installiert ist, und wähle notfalls den Spielordner neu.")
+		weich(client.Close())
+		return nil, nil, fmt.Errorf(a.t("Der MCP-Server des Spiels hat sich nicht gemeldet. Was du jetzt tust: Prüfe, ob das Spiel vollständig installiert ist, und wähle notfalls den Spielordner neu."))
 	}
 	tools, err := client.ListTools(ctx)
 	if err != nil {
-		client.Close()
-		return nil, nil, fmt.Errorf("Die Werkzeugliste des Spiels konnte nicht gelesen werden. Was du jetzt tust: Prüfe den Spielordner und versuche es noch einmal.")
+		weich(client.Close())
+		return nil, nil, fmt.Errorf(a.t("Die Werkzeugliste des Spiels konnte nicht gelesen werden. Was du jetzt tust: Prüfe den Spielordner und versuche es noch einmal."))
 	}
 	return client, tools, nil
 }
@@ -525,8 +582,8 @@ func (a *app) starteVerbindungstest() {
 		return
 	}
 	if a.busyLokal {
-		a.zeigeTestStatus("Die lokale Einrichtung läuft noch. Was du jetzt tust: Warte, bis der Fortschrittsbalken fertig ist, und teste dann erneut.")
-		a.protokolliere("Verbindungstest verschoben: Die lokale Einrichtung läuft noch. Was du jetzt tust: Warte, bis der Fortschrittsbalken fertig ist.")
+		a.zeigeTestStatus(a.t("Die lokale Einrichtung läuft noch. Was du jetzt tust: Warte, bis der Fortschrittsbalken fertig ist, und teste dann erneut."))
+		a.protokolliere(a.t("Verbindungstest verschoben: Die lokale Einrichtung läuft noch. Was du jetzt tust: Warte, bis der Fortschrittsbalken fertig ist."))
 		return
 	}
 	if a.starting || a.stopping {
@@ -534,15 +591,16 @@ func (a *app) starteVerbindungstest() {
 	}
 	cfg, err := a.sammleConfig(true)
 	if err != nil {
-		a.meldeFehler(fehlerMitSchritt(err, "Prüfe deine Eingaben in den Schritten 1 bis 3."))
+		a.meldeFehler(a.fehlerMitSchritt(err, "Prüfe deine Eingaben in den Schritten 1 bis 3."))
 		return
 	}
 	a.testLaeuft = true
 	a.testBtn.SetEnabled(false)
-	a.testBtn.SetText("Teste …")
-	a.zeigeTestStatus("Prüfe Anbieter und Spiel … bitte warten.")
-	a.protokolliere("Verbindungstest gestartet. Prüfe Anbieter und Spiel.")
+	weich(a.testBtn.SetText(a.t("Teste …")))
+	a.zeigeTestStatus(a.t("Prüfe Anbieter und Spiel … bitte warten."))
+	a.protokolliere(a.t("Verbindungstest gestartet. Prüfe Anbieter und Spiel."))
 	go func() {
+		defer startuplog.Recover("actions_windows-go-2", true)
 		anbieterCtx, anbieterAbbrechen := context.WithTimeout(context.Background(), 120*time.Second)
 		modell, anbieterErr := a.anbieterTesten(anbieterCtx, cfg)
 		anbieterAbbrechen()
@@ -550,32 +608,32 @@ func (a *app) starteVerbindungstest() {
 		client, tools, spielErr := a.spielVerbinden(spielCtx, cfg.BegleiterName)
 		spielAbbrechen()
 		if spielErr == nil && client != nil {
-			client.Close()
+			weich(client.Close())
 		}
 		a.ui(func() {
 			a.testLaeuft = false
 			a.testBtn.SetEnabled(true)
-			a.testBtn.SetText("Verbindung testen")
+			weich(a.testBtn.SetText(a.t("Verbindung testen")))
 			switch {
 			case anbieterErr == nil && spielErr == nil:
-				msg := fmt.Sprintf("Alles bereit - du kannst starten. Anbieter: in Ordnung (%s). Spiel: gefunden, %d Werkzeuge.", modell, len(tools))
+				msg := fmt.Sprintf(a.t("Alles bereit - du kannst starten. Anbieter: in Ordnung (%s). Spiel: gefunden, %d Werkzeuge."), modell, len(tools))
 				a.zeigeTestStatus(msg)
-				a.protokolliere("%s", msg)
+				a.protokolliere(a.t("%s"), msg)
 			case anbieterErr != nil && spielErr == nil:
-				msg := "Anbieter: " + fehlerMitSchritt(anbieterErr, "Prüfe Schlüssel und Anbieter in Schritt 1 und 2.") +
+				msg := "Anbieter: " + a.fehlerMitSchritt(anbieterErr, "Prüfe Schlüssel und Anbieter in Schritt 1 und 2.") +
 					"\nSpiel: in Ordnung, " + strconv.Itoa(len(tools)) + " Werkzeuge."
 				a.zeigeTestStatus("⚠ " + msg)
-				a.protokolliere("Test nicht bestanden. %s", msg)
+				a.protokolliere(a.t("Test nicht bestanden. %s"), msg)
 			case anbieterErr == nil && spielErr != nil:
-				msg := "Anbieter: in Ordnung (" + modell + ").\nSpiel: " + fehlerMitSchritt(spielErr, "Prüfe den Spielordner und ob das Spiel installiert ist.")
+				msg := "Anbieter: in Ordnung (" + modell + ").\nSpiel: " + a.fehlerMitSchritt(spielErr, "Prüfe den Spielordner und ob das Spiel installiert ist.")
 				a.zeigeTestStatus("⚠ " + msg)
-				a.protokolliere("Test nicht bestanden. %s", msg)
+				a.protokolliere(a.t("Test nicht bestanden. %s"), msg)
 			default:
-				msg := "Noch nicht bereit:\n• Anbieter: " + fehlerMitSchritt(anbieterErr, "Prüfe Schlüssel und Anbieter in Schritt 1 und 2.") +
-					"\n• Spiel: " + fehlerMitSchritt(spielErr, "Prüfe den Spielordner und ob das Spiel installiert ist.") +
+				msg := "Noch nicht bereit:\n• Anbieter: " + a.fehlerMitSchritt(anbieterErr, "Prüfe Schlüssel und Anbieter in Schritt 1 und 2.") +
+					"\n• Spiel: " + a.fehlerMitSchritt(spielErr, "Prüfe den Spielordner und ob das Spiel installiert ist.") +
 					"\nWas du jetzt tust: Löse zuerst den Anbieter-Hinweis, danach den Spiel-Hinweis, und drücke dann erneut auf „Verbindung testen“."
 				a.zeigeTestStatus("⚠ " + msg)
-				a.protokolliere("Test nicht bestanden. %s", msg)
+				a.protokolliere(a.t("Test nicht bestanden. %s"), msg)
 			}
 		})
 	}()
@@ -584,16 +642,27 @@ func (a *app) starteVerbindungstest() {
 // ---------- Start / Stopp ----------
 
 func (a *app) starteBegleiter() {
+	a.starteBegleiterMit(false)
+}
+
+func (a *app) starteBegleiterMit(automatisch bool) {
 	if a.starting || a.stopping || a.istAktiv() {
 		return
 	}
+	a.autoVerbunden = automatisch
+	a.warteAufSpiel = false
+	a.statusSchluessel = ""
 	if a.busyLokal {
-		a.meldeFehler("Die lokale Einrichtung läuft noch. Was du jetzt tust: Warte, bis sie fertig ist, und drücke dann auf „Jetzt starten“.")
+		a.autoVerbunden = false
+		a.warteAufSpiel = false
+		a.meldeFehler(a.t("Die lokale Einrichtung läuft noch. Was du jetzt tust: Warte, bis sie fertig ist, und drücke dann auf „Jetzt starten“."))
 		return
 	}
 	cfg, err := a.sammleConfig(true)
 	if err != nil {
-		a.meldeFehler(fehlerMitSchritt(err, "Prüfe die Angaben in den Schritten 1 bis 3."))
+		a.autoVerbunden = false
+		a.warteAufSpiel = false
+		a.meldeFehler(a.fehlerMitSchritt(err, "Prüfe die Angaben in den Schritten 1 bis 3."))
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
@@ -606,8 +675,9 @@ func (a *app) starteBegleiter() {
 	a.hatSnap = false
 	a.aktualisiereVerbindungsKnopf()
 	a.setzeStatus(companion.StatusVerbinde, "Anbieter und Spiel werden verbunden …")
-	a.protokolliere("Begleiter wird gestartet. Anbieter und Spiel werden verbunden.")
+	a.protokolliere(a.t("Begleiter wird gestartet. Anbieter und Spiel werden verbunden."))
 	go func() {
+		defer startuplog.Recover("actions_windows-go-3", true)
 		defer cancel()
 		model, err := a.modellBauen(ctx, cfg)
 		if err != nil {
@@ -621,7 +691,7 @@ func (a *app) starteBegleiter() {
 		}
 		ctrl, err := companion.New(cfg, client, model)
 		if err != nil {
-			client.Close()
+			weich(client.Close())
 			a.startFehlgeschlagen(err)
 			return
 		}
@@ -630,21 +700,26 @@ func (a *app) starteBegleiter() {
 		a.mu.Lock()
 		if a.startAbbruch {
 			a.mu.Unlock()
-			client.Close()
+			weich(client.Close())
 			a.startAbgebrochen()
 			return
 		}
 		ctrl.SetzeKonfigurationspfad(a.cfgPath)
 		if err := ctrl.Start(context.Background()); err != nil {
 			a.mu.Unlock()
-			client.Close()
+			weich(client.Close())
 			a.ui(func() {
 				a.mu.Lock()
 				a.startCancel = nil
 				a.mu.Unlock()
 				a.starting = false
+				a.autoVerbunden = false
+				a.warteAufSpiel = a.cfg.AutostartSpiel && automatisch
+				if a.warteAufSpiel {
+					a.setzeStatus(companion.StatusGetrennt, a.t("Warte auf den nächsten Spielstart …"))
+				}
 				a.aktualisiereVerbindungsKnopf()
-				a.meldeFehler(fehlerMitSchritt(err, "Prüfe deine Angaben und drücke erneut auf „Jetzt starten“."))
+				a.meldeFehler(a.fehlerMitSchritt(err, "Prüfe deine Angaben und drücke erneut auf „Jetzt starten“."))
 			})
 			return
 		}
@@ -655,6 +730,10 @@ func (a *app) starteBegleiter() {
 		a.ui(func() {
 			a.starting = false
 			a.aktualisiereVerbindungsKnopf()
+			a.protokolliere(a.t("Verbindung zum Spiel aufgebaut."))
+			if automatisch {
+				a.protokolliere(a.t("Automatisch verbunden."))
+			}
 			// Beim naechsten Oeffnen ist der gefuehrte Start eingeklappt.
 			a.cfg.EinfuehrungZu = true
 			a.speichereStill()
@@ -669,14 +748,20 @@ func (a *app) startAbgebrochen() {
 		a.startCancel = nil
 		a.mu.Unlock()
 		a.starting = false
-		a.setzeStatus(companion.StatusGetrennt, "Nicht verbunden. Drücke „Start“, wenn du wieder loslegen willst.")
+		a.autoVerbunden = false
+		a.warteAufSpiel = a.cfg.AutostartSpiel
+		if a.warteAufSpiel {
+			a.setzeStatus(companion.StatusGetrennt, a.t("Warte auf den nächsten Spielstart …"))
+		} else {
+			a.setzeStatus(companion.StatusGetrennt, "Nicht verbunden. Drücke „Start“, wenn du wieder loslegen willst.")
+		}
 		a.aktualisiereVerbindungsKnopf()
-		a.protokolliere("Start abgebrochen.")
+		a.protokolliere(a.t("Start abgebrochen."))
 	})
 }
 
 func (a *app) startFehlgeschlagen(err error) {
-	msg := fehlerMitSchritt(err, "Prüfe Anbieter, Schlüssel und Spielordner und versuche es noch einmal.")
+	msg := a.fehlerMitSchritt(err, "Prüfe Anbieter, Schlüssel und Spielordner und versuche es noch einmal.")
 	a.ui(func() {
 		a.mu.Lock()
 		abbruch := a.startAbbruch
@@ -687,12 +772,19 @@ func (a *app) startFehlgeschlagen(err error) {
 		a.mu.Unlock()
 		if abbruch {
 			a.starting = false
-			a.setzeStatus(companion.StatusGetrennt, "Nicht verbunden. Drücke „Start“, wenn du wieder loslegen willst.")
+			a.autoVerbunden = false
+			a.warteAufSpiel = a.cfg.AutostartSpiel
+			if a.warteAufSpiel {
+				a.setzeStatus(companion.StatusGetrennt, a.t("Warte auf den nächsten Spielstart …"))
+			} else {
+				a.setzeStatus(companion.StatusGetrennt, "Nicht verbunden. Drücke „Start“, wenn du wieder loslegen willst.")
+			}
 			a.aktualisiereVerbindungsKnopf()
-			a.protokolliere("Start abgebrochen.")
+			a.protokolliere(a.t("Start abgebrochen."))
 			return
 		}
 		a.starting = false
+		a.autoVerbunden = false
 		a.aktualisiereVerbindungsKnopf()
 		a.meldeFehler(msg)
 	})
@@ -717,18 +809,25 @@ func (a *app) stoppeBegleiter() {
 			return
 		}
 		a.mu.Unlock()
+		if a.cfg.AutostartSpiel {
+			a.autoVerbunden = false
+			a.warteAufSpiel = true
+			a.setzeStatus(companion.StatusGetrennt, a.t("Warte auf den nächsten Spielstart …"))
+			a.aktualisiereVerbindungsKnopf()
+		}
 		return
 	}
 	a.mu.Unlock()
 	a.stopping = true
 	a.aktualisiereVerbindungsKnopf()
-	a.protokolliere("Begleiter wird gestoppt …")
+	a.protokolliere(a.t("Begleiter wird gestoppt …"))
 	go func() {
+		defer startuplog.Recover("actions_windows-go-4", true)
 		if ctrl != nil {
 			ctrl.Stop()
 		}
 		if client != nil {
-			client.Close()
+			weich(client.Close())
 		}
 		a.ui(func() {
 			a.mu.Lock()
@@ -752,9 +851,14 @@ func (a *app) stoppeBegleiter() {
 					a.cfg.Modell = frisch.Modell
 				}
 			}
-			a.setzeStatus(companion.StatusGetrennt, "Nicht verbunden. Drücke „Start“, wenn du wieder loslegen willst.")
+			a.autoVerbunden = false
+			if a.warteAufSpiel {
+				a.setzeStatus(companion.StatusGetrennt, a.t("Warte auf den nächsten Spielstart …"))
+			} else {
+				a.setzeStatus(companion.StatusGetrennt, "Nicht verbunden. Drücke „Start“, wenn du wieder loslegen willst.")
+			}
 			a.aktualisiereProtokoll()
-			a.protokolliere("Begleiter gestoppt.")
+			a.protokolliere(a.t("Begleiter gestoppt."))
 			a.aktualisiereVerbindungsKnopf()
 			a.aktualisiereAnbieterAnzeige()
 		})
@@ -767,12 +871,13 @@ func (a *app) schliessen() {
 	if a.closing {
 		return
 	}
+	startuplog.Log("GUI: Schliessen eingeleitet")
 	a.closing = true
 	a.beendet.Store(true)
 	if !a.loading {
 		if _, err := a.sammleConfig(false); err != nil {
 			// Beim Schliessen nicht mehr stoeren; Einstellungen bleiben dann unveraendert.
-			_ = err
+			weich(err)
 		}
 	}
 	close(a.stopTicker)
@@ -792,18 +897,24 @@ func (a *app) schliessen() {
 		lokalCancel()
 	}
 	go func() {
+		defer startuplog.Recover("actions_windows-go-5", true)
 		if ctrl != nil {
 			ctrl.Stop()
 		}
 		if client != nil {
-			client.Close()
+			weich(client.Close())
 		}
 		if a.lokalInst != nil {
 			a.lokalInst.Stop()
 		}
+		startuplog.Log("GUI: Aufraeumen abgeschlossen")
 		a.mw.Synchronize(func() {
 			a.allowClose = true
-			_ = a.mw.Close()
+			if a.trayIcon != nil {
+				weich(a.trayIcon.Dispose())
+			}
+			startuplog.Log("GUI: Schliesse Hauptfenster kontrolliert")
+			weich(a.mw.Close())
 		})
 	}()
 }

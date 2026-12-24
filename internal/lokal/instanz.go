@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"galaxyspar/internal/startuplog"
 	"io"
 	"net/http"
 	"os"
@@ -15,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"galaxyspar/internal/winproc"
 )
 
 // EnvOllamaProgramm ueberschreibt die Suche nach der Ollama-Programmdatei
@@ -60,6 +63,7 @@ func (p *execProzess) SofortBeenden() error {
 
 func standardStarter(name string, args []string, env []string) (Prozess, error) {
 	cmd := exec.Command(name, args...)
+	winproc.Hide(cmd)
 	cmd.Env = env
 	return &execProzess{cmd: cmd}, nil
 }
@@ -255,6 +259,7 @@ func beendeMitNachdruck(p Prozess, warte time.Duration) {
 	_ = p.Beenden()
 	done := make(chan struct{})
 	go func() {
+		defer startuplog.Recover("lokal-instanz-1", false)
 		_ = p.Wait()
 		close(done)
 	}()

@@ -15,13 +15,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-
-	"github.com/akavel/rsrc/rsrc"
 )
 
 const manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Wingvox" version="1.0.0.0" processorArchitecture="*"/>
+  <assemblyIdentity type="win32" name="Wingvox" version="1.1.0.0" processorArchitecture="*"/>
   <description>Wingvox - KI-Begleiter fuer Galaxy Unwritten (inoffiziell)</description>
   <dependency>
     <dependentAssembly>
@@ -68,7 +66,7 @@ func main() {
 	if err := os.WriteFile(manPfad, []byte(manifest), 0o644); err != nil {
 		panic(err)
 	}
-	if err := rsrc.Embed(sysoPfad, "amd64", manPfad, icoPfad); err != nil {
+	if err := schreibeRessourcen(sysoPfad, "amd64", []byte(manifest), icoPfad, versionRessource()); err != nil {
 		panic(err)
 	}
 	fmt.Println("geschrieben:", icoPfad, manPfad, sysoPfad)

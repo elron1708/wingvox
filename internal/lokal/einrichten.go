@@ -2,6 +2,7 @@ package lokal
 
 import (
 	"context"
+	"galaxyspar/internal/startuplog"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -78,6 +79,7 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 	fertig := make(chan struct{})
 	defer close(fertig)
 	go func() {
+		defer startuplog.Recover("lokal-einrichten-1", false)
 		t := time.NewTicker(spielWachIntervall)
 		defer t.Stop()
 		for {
