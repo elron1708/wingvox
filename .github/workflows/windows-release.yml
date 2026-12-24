@@ -85,7 +85,16 @@ jobs:
         run: go vet ./...
       - name: Go-Tests
         shell: pwsh
-        run: go test ./...
+        run: |
+          $ausgabe = (& go test ./... 2>&1 | Out-String)
+          $code = $LASTEXITCODE
+          Write-Host $ausgabe
+          if ($code -ne 0) {
+            foreach ($zeile in ($ausgabe -split "`r?`n")) {
+              if ($zeile.Trim()) { Write-Host "::error::$($zeile.Trim())" }
+            }
+            exit $code
+          }
       - name: Ressourcen erzeugen
         shell: pwsh
         run: |

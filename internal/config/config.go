@@ -10,7 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
+
+// dateiMutex schuetzt Laden und Speichern innerhalb des Prozesses. Unter
+// Windows wuerde ein gleichzeitiges Umbenennen und Lesen sonst gelegentlich an
+// Dateisperren scheitern.
+var dateiMutex sync.RWMutex
 
 // DateiName ist der Standardname der Konfigurationsdatei.
 const DateiName = "config.json"
@@ -114,6 +120,8 @@ func Load(path string) (Config, error) {
 	if strings.TrimSpace(path) == "" {
 		path = DefaultPath()
 	}
+	dateiMutex.RLock()
+	defer dateiMutex.RUnlock()
 	cfg := Default()
 	daten, err := os.ReadFile(path)
 	if err != nil {
@@ -137,6 +145,8 @@ func Save(path string, cfg Config) error {
 	if strings.TrimSpace(path) == "" {
 		path = DefaultPath()
 	}
+	dateiMutex.Lock()
+	defer dateiMutex.Unlock()
 	cfg.Normalize()
 	daten, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
