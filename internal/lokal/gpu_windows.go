@@ -3,39 +3,60 @@
 package lokal
 
 import (
+	"encoding/binary"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/windows/registry"
 
 	"galaxyspar/internal/winproc"
 )
 
 // GrafikspeicherGB erkennt den Grafikspeicher unter Windows:
-// bevorzugt nvidia-smi --query-gpu=memory.total, sonst WMI Win32_VideoController.
+// 1. nvidia-smi --query-gpu=memory.total (NVIDIA)
+// 2. Windows-Registry HardwareInformation.qwMemorySize (alle GPUs, auch >4 GB, <1 ms)
+// 3. WMI Win32_VideoController (AdapterRAM in Bytes, 6s Timeout).
 func GrafikspeicherGB() (int, bool) {
 	// 1. nvidia-smi (Ausgabe in MiB).
-	if out, err := winproc.OutputMitTimeout(2*time.Second, "nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"); err == nil {
-		best := 0
-		for _, zeile := range strings.Split(string(out), "\n") {
-			zeile = strings.TrimSpace(zeile)
-			if zeile == "" {
-				continue
+	kandidaten := []string{"nvidia-smi"}
+	if sysRoot := strings.TrimSpace(os.Getenv("SystemRoot")); sysRoot != "" {
+		kandidaten = append(kandidaten, filepath.Join(sysRoot, "System32", "nvidia-smi.exe"))
+	}
+	if progFiles := strings.TrimSpace(os.Getenv("ProgramFiles")); progFiles != "" {
+		kandidaten = append(kandidaten, filepath.Join(progFiles, "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"))
+	}
+	for _, cmd := range kandidaten {
+		if out, err := winproc.OutputMitTimeout(3*time.Second, cmd, "--query-gpu=memory.total", "--format=csv,noheader,nounits"); err == nil {
+			best := 0
+			for _, zeile := range strings.Split(string(out), "\n") {
+				zeile = strings.TrimSpace(zeile)
+				if zeile == "" {
+					continue
+				}
+				if idx := strings.IndexAny(zeile, ", "); idx >= 0 {
+					zeile = zeile[:idx]
+				}
+				if mib, err := strconv.Atoi(zeile); err == nil && mib > best {
+					best = mib
+				}
 			}
-			// Bei mehreren GPUs kann "1234" pro Zeile stehen.
-			if idx := strings.IndexAny(zeile, ", "); idx >= 0 {
-				zeile = zeile[:idx]
+			if best > 0 {
+				gb := (best + 1023) / 1024
+				return gb, true
 			}
-			if mib, err := strconv.Atoi(zeile); err == nil && mib > best {
-				best = mib
-			}
-		}
-		if best > 0 {
-			gb := (best + 1023) / 1024
-			return gb, true
 		}
 	}
-	// 2. WMI Win32_VideoController (AdapterRAM in Bytes).
-	if out, err := winproc.OutputMitTimeout(3*time.Second, "powershell", "-NoProfile", "-NonInteractive", "-Command",
+
+	// 2. Windows-Registry (funktioniert fuer NVIDIA, AMD und Intel auch ueber 4 GB).
+	if gb, ok := grafikspeicherAusRegistry(); ok {
+		return gb, true
+	}
+
+	// 3. WMI Win32_VideoController (AdapterRAM in Bytes).
+	if out, err := winproc.OutputMitTimeout(6*time.Second, "powershell", "-NoProfile", "-NonInteractive", "-Command",
 		"Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty AdapterRAM"); err == nil {
 		best := int64(0)
 		for _, zeile := range strings.Split(string(out), "\n") {
@@ -53,4 +74,50 @@ func GrafikspeicherGB() (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+func grafikspeicherAusRegistry() (int, bool) {
+	const basisPfad = `SYSTEM\ControlSet001\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}`
+	root, err := registry.OpenKey(registry.LOCAL_MACHINE, basisPfad, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return 0, false
+	}
+	defer root.Close()
+	subkeys, err := root.ReadSubKeyNames(-1)
+	if err != nil {
+		return 0, false
+	}
+	var best uint64
+	for _, sub := range subkeys {
+		k, err := registry.OpenKey(root, sub, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		for _, wertName := range []string{"HardwareInformation.qwMemorySize", "HardwareInformation.MemorySize"} {
+			if v, _, err := k.GetIntegerValue(wertName); err == nil && v > best {
+				best = v
+				continue
+			}
+			if raw, _, err := k.GetBinaryValue(wertName); err == nil {
+				var v uint64
+				if len(raw) == 8 {
+					v = binary.LittleEndian.Uint64(raw)
+				} else if len(raw) == 4 {
+					v = uint64(binary.LittleEndian.Uint32(raw))
+				}
+				if v > best {
+					best = v
+				}
+			}
+		}
+		_ = k.Close()
+	}
+	if best == 0 {
+		return 0, false
+	}
+	gb := int((best + (1 << 30) - 1) >> 30)
+	if gb <= 0 {
+		return 0, false
+	}
+	return gb, true
 }

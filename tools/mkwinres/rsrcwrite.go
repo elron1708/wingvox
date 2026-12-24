@@ -139,9 +139,9 @@ func versionRessource() []byte {
 	le.PutUint32(fixed[0:4], 0xFEEF04BD)
 	le.PutUint32(fixed[4:8], 0x00010000)
 	le.PutUint32(fixed[8:12], 0x00010003)
-	le.PutUint32(fixed[12:16], 0x00000000)
+	le.PutUint32(fixed[12:16], 0x00010000)
 	le.PutUint32(fixed[16:20], 0x00010003)
-	le.PutUint32(fixed[20:24], 0x00000000)
+	le.PutUint32(fixed[20:24], 0x00010000)
 	le.PutUint32(fixed[24:28], 0x0000003F)
 	le.PutUint32(fixed[28:32], 0x00000000)
 	le.PutUint32(fixed[32:36], 0x00040004) // VOS_NT_WINDOWS32
@@ -153,12 +153,12 @@ func versionRessource() []byte {
 	eintraege := [][2]string{
 		{"CompanyName", "Wingvox (Hobby-Projekt, inoffiziell)"},
 		{"FileDescription", "Wingvox - KI-Begleiter fuer Galaxy Unwritten"},
-		{"FileVersion", "1.3.0.0"},
+		{"FileVersion", "1.3.1.0"},
 		{"InternalName", "Wingvox"},
 		{"LegalCopyright", "GPLv3 - inoffizielles Hobby-Projekt"},
 		{"OriginalFilename", "Wingvox.exe"},
 		{"ProductName", "Wingvox"},
-		{"ProductVersion", "1.3.0.0"},
+		{"ProductVersion", "1.3.1.0"},
 	}
 	var strs bytes.Buffer
 	for _, e := range eintraege {

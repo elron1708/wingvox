@@ -442,7 +442,7 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 		if zeile.Status == "success" {
 			gesehen = true
 		}
-		p := Fortschritt{Phase: "pull", Modell: modell, Status: zeile.Status, Total: zeile.Total, Completed: zeile.Completed, Text: zeile.Status}
+		p := Fortschritt{Phase: "pull", Modell: modell, Status: zeile.Status, Total: zeile.Total, Completed: zeile.Completed, Text: klarschriftPullStatus(zeile.Status)}
 		if zeile.Total > 0 {
 			p.Prozent = float64(zeile.Completed) / float64(zeile.Total) * 100
 			if p.Prozent > 100 {
@@ -451,6 +451,7 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 			if p.Prozent < 0 {
 				p.Prozent = 0
 			}
+			p.Text = fmt.Sprintf("Herunterladen: %.0f %% (%s / %s)", p.Prozent, formatBytesDE(zeile.Completed), formatBytesDE(zeile.Total))
 		}
 		if fortschritt != nil {
 			fortschritt(p)
@@ -463,6 +464,34 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 		return fehlerfFormat("Ollama /api/pull lieferte keine Abschlussbestätigung fuer %s.", modell)
 	}
 	return nil
+}
+
+func klarschriftPullStatus(status string) string {
+	s := strings.TrimSpace(status)
+	switch {
+	case s == "pulling manifest":
+		return "Lade Modell-Informationen …"
+	case strings.HasPrefix(s, "verifying"):
+		return "Prüfe Download …"
+	case strings.HasPrefix(s, "writing"):
+		return "Speichere Modell …"
+	case s == "success":
+		return "Download abgeschlossen."
+	case strings.HasPrefix(s, "pulling "):
+		return "Starte Download …"
+	default:
+		return s
+	}
+}
+
+func formatBytesDE(b int64) string {
+	if b >= 1<<30 {
+		return strings.ReplaceAll(fmt.Sprintf("%.2f GB", float64(b)/(1<<30)), ".", ",")
+	}
+	if b >= 1<<20 {
+		return fmt.Sprintf("%d MB", b/(1<<20))
+	}
+	return fmt.Sprintf("%d KB", (b+1023)/1024)
 }
 
 // ChatTest macht einen kleinen Chat-Aufruf ueber die eigene Instanz und

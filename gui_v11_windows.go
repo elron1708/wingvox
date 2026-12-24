@@ -136,6 +136,9 @@ func (a *app) starteGrafikErkennung() {
 			if a.anbieterCombo != nil && a.gewaehlterAnbieter() == "ollama" {
 				a.aktualisiereModellVorschlaege("ollama", false)
 			}
+			if a.onGrafikFertig != nil {
+				a.onGrafikFertig()
+			}
 		})
 	})
 }

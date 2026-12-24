@@ -179,7 +179,7 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 		if aktuell == "" || !enthaelt(items, aktuell) {
 			aktuell = emp.Modell.ID
 		}
-		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools & Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
 		if m, ok := lokal.ModellNachID(aktuell); ok && strings.TrimSpace(m.Beschreibung) != "" {
 			hinweis += "\n" + a.t(m.Beschreibung)
 		}
@@ -417,6 +417,10 @@ func (a *app) starteLokalEinrichtungMit(modell lokal.Modell, wechsel bool) {
 			letzterText, letzterBlock, letzteZeit = text, block, time.Now()
 			a.ui(func() {
 				a.lokalFortschritt.SetValue(pct)
+				if a.lokalStatusLabel != nil {
+					a.lokalStatusLabel.SetVisible(true)
+					weich(a.lokalStatusLabel.SetText(a.t("%s", text)))
+				}
 				a.protokolliere(a.t("%s"), text)
 			})
 		}
@@ -430,6 +434,7 @@ func (a *app) starteLokalEinrichtungMit(modell lokal.Modell, wechsel bool) {
 			a.aktualisiereVerbindungsKnopf()
 			if err != nil {
 				a.lokalFortschritt.SetValue(0)
+				a.lokalFortschritt.SetVisible(false)
 				msg := a.fehlerMitSchritt(err, "Prüfe deine Internetverbindung, schließe das Spiel (falls es läuft) und drücke erneut auf „Lokale KI einrichten“.")
 				a.meldeFehler(msg)
 				return

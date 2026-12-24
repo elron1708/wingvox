@@ -83,6 +83,12 @@ type onboardingFenster struct {
 func neuesOnboarding(a *app, cfg *config.Config, erstStart bool) *onboardingFenster {
 	o := &onboardingFenster{a: a, cfg: cfg, cfgPath: a.cfgPath, erstStart: erstStart}
 	o.lokalInst = lokal.NeueInstanz()
+	a.onGrafikFertig = func() {
+		if o.mw != nil && !o.mw.IsDisposed() && o.schritt == 2 {
+			o.zeigeAnbieterFelder()
+		}
+	}
+	a.starteGrafikErkennung()
 	return o
 }
 
@@ -570,6 +576,12 @@ func (o *onboardingFenster) zeigeAnbieterFelder() {
 	if o.lokalBox != nil {
 		o.lokalBox.SetVisible(istLokal)
 	}
+	if o.testBtn != nil {
+		o.testBtn.SetVisible(!istLokal)
+	}
+	if o.testStatus != nil {
+		o.testStatus.SetVisible(!istLokal)
+	}
 	if pf, ok := provider.Preset(id); ok {
 		weich(o.kontoLabel.SetText(o.t(pf.KontoHinweis)))
 		if pf.KontoLink != "" {
@@ -579,8 +591,13 @@ func (o *onboardingFenster) zeigeAnbieterFelder() {
 		weich(o.kontoLabel.SetText(o.t("Eigener Endpunkt: Trage Basis-URL, Modell und Schlüssel (falls nötig) ein.")))
 	}
 	if istLokal {
-		emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
-		weich(o.lokalInfo.SetText(o.t("Empfohlen: %s, %s. Download vor dem Start: %s.", emp.Modell.Anzeige, emp.Text, emp.Modell.GroesseText)))
+		if !o.a.grakaFertig {
+			weich(o.lokalInfo.SetText(o.t("Grafikspeicher wird ermittelt …")))
+		} else {
+			emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
+			empText := strings.TrimSuffix(strings.TrimSpace(emp.Text), ".")
+			weich(o.lokalInfo.SetText(o.t("Empfohlen: %s, %s. Download vor dem Start: %s.", emp.Modell.Anzeige, empText, emp.Modell.GroesseText)))
+		}
 	}
 	o.aktualisiereWeiterKnopf()
 }
@@ -768,6 +785,7 @@ func (o *onboardingFenster) starteLokal() {
 			o.lokalBtn.SetEnabled(true)
 			if err != nil {
 				o.lokalFortschritt.SetValue(0)
+				o.lokalFortschritt.SetVisible(false)
 				msg := err.Error()
 				if !strings.Contains(msg, "Was du jetzt tust:") && !strings.Contains(msg, "What to do now:") {
 					msg += " " + o.t("Was du jetzt tust: Prüfe die Internetverbindung, schließe das Spiel und versuche es erneut.")

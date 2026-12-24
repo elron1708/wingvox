@@ -187,6 +187,7 @@ type app struct {
 	autoVerbunden      bool
 	warteAufSpiel      bool
 	testChatLaeuft     bool
+	onGrafikFertig     func()
 
 	// Laufzeit
 	spracheMu sync.RWMutex
@@ -1010,6 +1011,7 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	pb := pruefeWert(walk.NewProgressBar(lb))
 	a.lokalFortschritt = pb
 	pb.SetRange(0, 100)
+	pb.SetVisible(false)
 	pb.SetValue(0)
 	a.lokalStatusLabel = a.mustTextLabel(lb, "", farbeOrange)
 	a.lokalStatusLabel.SetVisible(false)
@@ -1039,8 +1041,8 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	})
 	grakaGrid.addRow(a, "Grafikkarte schonen:", gCombo)
 
-	// 4. Alltag & Automatik (nur das Wesentliche)
-	spielGroup := a.newGroupBox(c, "Alltag & Automatik")
+	// 4. Alltag und Automatik (nur das Wesentliche)
+	spielGroup := a.newGroupBox(c, "Alltag und Automatik")
 
 	tRow := pruefeWert(walk.NewComposite(spielGroup))
 	tLay := walk.NewHBoxLayout()
