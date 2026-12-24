@@ -469,7 +469,7 @@ var englisch = map[string]string{
 	"Galaxy Unwritten · KI-Begleiter":                                                            "Galaxy Unwritten · AI Companion",
 	"Beim ersten Mal im Spiel unter „AI companions“ einladen und den Namen hier eintragen – danach verbindet sich Wingvox automatisch. Platz 01 ist Pflicht, Plätze 02–08 sind optional.": "Invite once in-game under \"AI companions\" and enter the name here – after that Wingvox connects automatically. Slot 01 is required, slots 02–08 are optional.",
 	"3. Lege dort beim ersten Mal einen neuen Begleiter an (danach verbindet sich Wingvox automatisch).":                                                                                  "3. Create a new companion there the first time (after that Wingvox connects automatically).",
-	"Automatisch verbinden, wenn Galaxy Unwritten startet": "Connect automatically when Galaxy Unwritten starts",
+	"Automatisch verbinden, wenn Galaxy Unwritten startet":                                                                                                                                "Connect automatically when Galaxy Unwritten starts",
 	"Auto-Scroll":                "Auto-scroll",
 	"Dunkles Design (Dark Mode)": "Dark theme (Dark Mode)",
 	"Namen wie im Spiel (01 ist Pflicht, 02–08 optional).": "Names as in-game (01 required, 02–08 optional).",
