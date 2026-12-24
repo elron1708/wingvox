@@ -4,6 +4,15 @@
 
 Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein kleiner Begleiter, der dir während des Spielens Fragen zu Galaxy Unwritten beantwortet, dir Stellen zeigt und auf Wunsch auf deinen Bildschirm schaut. Das Programm verbindet sich dafür direkt mit dem KI-Anbieter deiner Wahl (mit deinem eigenen Schlüssel) oder läuft komplett lokal mit Ollama auf deinem PC.
 
+
+## Neu in v1.1.0 / What's new in v1.1.0
+
+🇬🇧 **English version below ↓**
+
+**Deutsch:** Der Windows-Startabsturz der v1.0.0 ist behoben (Fehlerbehandlung, Start-Protokoll `startup.log`, sichtbarer Fehlerdialog) – verifiziert durch einen automatischen Starttest auf einem echten Windows-System (GitHub Actions). Außerdem neu: Update-Hinweis, Fehler in Klartext, OpenRouter-Limit-Warnung, Tray-Symbol, Deutsch/English umschaltbar, ausführliche Anleitung zu lokaler KI + Anbieter-Tipps, Aktivitäten-Protokoll, lokale KI per Ein-Klick inkl. Modell-Tweaks, Auto-Start mit dem Spiel, Test-Chat, Erste-Hilfe-Knopf, Ein-Klick-Start wie zuletzt und ein modernes, aufgeräumtes Fenster. Alle Details im [Release v1.1.0](https://github.com/elron1708/wingvox/releases/tag/v1.1.0).
+
+**English:** The Windows startup crash of v1.0.0 is fixed (error handling, `startup.log`, visible error dialog) – verified by an automated startup test on a real Windows system (GitHub Actions). Also new: update notice, plain-language errors, OpenRouter limit warning, tray icon, German/English switching, detailed guide to local AI + provider tips, activity log, one-click local AI including model tweaks, auto-start with the game, test chat, first-aid button, one-click start like last time, and a modern, tidy window. Full details in the [v1.1.0 release](https://github.com/elron1708/wingvox/releases/tag/v1.1.0).
+
 ## Was Wingvox ist und was es tut
 
 - Verbindet sich mit dem eingebauten MCP-Server des Spiels auf deinem PC (kein offener Port, keine Cloud dazwischen).
