@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -53,6 +54,10 @@ func Pruefe(ctx context.Context, aktuell string, hc *http.Client) (Release, erro
 func pruefeMitURL(ctx context.Context, aktuell string, hc *http.Client, apiURL string) (Release, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: 5 * time.Second}
+	} else if hc.Timeout <= 0 {
+		kopie := *hc
+		kopie.Timeout = 5 * time.Second
+		hc = &kopie
 	}
 	if ctx == nil {
 		var cancel context.CancelFunc
@@ -64,7 +69,7 @@ func pruefeMitURL(ctx context.Context, aktuell string, hc *http.Client, apiURL s
 		return Release{}, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "Wingvox/"+strings.TrimPrefix(strings.TrimSpace(aktuell), "v"))
+	req.Header.Set("User-Agent", "Wingvox/"+ohneV(strings.TrimSpace(aktuell)))
 	resp, err := hc.Do(req)
 	if err != nil {
 		return Release{}, err
@@ -83,24 +88,45 @@ func pruefeMitURL(ctx context.Context, aktuell string, hc *http.Client, apiURL s
 		// Entwuerfe und Vorabversionen werden still ignoriert.
 		return Release{}, errors.New("keine gueltige stabile Release-Angabe")
 	}
-	url := strings.TrimSpace(a.HTMLURL)
-	if url == "" {
-		url = ReleaseSeite
+	htmlURL := strings.TrimSpace(a.HTMLURL)
+	if !istWebAdresse(htmlURL) {
+		htmlURL = ReleaseSeite
 	}
 	neuer, err := VersionGroesser(version, aktuell)
 	if err != nil {
 		return Release{}, err
 	}
-	release := Release{Version: version, HTMLURL: url, NeuerAls: neuer}
+	release := Release{Version: version, HTMLURL: htmlURL, NeuerAls: neuer}
 	for _, asset := range a.Assets {
 		switch strings.ToLower(strings.TrimSpace(asset.Name)) {
 		case "wingvox.exe":
-			release.ExeURL = strings.TrimSpace(asset.BrowserDownloadURL)
+			if u := strings.TrimSpace(asset.BrowserDownloadURL); istWebAdresse(u) {
+				release.ExeURL = u
+			}
 		case "pruefsumme.txt":
-			release.PruefsummeURL = strings.TrimSpace(asset.BrowserDownloadURL)
+			if u := strings.TrimSpace(asset.BrowserDownloadURL); istWebAdresse(u) {
+				release.PruefsummeURL = u
+			}
 		}
 	}
 	return release, nil
+}
+
+func ohneV(tag string) string {
+	tag = strings.TrimSpace(tag)
+	if strings.HasPrefix(tag, "v") || strings.HasPrefix(tag, "V") {
+		return tag[1:]
+	}
+	return tag
+}
+
+func istWebAdresse(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false
+	}
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil
 }
 
 // VersionGroesser vergleicht zwei Semver-Tags (z. B. "v1.2.0" > "1.1.0").
@@ -119,11 +145,59 @@ func VersionGroesser(kandidat, aktuell string) (bool, error) {
 		}
 	}
 	// Gleiche Hauptversion: stabile Version ohne Suffix gilt als neuer als
-	// eine Vorabversion (z. B. 1.2.0 > 1.2.0-beta).
-	if a.pre != "" && k.pre == "" {
+	// eine Vorabversion (z. B. 1.2.0 > 1.2.0-beta). Zwei Vorabversionen werden
+	// nach Semver verglichen (beta > alpha, beta.10 > beta.2).
+	if k.pre == a.pre {
+		return false, nil
+	}
+	if k.pre == "" {
 		return true, nil
 	}
-	return false, nil
+	if a.pre == "" {
+		return false, nil
+	}
+	return vergleicheVorab(k.pre, a.pre) > 0, nil
+}
+
+func vergleicheVorab(a, b string) int {
+	ta := strings.Split(a, ".")
+	tb := strings.Split(b, ".")
+	for i := 0; i < len(ta) || i < len(tb); i++ {
+		if i >= len(ta) {
+			return -1
+		}
+		if i >= len(tb) {
+			return 1
+		}
+		if ta[i] == tb[i] {
+			continue
+		}
+		na, ea := strconv.Atoi(ta[i])
+		nb, eb := strconv.Atoi(tb[i])
+		if !nurZiffern(ta[i]) {
+			ea = strconv.ErrSyntax
+		}
+		if !nurZiffern(tb[i]) {
+			eb = strconv.ErrSyntax
+		}
+		switch {
+		case ea == nil && eb == nil:
+			if na < nb {
+				return -1
+			}
+			return 1
+		case ea == nil:
+			return -1 // numerische Kennungen haben Vorrang vor Text
+		case eb == nil:
+			return 1
+		default:
+			if ta[i] < tb[i] {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
 }
 
 type version struct {
@@ -131,11 +205,29 @@ type version struct {
 	pre   string
 }
 
+func nurZiffern(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func zerlege(tag string) (version, error) {
 	var out version
-	s := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(tag), "v"))
+	s := ohneV(strings.TrimSpace(tag))
 	if s == "" {
 		return out, errors.New("leere Versionsangabe")
+	}
+	if i := strings.IndexByte(s, '+'); i >= 0 {
+		if i == len(s)-1 || i == 0 {
+			return out, fmt.Errorf("ungueltige Versionsangabe %q", tag)
+		}
+		s = s[:i]
 	}
 	teile := strings.SplitN(s, "-", 2)
 	zahlen := strings.Split(teile[0], ".")
@@ -154,6 +246,19 @@ func zerlege(tag string) (version, error) {
 		out.parts[i] = n
 	}
 	if len(teile) == 2 {
+		if teile[1] == "" || strings.HasPrefix(teile[1], "-") {
+			return version{}, fmt.Errorf("ungueltige Versionsangabe %q", tag)
+		}
+		for _, id := range strings.Split(teile[1], ".") {
+			if id == "" || strings.HasPrefix(id, "-") {
+				return version{}, fmt.Errorf("ungueltige Versionsangabe %q", tag)
+			}
+			for _, r := range id {
+				if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r == '-') {
+					return version{}, fmt.Errorf("ungueltige Versionsangabe %q", tag)
+				}
+			}
+		}
 		out.pre = teile[1]
 	}
 	return out, nil

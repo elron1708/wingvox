@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Abschnitt ist ein einzelner Textteil des Nachschlagewerks.
@@ -26,6 +27,16 @@ type Abschnitt struct {
 // Index ist das lokale, durchsuchbare Nachschlagewerk.
 type Index struct {
 	Abschnitte []Abschnitt `json:"abschnitte"`
+
+	mu           sync.RWMutex
+	gen          uint64
+	suchCache    []suchEintrag
+	suchCacheGen uint64
+}
+
+type suchEintrag struct {
+	titel string
+	text  string
 }
 
 // ErgebnisMaxZeichen begrenzt den zurueckgegebenen Ausschnitt.
@@ -46,8 +57,13 @@ func PfadNeben(configPfad string) string {
 // kommt ein leerer Index zurueck (kein harter Fehler).
 func Laden(pfad string) *Index {
 	idx := &Index{}
-	daten, err := os.ReadFile(pfad)
+	f, err := os.Open(pfad)
 	if err != nil {
+		return idx
+	}
+	daten, err := io.ReadAll(io.LimitReader(f, (64<<20)+1))
+	_ = f.Close()
+	if err != nil || len(daten) > 64<<20 {
 		return idx
 	}
 	if json.Unmarshal(daten, idx) != nil {
@@ -73,7 +89,11 @@ func (idx *Index) Speichern(pfad string) error {
 	if err := os.MkdirAll(filepath.Dir(pfad), 0o755); err != nil {
 		return err
 	}
-	daten, err := json.MarshalIndent(idx, "", "  ")
+	idx.mu.RLock()
+	daten, err := json.MarshalIndent(struct {
+		Abschnitte []Abschnitt `json:"abschnitte"`
+	}{Abschnitte: idx.Abschnitte}, "", "  ")
+	idx.mu.RUnlock()
 	if err != nil {
 		return err
 	}
@@ -81,7 +101,11 @@ func (idx *Index) Speichern(pfad string) error {
 	if err := os.WriteFile(tmp, daten, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, pfad)
+	if err := os.Rename(tmp, pfad); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // Einlesen zerlegt einen Text in Abschnitte und haengt neue Abschnitte an.
@@ -94,6 +118,8 @@ func (idx *Index) Einlesen(text string) int {
 	if len(neu) == 0 {
 		return 0
 	}
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
 	vorhanden := make(map[string]bool, len(idx.Abschnitte))
 	for _, a := range idx.Abschnitte {
 		vorhanden[schluessel(a)] = true
@@ -108,6 +134,10 @@ func (idx *Index) Einlesen(text string) int {
 		idx.Abschnitte = append(idx.Abschnitte, a)
 		hinzu++
 	}
+	if hinzu > 0 {
+		idx.gen++
+		idx.suchCache = nil
+	}
 	return hinzu
 }
 
@@ -120,6 +150,8 @@ func (idx *Index) Bereinigen() {
 	if idx == nil {
 		return
 	}
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
 	gesehen := map[string]bool{}
 	out := make([]Abschnitt, 0, len(idx.Abschnitte))
 	for _, a := range idx.Abschnitte {
@@ -136,6 +168,8 @@ func (idx *Index) Bereinigen() {
 		out = append(out, a)
 	}
 	idx.Abschnitte = out
+	idx.gen++
+	idx.suchCache = nil
 }
 
 // Zerlegen teilt Text an Ueberschriften und Leerzeilen in Abschnitte.
@@ -154,7 +188,7 @@ func Zerlegen(text string) []Abschnitt {
 			t := strings.TrimSpace(titel)
 			if t == "" {
 				// Erste Zeile als Titel verwenden, wenn sie kurz ist.
-				if i := strings.IndexByte(body, '\n'); i > 0 && i <= 80 {
+				if i := strings.IndexByte(body, '\n'); i > 0 && utf8.RuneCountInString(body[:i]) <= 80 {
 					t = strings.TrimSpace(body[:i])
 				} else if len([]rune(body)) <= 80 {
 					t = body
@@ -211,7 +245,7 @@ func alsUeberschrift(zeile string) (string, bool) {
 				}
 			}
 		}
-		if hatBuchstabe && nurGross && strings.Contains(zeile, " ") {
+		if hatBuchstabe && nurGross {
 			return zeile, true
 		}
 	}
@@ -229,38 +263,56 @@ func (idx *Index) Durchsuchen(stichwort string) string {
 }
 
 func (idx *Index) besterAbschnitt(stichwort string) (Abschnitt, bool) {
-	if idx == nil || len(idx.Abschnitte) == 0 {
+	if idx == nil {
 		return Abschnitt{}, false
 	}
 	such := strings.ToLower(strings.TrimSpace(stichwort))
 	if such == "" {
 		return Abschnitt{}, false
 	}
+	idx.mu.Lock()
+	if len(idx.Abschnitte) == 0 {
+		idx.mu.Unlock()
+		return Abschnitt{}, false
+	}
+	if idx.suchCache == nil || idx.suchCacheGen != idx.gen || len(idx.suchCache) != len(idx.Abschnitte) {
+		cache := make([]suchEintrag, len(idx.Abschnitte))
+		for i, a := range idx.Abschnitte {
+			cache[i] = suchEintrag{titel: strings.ToLower(a.Titel), text: strings.ToLower(a.Text)}
+		}
+		idx.suchCache = cache
+		idx.suchCacheGen = idx.gen
+	}
+	idx.mu.Unlock()
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	if idx.suchCache == nil || idx.suchCacheGen != idx.gen || len(idx.suchCache) != len(idx.Abschnitte) {
+		return Abschnitt{}, false
+	}
+	cache := idx.suchCache
 	woerter := suchWoerter(such)
 	bester := -1
 	besteNote := 0
-	for i, a := range idx.Abschnitte {
-		titel := strings.ToLower(a.Titel)
-		text := strings.ToLower(a.Text)
+	for i, a := range cache {
 		note := 0
-		if strings.Contains(titel, such) {
+		if strings.Contains(a.titel, such) {
 			note += 12
 		}
-		if strings.Contains(text, such) {
+		if strings.Contains(a.text, such) {
 			note += 6
 		}
 		for _, w := range woerter {
-			if strings.Contains(titel, w) {
+			if strings.Contains(a.titel, w) {
 				note += 4
 			}
-			note += 2 * strings.Count(text, w)
+			note += 2 * strings.Count(a.text, w)
 		}
 		if note > besteNote {
 			besteNote = note
 			bester = i
 		}
 	}
-	if bester < 0 || besteNote == 0 {
+	if bester < 0 || besteNote == 0 || bester >= len(idx.Abschnitte) {
 		return Abschnitt{}, false
 	}
 	return idx.Abschnitte[bester], true

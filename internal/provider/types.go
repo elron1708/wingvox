@@ -62,19 +62,20 @@ type Response struct {
 
 // ModelInfo beschreibt ein verfuegbares Modell (v. a. OpenRouter).
 type ModelInfo struct {
-	ID            string `json:"id"`
-	Name          string `json:"name,omitempty"`
-	Free          bool   `json:"free"`
-	SupportsTools bool   `json:"supportsTools"`
-	ContextLength int    `json:"contextLength,omitempty"`
+	ID             string `json:"id"`
+	Name           string `json:"name,omitempty"`
+	Free           bool   `json:"free"`
+	SupportsTools  bool   `json:"supportsTools"`
+	SupportsVision bool   `json:"supportsVision,omitempty"`
+	ContextLength  int    `json:"contextLength,omitempty"`
 }
 
 // modelleAus liefert das aktive Modell und die Alternativen als einfache Liste.
 func modelleAus(aktiv string, alternativen []string) []ModelInfo {
-	out := []ModelInfo{{ID: aktiv, Name: aktiv, SupportsTools: true}}
+	out := []ModelInfo{{ID: aktiv, Name: aktiv, SupportsTools: true, SupportsVision: true}}
 	for _, a := range alternativen {
 		if a != "" && a != aktiv {
-			out = append(out, ModelInfo{ID: a, Name: a, SupportsTools: true})
+			out = append(out, ModelInfo{ID: a, Name: a, SupportsTools: true, SupportsVision: true})
 		}
 	}
 	return out

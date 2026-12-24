@@ -78,6 +78,9 @@ type Pruefung struct {
 // nach jedem (auch nachtraeglich aktualisierten) Schritt mit dessen Index
 // aufgerufen, damit die Oberflaeche sofort anzeigen kann.
 func FuehreAus(ctx context.Context, p Pruefung, fortschritt func(index int, s Schritt)) Ergebnis {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	tr := func(text string) string {
 		if p.T != nil {
 			return p.T(text)
@@ -141,6 +144,8 @@ func FuehreAus(ctx context.Context, p Pruefung, fortschritt func(index int, s Sc
 	lokalNeuGestartet := false
 	if !p.LokalModus {
 		setze(3, Schritt{Titel: lokalTitel, Status: StatusOK, Text: tr("Nicht im Lokal-Modus – nicht nötig.")})
+	} else if p.LokalPruefen == nil && p.LokalNeuStarten == nil {
+		setze(3, Schritt{Titel: lokalTitel, Status: StatusWarnung, Text: tr("Nicht geprüft.")})
 	} else {
 		var lokalErr error
 		if p.LokalPruefen != nil {
@@ -148,17 +153,21 @@ func FuehreAus(ctx context.Context, p Pruefung, fortschritt func(index int, s Sc
 		}
 		if lokalErr == nil && p.LokalPruefen != nil {
 			setze(3, Schritt{Titel: lokalTitel, Status: StatusOK, Text: tr("Ollama-Instanz antwortet.")})
-		} else if p.LokalNeuStarten != nil && p.LokalNeuStarten(ctx) == nil {
-			if p.LokalPruefen != nil {
-				lokalErr = p.LokalPruefen(ctx)
+		} else if p.LokalNeuStarten != nil {
+			if neuErr := p.LokalNeuStarten(ctx); neuErr != nil {
+				setze(3, Schritt{Titel: lokalTitel, Status: StatusFehler, Text: tr("Ollama-Instanz antwortet nicht: ") + kurz(neuErr.Error())})
 			} else {
-				lokalErr = nil
-			}
-			if lokalErr == nil {
-				lokalNeuGestartet = true
-				setze(3, Schritt{Titel: lokalTitel, Status: StatusOK, Text: tr("Ollama-Instanz neu gestartet.")})
-			} else {
-				setze(3, Schritt{Titel: lokalTitel, Status: StatusFehler, Text: tr("Neu starten hat nicht geholfen: ") + kurz(lokalErr.Error())})
+				if p.LokalPruefen != nil {
+					lokalErr = p.LokalPruefen(ctx)
+				} else {
+					lokalErr = nil
+				}
+				if lokalErr == nil {
+					lokalNeuGestartet = true
+					setze(3, Schritt{Titel: lokalTitel, Status: StatusOK, Text: tr("Ollama-Instanz neu gestartet.")})
+				} else {
+					setze(3, Schritt{Titel: lokalTitel, Status: StatusFehler, Text: tr("Neu starten hat nicht geholfen: ") + kurz(lokalErr.Error())})
+				}
 			}
 		} else {
 			if lokalErr == nil {
@@ -168,7 +177,6 @@ func FuehreAus(ctx context.Context, p Pruefung, fortschritt func(index int, s Sc
 		}
 	}
 
-	// Nach einem Ollama-Neustart das lokale Modell noch einmal pruefen.
 	if lokalNeuGestartet {
 		modellSetzen()
 	}

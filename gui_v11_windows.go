@@ -31,7 +31,20 @@ type textEintrag struct {
 }
 
 func (a *app) t(text string, args ...any) string {
-	return texte.T(a.sprache, text, args...)
+	return texte.T(a.aktuSprache(), text, args...)
+}
+
+func (a *app) aktuSprache() string {
+	a.spracheMu.RLock()
+	s := a.sprache
+	a.spracheMu.RUnlock()
+	return s
+}
+
+func (a *app) setzeSprache(s string) {
+	a.spracheMu.Lock()
+	a.sprache = s
+	a.spracheMu.Unlock()
 }
 
 // merkeText setzt einen uebersetzbaren Text und merkt sich das Steuerelement
@@ -63,7 +76,7 @@ func (a *app) wendeSpracheAn() {
 	}
 	for i, p := range a.pages {
 		lang := 0
-		if a.sprache == "en" {
+		if a.aktuSprache() == "en" {
 			lang = 1
 		}
 		weich(p.SetTitle("   " + a.pageNames[i][lang] + "   "))
@@ -135,10 +148,10 @@ func (a *app) wechsleSprache(index int) {
 	if index == 1 {
 		sprache = "en"
 	}
-	if sprache == a.sprache {
+	if sprache == a.aktuSprache() {
 		return
 	}
-	a.sprache = sprache
+	a.setzeSprache(sprache)
 	a.cfg.Sprache = sprache
 	a.speichereStill()
 	a.mu.Lock()
@@ -214,7 +227,10 @@ func (a *app) pruefeUpdate() {
 		// Offline oder API nicht erreichbar: still und ohne Stoerung bleiben.
 		return
 	}
-	if !a.cfg.AutoUpdate {
+	a.mu.Lock()
+	autoUpdate := a.cfg.AutoUpdate
+	a.mu.Unlock()
+	if !autoUpdate {
 		a.ui(func() {
 			if a.beendet.Load() {
 				return
@@ -509,17 +525,27 @@ func (a *app) fehlerMitSchritt(err error, schritt string) string {
 
 // ---------- Sprachelemente fuer Quellen und Formulare ----------
 
+func (a *app) zeigeQuotaLinks(warnung, link bool) {
+	if a.quotaWarnung != nil && a.quotaWarnSichtbar != warnung {
+		a.quotaWarnSichtbar = warnung
+		a.quotaWarnung.SetVisible(warnung)
+	}
+	if a.quotaLink != nil && a.quotaLinkSichtbar != link {
+		a.quotaLinkSichtbar = link
+		a.quotaLink.SetVisible(link)
+	}
+}
+
 func (a *app) setzeQuotaWarnung(heute, grenze int) {
 	if a.quotaWarnung == nil {
 		return
 	}
-	if a.quotaLink != nil {
-		a.quotaLink.SetVisible(false)
-	}
 	if a.gewaehlterAnbieter() != "openrouter" || grenze <= 0 {
-		a.quotaWarnText = ""
-		weich(a.quotaWarnung.SetText(""))
-		a.quotaWarnung.SetVisible(false)
+		if a.quotaWarnText != "" {
+			a.quotaWarnText = ""
+			weich(a.quotaWarnung.SetText(""))
+		}
+		a.zeigeQuotaLinks(false, false)
 		return
 	}
 	if heute >= grenze {
@@ -528,15 +554,21 @@ func (a *app) setzeQuotaWarnung(heute, grenze int) {
 			a.quotaWarnText = txt
 			weich(a.quotaWarnung.SetText(txt))
 		}
-		a.quotaWarnung.SetTextColor(farbeOrange)
-		a.quotaWarnung.SetVisible(true)
+		a.zeigeQuotaLinks(true, true)
 		if a.quotaLink != nil {
-			weich(a.quotaLink.SetText(`<a href="https://openrouter.ai/settings/credits">` + a.t("Guthaben aufladen") + `</a>`))
-			a.quotaLink.SetVisible(true)
+			linkText := a.t("Guthaben aufladen")
+			if linkText != a.quotaLinkText {
+				a.quotaLinkText = linkText
+				weich(a.quotaLink.SetText(`<a href="https://openrouter.ai/settings/credits">` + linkText + `</a>`))
+			}
 		}
 		return
 	}
-	if heute >= 40 {
+	abWarnung := grenze - 10
+	if abWarnung < 1 {
+		abWarnung = 1
+	}
+	if heute >= abWarnung {
 		rest := grenze - heute
 		if rest < 0 {
 			rest = 0
@@ -546,23 +578,21 @@ func (a *app) setzeQuotaWarnung(heute, grenze int) {
 			a.quotaWarnText = txt
 			weich(a.quotaWarnung.SetText(txt))
 		}
-		a.quotaWarnung.SetTextColor(farbeOrange)
-		a.quotaWarnung.SetVisible(true)
+		a.zeigeQuotaLinks(true, false)
 		return
 	}
-	a.quotaWarnText = ""
-	weich(a.quotaWarnung.SetText(""))
-	a.quotaWarnung.SetVisible(false)
-	if a.quotaLink != nil {
-		a.quotaLink.SetVisible(false)
+	if a.quotaWarnText != "" {
+		a.quotaWarnText = ""
+		weich(a.quotaWarnung.SetText(""))
 	}
+	a.zeigeQuotaLinks(false, false)
 }
 
 func (a *app) ladeSpracheInCombo() {
 	if a.spracheCombo == nil {
 		return
 	}
-	if a.sprache == "en" {
+	if a.aktuSprache() == "en" {
 		weich(a.spracheCombo.SetCurrentIndex(1))
 	} else {
 		weich(a.spracheCombo.SetCurrentIndex(0))
@@ -577,7 +607,7 @@ func (a *app) kontoLinkURL() string {
 }
 
 func (a *app) protokolliereSprache() {
-	a.protokolliere("%s", fmt.Sprintf(a.t("Sprache: %s"), map[string]string{"de": "Deutsch", "en": "English"}[a.sprache]))
+	a.protokolliere("%s", fmt.Sprintf(a.t("Sprache: %s"), map[string]string{"de": "Deutsch", "en": "English"}[a.aktuSprache()]))
 }
 
 func (a *app) setzeTempConfigSprache() {

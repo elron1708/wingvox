@@ -20,7 +20,7 @@ go mod download
 
 ## 3. Icon, Manifest und Versionsinformationen einbetten
 
-Der Ordner enthält bereits die fertige `rsrc_windows_amd64.syso` (Icon, Manifest mit Common Controls 6 / asInvoker / DPI und Windows-Versionsressource 1.2.0.0). Wenn du Icon, Manifest oder Version geändert hast, erzeugst du sie mit dem eingebauten Generator neu (nutzt `github.com/akavel/rsrc`):
+Der Ordner enthält bereits die fertige `rsrc_windows_amd64.syso` (Icon, Manifest mit Common Controls 6 / asInvoker / DPI und Windows-Versionsressource 1.2.1.0). Wenn du Icon, Manifest oder Version geändert hast, erzeugst du sie mit dem eingebauten Generator neu (nutzt `github.com/akavel/rsrc`):
 
 ```bash
 go run ./tools/mkwinres

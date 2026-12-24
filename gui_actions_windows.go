@@ -43,7 +43,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	}
 	cfg.BildschirmAnsehen = a.cfg.BildschirmAnsehen
 	cfg.EinfuehrungZu = a.cfg.EinfuehrungZu
-	cfg.Sprache = a.sprache
+	cfg.Sprache = a.aktuSprache()
 	cfg.NichtMehrFragen = a.cfg.NichtMehrFragen
 	cfg.MinimierenTray = a.cfg.MinimierenTray
 	cfg.AutostartSpiel = a.cfg.AutostartSpiel
@@ -219,11 +219,32 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 	}
 	weich(a.modellCombo.SetText(aktuell))
 	weich(a.modellHinweis.SetText(hinweis))
+	a.aktualisiereBildHinweis()
+}
+
+// aktualisiereBildHinweis zeigt in einfacher Sprache, wenn das gewaehlte
+// Modell keine Spielbilder sehen kann; solche Bilder werden weggelassen.
+func (a *app) aktualisiereBildHinweis() {
+	if a.bildHinweis == nil {
+		return
+	}
+	anbieter := "gemini"
+	if a.anbieterCombo != nil {
+		anbieter = a.gewaehlterAnbieter()
+	}
+	modell := a.configModellFuerAnzeige()
+	if provider.ModellKannBildSehen(anbieter, modell) {
+		weich(a.bildHinweis.SetText(""))
+		a.bildHinweis.SetVisible(false)
+		return
+	}
+	weich(a.bildHinweis.SetText(provider.BildHinweisText(a.aktuSprache())))
+	a.bildHinweis.SetVisible(true)
 }
 
 // zeigeInfo zeigt die fuenf Verantwortungs-Saetze wortgleich zum README.
 func (a *app) zeigeInfo() {
-	text := AppName + "\n" + texte.Untertitel(a.sprache) + "\n\n" + strings.Join(texte.VerantwortungsSaetze(a.sprache), "\n\n") +
+	text := AppName + "\n" + texte.Untertitel(a.aktuSprache()) + "\n\n" + strings.Join(texte.VerantwortungsSaetze(a.aktuSprache()), "\n\n") +
 		"\n\n" + a.t("Lizenz: GNU GPLv3 (freie/Open-Source-Software; wer Wingvox verändert und weitergibt, muss den Code offen und unter GPLv3 lassen; vollständiger Text in LICENSE).")
 	walk.MsgBox(a.mw, AppName+" – Info", text, walk.MsgBoxIconInformation)
 }
@@ -551,7 +572,7 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 		MaxTokens: 8,
 	})
 	if err != nil {
-		msg := companion.AnbieterFehlerFuer(err, a.sprache).Error()
+		msg := companion.AnbieterFehlerFuer(err, a.aktuSprache()).Error()
 		msg = provider.Redact(msg, cfg.Schluessel)
 		return "", fmt.Errorf("%s", msg)
 	}

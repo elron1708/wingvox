@@ -340,8 +340,8 @@ func Run(log io.Writer, selfExe string) error {
 	 {"id":"bezahlt/halb-frei","name":"Halb frei","pricing":{"prompt":"0","completion":"0.000001"},"supported_parameters":["tools"]},
 	 {"id":"frei/negativ:free","name":"Negativ","pricing":{"prompt":"-0.000001","completion":"0"},"supported_parameters":["tools"]},
 	 {"id":"frei/bild:free","name":"Nur Bild","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"],"architecture":{"output_modalities":["image"]}},
-	 {"id":"frei/schnell:free","name":"Frei schnell","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools","temperature"]},
-	 {"id":"frei/ohne-tools:free","name":"Frei ohne Tools","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"]}
+	 {"id":"frei/schnell:free","name":"Frei schnell","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools","temperature"],"architecture":{"input_modalities":["text","image"]}},
+	 {"id":"frei/ohne-tools:free","name":"Frei ohne Tools","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"],"architecture":{"input_modalities":["text","image"]}}
 	]}`
 	rohModelle, err := provider.ParseOpenRouterModelle([]byte(fakeListe))
 	if err != nil {
@@ -366,7 +366,7 @@ func Run(log io.Writer, selfExe string) error {
 			return fail("OpenRouter-Filter: kostenpflichtiges/ungeeignetes Modell %q ist durchgerutscht", m.ID)
 		}
 	}
-	ok("OpenRouter-Filter: 4 von 6 Fake-Modellen entfernt (Preis > 0, negativer Preis, kein Chat), 2 freie bleiben")
+	ok("OpenRouter-Filter: 4 von 6 Fake-Modellen entfernt (Preis > 0, negativer Preis, kein Chat, keine Bilderkennung), 2 freie Vision-Modelle bleiben")
 
 	// --- 10ff. Paket B2: Spar-Tricks, Cache, lokales Handbuch, OpenRouter-Zaehler ---
 	if err := runB2(basis, ok); err != nil {
@@ -379,6 +379,11 @@ func Run(log io.Writer, selfExe string) error {
 		return err
 	}
 	if err := runUpdater(basis, ok); err != nil {
+		return err
+	}
+
+	// --- 12. Version 1.2.1: Onboarding, Bilder, OpenRouter-Vision ---
+	if err := runV121(basis, ok); err != nil {
 		return err
 	}
 

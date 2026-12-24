@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -76,6 +77,7 @@ type Instanz struct {
 
 	mu         sync.Mutex
 	prozess    Prozess
+	warteDone  chan struct{}
 	eigene     bool
 	gestartet  bool
 	Programm   string
@@ -105,6 +107,13 @@ func (i *Instanz) client() *http.Client {
 	return &http.Client{Timeout: 10 * time.Second}
 }
 
+func gueltigerKontext(ctx context.Context) context.Context {
+	if ctx == nil {
+		return context.Background()
+	}
+	return ctx
+}
+
 // OllamaUmgebung liefert die festen Server-Einstellungen fuer die eigene
 // Instanz. Beide KV-Variablen zusammen sind noetig, sonst wird der KV-Cache-
 // Typ still ignoriert.
@@ -119,20 +128,29 @@ func OllamaUmgebung() map[string]string {
 
 // umgebungBauen uebernimmt die vorhandene Umgebung und ersetzt die Ollama-Variablen.
 func umgebungBauen(basis []string, extra map[string]string) []string {
+	ersetzen := make(map[string]bool, len(extra))
+	for k := range extra {
+		ersetzen[strings.ToLower(k)] = true
+	}
 	out := make([]string, 0, len(basis)+len(extra))
 	for _, e := range basis {
 		name := e
 		if idx := strings.IndexByte(e, '='); idx >= 0 {
 			name = e[:idx]
 		}
-		if _, ersetzen := extra[name]; ersetzen {
+		if ersetzen[strings.ToLower(name)] {
 			continue
 		}
 		// OLLAMA_MODELS bewusst behalten, damit dieselbe Modellablage genutzt wird.
 		out = append(out, e)
 	}
-	for k, v := range extra {
-		out = append(out, k+"="+v)
+	keys := make([]string, 0, len(extra))
+	for k := range extra {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		out = append(out, k+"="+extra[k])
 	}
 	return out
 }
@@ -172,6 +190,7 @@ func FindeOllamaProgramm() (string, error) {
 
 // Erreichbar prueft, ob unter der Basis-URL bereits eine Ollama-Instanz antwortet.
 func (i *Instanz) Erreichbar(ctx context.Context) bool {
+	ctx = gueltigerKontext(ctx)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, i.basis()+"/api/tags", nil)
 	if err != nil {
 		return false
@@ -188,16 +207,29 @@ func (i *Instanz) Erreichbar(ctx context.Context) bool {
 // StartetOderPrueft startet die eigene Instanz oder verwendet eine bereits
 // laufende eigene Instanz auf dem eigenen Port wieder.
 func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wiederverwendet bool, err error) {
+	ctx = gueltigerKontext(ctx)
+	if err := ctx.Err(); err != nil {
+		return false, false, err
+	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	if i.gestartet && i.Erreichbar(ctx) {
-		return false, true, nil
-	}
-	// Laeuft der eigene Port schon (eigene Instanz von frueher), wiederverwenden.
 	if i.Erreichbar(ctx) {
+		if i.gestartet {
+			return false, true, nil
+		}
+		// Laeuft der eigene Port schon (eigene Instanz von frueher), wiederverwenden.
 		i.gestartet = true
 		i.eigene = false
 		return false, true, nil
+	}
+	if i.gestartet && i.eigene && i.prozess != nil {
+		// Der frueher gestartete eigene Prozess antwortet nicht mehr; erst
+		// aufraeumen, bevor neu gestartet wird.
+		beendeMitWarten(i.prozess, i.warteDone, 1500*time.Millisecond)
+		i.prozess = nil
+		i.warteDone = nil
+		i.eigene = false
+		i.gestartet = false
 	}
 	programm, err := FindeOllamaProgramm()
 	if err != nil {
@@ -221,12 +253,20 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 	}
 	i.prozess = p
 	i.eigene = true
+	done := make(chan struct{})
+	i.warteDone = done
+	go func() {
+		defer startuplog.Recover("lokal-instanz-wait", false)
+		defer close(done)
+		_ = p.Wait()
+	}()
 	// Warten bis /api/tags antwortet.
 	deadline := time.Now().Add(20 * time.Second)
 	for {
 		if ctx.Err() != nil {
-			beendeMitNachdruck(p, 1500*time.Millisecond)
+			beendeMitWarten(p, i.warteDone, 1500*time.Millisecond)
 			i.prozess = nil
+			i.warteDone = nil
 			i.eigene = false
 			return false, false, ctx.Err()
 		}
@@ -235,8 +275,9 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 			return true, false, nil
 		}
 		if time.Now().After(deadline) {
-			beendeMitNachdruck(p, 1500*time.Millisecond)
+			beendeMitWarten(p, i.warteDone, 1500*time.Millisecond)
 			i.prozess = nil
+			i.warteDone = nil
 			i.eigene = false
 			return false, false, fehlerf(
 				"Die eigene Ollama-Instanz auf 127.0.0.1:11435 wurde nicht rechtzeitig erreichbar.",
@@ -253,16 +294,23 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 // beendeMitNachdruck bittet den Prozess hoeflich zu beenden und beendet ihn
 // nach dem Zeitlimit hart, damit weder Prozess noch Wait-Goroutine haengen.
 func beendeMitNachdruck(p Prozess, warte time.Duration) {
+	beendeMitWarten(p, nil, warte)
+}
+
+func beendeMitWarten(p Prozess, done <-chan struct{}, warte time.Duration) {
 	if p == nil {
 		return
 	}
 	_ = p.Beenden()
-	done := make(chan struct{})
-	go func() {
-		defer startuplog.Recover("lokal-instanz-1", false)
-		_ = p.Wait()
-		close(done)
-	}()
+	if done == nil {
+		d := make(chan struct{})
+		done = d
+		go func() {
+			defer startuplog.Recover("lokal-instanz-1", false)
+			_ = p.Wait()
+			close(d)
+		}()
+	}
 	select {
 	case <-done:
 	case <-time.After(warte):
@@ -282,21 +330,26 @@ func (i *Instanz) Stop() {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.prozess != nil && i.eigene {
-		beendeMitNachdruck(i.prozess, 3*time.Second)
+		beendeMitWarten(i.prozess, i.warteDone, 3*time.Second)
 	}
 	i.prozess = nil
+	i.warteDone = nil
 	i.eigene = false
 	i.gestartet = false
 }
 
 // Modelle liest die installierten Modelle ueber /api/tags der eigenen Instanz.
 func (i *Instanz) Modelle(ctx context.Context) ([]string, error) {
+	ctx = gueltigerKontext(ctx)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, i.basis()+"/api/tags", nil)
 	if err != nil {
 		return nil, err
 	}
 	resp, err := i.client().Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, fehlerf(
 			"Die eigene Ollama-Instanz auf 127.0.0.1:11435 ist nicht erreichbar.",
 			"Drücke erneut auf Lokal prüfen. Ist Ollama installiert? Hilfe gibt es unter https://ollama.com/download.",
@@ -312,7 +365,7 @@ func (i *Instanz) Modelle(ctx context.Context) ([]string, error) {
 			Model string `json:"model"`
 		} `json:"models"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&antwort); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&antwort); err != nil {
 		return nil, fehlerfFormat("Ollama /api/tags lieferte keine gueltige Antwort: %v", err)
 	}
 	namen := make([]string, 0, len(antwort.Models))
@@ -341,6 +394,7 @@ type Fortschritt struct {
 
 // Pull laedt ein Modell ueber die EIGENE Instanz (/api/pull) mit Fortschritt.
 func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fortschritt)) error {
+	ctx = gueltigerKontext(ctx)
 	payload, _ := json.Marshal(map[string]any{"model": modell, "stream": true})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, i.basis()+"/api/pull", bytes.NewReader(payload))
 	if err != nil {
@@ -385,12 +439,17 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 				"Prüfe den Modellnamen, die Internetverbindung und den freien Speicherplatz und versuche es dann noch einmal.",
 			)
 		}
-		gesehen = zeile.Status == "success"
+		if zeile.Status == "success" {
+			gesehen = true
+		}
 		p := Fortschritt{Phase: "pull", Modell: modell, Status: zeile.Status, Total: zeile.Total, Completed: zeile.Completed, Text: zeile.Status}
 		if zeile.Total > 0 {
 			p.Prozent = float64(zeile.Completed) / float64(zeile.Total) * 100
 			if p.Prozent > 100 {
 				p.Prozent = 100
+			}
+			if p.Prozent < 0 {
+				p.Prozent = 0
 			}
 		}
 		if fortschritt != nil {
@@ -409,6 +468,7 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 // ChatTest macht einen kleinen Chat-Aufruf ueber die eigene Instanz und
 // entlaedt das Modell danach wieder.
 func (i *Instanz) ChatTest(ctx context.Context, modell string, leise bool) error {
+	ctx = gueltigerKontext(ctx)
 	options := map[string]any{
 		"num_ctx":          NumCtx,
 		"num_predict":      16,
@@ -449,14 +509,22 @@ func (i *Instanz) ChatTest(ctx context.Context, modell string, leise bool) error
 			"Prüfe, ob das Modell vollständig geladen wurde, und drücke dann erneut auf Einrichten.",
 		)
 	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
+	if _, err := io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024)); err != nil {
+		return fehlerf(
+			"Der Verbindungs-Test mit "+modell+" wurde unterbrochen: "+err.Error(),
+			"Prüfe, ob die eigene Ollama-Instanz läuft, und versuche es dann noch einmal.",
+		)
+	}
 	// Modell sofort wieder entladen (Sitzungsende).
-	_ = i.Entlade(ctx, modell)
+	entladeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	_ = i.Entlade(entladeCtx, modell)
+	cancel()
 	return nil
 }
 
 // Entlade entlaedt ein Modell aktiv aus dem Speicher (keep_alive 0).
 func (i *Instanz) Entlade(ctx context.Context, modell string) error {
+	ctx = gueltigerKontext(ctx)
 	payload, _ := json.Marshal(map[string]any{"model": modell, "keep_alive": 0})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, i.basis()+"/api/generate", bytes.NewReader(payload))
 	if err != nil {
@@ -468,7 +536,13 @@ func (i *Instanz) Entlade(ctx context.Context, modell string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fehlerfFormat("Ollama /api/generate meldete HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
 	return nil
 }
 

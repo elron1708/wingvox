@@ -44,7 +44,7 @@ func melde(logf Logger, format string, args ...any) {
 // Unterstuetzt sowohl "hash  Wingvox.exe" als auch eine reine Hashzeile.
 func ParsePruefsumme(inhalt string) (string, error) {
 	for _, zeile := range strings.Split(inhalt, "\n") {
-		zeile = strings.TrimSpace(zeile)
+		zeile = strings.TrimSpace(strings.TrimPrefix(zeile, "\ufeff"))
 		if zeile == "" || strings.HasPrefix(zeile, "#") {
 			continue
 		}
@@ -52,7 +52,11 @@ func ParsePruefsumme(inhalt string) (string, error) {
 		if len(felder) == 0 {
 			continue
 		}
-		kandidat := strings.TrimPrefix(strings.ToLower(felder[0]), "\\x")
+		kandidat := strings.TrimPrefix(strings.ToLower(felder[0]), "\\")
+		// Auch das BSD-Format "SHA256 (datei) = <hash>" akzeptieren.
+		if len(kandidat) != sha256.Size*2 && len(felder) >= 3 && felder[len(felder)-2] == "=" {
+			kandidat = strings.TrimPrefix(strings.ToLower(felder[len(felder)-1]), "\\")
+		}
 		if len(kandidat) != sha256.Size*2 {
 			continue
 		}
@@ -127,11 +131,11 @@ func RaeumeAlteSicherungAuf(exe string, logf Logger) bool {
 // exe+".alt"; schlaegt das Einsetzen der neuen Datei fehl, wird die alte
 // Programmdatei sofort wiederhergestellt.
 func Tausche(exe, neu string, logf Logger) error {
-	exe = filepath.Clean(exe)
-	neu = filepath.Clean(neu)
-	if exe == "" || neu == "" {
+	if strings.TrimSpace(exe) == "" || strings.TrimSpace(neu) == "" {
 		return errors.New("Dateipfad fuer den Austausch fehlt")
 	}
+	exe = filepath.Clean(exe)
+	neu = filepath.Clean(neu)
 	ordner := filepath.Dir(exe)
 
 	// Erst in denselben Ordner wie die Ziel-exe kopieren, damit das
@@ -156,10 +160,15 @@ func Tausche(exe, neu string, logf Logger) error {
 	}
 	_, cpErr := io.Copy(staging, in)
 	_ = in.Close()
+	syncErr := staging.Sync()
 	closeErr := staging.Close()
 	if cpErr != nil {
 		melde(logf, "Austausch fehlgeschlagen: neue Programmdatei konnte nicht kopiert werden: %v", cpErr)
 		return fmt.Errorf("neue Programmdatei konnte nicht kopiert werden: %w", cpErr)
+	}
+	if syncErr != nil {
+		melde(logf, "Austausch fehlgeschlagen: neue Programmdatei konnte nicht gesichert werden: %v", syncErr)
+		return fmt.Errorf("neue Programmdatei konnte nicht gesichert werden: %w", syncErr)
 	}
 	if closeErr != nil {
 		melde(logf, "Austausch fehlgeschlagen: neue Programmdatei konnte nicht geschrieben werden: %v", closeErr)
@@ -192,25 +201,39 @@ func Tausche(exe, neu string, logf Logger) error {
 // Zurueckrollen stellt nach einem fehlgeschlagenen Start die alte exe aus
 // exe+".alt" wieder her. Die neue Datei wird dabei entfernt.
 func Zurueckrollen(exe string, logf Logger) error {
+	if strings.TrimSpace(exe) == "" {
+		return errors.New("Dateipfad fuer die Rueckrollung fehlt")
+	}
 	exe = filepath.Clean(exe)
 	sicherung := exe + SicherungEndung
 	if _, err := os.Stat(sicherung); err != nil {
 		return fmt.Errorf("keine Sicherung %s vorhanden: %w", filepath.Base(sicherung), err)
 	}
-	if err := os.Remove(exe); err != nil && !os.IsNotExist(err) {
-		weg := exe + ".fehlgeschlagen"
+	weg := exe + ".fehlgeschlagen"
+	beiseite := false
+	if _, err := os.Stat(exe); err == nil {
 		_ = os.Remove(weg)
-		if mvErr := os.Rename(exe, weg); mvErr != nil {
-			return fmt.Errorf("neue Programmdatei kann nicht beiseitegelegt werden: %w", err)
+		if mvErr := os.Rename(exe, weg); mvErr == nil {
+			beiseite = true
+		} else if rmErr := os.Remove(exe); rmErr != nil && !os.IsNotExist(rmErr) {
+			return fmt.Errorf("neue Programmdatei kann nicht beiseitegelegt werden: %v (%w)", rmErr, mvErr)
 		}
 	}
 	if err := os.Rename(sicherung, exe); err != nil {
 		// Als letzte Rettung wenigstens zurueckkopieren, damit nie eine
 		// lauffaehige exe fehlt.
 		if cpErr := kopiereDatei(sicherung, exe); cpErr != nil {
+			if beiseite {
+				// Auch die neue Datei nicht verlieren: zurueck an ihren Platz,
+				// falls die alte Sicherung nicht wiederherstellbar ist.
+				_ = os.Rename(weg, exe)
+			}
 			return fmt.Errorf("alte Programmdatei kann nicht wiederhergestellt werden: %v (%w)", err, cpErr)
 		}
 		_ = os.Chmod(exe, 0o755)
+	}
+	if beiseite {
+		_ = os.Remove(weg)
 	}
 	melde(logf, "Rückrollung erfolgreich: alte %s wiederhergestellt", filepath.Base(exe))
 	return nil
@@ -229,9 +252,14 @@ func kopiereDatei(quelle, ziel string) error {
 	_, cpErr := io.Copy(out, in)
 	closeErr := out.Close()
 	if cpErr != nil {
+		_ = os.Remove(ziel)
 		return cpErr
 	}
-	return closeErr
+	if closeErr != nil {
+		_ = os.Remove(ziel)
+		return closeErr
+	}
+	return nil
 }
 
 // Installiere laedt die Release-exe und pruefsumme.txt in einen Temp-Ordner,
@@ -242,6 +270,11 @@ func Installiere(ctx context.Context, exe string, rel updatecheck.Release, hc *h
 	if !rel.NeuerAls {
 		return nil
 	}
+	if strings.TrimSpace(exe) == "" {
+		err := errors.New("Eigener Programmpfad fehlt")
+		melde(logf, "Update abgebrochen: %v", err)
+		return err
+	}
 	if strings.TrimSpace(rel.ExeURL) == "" || strings.TrimSpace(rel.PruefsummeURL) == "" {
 		err := errors.New("Release enthaelt nicht sowohl Wingvox.exe als auch pruefsumme.txt")
 		melde(logf, "Update abgebrochen: %v", err)
@@ -249,14 +282,24 @@ func Installiere(ctx context.Context, exe string, rel updatecheck.Release, hc *h
 	}
 	if hc == nil {
 		hc = &http.Client{Timeout: 5 * time.Minute}
+	} else if hc.Timeout <= 0 {
+		kopie := *hc
+		kopie.Timeout = 5 * time.Minute
+		hc = &kopie
 	}
 	if ctx == nil {
+		ctx = context.Background()
+	}
+	if _, hatFrist := ctx.Deadline(); !hatFrist {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(context.Background(), 5*time.Minute)
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Minute)
 		defer cancel()
 	}
 	if starte == nil {
 		starte = Starte
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 
 	tmp, err := os.MkdirTemp("", "wingvox-update-*")
@@ -285,6 +328,10 @@ func Installiere(ctx context.Context, exe string, rel updatecheck.Release, hc *h
 		melde(logf, "Prüfsummenfehler: %v. Update abgebrochen, alte Version bleibt erhalten.", err)
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		melde(logf, "Update abgebrochen: %v", err)
+		return err
+	}
 
 	if err := Tausche(exe, exeTemp, logf); err != nil {
 		return err
@@ -302,6 +349,17 @@ func Installiere(ctx context.Context, exe string, rel updatecheck.Release, hc *h
 }
 
 func ladeDatei(ctx context.Context, hc *http.Client, url, ziel string, maxBytes int64) error {
+	if maxBytes <= 0 {
+		return errors.New("unzulaessige Groessenbegrenzung")
+	}
+	if ctx == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+	}
+	if hc == nil {
+		hc = &http.Client{Timeout: 5 * time.Minute}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err

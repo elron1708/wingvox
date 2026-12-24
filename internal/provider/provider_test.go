@@ -29,17 +29,18 @@ func TestOpenRouterFilter(t *testing.T) {
 	roh := []byte(`{"data":[
 		{"id":"bezahlt/teuer","name":"Teuer","pricing":{"prompt":"0.000001","completion":"0.000002"},"supported_parameters":["tools"]},
 		{"id":"bezahlt/halb","name":"Halb","pricing":{"prompt":"0","completion":"0.000001"},"supported_parameters":["tools"]},
-		{"id":"frei/b:free","name":"Frei B","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"]},
-		{"id":"frei/a:free","name":"Frei A","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools","temperature"]},
-		{"id":"frei/ohne:free","name":"Ohne Tools","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"]},
+		{"id":"frei/b:free","name":"Frei B","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"],"architecture":{"input_modalities":["text","image"]}},
+		{"id":"frei/a:free","name":"Frei A","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools","temperature"],"architecture":{"modality":"text+image->text"}},
+		{"id":"frei/ohne:free","name":"Ohne Tools","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"],"architecture":{"input_modalities":["text","image"]}},
+		{"id":"frei/text:free","name":"Nur Text","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"],"architecture":{"input_modalities":["text"]}},
 		{"id":"frei/bild:free","name":"Bild","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"],"architecture":{"output_modalities":["image"]}}
 	]}`)
 	modelle, err := ParseOpenRouterModelle(roh)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(modelle) != 6 {
-		t.Fatalf("6 Rohmodelle erwartet, kamen %d", len(modelle))
+	if len(modelle) != 7 {
+		t.Fatalf("7 Rohmodelle erwartet, kamen %d", len(modelle))
 	}
 	frei := FiltereFreieModelle(modelle)
 	if len(frei) != 3 {
@@ -59,7 +60,7 @@ func TestOpenRouterFilter(t *testing.T) {
 		t.Fatalf("Tool-Kennzeichnung falsch: %+v", frei)
 	}
 	for _, m := range frei {
-		if strings.Contains(m.ID, "bezahlt") || strings.Contains(m.ID, "bild") {
+		if strings.Contains(m.ID, "bezahlt") || strings.Contains(m.ID, "bild") || strings.Contains(m.ID, "text") {
 			t.Fatalf("gesperrtes Modell durchgerutscht: %s", m.ID)
 		}
 	}
@@ -95,8 +96,8 @@ func TestOpenRouterWechselUndHarteRegel(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			io.WriteString(w, `{"data":[
 				{"id":"bezahlt/teuer","pricing":{"prompt":"0.000001","completion":"0.000002"},"supported_parameters":["tools"]},
-				{"id":"frei/eins:free","name":"Eins","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"]},
-				{"id":"frei/zwei:free","name":"Zwei","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"]}
+				{"id":"frei/eins:free","name":"Eins","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"],"architecture":{"input_modalities":["text","image"]}},
+				{"id":"frei/zwei:free","name":"Zwei","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"],"architecture":{"input_modalities":["text","image"]}}
 			]}`)
 		case "/chat/completions":
 			var anf struct {
@@ -194,7 +195,7 @@ func TestOpenRouterNurBezahlteModelle(t *testing.T) {
 }
 
 func TestRequireTools(t *testing.T) {
-	raw, err := ParseOpenRouterModelle([]byte(`{"data":[{"id":"a:free","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"]}]}`))
+	raw, err := ParseOpenRouterModelle([]byte(`{"data":[{"id":"a:free","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"],"architecture":{"input_modalities":["text","image"]}}]}`))
 	c := &OpenRouterClient{roh: raw}
 	if err != nil || len(c.kandidaten(false)) != 1 || len(c.kandidaten(true)) != 0 {
 		t.Fatal(err)

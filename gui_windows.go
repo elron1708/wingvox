@@ -106,16 +106,18 @@ type app struct {
 	testStatusLabel   *walk.TextLabel
 
 	// Steuerung
-	statusLabel   *walk.Label
-	statusDetail  *walk.TextLabel
-	technikLabel  *walk.TextLabel
-	controlBtn    *walk.PushButton
-	beendenBtn    *walk.PushButton
-	modellInfo    *walk.Label
-	quotaInfo     *walk.Label
-	quotaWarnung  *walk.TextLabel
-	quotaLink     *walk.LinkLabel
-	quotaWarnText string
+	statusLabel       *walk.Label
+	statusDetail      *walk.TextLabel
+	technikLabel      *walk.TextLabel
+	controlBtn        *walk.PushButton
+	beendenBtn        *walk.PushButton
+	modellInfo        *walk.Label
+	quotaInfo         *walk.Label
+	quotaWarnung      *walk.TextLabel
+	quotaLink         *walk.LinkLabel
+	quotaWarnSichtbar bool
+	quotaLinkSichtbar bool
+	quotaWarnText     string
 
 	// Protokoll
 	protokoll *walk.TextEdit
@@ -124,6 +126,7 @@ type app struct {
 	settingsBereich *walk.Composite
 	modellCombo     *walk.ComboBox
 	modellHinweis   *walk.TextLabel
+	bildHinweis     *walk.TextLabel
 	customURL       *walk.LineEdit
 	customKey       *walk.LineEdit
 	customModell    *walk.LineEdit
@@ -155,6 +158,7 @@ type app struct {
 	testChatLaeuft     bool
 
 	// Laufzeit
+	spracheMu sync.RWMutex
 	mu        sync.Mutex
 	ctrl      *crewGroup
 	client    *mcp.Client
@@ -179,17 +183,19 @@ type app struct {
 	// Anzeige-Zwischenspeicher: vermeidet unnoetige Neuzeichnungen im Leerlauf.
 	gezeigteLogVersion uint64
 	statusSchluessel   string
+	quotaLinkText      string
 	statusDetailText   string
 	quotaModellText    string
 	quotaZaehlerText   string
 	quotaSichtbar      bool
 	quotaSichtGesetzt  bool
 
-	stopTicker chan struct{}
-	allowClose bool
-	closing    bool
-	loading    bool
-	beendet    atomic.Bool
+	stopTicker  chan struct{}
+	allowClose  bool
+	closing     bool
+	loading     bool
+	beendet     atomic.Bool
+	wacheLaeuft atomic.Bool
 
 	// Zwischengespeicherte Hardware-Erkennung (laeuft im Hintergrund, nie im GUI-Thread).
 	grakaGB      int
@@ -249,6 +255,22 @@ func runGUIIntern(version string) int {
 		lokalInst:  lokal.NeueInstanz(),
 		logDatei:   protokoll.Neu(protokoll.Pfad(filepath.Dir(pfad))),
 		stopTicker: make(chan struct{}),
+	}
+	if ladefehler == "" && a.cfg.OnboardingNoetig() {
+		startuplog.Log("GUI: Erster Start oder Einrichtung offen; oeffne Onboarding-Fenster")
+		onb := neuesOnboarding(a, &a.cfg, true)
+		if err := onb.baue(); err != nil {
+			startuplog.Errorf("GUI: Onboarding-Fenster konnte nicht aufgebaut werden: %v", err)
+			startuplog.FehlerDialog("Das Einrichtungsfenster konnte nicht aufgebaut werden.", err)
+			return 1
+		}
+		if !onb.fertig {
+			startuplog.Log("GUI: Onboarding abgebrochen; Fortschritt gespeichert")
+			startuplog.Log("GUI: Aufraeumen abgeschlossen")
+			return 0
+		}
+		cfg = a.cfg
+		startuplog.Log("GUI: Onboarding abgeschlossen")
 	}
 	startuplog.Log("GUI: Baue Hauptfenster")
 	if err := a.baueFenster(); err != nil {
@@ -418,7 +440,7 @@ func (a *app) baueFenster() error {
 		a.pages = append(a.pages, t)
 		a.pageNames = append(a.pageNames, [2]string{de, en})
 		title := de
-		if a.sprache == "en" {
+		if a.aktuSprache() == "en" {
 			title = en
 		}
 		muss(t.SetTitle("   " + title + "   "))
@@ -434,12 +456,15 @@ func (a *app) baueFenster() error {
 		muss(v.SetLayout(l))
 		return v
 	}
-	setup := page("Einrichtung", "Setup", true)
+	// Der fruehere Start-Assistent im Hauptfenster ist durch das eigene
+	// Onboarding-Fenster ersetzt. Die Felder bleiben fuer Konfiguration und
+	// Aktionen im Hintergrund bestehen, werden aber nicht mehr angezeigt.
+	setup := pruefeWert(walk.NewComposite(mw))
+	setup.SetVisible(false)
 	a.baueStartBereich(setup)
-	pruefeWert(walk.NewVSpacer(setup))
 	crew := page("Besatzung", "Crew", true)
 	a.mustLabel(crew, "02   –   08     •     Galaxy Unwritten", a.schriftNormal, farbeOrange)
-	hint := "Platz 1 steht unter Einrichtung. Weitere Begleiter im Spiel einladen und die Namen hier exakt übernehmen. Leere Plätze bleiben frei. Alle teilen Modell und Tageslimit."
+	hint := "Platz 1 ist der Begleiter aus der Einrichtung. Weitere Begleiter im Spiel einladen und die Namen hier exakt übernehmen. Leere Plätze bleiben frei. Alle teilen Modell und Tageslimit."
 	a.mustTextLabel(crew, hint, farbeLeise)
 	grid := a.newFormGrid(crew)
 	for i := range a.crew {
@@ -502,7 +527,7 @@ func (a *app) baueFenster() error {
 // zeigeAnleitung oeffnet ein eigenes Fenster mit der fest eingebauten,
 // scrollbaren Schritt-fuer-Schritt-Anleitung.
 func (a *app) zeigeAnleitung() {
-	anleitung := texte.Anleitung(a.sprache)
+	anleitung := texte.Anleitung(a.aktuSprache())
 	dlg, err := walk.NewDialog(a.mw)
 	if err != nil {
 		walk.MsgBox(a.mw, AppName+" – "+a.t("Anleitung"), anleitung, walk.MsgBoxIconInformation)
@@ -779,9 +804,12 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 		}
 		a.speichereStill()
 	})
+	a.modellCombo.EditingFinished().Attach(func() { a.aktualisiereBildHinweis() })
 	grid.addRow(a, "Modell (Handwahl):", a.modellCombo)
 	a.modellHinweis = a.mustTextLabel(grid.parent, "", farbeLeise)
 	grid.addFull(a.modellHinweis)
+	a.bildHinweis = a.mustTextLabel(grid.parent, "", farbeOrange)
+	grid.addFull(a.bildHinweis)
 
 	a.mustLabel(c, "Eigener Endpunkt (nur für „Eigener Endpunkt“):", a.schriftNormal, farbeOrange)
 	grid2 := a.newFormGrid(c)
@@ -833,7 +861,7 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	bBtn.Clicked().Attach(func() {
 		if !a.cfg.BildschirmAnsehen {
 			msg := "Alle Begleiter dürfen Spielbilder an das ausgewählte Modell senden. Bei Cloud-Anbietern verlassen die Bilder deinen PC. Erlauben?"
-			if a.sprache == "en" {
+			if a.aktuSprache() == "en" {
 				msg = "All companions may send game screenshots to the selected model. Cloud providers receive these images. Allow?"
 			}
 			if walk.MsgBox(a.mw, AppName, msg, walk.MsgBoxYesNo|walk.MsgBoxIconWarning|walk.MsgBoxDefButton2) != walk.DlgCmdYes {
@@ -915,9 +943,12 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 		if a.loading {
 			return
 		}
+		a.mu.Lock()
 		a.cfg.AutoUpdate = a.autoUpdateCheck.Checked()
+		aktiv := a.cfg.AutoUpdate
+		a.mu.Unlock()
 		a.speichereStill()
-		if a.cfg.AutoUpdate {
+		if aktiv {
 			a.protokolliere(a.t("Automatische Updates aktiviert."))
 		} else {
 			a.protokolliere(a.t("Automatische Updates deaktiviert."))
@@ -931,6 +962,12 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	a.merkeText(lb2, "Lokale KI einrichten (kostenlos, ohne Konto)")
 	lb2.Clicked().Attach(func() { a.starteLokalEinrichtung() })
 	grid3.addFull(lb2)
+
+	onbBtn := pruefeWert(walk.NewPushButton(grid3.parent))
+	onbBtn.SetFont(a.schriftButton)
+	a.merkeText(onbBtn, "Einrichtung erneut durchlaufen")
+	onbBtn.Clicked().Attach(func() { a.oeffneOnboardingErneut() })
+	grid3.addFull(onbBtn)
 }
 
 type formGrid struct {
@@ -1126,16 +1163,25 @@ func (a *app) ticker() {
 	t := time.NewTicker(500 * time.Millisecond)
 	defer t.Stop()
 	hatteController := false
+	var letzterC *crewGroup
+	var letzteRev uint64
 	for {
 		select {
 		case <-a.stopTicker:
 			return
 		case <-t.C:
-			a.pruefeSpielWache()
+			if a.wacheLaeuft.CompareAndSwap(false, true) {
+				startuplog.SafeGo("Spielwache", func() {
+					defer a.wacheLaeuft.Store(false)
+					a.pruefeSpielWache()
+				})
+			}
 			a.mu.Lock()
 			c := a.ctrl
 			a.mu.Unlock()
 			if c == nil {
+				letzterC = nil
+				letzteRev = 0
 				// Im Leerlauf keine Oberflaeche wecken; nur einmal nach dem Stopp
 				// den Zustand zuruecksetzen.
 				if hatteController {
@@ -1145,7 +1191,13 @@ func (a *app) ticker() {
 				continue
 			}
 			hatteController = true
+			rev := c.Revision()
+			if letzterC == c && letzteRev == rev {
+				continue
+			}
 			snap := c.Snapshot()
+			letzterC = c
+			letzteRev = rev
 			a.ui(func() {
 				if snap.Anbieter == "openrouter" {
 					snap.AnfragenHeute = a.cfg.AnfragenHeute
@@ -1356,12 +1408,7 @@ func (a *app) aktualisiereQuota(heute, grenze int, modell string) {
 		a.quotaInfo.SetVisible(istOR)
 	}
 	if !istOR {
-		if a.quotaWarnung != nil {
-			a.quotaWarnung.SetVisible(false)
-		}
-		if a.quotaLink != nil {
-			a.quotaLink.SetVisible(false)
-		}
+		a.zeigeQuotaLinks(false, false)
 		return
 	}
 	if modell == "" {
@@ -1402,12 +1449,7 @@ func (a *app) aktualisiereAnbieterAnzeige() {
 	} else {
 		a.modellInfo.SetVisible(false)
 		a.quotaInfo.SetVisible(false)
-		if a.quotaWarnung != nil {
-			a.quotaWarnung.SetVisible(false)
-		}
-		if a.quotaLink != nil {
-			a.quotaLink.SetVisible(false)
-		}
+		a.zeigeQuotaLinks(false, false)
 	}
 }
 

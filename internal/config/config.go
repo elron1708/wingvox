@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,25 +29,28 @@ const StandardWarteSekunden = 300
 // Config ist die gespeicherte Einstellung. Die JSON-Namen sind deutsch und
 // stabil, damit Anleitung und Oberflaeche dieselben Begriffe nutzen.
 type Config struct {
-	Anbieter          string    `json:"anbieter"`           // Preset-Kennung, z. B. "gemini", "openrouter", "custom", "ollama"
-	Schluessel        string    `json:"schluessel"`         // API-Schluessel (nur lokal, nie ins Protokoll)
-	Modell            string    `json:"modell"`             // Modellname; leer = Standard des Presets
-	BasisURL          string    `json:"basisUrl,omitempty"` // nur fuer "custom" (freier OpenAI-kompatibler Endpunkt)
-	Weitere           [7]string `json:"weitere"`
-	BegleiterName     string    `json:"begleiterName"`           // Name des Begleiters, wie im Spiel angelegt
-	BildschirmAnsehen bool      `json:"bildschirmAnsehen"`       // look-Schalter, Standard AUS
-	WarteSekunden     int       `json:"warteSekunden"`           // Fallback-Wartezeit fuer wait seconds=...
-	AnfragenDatum     string    `json:"anfragenDatum,omitempty"` // Tag (JJJJ-MM-TT) des OpenRouter-Zaehlers
-	AnfragenHeute     int       `json:"anfragenHeute,omitempty"` // OpenRouter-Anfragen am AnfragenDatum
-	GrakaSchonen      string    `json:"grakaSchonen,omitempty"`  // "ausgewogen" (Standard, GPU) oder "leise" (nur CPU, num_gpu=0)
-	SpielOrdner       string    `json:"spielOrdner,omitempty"`   // von Hand gewaehlter Spielordner
-	EinfuehrungZu     bool      `json:"einfuehrungZu,omitempty"` // gefuehrter Start eingeklappt
-	Sprache           string    `json:"sprache,omitempty"`       // "de" (Standard) oder "en"
-	NichtMehrFragen   bool      `json:"nichtMehrFragen,omitempty"`
-	MinimierenTray    bool      `json:"minimierenTray,omitempty"`    // gemerkte X-Auswahl: true = Infobereich, false = beenden
-	AutostartSpiel    bool      `json:"autostartSpiel,omitempty"`    // Begleiter automatisch starten, wenn das Spiel startet
-	LokalEingerichtet bool      `json:"lokalEingerichtet,omitempty"` // Lokale KI wurde erfolgreich eingerichtet
-	AutoUpdate        bool      `json:"autoUpdate"`                  // Automatische Updates laden und einspielen (Standard AN)
+	Anbieter                string    `json:"anbieter"`           // Preset-Kennung, z. B. "gemini", "openrouter", "custom", "ollama"
+	Schluessel              string    `json:"schluessel"`         // API-Schluessel (nur lokal, nie ins Protokoll)
+	Modell                  string    `json:"modell"`             // Modellname; leer = Standard des Presets
+	BasisURL                string    `json:"basisUrl,omitempty"` // nur fuer "custom" (freier OpenAI-kompatibler Endpunkt)
+	Weitere                 [7]string `json:"weitere"`
+	BegleiterName           string    `json:"begleiterName"`           // Name des Begleiters, wie im Spiel angelegt
+	BildschirmAnsehen       bool      `json:"bildschirmAnsehen"`       // look-Schalter, Standard AUS
+	WarteSekunden           int       `json:"warteSekunden"`           // Fallback-Wartezeit fuer wait seconds=...
+	AnfragenDatum           string    `json:"anfragenDatum,omitempty"` // Tag (JJJJ-MM-TT) des OpenRouter-Zaehlers
+	AnfragenHeute           int       `json:"anfragenHeute,omitempty"` // OpenRouter-Anfragen am AnfragenDatum
+	GrakaSchonen            string    `json:"grakaSchonen,omitempty"`  // "ausgewogen" (Standard, GPU) oder "leise" (nur CPU, num_gpu=0)
+	SpielOrdner             string    `json:"spielOrdner,omitempty"`   // von Hand gewaehlter Spielordner
+	EinfuehrungZu           bool      `json:"einfuehrungZu,omitempty"` // gefuehrter Start eingeklappt
+	Sprache                 string    `json:"sprache,omitempty"`       // "de" (Standard) oder "en"
+	NichtMehrFragen         bool      `json:"nichtMehrFragen,omitempty"`
+	MinimierenTray          bool      `json:"minimierenTray,omitempty"`    // gemerkte X-Auswahl: true = Infobereich, false = beenden
+	AutostartSpiel          bool      `json:"autostartSpiel,omitempty"`    // Begleiter automatisch starten, wenn das Spiel startet
+	LokalEingerichtet       bool      `json:"lokalEingerichtet,omitempty"` // Lokale KI wurde erfolgreich eingerichtet
+	AutoUpdate              bool      `json:"autoUpdate"`                  // Automatische Updates laden und einspielen (Standard AN)
+	OnboardingAbgeschlossen bool      `json:"onboardingAbgeschlossen"`
+	OnboardingSchritt       int       `json:"onboardingSchritt"`
+	SpracheGewaehlt         bool      `json:"spracheGewaehlt"`
 }
 
 // Default liefert die Standardwerte: Gemini als Anbieter, look AUS,
@@ -91,6 +95,9 @@ func (c *Config) Normalize() {
 	if c.Sprache != "en" {
 		c.Sprache = "de"
 	}
+	if c.AnfragenHeute < 0 {
+		c.AnfragenHeute = 0
+	}
 }
 
 // DefaultPath liefert den Ort der config.json: neben der .exe bzw. im
@@ -129,12 +136,20 @@ func Load(path string) (Config, error) {
 }
 func readConfig(path string) (Config, error) {
 	cfg := Default()
-	daten, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return cfg, nil
 		}
 		return cfg, fmt.Errorf("Die Einstellungsdatei konnte nicht gelesen werden (%s). Was du jetzt tust: Pruefe, ob der Ordner beschreibbar ist.", filepath.Base(path))
+	}
+	daten, err := io.ReadAll(io.LimitReader(f, (1<<20)+1))
+	_ = f.Close()
+	if err != nil {
+		return cfg, fmt.Errorf("Die Einstellungsdatei konnte nicht gelesen werden (%s). Was du jetzt tust: Pruefe, ob der Ordner beschreibbar ist.", filepath.Base(path))
+	}
+	if len(daten) > 1<<20 {
+		return Default(), fmt.Errorf("Die Einstellungsdatei %s ist beschaedigt (zu gross). Was du jetzt tust: Datei loeschen oder umbenennen, das Programm legt dann eine neue an.", filepath.Base(path))
 	}
 	if len(strings.TrimSpace(string(daten))) == 0 {
 		return cfg, nil
@@ -144,8 +159,28 @@ func readConfig(path string) (Config, error) {
 	}
 	// Older releases did not transmit image data. Require fresh consent after upgrade.
 	var fields map[string]json.RawMessage
-	if cfg.BildschirmAnsehen && json.Unmarshal(daten, &fields) == nil && fields["weitere"] == nil {
-		cfg.BildschirmAnsehen = false
+	if json.Unmarshal(daten, &fields) == nil {
+		if cfg.BildschirmAnsehen && fields["weitere"] == nil {
+			cfg.BildschirmAnsehen = false
+		}
+		// Bestehende Konfigurationen aus Versionen vor dem Onboarding gelten
+		// als eingerichtet; nur ein wirklich frischer Start zeigt das Onboarding.
+		_, hatAbgeschlossen := fields["onboardingAbgeschlossen"]
+		_, hatSchritt := fields["onboardingSchritt"]
+		_, hatSpracheFlag := fields["spracheGewaehlt"]
+		if !hatAbgeschlossen && !hatSchritt && !hatSpracheFlag {
+			for _, k := range []string{"schluessel", "begleiterName", "sprache", "modell", "weitere", "lokalEingerichtet", "basisUrl", "spielOrdner"} {
+				if _, ok := fields[k]; ok {
+					cfg.OnboardingAbgeschlossen = true
+					break
+				}
+			}
+		}
+		if _, hat := fields["spracheGewaehlt"]; !hat {
+			if _, ok := fields["sprache"]; ok {
+				cfg.SpracheGewaehlt = true
+			}
+		}
 	}
 	cfg.Normalize()
 	key, err := secret(cfg.Schluessel, false)
@@ -262,4 +297,31 @@ func (c Config) Crew() ([]string, error) {
 		return nil, errors.New("Bitte den ersten Begleiter unter Einrichtung benennen.")
 	}
 	return names, nil
+}
+
+// OnboardingNoetig meldet, ob beim Start noch das Onboarding-Fenster faellig ist.
+func (c Config) OnboardingNoetig() bool { return !c.OnboardingAbgeschlossen }
+
+// OnboardingFortschritt merkt sich den zuletzt erreichten Schritt (0..6).
+func (c *Config) OnboardingFortschritt(schritt int) {
+	if schritt < 0 {
+		schritt = 0
+	}
+	if schritt > 6 {
+		schritt = 6
+	}
+	c.OnboardingSchritt = schritt
+}
+
+// OnboardingAbschliessen setzt das Flag und leert den Fortschritt.
+func (c *Config) OnboardingAbschliessen() {
+	c.OnboardingAbgeschlossen = true
+	c.OnboardingSchritt = 0
+}
+
+// OnboardingNeuStarten setzt Fortschritt und Abschluss zurueck.
+func (c *Config) OnboardingNeuStarten() {
+	c.OnboardingAbgeschlossen = false
+	c.OnboardingSchritt = 0
+	c.SpracheGewaehlt = false
 }

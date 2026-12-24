@@ -6,11 +6,9 @@ package companion
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"galaxyspar/internal/startuplog"
-	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -109,6 +107,7 @@ type Controller struct {
 	started    time.Time
 	lastEvent  time.Time
 	logVersion uint64
+	stand      uint64
 	cancel     context.CancelFunc
 	done       chan struct{}
 
@@ -161,6 +160,7 @@ func (c *Controller) SetzeSprache(sprache string) {
 	if c.status == StatusGetrennt && strings.TrimSpace(c.statusText) != "" {
 		c.statusText = texte.T(s, "Getrennt.")
 	}
+	c.stand++
 	c.mu.Unlock()
 }
 
@@ -181,6 +181,7 @@ func (c *Controller) SetzeKonfigurationspfad(pfad string) {
 	c.mu.Lock()
 	if strings.TrimSpace(pfad) != "" {
 		c.configPfad = pfad
+		c.stand++
 	}
 	c.mu.Unlock()
 }
@@ -212,6 +213,7 @@ func (c *Controller) Start(ctx context.Context) error {
 		c.fehler = titel
 		c.wasTun = was
 		c.technik = ""
+		c.stand++
 		c.mu.Unlock()
 		c.protokoll("fehler", titel+" "+texte.T(sprache, "Was du jetzt tust:")+" "+was)
 		return &Fehler{Titel: titel, WasTun: was, Sprache: sprache}
@@ -234,6 +236,7 @@ func (c *Controller) Start(ctx context.Context) error {
 	c.status = StatusVerbinde
 	c.statusText = c.t("Verbindung zum Spiel wird aufgebaut.")
 	c.dauerWartenAus = false
+	c.stand++
 	name := cfg.BegleiterName
 	c.mu.Unlock()
 
@@ -280,6 +283,14 @@ func (c *Controller) Status() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.status
+}
+
+// Revision steigt bei jeder sichtbaren Zustandsaenderung. Die Oberflaeche
+// kann damit unveraenderte Snapshots ueberspringen.
+func (c *Controller) Revision() uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stand
 }
 
 // Snapshot liefert den kompletten Zustand fuer die Oberflaeche.
@@ -331,6 +342,7 @@ func (c *Controller) protokoll(art, text string) {
 		c.logs = append([]LogEntry(nil), c.logs[len(c.logs)-maxLogEintraege:]...)
 	}
 	c.logVersion++
+	c.stand++
 	c.mu.Unlock()
 	if strings.TrimSpace(konfig) != "" {
 		_ = protokoll.Neu(protokoll.Pfad(filepath.Dir(konfig))).Schreibe(text)
@@ -348,8 +360,11 @@ func (c *Controller) setzeStatus(status, text string) {
 		status = "getrennt"
 	}
 	c.mu.Lock()
-	c.status = status
-	c.statusText = text
+	if c.status != status || c.statusText != text {
+		c.status = status
+		c.statusText = text
+		c.stand++
+	}
 	c.mu.Unlock()
 }
 
@@ -363,12 +378,14 @@ func (c *Controller) setzeFehler(titel, was, technik string) {
 	c.fehler = titel
 	c.wasTun = was
 	c.technik = technik
+	c.stand++
 	c.mu.Unlock()
 }
 
 func (c *Controller) setzeLetztesEreignis(t time.Time) {
 	c.mu.Lock()
 	c.lastEvent = t
+	c.stand++
 	c.mu.Unlock()
 }
 
@@ -377,6 +394,7 @@ func (c *Controller) lauf(ctx context.Context) {
 		c.mu.Lock()
 		c.running = false
 		c.cancel = nil
+		c.stand++
 		c.mu.Unlock()
 	}()
 	err := c.schleife(ctx)
@@ -609,6 +627,16 @@ func (c *Controller) warten(ctx context.Context, waitTool mcp.Tool) (string, err
 	return ergebnis(txt), nil
 }
 
+// modellVerwaltetQuota erkennt Anbieter-Wrapper, die die Tagesanfragen selbst
+// zaehlen. Der Wrapper der Begleiter-Gruppe meldet dies nur fuer OpenRouter.
+func modellVerwaltetQuota(m provider.ChatModel) bool {
+	if v, ok := m.(interface{ VerwaltetQuota() bool }); ok {
+		return v.VerwaltetQuota()
+	}
+	_, ok := m.(interface{ ManagedQuota() })
+	return ok
+}
+
 // modellTurn laesst das Modell so lange arbeiten, bis es nur noch Text oder
 // say liefert (hoechstens MaxModellRunden Runden).
 func (c *Controller) modellTurn(ctx context.Context, history []provider.Message, modellTools []provider.ToolDef, mcpTools []mcp.Tool) ([]provider.Message, error) {
@@ -623,7 +651,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		// Verlauf kuerzen: letzte 12 Nachrichten, Werkzeug-Ergebnisse auf 400 Zeichen.
 		history = TrimHistory(history, VerlaufMaxNachrichten, ToolErgebnisMaxZeichen)
 
-		if _, managed := c.model.(interface{ ManagedQuota() }); !managed {
+		if !modellVerwaltetQuota(c.model) {
 			c.zaehleAnfrage()
 		}
 		messages := history
@@ -736,6 +764,7 @@ func (c *Controller) zaehleAnfrage() {
 		c.cfg.AnfragenHeute = 0
 	}
 	c.cfg.AnfragenHeute++
+	c.stand++
 	cfg := c.cfg
 	c.mu.Unlock()
 	if strings.TrimSpace(pfad) != "" {
@@ -758,7 +787,7 @@ func (c *Controller) handbuchVorbereiten(ctx context.Context, tools []mcp.Tool) 
 		}
 	}
 
-	if tool, ok := FindeTool(tools, "handbook"); ok {
+	if tool, ok := FindeTool(tools, "handbook"); ok && len(idx.Abschnitte) == 0 {
 		args := wissen.HandbuchUebersichtsArgumente(tool.InputSchema)
 		res, err := c.host.CallTool(ctx, tool.Name, args)
 		if err == nil && res != nil && !res.IsError {
@@ -768,12 +797,9 @@ func (c *Controller) handbuchVorbereiten(ctx context.Context, tools []mcp.Tool) 
 			}
 		}
 	}
-	if geaendert || len(idx.Abschnitte) > 0 {
-		if err := idx.Speichern(pfad); err == nil {
-			geaendert = true
-		}
+	if geaendert {
+		_ = idx.Speichern(pfad)
 	}
-	_ = geaendert
 	c.handbuch = idx
 	c.handbuchPfad = pfad
 	if len(idx.Abschnitte) > 0 {
@@ -800,8 +826,12 @@ func (c *Controller) nachschlagen(ctx context.Context, stichwort string, tools [
 
 	}
 
+	lokalVorhanden := c.handbuch != nil && len(c.handbuch.Abschnitte) > 0
 	tool, ok := FindeTool(tools, "handbook")
 	if !ok {
+		if lokalVorhanden {
+			return "Kein passender Abschnitt im lokalen Handbuch gefunden."
+		}
 		return "Das lokale Handbuch ist leer und das Spiel bietet kein handbook-Werkzeug an."
 	}
 	if c.handbuch == nil {
@@ -812,6 +842,9 @@ func (c *Controller) nachschlagen(ctx context.Context, stichwort string, tools [
 	}
 	res, err := c.host.CallTool(ctx, tool.Name, wissen.HandbuchSuchArgumente(tool.InputSchema, stichwort))
 	if err != nil || res == nil || res.IsError || strings.TrimSpace(res.Text()) == "" {
+		if lokalVorhanden {
+			return "Kein passender Abschnitt im lokalen Handbuch gefunden."
+		}
 		return "Das Handbuch konnte nicht geladen werden."
 	}
 	roh := res.Text()
@@ -820,6 +853,9 @@ func (c *Controller) nachschlagen(ctx context.Context, stichwort string, tools [
 	}
 	if treffer := c.handbuch.Durchsuchen(stichwort); strings.TrimSpace(treffer) != "" {
 		return treffer
+	}
+	if lokalVorhanden {
+		return "Kein passender Abschnitt im lokalen Handbuch gefunden."
 	}
 	return wissen.Kuerzen(roh, wissen.ErgebnisMaxZeichen)
 }
@@ -886,18 +922,24 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	if res == nil {
 		return ""
 	}
-	if !res.IsError && c.cfg.BildschirmAnsehen && strings.EqualFold(tool.Name, "look") {
-		for _, part := range res.Content {
-			if part.Type != "image" || len(part.Data) > 8<<20 {
-				continue
-			}
-			b, err := base64.StdEncoding.DecodeString(part.Data)
-			if err != nil {
-				continue
-			}
-			mime := http.DetectContentType(b)
-			if mime == "image/jpeg" || mime == "image/png" || mime == "image/webp" {
-				*image = &provider.Message{Role: "user", Content: "Spielansicht (look)", Image: part.Data, MIME: mime}
+	if image != nil && !res.IsError && c.cfg.BildschirmAnsehen && strings.EqualFold(tool.Name, "look") {
+		if !c.modellKannBilderSehen() {
+			c.protokoll("info", c.t("Dieses Modell kann keine Spiel-Bilder sehen. Spielbilder werden deshalb weggelassen."))
+		} else {
+			for _, part := range res.Content {
+				if part.Type != "image" {
+					continue
+				}
+				if len(part.Data) > 8<<20 {
+					c.protokoll("info", c.t("Spielbild wurde weggelassen: Bild ist groesser als 8 MB."))
+					continue
+				}
+				daten, mime, cerr := KomprimiereBildBase64(part.Data)
+				if cerr != nil {
+					c.protokoll("info", c.t("Spielbild wurde weggelassen: %s", cerr.Error()))
+					continue
+				}
+				*image = &provider.Message{Role: "user", Content: "Spielansicht (look)", Image: daten, MIME: mime}
 				break
 			}
 		}
@@ -1034,4 +1076,17 @@ func anbieterFehlerSprache(err error, sprache string) error {
 		"Prüfe Anbieter, Modell, Schlüssel und Internetverbindung und drücke dann wieder Start.",
 		err.Error(),
 	)
+}
+
+// modellKannBilderSehen prueft, ob das aktive Modell Bilderkennung hat.
+// OpenRouter nutzt nur noch kostenlose Vision-Modelle.
+func (c *Controller) modellKannBilderSehen() bool {
+	if b, ok := c.model.(interface{ SiehtBilder() bool }); ok {
+		return b.SiehtBilder()
+	}
+	modell := strings.TrimSpace(c.cfg.Modell)
+	if a := strings.TrimSpace(c.model.ActiveModel()); a != "" {
+		modell = a
+	}
+	return provider.ModellKannBildSehen(c.cfg.Anbieter, modell)
 }

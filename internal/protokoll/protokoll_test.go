@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestSchreibeUndBereinige(t *testing.T) {
@@ -74,5 +75,35 @@ func TestLetzteZeilen(t *testing.T) {
 	}
 	if strings.Contains(got, "eins") || !strings.Contains(got, "zwei") || !strings.Contains(got, "drei") {
 		t.Fatalf("falsche Zeilen: %q", got)
+	}
+}
+
+func TestBereinigeZuweisungenUndUnicode(t *testing.T) {
+	for _, roh := range []string{
+		`{"apiKey":"geheim mit leerzeichen","x":1}`,
+		`api_key='geheim mit leerzeichen'`,
+		`Authorization: Bearer ABCDEFGHIJKLMNOP`,
+	} {
+		out := Bereinige(roh)
+		if strings.Contains(out, "geheim") || strings.Contains(out, "ABCDEFGHIJKLMNOP") {
+			t.Fatalf("Geheimnis nicht vollstaendig entfernt: %q -> %q", roh, out)
+		}
+		if !strings.Contains(out, geheimErsatz) {
+			t.Fatalf("Marke fehlt: %q -> %q", roh, out)
+		}
+	}
+	// Kappung darf kein UTF-8-Zeichen zerteilen.
+	dir := t.TempDir()
+	pfad := Pfad(dir)
+	l := Neu(pfad)
+	if err := l.Schreibe(strings.Repeat("ü", MaxEintrag)); err != nil {
+		t.Fatal(err)
+	}
+	roh, err := os.ReadFile(pfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !utf8.Valid(roh) {
+		t.Fatal("Protokoll enthaelt ungueltiges UTF-8")
 	}
 }

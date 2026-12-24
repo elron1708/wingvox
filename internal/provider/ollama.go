@@ -77,7 +77,7 @@ func (c *OllamaClient) Models() []ModelInfo {
 			Model string `json:"model"`
 		} `json:"models"`
 	}
-	if json.NewDecoder(resp.Body).Decode(&antwort) != nil {
+	if json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&antwort) != nil {
 		return nil
 	}
 	out := make([]ModelInfo, 0, len(antwort.Models))
@@ -132,6 +132,12 @@ func ollamaToolFormat(tools []ToolDef) json.RawMessage {
 
 // Chat stellt eine Anfrage an die eigene Ollama-Instanz.
 func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	// Nur eine Anfrage gleichzeitig (Semaphor).
 	select {
 	case c.sem <- struct{}{}:
@@ -293,6 +299,11 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 
 // Entlade ladt das Modell aktiv aus dem Speicher (keep_alive 0, Sitzungsende).
 func (c *OllamaClient) Entlade(ctx context.Context) error {
+	if ctx == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+	}
 	payload, _ := json.Marshal(map[string]any{"model": c.model, "keep_alive": 0})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/generate", bytes.NewReader(payload))
 	if err != nil {

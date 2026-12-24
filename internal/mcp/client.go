@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,11 +51,12 @@ type Client struct {
 	pending map[int64]chan rpcAntwort
 	nextID  atomic.Int64
 
-	done     chan struct{}
-	doneOnce sync.Once
-	doneErr  error
-	waitDone chan struct{}
-	waitErr  error
+	done      chan struct{}
+	doneOnce  sync.Once
+	doneErr   error
+	waitDone  chan struct{}
+	waitErr   error
+	closeOnce sync.Once
 
 	stderr *ringBuffer
 }
@@ -93,9 +95,14 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	}
 	// Bestehende Umgebung uebernehmen, aber eigene Schluessel sauber ersetzen
 	// (keine doppelten Eintraege; unter Windows sind Namen case-unabhaengig).
+	// Durch die sortierte Reihenfolge bleibt auch bei Schluesseln, die sich nur
+	// in der Gross-/Kleinschreibung unterscheiden, das Ergebnis eindeutig.
 	extra := make(map[string]string, len(cfg.Env))
-	for k, v := range cfg.Env {
-		extra[strings.ToLower(k)] = v
+	extraName := make(map[string]string, len(cfg.Env))
+	for _, k := range sortiert(cfg.Env) {
+		lk := strings.ToLower(k)
+		extra[lk] = cfg.Env[k]
+		extraName[lk] = k
 	}
 	for _, e := range os.Environ() {
 		name := e
@@ -107,8 +114,9 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 		}
 		cmd.Env = append(cmd.Env, e)
 	}
-	for k, v := range cfg.Env {
-		cmd.Env = append(cmd.Env, k+"="+v)
+	for _, lk := range sortiert(extraName) {
+		orig := extraName[lk]
+		cmd.Env = append(cmd.Env, orig+"="+extra[lk])
 	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -116,6 +124,7 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		_ = stdin.Close()
 		return nil, fmt.Errorf("Ausgabe des Spiel-Servers: %w", err)
 	}
 	c := &Client{
@@ -130,6 +139,8 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 	}
 	cmd.Stderr = c.stderr
 	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		_ = stdout.Close()
 		return nil, fmt.Errorf("Spiel-Server konnte nicht gestartet werden (%s): %w", cfg.Command, err)
 	}
 	go func() {
@@ -260,6 +271,9 @@ func (c *Client) stderrHinweis() string {
 }
 
 func (c *Client) request(ctx context.Context, method string, params any) (json.RawMessage, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	id := c.nextID.Add(1)
 	ch := make(chan rpcAntwort, 1)
 	c.mu.Lock()
@@ -315,6 +329,9 @@ func (c *Client) connectionError() error {
 }
 
 func (c *Client) send(ctx context.Context, data []byte) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -344,6 +361,32 @@ func (c *Client) writeMessage(data []byte) error {
 	return nil
 }
 
+// liesZeileBegrenzt liest eine Zeile bis '\n', ohne bei fehlendem
+// Zeilenende unbegrenzt Speicher zu belegen.
+func sortiert(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func liesZeileBegrenzt(br *bufio.Reader, max int) ([]byte, error) {
+	var buf []byte
+	for {
+		teil, err := br.ReadSlice('\n')
+		if len(buf)+len(teil) > max {
+			return buf, errors.New("Zeile des Spiel-Servers ist zu lang")
+		}
+		buf = append(buf, teil...)
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		return bytes.TrimRight(buf, "\r\n"), err
+	}
+}
+
 func (c *Client) readLoop() {
 	defer func() {
 		if r := recover(); r != nil {
@@ -352,7 +395,7 @@ func (c *Client) readLoop() {
 	}()
 	br := bufio.NewReaderSize(c.stdout, 64*1024)
 	for {
-		zeile, err := br.ReadBytes('\n')
+		zeile, err := liesZeileBegrenzt(br, 4*1024*1024)
 		if len(zeile) > 0 {
 			trimmed := bytes.TrimSpace(zeile)
 			if len(trimmed) > 0 {
@@ -385,19 +428,21 @@ func (c *Client) readContentLengthBody(br *bufio.Reader, ersteZeile []byte) erro
 	for {
 		lower := strings.ToLower(strings.TrimSpace(zeile))
 		if strings.HasPrefix(lower, "content-length:") {
-			n, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(lower, "content-length:")))
-			if err == nil {
-				length = n
+			roh := strings.TrimSpace(strings.TrimPrefix(lower, "content-length:"))
+			if roh != "" && strings.TrimLeft(roh, "0123456789") == "" {
+				if n, err := strconv.Atoi(roh); err == nil {
+					length = n
+				}
 			}
 		}
-		naechste, err := br.ReadString('\n')
+		naechste, err := liesZeileBegrenzt(br, 64*1024)
 		if err != nil {
 			return err
 		}
-		if strings.TrimSpace(naechste) == "" {
+		if strings.TrimSpace(string(naechste)) == "" {
 			break
 		}
-		zeile = naechste
+		zeile = string(naechste)
 	}
 	if length < 0 {
 		return errors.New("Content-Length fehlt")
@@ -477,28 +522,39 @@ func (c *Client) shutdown(err error) {
 	})
 }
 
-// Close beendet die Verbindung und den Server-Prozess sauber.
+// Close beendet die Verbindung und den Server-Prozess sauber. Mehrfaches
+// oder gleichzeitiges Schliessen ist unschaedlich.
 func (c *Client) Close() error {
-	select {
-	case <-c.done:
-	default:
+	c.closeOnce.Do(func() {
+		select {
+		case <-c.done:
+		default:
+			_ = c.stdin.Close()
+		}
+		select {
+		case <-c.done:
+		case <-time.After(2 * time.Second):
+			if c.cmd != nil && c.cmd.Process != nil {
+				_ = c.cmd.Process.Kill()
+			}
+		}
+		select {
+		case <-c.waitDone:
+		case <-time.After(2 * time.Second):
+			if c.cmd != nil && c.cmd.Process != nil {
+				_ = c.cmd.Process.Kill()
+			}
+		}
 		_ = c.stdin.Close()
-	}
-	select {
-	case <-c.done:
-	case <-time.After(2 * time.Second):
-		if c.cmd.Process != nil {
-			_ = c.cmd.Process.Kill()
+		_ = c.stdout.Close()
+		c.shutdown(errors.New("Verbindung geschlossen"))
+		// Falls der Prozess trotz Kill noch nicht beendet ist, nicht ewig auf
+		// den Wait-Goroutine-Abschluss warten; die Pipes sind bereits zu.
+		select {
+		case <-c.waitDone:
+		case <-time.After(500 * time.Millisecond):
 		}
-	}
-	select {
-	case <-c.waitDone:
-	case <-time.After(2 * time.Second):
-		if c.cmd.Process != nil {
-			_ = c.cmd.Process.Kill()
-		}
-	}
-	c.shutdown(errors.New("Verbindung geschlossen"))
+	})
 	return nil
 }
 

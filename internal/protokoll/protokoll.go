@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -25,8 +26,8 @@ const (
 
 var (
 	mu             sync.Mutex
-	geheimMuster   = regexp.MustCompile(`(?i)(sk-[a-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,}|gsk_[a-z0-9_-]{8,}|xai-[a-z0-9_-]{8,}|hf_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})`)
-	zuweisMuster   = regexp.MustCompile(`(?i)\b(api[_-]?key|authorization|schluessel|schlüssel|token|secret)\b(\s*[:=]\s*)(\S+)`)
+	geheimMuster   = regexp.MustCompile(`(?i)(sk-[a-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,}|gsk_[a-z0-9_-]{8,}|xai-[a-z0-9_-]{8,}|hf_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,})`)
+	zuweisMuster   = regexp.MustCompile(`(?i)\b(api[_-]?key|authorization|schluessel|schlüssel|token|secret)\b(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)`)
 	geheimErsatz   = "[bewusst nicht protokolliert]"
 	rotationSuffix = ".alt"
 )
@@ -39,8 +40,12 @@ func Pfad(programmOrdner string) string {
 // Bereinige entfernt Zugangsdaten aus einer Protokollzeile.
 func Bereinige(text string) string {
 	text = geheimMuster.ReplaceAllString(text, geheimErsatz)
-	text = zuweisMuster.ReplaceAllString(text, "${1}${2}"+geheimErsatz)
-	return text
+	return zuweisMuster.ReplaceAllStringFunc(text, func(treffer string) string {
+		if strings.Contains(treffer, geheimErsatz) {
+			return treffer
+		}
+		return zuweisMuster.ReplaceAllString(treffer, "${1}${2}"+geheimErsatz)
+	})
 }
 
 // Logger schreibt Protokollzeilen in eine Datei. Der Nullwert ist nicht
@@ -71,7 +76,11 @@ func (l *Logger) Schreibe(zeile string) error {
 	}
 	zeile = strings.TrimRight(zeile, "\r\n")
 	if len(zeile) > MaxEintrag {
-		zeile = zeile[:MaxEintrag] + " …"
+		gekappt := zeile[:MaxEintrag]
+		for len(gekappt) > 0 && !utf8.ValidString(gekappt) {
+			gekappt = gekappt[:len(gekappt)-1]
+		}
+		zeile = gekappt + " …"
 	}
 	zeile = Bereinige(zeile)
 	eintrag := fmt.Sprintf("%s %s\n", time.Now().Format("2006-01-02 15:04:05"), zeile)

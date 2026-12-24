@@ -60,6 +60,15 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 			"Wähle eines der angebotenen Modelle (Qwen3.5 4B, Qwen3 8B stärker oder Phi-4-mini als Lizenz-Alternative).",
 		)
 	}
+	// Einstellungsdatei frueh pruefen, damit ein Konfigurationsfehler nicht erst
+	// nach einem langen Modell-Download auffaellt.
+	cfg, err := config.Load(cfgPfad)
+	if err != nil {
+		return cfg, err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if fortschritt != nil {
 		fortschritt(Fortschritt{
 			Phase:  "groesse",
@@ -74,12 +83,17 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 	// Download ueberwachen: startet das Spiel waehrend des Downloads, wird er
 	// sofort abgebrochen (keine Download-/Modellwechsel-Aktivitaet im Spiel).
 	pullCtx, cancelPull := context.WithCancel(ctx)
-	defer cancelPull()
 	var spielGestartet atomic.Bool
 	fertig := make(chan struct{})
-	defer close(fertig)
+	watcherFertig := make(chan struct{})
+	defer func() {
+		cancelPull()
+		close(fertig)
+		<-watcherFertig
+	}()
 	go func() {
 		defer startuplog.Recover("lokal-einrichten-1", false)
+		defer close(watcherFertig)
 		t := time.NewTicker(spielWachIntervall)
 		defer t.Stop()
 		for {
@@ -115,10 +129,6 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 	}
 
 	// Config setzen: Lokal-Profil, Modell, Grafikkarte schonen gemaess Empfehlung.
-	cfg, err := config.Load(cfgPfad)
-	if err != nil {
-		return cfg, err
-	}
 	vram, bekannt := e.gpu()
 	emp := EmpfehlungFuer(vram, bekannt)
 	cfg.Anbieter = "ollama"

@@ -59,11 +59,18 @@ func (w *Wache) Pruefe() Aktion {
 		return Nichts
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	if !w.aktiv || w.spielLaeuft == nil {
+		w.mu.Unlock()
 		return Nichts
 	}
-	an := w.spielLaeuft()
+	spielLaeuft := w.spielLaeuft
+	w.mu.Unlock()
+	an := spielLaeuft()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.aktiv {
+		return Nichts
+	}
 	if an && !w.spielWarAn {
 		w.spielWarAn = true
 		return BegleiterStarten

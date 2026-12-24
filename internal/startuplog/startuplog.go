@@ -12,12 +12,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const maxLogBytes = 1 << 20 // 1 MiB, danach Rotation nach .alt
 
 var (
 	mu       sync.Mutex
+	dateiMu  sync.Mutex
 	logPfad  string
 	errPfad  string
 	version  string
@@ -86,10 +88,14 @@ func ErrorPath() string {
 }
 
 var geheimMuster = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9._\-+/=]+`),
-	regexp.MustCompile(`(?i)((?:api[_-]?key|schluessel|token|authorization)\s*[=:]\s*)[^\s"',;]+`),
+	regexp.MustCompile(`(?i)((?:bearer|basic)\s+)[A-Za-z0-9._\-+/=]+`),
+	regexp.MustCompile(`(?i)((?:api[_-]?key|schluessel|schlüssel|token|secret|authorization)\b["']?\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s"',;]+)`),
 	regexp.MustCompile(`AIza[0-9A-Za-z_\-]{12,}`),
-	regexp.MustCompile(`sk-[A-Za-z0-9_\-]{12,}`),
+	regexp.MustCompile(`sk-[A-Za-z0-9_\-]{8,}`),
+	regexp.MustCompile(`gsk_[A-Za-z0-9_\-]{8,}`),
+	regexp.MustCompile(`xai-[A-Za-z0-9_\-]{8,}`),
+	regexp.MustCompile(`hf_[A-Za-z0-9_\-]{8,}`),
+	regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{8,}`),
 }
 
 // Redact entfernt typische Schluesselwerte aus einer Logzeile.
@@ -108,7 +114,17 @@ func schreibeZeile(datei, zeile string) error {
 	if strings.TrimSpace(datei) == "" {
 		return nil
 	}
+	if len(zeile) > 64<<10 {
+		teil := zeile[:64<<10]
+		for len(teil) > 0 && !utf8.ValidString(teil) {
+			teil = teil[:len(teil)-1]
+		}
+		zeile = teil + " …\n"
+	}
+	dateiMu.Lock()
+	defer dateiMu.Unlock()
 	if st, err := os.Stat(datei); err == nil && st.Size() > maxLogBytes {
+		_ = os.Remove(datei + ".alt")
 		_ = os.Rename(datei, datei+".alt")
 	}
 	f, err := os.OpenFile(datei, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)

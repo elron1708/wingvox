@@ -158,7 +158,7 @@ func (a *app) starteTestChat() {
 			a.testChatLaeuft = false
 			a.testChatBtn.SetEnabled(true)
 			if e != nil {
-				msg := companion.AnbieterFehlerFuer(e, a.sprache).Error()
+				msg := companion.AnbieterFehlerFuer(e, a.aktuSprache()).Error()
 				msg = provider.Redact(msg, cfg.Schluessel)
 				weich(a.testChatAntwort.SetText(""))
 				weich(a.testChatStatus.SetText("⚠ " + msg))
@@ -176,7 +176,7 @@ func (a *app) starteTestChat() {
 // testChatSystemAnweisung ist die kurze, feste System-Anweisung fuer den
 // Test-Chat: Rolle wie im Spielbetrieb, aber ohne Werkzeuge und ohne Spiel.
 func (a *app) testChatSystemAnweisung() string {
-	if a.sprache == "en" {
+	if a.aktuSprache() == "en" {
 		return "You are a calm, helpful companion for the game GALAXY UNWRITTEN. Answer briefly and plainly in at most two short sentences. No game tools are available here."
 	}
 	return "Du bist ein ruhiger, hilfsbereiter Begleiter für das Spiel GALAXY UNWRITTEN. Antworte knapp, sachlich und in höchstens zwei kurzen Sätzen. Hier stehen keine Spielwerkzeuge zur Verfügung."
@@ -286,7 +286,7 @@ func (a *app) baueHilfePruefung(cfg config.Config, cfgErr error) hilfe.Pruefung 
 		}
 		_, _, _, err := a.testChatFrage(ctx, cfg, "Antworte nur mit OK.", true)
 		if err != nil {
-			miniErr = fmt.Errorf("%s", provider.Redact(companion.AnbieterFehlerFuer(err, a.sprache).Error(), cfg.Schluessel))
+			miniErr = fmt.Errorf("%s", provider.Redact(companion.AnbieterFehlerFuer(err, a.aktuSprache()).Error(), cfg.Schluessel))
 		} else {
 			miniErr = nil
 		}

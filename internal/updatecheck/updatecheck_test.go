@@ -56,3 +56,27 @@ func TestVersionGroesser(t *testing.T) {
 		}
 	}
 }
+
+func TestUngueltigeVersionen(t *testing.T) {
+	for _, s := range []string{"1.-2.3", "1.+2.3", "1.2.3--1"} {
+		if _, err := VersionGroesser(s, "1.0.0"); err == nil {
+			t.Errorf("ungueltige Version %q wurde akzeptiert", s)
+		}
+	}
+	if neu, err := VersionGroesser("v1.2.1+build", "1.2.0"); err != nil || !neu {
+		t.Errorf("Build-Metadaten falsch verglichen: neu=%v err=%v", neu, err)
+	}
+}
+
+func TestWebAdressen(t *testing.T) {
+	for _, s := range []string{"javascript:alert(1)", "file:///C:/Windows/calc.exe", "ftp://x", "", " ://"} {
+		if istWebAdresse(s) {
+			t.Errorf("gefaehrliche URL akzeptiert: %q", s)
+		}
+	}
+	for _, s := range []string{"https://github.com/a", "http://example.test/x", "  https://ok.test/a b"} {
+		if !istWebAdresse(s) {
+			t.Errorf("gueltige URL abgelehnt: %q", s)
+		}
+	}
+}

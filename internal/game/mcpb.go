@@ -54,6 +54,9 @@ func EntpackeMcpb(mcpbPfad, zielOrdner string) error {
 	if err != nil {
 		return err
 	}
+	const maxEintragGroesse = 512 << 20
+	const maxGesamtGroesse = 1 << 30
+	var gesamt uint64
 	for _, f := range zr.File {
 		name := strings.ReplaceAll(f.Name, "\\", "/")
 		if name == "" || strings.HasSuffix(name, "/") {
@@ -95,10 +98,20 @@ func EntpackeMcpb(mcpbPfad, zielOrdner string) error {
 			rc.Close()
 			return err
 		}
-		_, copyErr := io.Copy(out, rc)
+		if f.UncompressedSize64 > maxEintragGroesse || gesamt+f.UncompressedSize64 > maxGesamtGroesse {
+			_ = out.Close()
+			_ = rc.Close()
+			return fmt.Errorf("Archiv-Eintrag %s ist zu gross", f.Name)
+		}
+		geschrieben, copyErr := io.Copy(out, io.LimitReader(rc, maxEintragGroesse+1))
+		gesamt += uint64(geschrieben)
+		if copyErr == nil && (geschrieben > maxEintragGroesse || gesamt > maxGesamtGroesse) {
+			copyErr = fmt.Errorf("Archiv-Eintrag %s ist zu gross", f.Name)
+		}
 		closeErr := out.Close()
-		rc.Close()
+		_ = rc.Close()
 		if copyErr != nil {
+			_ = os.Remove(ziel)
 			return copyErr
 		}
 		if closeErr != nil {
@@ -260,6 +273,9 @@ func PruefeBefehlExistiert(cmd string) error {
 		if info.IsDir() {
 			return fmt.Errorf("Pfad ist ein Ordner, keine Programmdatei: %s", cmd)
 		}
+		if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
+			return fmt.Errorf("Datei ist nicht ausfuehrbar: %s", cmd)
+		}
 		return nil
 	}
 	if _, err := exec.LookPath(cmd); err != nil {
@@ -359,6 +375,13 @@ func ErkenneMcpb(mcpbPfad, entpackBasis string) (Launch, error) {
 	}
 	if launch.Command == "" {
 		return Launch{}, fmt.Errorf("weder mcp_config.command noch server.entry_point in %s verwendet werden", filepath.Base(mcpbPfad))
+	}
+	if runtime.GOOS != "windows" && strings.ContainsAny(launch.Command, `/\`) {
+		// Mitgelieferte Server-Skripte aus dem Archiv sollen startbar sein, auch
+		// wenn das ZIP keinen Unix-Ausfuehrbarkeitsbit mitbringt.
+		if info, err := os.Stat(launch.Command); err == nil && !info.IsDir() && info.Mode().Perm()&0o111 == 0 {
+			_ = os.Chmod(launch.Command, info.Mode().Perm()|0o111)
+		}
 	}
 	if err := PruefeBefehlExistiert(launch.Command); err != nil {
 		return Launch{}, fmt.Errorf("Server-Befehl aus %s nicht nutzbar: %w", filepath.Base(mcpbPfad), err)

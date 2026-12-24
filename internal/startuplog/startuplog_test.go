@@ -2,6 +2,7 @@ package startuplog
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -91,5 +92,43 @@ func TestLogSystemUndFallbackName(t *testing.T) {
 	}
 	if !strings.Contains(string(roh), "Version=1.1.0") {
 		t.Fatalf("Version fehlt im Systemstart: %s", string(roh))
+	}
+}
+
+func TestRedactZuweisungenMitAnfuehrungszeichen(t *testing.T) {
+	for _, roh := range []string{
+		`{"token": "geheim mit leerzeichen"}`,
+		`Authorization: Basic dXNlcjpwYXNz`,
+		`gsk_abcdefghijklmnopqrstuvwxyz`,
+		`ghp_abcdefghijklmnopqrstuvwxyz0123456789`,
+		`x-api-key: "schlussel-123456"`,
+	} {
+		out := Redact(roh)
+		if strings.Contains(out, "geheim") || strings.Contains(out, "dXNlcjpwYXNz") || strings.Contains(out, "abcdefghijklmnop") || strings.Contains(out, "schlussel-123456") {
+			t.Fatalf("Geheimnis nicht redigiert: %q -> %q", roh, out)
+		}
+		if !strings.Contains(out, "<redigiert>") {
+			t.Fatalf("Redigierungsmarke fehlt: %q -> %q", roh, out)
+		}
+	}
+}
+
+func TestRotationErsetztAlteSicherung(t *testing.T) {
+	dir := t.TempDir()
+	datei := filepath.Join(dir, "startup.log")
+	for i := 0; i < 2; i++ {
+		if err := os.WriteFile(datei, make([]byte, maxLogBytes+16), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := schreibeZeile(datei, "Neue Zeile nach Rotation"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(datei + ".alt"); err != nil {
+			t.Fatalf("Rotation %d ohne Sicherung: %v", i+1, err)
+		}
+		st, err := os.Stat(datei)
+		if err != nil || st.Size() > maxLogBytes {
+			t.Fatalf("Rotation %d fehlgeschlagen: %v %v", i+1, st, err)
+		}
 	}
 }

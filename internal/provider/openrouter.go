@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"net/http"
 	"sort"
 	"strconv"
@@ -30,6 +31,7 @@ type OpenRouterModell struct {
 	SupportedParameters []string `json:"supported_parameters"`
 	Architecture        struct {
 		Modality         string   `json:"modality"`
+		InputModalities  []string `json:"input_modalities"`
 		OutputModalities []string `json:"output_modalities"`
 	} `json:"architecture"`
 	Endpoints []string `json:"endpoints"`
@@ -150,13 +152,43 @@ func modellHatTools(m OpenRouterModell) bool {
 	return false
 }
 
+// ModellHatBildEingabe prueft die Eingabe-Modalitaeten aus den
+// OpenRouter-Modelldaten (input_modalities bzw. modality vor "->").
+func ModellHatBildEingabe(m OpenRouterModell) bool {
+	if len(m.Architecture.InputModalities) > 0 {
+		for _, mod := range m.Architecture.InputModalities {
+			if strings.EqualFold(strings.TrimSpace(mod), "image") {
+				return true
+			}
+		}
+		return false
+	}
+	eingabe := m.Architecture.Modality
+	if i := strings.Index(eingabe, "->"); i >= 0 {
+		eingabe = eingabe[:i]
+	}
+	for _, teil := range strings.FieldsFunc(eingabe, func(r rune) bool {
+		return r == '+' || r == ',' || r == '/' || r == ' '
+	}) {
+		if strings.EqualFold(strings.TrimSpace(teil), "image") {
+			return true
+		}
+	}
+	return false
+}
+
+// IstFreiesVisionModell: kostenlos, chat-tauglich und mit Bilderkennung.
+func IstFreiesVisionModell(m OpenRouterModell) bool {
+	return IstFreiesChatModell(m) && ModellHatBildEingabe(m)
+}
+
 // FiltereFreieModelle wendet die harte Preis-Regel an und sortiert stabil:
 // zuerst Modelle mit Werkzeug-/Function-Calling, danach alphabetisch nach ID.
 func FiltereFreieModelle(roh []OpenRouterModell) []ModelInfo {
 	gesehen := make(map[string]bool, len(roh))
 	var frei []ModelInfo
 	for _, m := range roh {
-		if !IstFreiesChatModell(m) {
+		if !IstFreiesVisionModell(m) {
 			continue
 		}
 		id := strings.TrimSpace(m.ID)
@@ -169,11 +201,12 @@ func FiltereFreieModelle(roh []OpenRouterModell) []ModelInfo {
 			name = id
 		}
 		frei = append(frei, ModelInfo{
-			ID:            id,
-			Name:          name,
-			Free:          true,
-			SupportsTools: modellHatTools(m),
-			ContextLength: m.ContextLength,
+			ID:             id,
+			Name:           name,
+			Free:           true,
+			SupportsTools:  modellHatTools(m),
+			SupportsVision: true,
+			ContextLength:  m.ContextLength,
 		})
 	}
 	sort.SliceStable(frei, func(i, j int) bool {
@@ -201,12 +234,78 @@ type OpenRouterClient struct {
 	jetzt         func() time.Time
 	cacheDauer    time.Duration
 
-	mu        sync.Mutex
-	roh       []OpenRouterModell
-	frei      []ModelInfo
-	aktivID   string
-	geholt    time.Time
-	modelleOK bool
+	mu            sync.Mutex
+	holMu         sync.Mutex
+	roh           []OpenRouterModell
+	frei          []ModelInfo
+	filterFinger  uint64
+	filterGueltig bool
+	aktivID       string
+	geholt        time.Time
+	modelleOK     bool
+}
+
+// openRouterFinger berechnet einen schnellen Fingerabdruck aller Felder, die
+// die Freistellung und Sortierung der Modell-Liste beeinflussen. Solange die
+// Rohliste gleich bleibt, muss nicht erneut sortiert und gefiltert werden.
+func openRouterFinger(liste []OpenRouterModell) uint64 {
+	h := fnv.New64a()
+	add := func(s string) {
+		_, _ = h.Write([]byte(s))
+		_, _ = h.Write([]byte{0})
+	}
+	addInt := func(n int) {
+		if n < 0 {
+			n = 0
+		}
+		var buf [20]byte
+		i := len(buf)
+		if n == 0 {
+			i--
+			buf[i] = '0'
+		}
+		for n > 0 {
+			i--
+			buf[i] = byte('0' + n%10)
+			n /= 10
+		}
+		_, _ = h.Write(buf[i:])
+		_, _ = h.Write([]byte{0})
+	}
+	for _, m := range liste {
+		add(m.ID)
+		add(m.Name)
+		add(string(m.Pricing.Prompt))
+		add(string(m.Pricing.Completion))
+		add(string(m.Pricing.Request))
+		addInt(m.ContextLength)
+		addInt(len(m.Architecture.OutputModalities))
+		for _, x := range m.Architecture.OutputModalities {
+			add(x)
+		}
+		addInt(len(m.SupportedParameters))
+		for _, x := range m.SupportedParameters {
+			add(x)
+		}
+		addInt(len(m.Endpoints))
+		for _, x := range m.Endpoints {
+			add(x)
+		}
+		_, _ = h.Write([]byte{1})
+	}
+	return h.Sum64()
+}
+
+// filtereLocked aktualisiert c.frei aus c.roh, aber nur wenn sich die Rohdaten
+// seit dem letzten Filtern geaendert haben. Aufrufer halten c.mu.
+func (c *OpenRouterClient) filtereLocked() {
+	f := openRouterFinger(c.roh)
+	if c.filterGueltig && c.filterFinger == f {
+		return
+	}
+	c.frei = FiltereFreieModelle(c.roh)
+	c.filterFinger = f
+	c.filterGueltig = true
 }
 
 func newOpenRouterClient(basisURL, apiKey string, hc *http.Client, logf func(string)) *OpenRouterClient {
@@ -229,6 +328,10 @@ func newOpenRouterClient(basisURL, apiKey string, hc *http.Client, logf func(str
 	}
 }
 
+// ManagedQuota kennzeichnet, dass der OpenRouter-Router die Tagesanfragen
+// selbst ueber BeforeAttempt zaehlt.
+func (c *OpenRouterClient) ManagedQuota() {}
+
 func (c *OpenRouterClient) modelsURL() string { return c.basisURL + "/models" }
 func (c *OpenRouterClient) chatURL() string   { return c.basisURL + "/chat/completions" }
 
@@ -236,19 +339,31 @@ func (c *OpenRouterClient) ensureModelle(ctx context.Context, immerNeu bool) err
 	c.mu.Lock()
 	habe := c.modelleOK
 	frisch := c.cacheDauer > 0 && c.jetzt().Sub(c.geholt) < c.cacheDauer
-	c.mu.Unlock()
 	if habe && frisch && !immerNeu {
-		c.mu.Lock()
-		c.frei = FiltereFreieModelle(c.roh) // vor jeder Verwendung erneut filtern
+		c.filtereLocked() // vor jeder Verwendung erneut pruefen
 		c.aktivPruefenLocked()
 		c.mu.Unlock()
 		return nil
 	}
+	c.mu.Unlock()
 
-	if err := c.modelleHolen(ctx); err != nil {
-		return err
+	// Nur ein Aufruf holt die Liste; parallele Begleiter warten und nutzen
+	// anschliessend den frischen Cache statt dieselbe Anfrage zu wiederholen.
+	c.holMu.Lock()
+	defer c.holMu.Unlock()
+	if !immerNeu {
+		c.mu.Lock()
+		habe = c.modelleOK
+		frisch = c.cacheDauer > 0 && c.jetzt().Sub(c.geholt) < c.cacheDauer
+		if habe && frisch {
+			c.filtereLocked()
+			c.aktivPruefenLocked()
+			c.mu.Unlock()
+			return nil
+		}
+		c.mu.Unlock()
 	}
-	return nil
+	return c.modelleHolen(ctx)
 }
 
 func (c *OpenRouterClient) modelleHolen(ctx context.Context) error {
@@ -275,7 +390,7 @@ func (c *OpenRouterClient) modelleHolen(ctx context.Context) error {
 	c.roh = roh
 	c.geholt = c.jetzt()
 	c.modelleOK = true
-	c.frei = FiltereFreieModelle(c.roh)
+	c.filtereLocked()
 	c.aktivPruefenLocked()
 	c.mu.Unlock()
 	return nil
@@ -322,7 +437,7 @@ func (c *OpenRouterClient) Models() []ModelInfo {
 func (c *OpenRouterClient) kandidaten(mitWerkzeugen bool) []ModelInfo {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.frei = FiltereFreieModelle(c.roh) // harte Regel, bei jedem Aufruf neu
+	c.filtereLocked() // harte Regel, bei jedem Aufruf geprueft
 	c.aktivPruefenLocked()
 	if len(c.frei) == 0 {
 		return nil
@@ -360,7 +475,7 @@ func (c *OpenRouterClient) kandidaten(mitWerkzeugen bool) []ModelInfo {
 func (c *OpenRouterClient) vorAufrufNochmalFiltern(id string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.frei = FiltereFreieModelle(c.roh)
+	c.filtereLocked()
 	for _, m := range c.frei {
 		if m.ID == id {
 			return true
@@ -415,6 +530,9 @@ func kurzGrund(err error) string {
 // automatisch das naechste kostenlose Modell versucht und der Wechsel ins
 // Protokoll geschrieben (einfache Sprache).
 func (c *OpenRouterClient) Chat(ctx context.Context, req Request) (*Response, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if c.apiKey == "" {
 		return nil, &APIError{Anbieter: "OpenRouter", Art: "auth", Nachricht: "Kein OpenRouter-Schluessel eingetragen."}
 	}
@@ -432,9 +550,9 @@ func (c *OpenRouterClient) Chat(ctx context.Context, req Request) (*Response, er
 	kandidaten := c.kandidaten(mitTools)
 	if len(kandidaten) == 0 {
 		if mitTools {
-			return nil, &APIError{Anbieter: "OpenRouter", Art: "model", Nachricht: "OpenRouter hat gerade kein kostenloses Chat-Modell. Versuche es spaeter noch einmal."}
+			return nil, &APIError{Anbieter: "OpenRouter", Art: "model", Nachricht: "OpenRouter hat gerade kein kostenloses Chat-Modell mit Bilderkennung. Versuche es spaeter noch einmal."}
 		}
-		return nil, &APIError{Anbieter: "OpenRouter", Art: "model", Nachricht: "OpenRouter hat gerade kein kostenloses Chat-Modell gemeldet."}
+		return nil, &APIError{Anbieter: "OpenRouter", Art: "model", Nachricht: "OpenRouter hat gerade kein kostenloses Chat-Modell mit Bilderkennung gemeldet."}
 	}
 
 	var letzterFehler error

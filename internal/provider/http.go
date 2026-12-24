@@ -154,6 +154,9 @@ func extractErrorMessage(body []byte) string {
 // doJSON schickt eine JSON-Anfrage und liefert Status, Header und Body zurueck.
 // Netzwerkfehler werden als APIError mit Art "network" geliefert.
 func doJSON(ctx context.Context, hc *http.Client, methode, url string, headers map[string]string, payload any, anbieter string) (int, http.Header, []byte, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if hc == nil {
 		hc = &http.Client{Timeout: 90 * time.Second}
 	}
@@ -191,8 +194,17 @@ func doJSON(ctx context.Context, hc *http.Client, methode, url string, headers m
 		return 0, nil, nil, &APIError{Anbieter: anbieter, Art: "network", Nachricht: grund + " – bitte Internetverbindung und Basis-Adresse pruefen."}
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAntwortBytes))
+	grenze := int64(maxAntwortBytes)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		// Fehlertexte werden ohnehin auf eine kurze Zeile gekuerzt; riesige
+		// Fehlerkoerper muessen nicht erst komplett in den Speicher.
+		grenze = 64 << 10
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, grenze))
 	if err != nil {
+		if ctx.Err() != nil {
+			return 0, nil, nil, ctx.Err()
+		}
 		return resp.StatusCode, resp.Header, nil, &APIError{Anbieter: anbieter, Art: "network", Nachricht: "Antwort konnte nicht gelesen werden."}
 	}
 	return resp.StatusCode, resp.Header, body, nil
