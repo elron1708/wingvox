@@ -127,7 +127,13 @@ func ersetzePlatzhalter(s, entpackOrdner string) string {
 		"$__dirname", entpackOrdner,
 		"${__DIRNAME}", entpackOrdner,
 	)
-	return r.Replace(s)
+	out := r.Replace(s)
+	// Unter Windows native Trennzeichen auch hinter dem Platzhalter verwenden,
+	// damit z. B. ${__dirname}/data zu einem gueltigen Windows-Pfad wird.
+	if filepath.Separator != '/' {
+		out = strings.ReplaceAll(out, entpackOrdner+"/", entpackOrdner+string(filepath.Separator))
+	}
+	return out
 }
 
 // ZerlegeBefehl teilt eine Befehlszeile in Argumente, wobei doppelte
