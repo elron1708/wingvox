@@ -199,8 +199,9 @@ func befehlAusRaw(raw json.RawMessage, entpackOrdner string) ([]string, error) {
 	if json.Unmarshal(raw, &s) == nil {
 		ersetzt := ersetzePlatzhalter(s, entpackOrdner)
 		// Wenn der ganze Text ein existierender Pfad ist, nicht zerlegen.
+		// filepath.Clean vereinheitlicht Schraegstriche unter Windows.
 		if info, err := os.Stat(ersetzt); err == nil && !info.IsDir() {
-			teile = []string{ersetzt}
+			teile = []string{filepath.Clean(ersetzt)}
 		} else {
 			teile = ZerlegeBefehl(ersetzt)
 		}
