@@ -15,6 +15,7 @@ import (
 	"galaxyspar/internal/startuplog"
 	"galaxyspar/internal/texte"
 	"galaxyspar/internal/updatecheck"
+	"galaxyspar/internal/updater"
 
 	"github.com/lxn/walk"
 )
@@ -195,19 +196,60 @@ func (a *app) baueUpdateBanner(parent walk.Container) {
 	c.SetVisible(false)
 }
 
+func (a *app) updaterLogf(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	startuplog.Log("%s", msg)
+	a.ui(func() {
+		if !a.beendet.Load() {
+			a.protokolliere("%s", msg)
+		}
+	})
+}
+
 func (a *app) pruefeUpdate() {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	hinweis, err := updatecheck.Pruefe(ctx, a.version, nil)
 	if err != nil || !hinweis.NeuerAls {
 		// Offline oder API nicht erreichbar: still und ohne Stoerung bleiben.
 		return
 	}
+	if !a.cfg.AutoUpdate {
+		a.ui(func() {
+			if a.beendet.Load() {
+				return
+			}
+			a.zeigeUpdateHinweis(hinweis)
+		})
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		a.updaterLogf("[Updater] Eigener Programmpfad konnte nicht ermittelt werden: %v", err)
+		a.ui(func() {
+			if !a.beendet.Load() {
+				a.zeigeUpdateFehler(hinweis, err)
+			}
+		})
+		return
+	}
+	installCtx, installCancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer installCancel()
+	if err := updater.Installiere(installCtx, exe, hinweis, nil, a.updaterLogf, updater.Starte, os.Args[1:]); err != nil {
+		a.ui(func() {
+			if a.beendet.Load() {
+				return
+			}
+			a.zeigeUpdateFehler(hinweis, err)
+		})
+		return
+	}
 	a.ui(func() {
 		if a.beendet.Load() {
 			return
 		}
-		a.zeigeUpdateHinweis(hinweis)
+		a.protokolliere("%s", a.t("Wingvox wurde auf Version %s aktualisiert.", hinweis.Version))
+		a.schliessen()
 	})
 }
 
@@ -218,7 +260,46 @@ func (a *app) zeigeUpdateHinweis(h updatecheck.Release) {
 	}
 	a.merkeText(a.updateText, "Neue Version %s ist verfügbar – deine ist %s.")
 	weich(a.updateText.SetText(a.t("Neue Version %s ist verfügbar – deine ist %s.", h.Version, a.version)))
+	if a.updateOpenBtn != nil {
+		a.updateOpenBtn.SetVisible(true)
+	}
 	a.updateBanner.SetVisible(true)
+}
+
+func (a *app) zeigeUpdateFehler(h updatecheck.Release, err error) {
+	a.updateInfo = h
+	if a.updateText == nil || a.updateBanner == nil {
+		return
+	}
+	a.merkeText(a.updateText, "Automatisches Update fehlgeschlagen: %s Deine aktuelle Version %s läuft weiter.")
+	weich(a.updateText.SetText(a.t("Automatisches Update fehlgeschlagen: %s Deine aktuelle Version %s läuft weiter.", err.Error(), a.version)))
+	if a.updateOpenBtn != nil {
+		a.updateOpenBtn.SetVisible(true)
+	}
+	a.updateBanner.SetVisible(true)
+}
+
+func (a *app) zeigeAktualisiertHinweis(version string) {
+	a.updateInfo = updatecheck.Release{}
+	if a.updateText == nil || a.updateBanner == nil {
+		return
+	}
+	a.merkeText(a.updateText, "Wingvox wurde auf Version %s aktualisiert.")
+	weich(a.updateText.SetText(a.t("Wingvox wurde auf Version %s aktualisiert.", version)))
+	if a.updateOpenBtn != nil {
+		a.updateOpenBtn.SetVisible(false)
+	}
+	a.updateBanner.SetVisible(true)
+	time.AfterFunc(10*time.Second, func() {
+		a.ui(func() {
+			if a.beendet.Load() || a.updateBanner == nil {
+				return
+			}
+			if a.updateInfo.Version == "" {
+				a.updateBanner.SetVisible(false)
+			}
+		})
+	})
 }
 
 // ---------- Infobereich (Tray) ----------

@@ -46,6 +46,7 @@ type Config struct {
 	MinimierenTray    bool      `json:"minimierenTray,omitempty"`    // gemerkte X-Auswahl: true = Infobereich, false = beenden
 	AutostartSpiel    bool      `json:"autostartSpiel,omitempty"`    // Begleiter automatisch starten, wenn das Spiel startet
 	LokalEingerichtet bool      `json:"lokalEingerichtet,omitempty"` // Lokale KI wurde erfolgreich eingerichtet
+	AutoUpdate        bool      `json:"autoUpdate"`                  // Automatische Updates laden und einspielen (Standard AN)
 }
 
 // Default liefert die Standardwerte: Gemini als Anbieter, look AUS,
@@ -61,6 +62,7 @@ func Default() Config {
 		WarteSekunden:     StandardWarteSekunden,
 		GrakaSchonen:      "ausgewogen",
 		Sprache:           "de",
+		AutoUpdate:        true,
 	}
 }
 

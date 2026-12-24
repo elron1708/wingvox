@@ -95,8 +95,13 @@ var englisch = map[string]string{
 	"Wingvox – gestoppt":        "Wingvox – stopped",
 	"Infobereich":               "Notification area",
 	"Neue Version %s ist verfügbar – deine ist %s.": "New version %s is available – yours is %s.",
-	"Download öffnen": "Open download",
-	"Ausblenden":      "Dismiss",
+	"Download öffnen":                            "Open download",
+	"Ausblenden":                                 "Dismiss",
+	"Automatische Updates":                       "Automatic updates",
+	"Automatische Updates aktiviert.":            "Automatic updates enabled.",
+	"Automatische Updates deaktiviert.":          "Automatic updates disabled.",
+	"Wingvox wurde auf Version %s aktualisiert.": "Wingvox was updated to version %s.",
+	"Automatisches Update fehlgeschlagen: %s Deine aktuelle Version %s läuft weiter.": "Automatic update failed: %s Your current version %s keeps running.",
 
 	// ---------- Status / Protokoll ----------
 	"Nicht verbunden.":                 "Not connected.",

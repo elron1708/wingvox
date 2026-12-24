@@ -27,6 +27,7 @@ import (
 	"galaxyspar/internal/startuplog"
 	"galaxyspar/internal/texte"
 	"galaxyspar/internal/updatecheck"
+	"galaxyspar/internal/updater"
 
 	"github.com/lxn/walk"
 	"github.com/lxn/win"
@@ -60,6 +61,7 @@ type app struct {
 	updateOpenBtn *walk.PushButton
 	updateHideBtn *walk.PushButton
 	updateInfo    updatecheck.Release
+	nachUpdate    bool
 
 	// Infobereich (Tray)
 	trayIcon    *walk.NotifyIcon
@@ -132,6 +134,7 @@ type app struct {
 	spielOrdnerEdit *walk.LineEdit
 	ordnerBtn       *walk.PushButton
 	autostartCheck  *walk.CheckBox
+	autoUpdateCheck *walk.CheckBox
 	lokalBtn2       *walk.PushButton
 
 	lokalStatusLabel *walk.TextLabel
@@ -232,12 +235,17 @@ func runGUIIntern(version string) int {
 			startuplog.Errorf("Spielordner konnte nicht als Umgebungsvariable gesetzt werden: %v", err)
 		}
 	}
+	nachUpdate := false
+	if exe, exeErr := os.Executable(); exeErr == nil {
+		nachUpdate = updater.RaeumeAlteSicherungAuf(exe, startuplog.Log)
+	}
 	a := &app{
 		version:    version,
 		sprache:    texte.Normalisiere(cfg.Sprache),
 		cfgPath:    pfad,
 		cfg:        cfg,
 		firstRun:   firstRun,
+		nachUpdate: nachUpdate,
 		lokalInst:  lokal.NeueInstanz(),
 		logDatei:   protokoll.Neu(protokoll.Pfad(filepath.Dir(pfad))),
 		stopTicker: make(chan struct{}),
@@ -274,6 +282,9 @@ func runGUIIntern(version string) int {
 	a.protokolliere(a.t("Wingvox %s gestartet."), version)
 	a.leeresProtokoll()
 	a.mw.Show()
+	if a.nachUpdate {
+		a.zeigeAktualisiertHinweis(version)
+	}
 	weich(a.mw.SetFocus())
 	if err := a.mw.Activate(); err != nil {
 		startuplog.Log("GUI: Aktivieren lieferte: %v", err)
@@ -896,6 +907,24 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	})
 	grid3.addFull(a.autostartCheck)
 
+	a.autoUpdateCheck = pruefeWert(walk.NewCheckBox(grid3.parent))
+	a.autoUpdateCheck.SetFont(a.schriftNormal)
+	a.merkeText(a.autoUpdateCheck, "Automatische Updates")
+	a.autoUpdateCheck.SetChecked(a.cfg.AutoUpdate)
+	a.autoUpdateCheck.CheckedChanged().Attach(func() {
+		if a.loading {
+			return
+		}
+		a.cfg.AutoUpdate = a.autoUpdateCheck.Checked()
+		a.speichereStill()
+		if a.cfg.AutoUpdate {
+			a.protokolliere(a.t("Automatische Updates aktiviert."))
+		} else {
+			a.protokolliere(a.t("Automatische Updates deaktiviert."))
+		}
+	})
+	grid3.addFull(a.autoUpdateCheck)
+
 	lb2 := pruefeWert(walk.NewPushButton(grid3.parent))
 	a.lokalBtn2 = lb2
 	lb2.SetFont(a.schriftButton)
@@ -1056,6 +1085,9 @@ func (a *app) ladeConfigInFelder() {
 	weich(a.customURL.SetText(c.BasisURL))
 	weich(a.warteEdit.SetText(strconv.Itoa(c.WarteSekunden)))
 	weich(a.bildschirmBtn.SetText(a.bildschirmText(c.BildschirmAnsehen)))
+	if a.autoUpdateCheck != nil {
+		a.autoUpdateCheck.SetChecked(c.AutoUpdate)
+	}
 	a.ladeSpracheInCombo()
 	if c.GrakaSchonen == "leise" {
 		weich(a.grakaCombo.SetCurrentIndex(1))

@@ -378,6 +378,9 @@ func Run(log io.Writer, selfExe string) error {
 	if err := runNachtrag2(basis, ok); err != nil {
 		return err
 	}
+	if err := runUpdater(basis, ok); err != nil {
+		return err
+	}
 
 	logf("")
 	logf("SELBSTTEST BESTANDEN (%d Pruefungen)", schritt)

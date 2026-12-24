@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -33,6 +34,31 @@ func TestSaveParallelUndLesbar(t *testing.T) {
 	}
 	if _, err := Load(pfad); err != nil {
 		t.Fatalf("Datei nach parallelem Speichern nicht lesbar: %v", err)
+	}
+}
+
+func TestAutoUpdateDefaultUndSpeichern(t *testing.T) {
+	pfad := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(pfad, []byte(`{"begleiterName":"Spar"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(pfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.AutoUpdate {
+		t.Fatal("AutoUpdate muss bei alter config.json ohne Feld standardmaessig AN sein")
+	}
+	c.AutoUpdate = false
+	if err := Save(pfad, c); err != nil {
+		t.Fatal(err)
+	}
+	c, err = Load(pfad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.AutoUpdate {
+		t.Fatal("AutoUpdate AUS ging beim Speichern verloren")
 	}
 }
 

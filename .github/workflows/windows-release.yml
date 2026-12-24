@@ -50,7 +50,7 @@ jobs:
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false \
             -ldflags "-H=windowsgui -s -w" -o dist/Wingvox.exe .
           go run ./tools/checkpe -exe dist/Wingvox.exe
-          (cd dist && sha256sum Wingvox.exe | tee Wingvox.exe.sha256)
+          (cd dist && sha256sum Wingvox.exe > Wingvox.exe.sha256 && cp Wingvox.exe.sha256 pruefsumme.txt)
       - name: Reproduzierbarkeit pruefen
         run: |
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false \
@@ -66,6 +66,7 @@ jobs:
           path: |
             dist/Wingvox.exe
             dist/Wingvox.exe.sha256
+            dist/pruefsumme.txt
           if-no-files-found: error
 
   windows-build-and-starttest:
@@ -189,11 +190,13 @@ jobs:
         run: |
           cd release-assets
           sha256sum -c Wingvox.exe.sha256
+          sha256sum -c pruefsumme.txt
       - name: GitHub-Release veroeffentlichen
         uses: softprops/action-gh-release@v2
         with:
           files: |
             release-assets/Wingvox.exe
             release-assets/Wingvox.exe.sha256
+            release-assets/pruefsumme.txt
           generate_release_notes: true
           fail_on_unmatched_files: true

@@ -1,6 +1,32 @@
 package updatecheck
 
-import "testing"
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestPruefeLiestReleaseAssets(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"v1.2.0","html_url":"https://example.test/rel","assets":[
+			{"name":"Wingvox.exe","browser_download_url":"https://example.test/Wingvox.exe"},
+			{"name":"pruefsumme.txt","browser_download_url":"https://example.test/pruefsumme.txt"}]}`))
+	}))
+	defer srv.Close()
+
+	rel, err := pruefeMitURL(context.Background(), "1.1.1", srv.Client(), srv.URL)
+	if err != nil {
+		t.Fatalf("Pruefe: %v", err)
+	}
+	if !rel.NeuerAls || rel.Version != "v1.2.0" {
+		t.Fatalf("unerwartetes Release: %+v", rel)
+	}
+	if rel.ExeURL != "https://example.test/Wingvox.exe" || rel.PruefsummeURL != "https://example.test/pruefsumme.txt" {
+		t.Fatalf("Assets nicht uebernommen: %+v", rel)
+	}
+}
 
 func TestVersionGroesser(t *testing.T) {
 	faelle := []struct {

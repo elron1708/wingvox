@@ -24,21 +24,33 @@ const (
 
 // Release beschreibt das Ergebnis der Pruefung.
 type Release struct {
-	Version  string
-	HTMLURL  string
-	NeuerAls bool
+	Version       string
+	HTMLURL       string
+	NeuerAls      bool
+	ExeURL        string
+	PruefsummeURL string
+}
+
+type releaseAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
 }
 
 type antwort struct {
-	TagName    string `json:"tag_name"`
-	HTMLURL    string `json:"html_url"`
-	Draft      bool   `json:"draft"`
-	Prerelease bool   `json:"prerelease"`
+	TagName    string         `json:"tag_name"`
+	HTMLURL    string         `json:"html_url"`
+	Draft      bool           `json:"draft"`
+	Prerelease bool           `json:"prerelease"`
+	Assets     []releaseAsset `json:"assets"`
 }
 
 // Pruefe fragt die neueste Release ab und vergleicht sie mit aktuell.
 // Fehler werden an den Aufrufer gegeben, damit dieser sie still ignorieren kann.
 func Pruefe(ctx context.Context, aktuell string, hc *http.Client) (Release, error) {
+	return pruefeMitURL(ctx, aktuell, hc, APIURL)
+}
+
+func pruefeMitURL(ctx context.Context, aktuell string, hc *http.Client, apiURL string) (Release, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: 5 * time.Second}
 	}
@@ -47,7 +59,7 @@ func Pruefe(ctx context.Context, aktuell string, hc *http.Client) (Release, erro
 		ctx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, APIURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
 	if err != nil {
 		return Release{}, err
 	}
@@ -79,7 +91,16 @@ func Pruefe(ctx context.Context, aktuell string, hc *http.Client) (Release, erro
 	if err != nil {
 		return Release{}, err
 	}
-	return Release{Version: version, HTMLURL: url, NeuerAls: neuer}, nil
+	release := Release{Version: version, HTMLURL: url, NeuerAls: neuer}
+	for _, asset := range a.Assets {
+		switch strings.ToLower(strings.TrimSpace(asset.Name)) {
+		case "wingvox.exe":
+			release.ExeURL = strings.TrimSpace(asset.BrowserDownloadURL)
+		case "pruefsumme.txt":
+			release.PruefsummeURL = strings.TrimSpace(asset.BrowserDownloadURL)
+		}
+	}
+	return release, nil
 }
 
 // VersionGroesser vergleicht zwei Semver-Tags (z. B. "v1.2.0" > "1.1.0").

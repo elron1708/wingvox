@@ -47,6 +47,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	cfg.NichtMehrFragen = a.cfg.NichtMehrFragen
 	cfg.MinimierenTray = a.cfg.MinimierenTray
 	cfg.AutostartSpiel = a.cfg.AutostartSpiel
+	cfg.AutoUpdate = a.cfg.AutoUpdate
 	cfg.LokalEingerichtet = a.cfg.LokalEingerichtet
 	if id != "ollama" {
 		cfg.LokalEingerichtet = false

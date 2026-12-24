@@ -18,6 +18,12 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and a local OpenRouter cap of 50 chat attempts per day. Screenshot sharing applies to the whole crew.
 
+## Patch v1.2.0
+
+**Deutsch:** Automatisches Selbst-Update mit SHA-256-Prüfsumme aus dem Release, sicherem Tausch über `Wingvox.exe.alt`, Rückrollung bei Fehlern, Startmeldung nach der Aktualisierung und neuem Schalter **Automatische Updates** in den Einstellungen. Details im [Release v1.2.0](https://github.com/elron1708/wingvox/releases/tag/v1.2.0).
+
+**English:** Automatic self-update with SHA-256 checksum from the release, safe swap via `Wingvox.exe.alt`, rollback on errors, a startup notice after updating, and a new **Automatic updates** switch in the settings. Details in the [v1.2.0 release](https://github.com/elron1708/wingvox/releases/tag/v1.2.0).
+
 ## Patch v1.1.1
 
 **Deutsch:** Bis zu 8 Begleiter-Sitzungen gleichzeitig, neu organisierte Windows-Oberflaeche und technische Korrekturen an Anbieter-, MCP- und Ollama-Anbindung (aus dem Branch wingvox-crew-fixes). Versionsnummer durchgaengig auf 1.1.1 angehoben. Details im [Release v1.1.1](https://github.com/elron1708/wingvox/releases/tag/v1.1.1).
@@ -88,7 +94,7 @@ Lizenzen der verwendeten Fremdkomponenten und Modelle stehen in [THIRD-PARTY-NOT
 Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs completely locally with Ollama. There is no telemetry and no upload to the author; your key stays local in `config.json`.
 
 - **Interface language:** select Deutsch or English right at the top of the window; the manual and all UI texts switch immediately.
-- **Updates:** Wingvox checks once at startup (max. 5 s) for a newer GitHub release and shows a visible notice with a download button. Offline means no message and no delay.
+- **Updates:** Wingvox checks once at startup for a newer GitHub release. With automatic updates enabled (default), it downloads `Wingvox.exe` and `pruefsumme.txt`, verifies the SHA-256 checksum, swaps the running exe via `Wingvox.exe.alt` and restarts itself; failures roll back and are shown in plain text. The switch is in the settings. If disabled, a visible notice with a download button remains. Offline means no message and no delay.
 - **Free limits:** with OpenRouter the window warns from 40 requests per day how many free requests are left; at 50 it shows the daily-limit notice and a link to top up credit.
 - **Plain-language errors:** invalid key, rate limit, missing internet connection and empty balance are shown as clear messages with a concrete next step; the technical original text appears below in small type.
 - **Tray:** closing the window asks once whether to minimize to the notification area or quit. Your choice can be remembered; the tray menu offers Open, Start, Stop and Quit.
