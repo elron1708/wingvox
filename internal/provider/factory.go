@@ -132,6 +132,14 @@ func New(s Settings) (ChatModel, error) {
 		basis := p.BasisURL
 		if p.ID == "custom" {
 			basis = s.BaseURL
+		} else if p.ID == "cloudflare" {
+			teile := strings.SplitN(key, ":", 2)
+			if len(teile) != 2 || strings.TrimSpace(teile[0]) == "" || strings.TrimSpace(teile[1]) == "" {
+				return nil, fmt.Errorf("Für Cloudflare Workers AI bitte im Schlüssel-Feld „Account-ID:API-Token“ (mit Doppelpunkt getrennt) eintragen.")
+			}
+			accountID := strings.TrimSpace(teile[0])
+			key = strings.TrimSpace(teile[1])
+			basis = fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/ai/v1", accountID)
 		}
 		basis, err := basisPruefen(basis, p.ID)
 		if err != nil {

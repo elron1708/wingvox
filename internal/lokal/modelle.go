@@ -27,7 +27,17 @@ var Katalog = []Modell{
 		GroesseText:  "ca. 2,5 GB (ungefähr)",
 		Rolle:        "standard",
 		Lizenz:       "Apache-2.0",
-		Beschreibung: "Standardmodell: schnell, Werkzeug-Unterstützung (tools), Q4_K_M.",
+		Beschreibung: "Standardmodell: schnell, Werkzeug-Unterstützung (tools) und Bilderkennung (vision), Q4_K_M.",
+	},
+	{
+		ID:           "qwen3.5:2b-q4_K_M",
+		Anzeige:      "Qwen3.5 2B (Extra leicht, neben dem Spiel)",
+		Groesse:      "2B",
+		GroesseGB:    1.5,
+		GroesseText:  "ca. 1,5 GB (ungefähr)",
+		Rolle:        "leicht",
+		Lizenz:       "Apache-2.0",
+		Beschreibung: "Tool-Empfehlung für neben dem Spiel: extra leicht (~1,5 GB), läuft auch auf CPU flüssig und unterstützt Werkzeuge (tools) sowie Bilderkennung (vision).",
 	},
 	{
 		ID:           "qwen3:4b-instruct-2507-q4_K_M",

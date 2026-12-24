@@ -48,6 +48,9 @@ type Config struct {
 	AutostartSpiel          bool      `json:"autostartSpiel,omitempty"`    // Begleiter automatisch starten, wenn das Spiel startet
 	LokalEingerichtet       bool      `json:"lokalEingerichtet,omitempty"` // Lokale KI wurde erfolgreich eingerichtet
 	AutoUpdate              bool      `json:"autoUpdate"`                  // Automatische Updates laden und einspielen (Standard AN)
+	SparModus               bool      `json:"sparModus,omitempty"`         // Extra sparsam: kuerzerer Verlauf (6 Nachrichten, 280 Zeichen)
+	FallbackLokal           bool      `json:"fallbackLokal,omitempty"`     // Bei Tageslimit automatisch auf lokale KI wechseln
+	DunkelModus             bool      `json:"dunkelModus,omitempty"`       // Dunkles Design (Dark Mode)
 	OnboardingAbgeschlossen bool      `json:"onboardingAbgeschlossen"`
 	OnboardingSchritt       int       `json:"onboardingSchritt"`
 	SpracheGewaehlt         bool      `json:"spracheGewaehlt"`

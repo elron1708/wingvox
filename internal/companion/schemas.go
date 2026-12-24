@@ -193,6 +193,8 @@ func ToolNamen(tools []mcp.Tool) []string {
 }
 
 // AlsProviderTools uebersetzt die MCP-Werkzeuge in die Anbieter-Schnittstelle.
+// Lange Tool-Beschreibungen werden deterministisch gekuerzt (Prefix-Caching bleibt
+// stabil), waehrend Name und Parameter-Schema vollstaendig erhalten bleiben.
 func AlsProviderTools(tools []mcp.Tool) []provider.ToolDef {
 	out := make([]provider.ToolDef, 0, len(tools))
 	for _, t := range tools {
@@ -202,11 +204,27 @@ func AlsProviderTools(tools []mcp.Tool) []provider.ToolDef {
 		}
 		out = append(out, provider.ToolDef{
 			Name:        t.Name,
-			Description: t.Description,
+			Description: komprimiereToolBeschreibung(t.Description),
 			Schema:      schema,
 		})
 	}
 	return out
+}
+
+func komprimiereToolBeschreibung(desc string) string {
+	sauber := strings.Join(strings.Fields(strings.TrimSpace(desc)), " ")
+	const maxRunes = 180
+	runes := []rune(sauber)
+	if len(runes) <= maxRunes {
+		return sauber
+	}
+	gekuerzt := string(runes[:maxRunes])
+	for _, ende := range []string{". ", "! ", "? "} {
+		if idx := strings.LastIndex(gekuerzt, ende); idx >= 60 {
+			return strings.TrimSpace(gekuerzt[:idx+1])
+		}
+	}
+	return strings.TrimSpace(string(runes[:maxRunes-3])) + "..."
 }
 
 // argumentAlsMap wandelt die Argumente eines Werkzeugaufrufs in eine Map.

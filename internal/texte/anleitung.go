@@ -53,6 +53,46 @@ Hilfe, wenn du noch kein Konto hast:
   3. Kopiere den Schlüssel und füge ihn in Wingvox beim Anbieter Google Gemini (AI Studio) ein.
   4. EU-Hinweis: In der EU (EWR) lässt Google die Gemini-Schnittstelle für solche Programme nur mit einem Projekt mit aktivierter Abrechnung zu – die Gratis-Stufe kann hier eingeschränkt sein. Bei der kostenlosen Stufe darf Google Eingaben zur Produktverbesserung verwenden.
   5. Ob und wie viel Gemini kostet, hängt von deinem Google-Projekt und den aktuellen Bedingungen ab. Wingvox kann keine dauerhaft kostenlose Nutzung von Gemini zusagen.
+• NVIDIA NIM (kostenlos, ohne festes Tageslimit – Empfehlung für lange Cloud-Sessions):
+  1. Öffne https://build.nvidia.com im Browser.
+  2. Klicke oben rechts auf Login / Sign up und erstelle ein kostenloses NVIDIA-Konto (keine Kreditkarte nötig).
+  3. Klicke oben rechts auf dein Profil und wähle „API Keys“ (oder öffne ein Modell wie Llama 3.3 70B und klicke auf „Get API Key“).
+  4. Klicke auf „Generate Key“, kopiere den Schlüssel sofort (beginnt mit nvapi-) und füge ihn in Wingvox beim Anbieter „NVIDIA NIM“ ein.
+• Cloudflare Workers AI (10.000 Neurons/Tag dauerhaft kostenlos, keine Kreditkarte):
+  1. Öffne https://dash.cloudflare.com im Browser und lege ein kostenloses Konto an.
+  2. Klicke im linken Menü auf „AI → Workers AI“.
+  3. Rechts auf der Seite steht deine „Account ID“ – kopiere sie.
+  4. Klicke darunter auf „Use REST API → Create a Workers AI API Token“ und erstelle den Token.
+  5. Trage in Wingvox im Schlüssel-Feld beides mit Doppelpunkt getrennt ein: ACCOUNT_ID:API_TOKEN (Beispiel: 1234abcd:meinToken).
+• Groq (100 Anfragen/Tag kostenlos, sehr schnell):
+  1. Öffne https://console.groq.com im Browser und melde dich an (z. B. mit Google oder E-Mail, keine Kreditkarte nötig).
+  2. Gehe links auf „API Keys“ (direkt: https://console.groq.com/keys).
+  3. Klicke auf „Create API Key“, vergib einen Namen (z. B. „Wingvox“) und kopiere den Schlüssel (beginnt mit gsk_).
+  4. Füge ihn in Wingvox beim Anbieter „Groq“ ein.
+• Cerebras (5 $ Testguthaben für 30 Tage):
+  1. Öffne https://cloud.cerebras.ai im Browser und erstelle ein Konto.
+  2. Hinterlege im Billing-Bereich eine Zahlungsmethode, um das einmalige 5-$-Testguthaben (30 Tage gültig) freizuschalten.
+  3. Erstelle unter „API Keys“ einen neuen Schlüssel und füge ihn in Wingvox ein.
+• OpenAI (kostenpflichtig nach Verbrauch):
+  1. Öffne https://platform.openai.com im Browser und melde dich an.
+  2. Gehe zu „Settings → Billing“ und lade ein kleines Prepaid-Guthaben auf (z. B. 5 $).
+  3. Gehe zu „API keys“ (https://platform.openai.com/api-keys), klicke auf „Create new secret key“ und kopiere ihn sofort (beginnt mit sk-).
+• Anthropic Claude (kostenpflichtig nach Verbrauch):
+  1. Öffne https://platform.claude.com im Browser und erstelle ein Konto.
+  2. Lade unter „Billing“ Guthaben auf.
+  3. Erstelle unter „API keys“ einen neuen Schlüssel (beginnt mit sk-ant-) und füge ihn in Wingvox ein.
+• Mistral AI (europäischer Anbieter, Prepaid-Guthaben):
+  1. Öffne https://console.mistral.ai im Browser und melde dich an.
+  2. Lade unter „Billing“ Prepaid-Guthaben auf (ohne Guthaben lehnt die API Anfragen ab).
+  3. Gehe zu „API keys“ (https://console.mistral.ai/api-keys), erstelle einen Schlüssel und füge ihn in Wingvox ein.
+• Hugging Face (Inference Providers):
+  1. Öffne https://huggingface.co im Browser und melde dich an.
+  2. Lade unter „Billing“ Guthaben auf (oder nutze PRO mit 2 $/Monat Guthaben).
+  3. Gehe zu „Settings → Access Tokens“ (https://huggingface.co/settings/tokens), erstelle einen Token mit der Berechtigung „Make calls to Inference Providers“ und füge ihn in Wingvox ein.
+• xAI Grok (kostenpflichtig nach Verbrauch):
+  1. Öffne https://console.x.ai im Browser und melde dich an.
+  2. Lade unter „Billing“ Guthaben auf.
+  3. Erstelle unter „API Keys“ einen Schlüssel und füge ihn in Wingvox ein.
 
 Schritt 4: „Verbindung testen“
 1. Klicke auf „Verbindung testen“. Wingvox prüft deinen Schlüssel und die Verbindung zum Spiel.
@@ -107,22 +147,24 @@ Anbieter-Vergleich (praktische Tipps, Stand 1.1.0):
 | Anbieter | Kosten / Kontingent | Stärken | Merken |
 | --- | --- | --- | --- |
 | OpenRouter (nur kostenlose Modelle) | ca. 50 Anfragen/Tag gratis; nach 10 $ Guthaben ca. 1.000/Tag | viele Modelle, einfachster Einstieg | Wingvox filtert auf kostenlose Modelle; Tagesanzeige im Fenster beachten |
+| NVIDIA NIM | kostenlos ohne Tageslimit (~40 Anfragen/Min., keine Kreditkarte) | ideal für lange Gratis-Sessions | Schlüssel unter build.nvidia.com erstellen (nvapi-); automatischer Modell-Fallback |
+| Cloudflare Workers AI | 10.000 Neurons/Tag dauerhaft kostenlos (keine Kreditkarte) | Edge-Server auch in Deutschland, gutes Tool-Calling | Im Schlüssel-Feld ACCOUNT_ID:API_TOKEN mit Doppelpunkt eintragen |
 | Google Gemini (AI Studio) | Gratis-Stufe in der EU/EWR oft nur mit Abrechnungsprojekt | schnell, gut für längere Texte | Kontingent und Preise hängen vom Google-Projekt ab; nichts dauerhaft Gratis zugesagt |
 | OpenCode Zen | Guthaben nötig; kostenlose Modelle nur in der OpenCode-App | viele Modelle über ein Konto | Schlüssel aus der OpenCode-Konsole |
 | OpenCode Go | im Abo enthalten | feste Monatskosten, großes Kontingent | Nutzung nach den Limits des Abos |
 | OpenAI | kostenpflichtig nach Tokens | sehr gute Qualität | kein kostenloses Kontingent |
 | Anthropic Claude | kostenpflichtig nach Tokens | gute Texte und Werkzeugaufrufe | kein kostenloses Kontingent |
-| Groq | großzügige Gratis-Stufe mit Rate-Limits | sehr schnelle Antworten | Limits pro Minute/Tag; bei 429 kurz warten |
-| Cerebras | Gratis-Stufe mit Rate-Limits | extrem schnelle Antworten | Kontingent kann sich kurzfristig ändern |
-| Mistral | Gratis-Stufe mit Rate-Limits | europäischer Anbieter | Grenzen pro Minute/Monat prüfen |
+| Groq | 100 Anfragen/Tag, 10 Anfragen/Min. gratis | sehr schnelle Antworten | bei 429 kurz warten |
+| Cerebras | Testguthaben (5 $ / 30 Tage mit Zahlungsmittel) | extrem schnelle Antworten | kein dauerhafter Free-Tier |
+| Mistral | kostenpflichtig nach Tokens | europäischer Anbieter | Prepaid-Guthaben nötig |
 | xAI Grok | kostenpflichtig nach Tokens | schnelle Antworten | Guthaben im Konto nötig |
-| Hugging Face | Gratis-Stufe mit kleinem Monatskontingent | viele offene Modelle | Limit pro Monat |
+| Hugging Face | PRO (2 $/Monat) oder Prepaid-Guthaben | viele offene Modelle | kein Gratis-Guthaben für freie Konten |
 | DeepSeek | kostenpflichtig, sehr günstig | gutes Preis-Leistungs-Verhältnis | wiederholter Text wird automatisch billiger; Schlüssel nur einmal sichtbar |
-| Lokal (Ollama) | 0 €, nur Strom | offline, privat, kein Konto, unbegrenzt | braucht ca. 2,5–5,2 GB Speicher und leistet bei komplexen Aufgaben weniger |
+| Lokal (Ollama) | 0 €, nur Strom | offline, privat, kein Konto, unbegrenzt | Tipp: Qwen3.5 2B (~1,5 GB) läuft locker neben dem Spiel; mit Tools & Vision |
 | Eigener Endpunkt | je nach eigener Schnittstelle | volle Freiheit | Basis-URL, Modell und Schlüssel selbst eintragen |
 
-Empfehlung: Am längsten spielst du mit lokaler KI (unbegrenzt, 0 €). Kostenlos in der Cloud: OpenRouter mit einem zweiten kostenlosen Anbieter als Reserve (z. B. Gemini oder Groq). Wer gar nicht warten will, nimmt einen günstigen Bezahl-Anbieter wie DeepSeek.
-Tipps zum Sparen:
+Empfehlung: Am längsten spielst du mit lokaler KI (Qwen3.5 2B, unbegrenzt, 0 €) oder kostenlos in der Cloud mit NVIDIA NIM (ohne Tageslimit), Cloudflare Workers AI (10.000 Neurons/Tag) bzw. OpenRouter + automatischem Lokal-Fallback in den Einstellungen.
+Tipps zum Sparen: Aktiviere in den Einstellungen „Extra sparsam“ sowie „Bei Tageslimit automatisch auf lokale KI wechseln“. Dort findest du auch „Dunkles Design (Dark Mode)“ und im Protokoll Filter sowie Auto-Scroll.
 • Lass „Bildschirm ansehen“ (look) aus, wenn du es nicht brauchst – das spart Anfragen und Tokens.
 • Im Spiel unter Speaks up „Only when asked“ wählen, damit der Begleiter nicht ungefragt redet.
 • Bei 429/Rate-Limit kurz warten, Modell wechseln oder Guthaben aufladen.
@@ -185,21 +227,23 @@ Provider comparison (practical tips, as of 1.1.0):
 | Provider | Cost / quota | Strengths | Keep in mind |
 | --- | --- | --- | --- |
 | OpenRouter (free models only) | about 50 requests/day free; after 10 USD credit about 1,000/day | many models, easiest start | Wingvox filters to free models; watch the daily display in the window |
+| NVIDIA NIM | free without a daily limit (~40 requests/min., no credit card) | ideal for long free sessions | create key at build.nvidia.com (nvapi-); automatic model fallback |
+| Cloudflare Workers AI | 10,000 Neurons/day permanently free (no credit card) | edge servers incl. EU, reliable tool calling | enter ACCOUNT_ID:API_TOKEN separated by a colon in the key field |
 | Google Gemini (AI Studio) | free tier in the EU/EEA often only with a billing project | fast, good for longer texts | quota and prices depend on your Google project; no permanent free use promised |
 | OpenCode Zen | credit required; free models only in the OpenCode app | many models via one account | key from the OpenCode console |
 | OpenCode Go | included in the subscription | fixed monthly cost, large quota | usage subject to the subscription limits |
 | OpenAI | paid per token | very high quality | no free quota |
 | Anthropic Claude | paid per token | good text and tool calls | no free quota |
-| Groq | generous free tier with rate limits | very fast answers | limits per minute/day; on 429 wait briefly |
-| Cerebras | free tier with rate limits | extremely fast inference | quota can change at short notice |
-| Mistral | free tier with rate limits | European provider | check limits per minute/month |
+| Groq | 100 requests/day, 10 requests/min. free | very fast answers | on 429 wait briefly |
+| Cerebras | trial credit ($5 / 30 days with payment method) | extremely fast inference | no permanent free tier |
+| Mistral | paid per token | European provider | prepaid credit required |
 | xAI Grok | paid per token | fast answers | credit required in your account |
-| Hugging Face | free tier with a small monthly quota | many open models | monthly limit |
+| Hugging Face | PRO ($2/month) or prepaid credit | many open models | no free credits for free accounts |
 | DeepSeek | paid, very inexpensive | good value for money | repeated text becomes cheaper automatically; key shown only once |
-| Local (Ollama) | 0 EUR, only electricity | offline, private, no account, unlimited | needs about 2.5–5.2 GB disk space and is weaker on complex tasks |
+| Local (Ollama) | 0 EUR, only electricity | offline, private, no account, unlimited | tip: Qwen 3.5 2B (~1.5 GB) runs smoothly alongside the game; with tools & vision |
 | Custom endpoint | depends on your own endpoint | full freedom | enter base URL, model and key yourself |
 
-Recommendation: you can play longest with local AI (unlimited, 0 EUR). Free in the cloud: OpenRouter with a second free provider as backup (e.g. Gemini or Groq). If you do not want to wait at all, use an inexpensive paid provider such as DeepSeek.
+Recommendation: you can play longest with local AI (Qwen 3.5 2B, unlimited, 0 EUR) or free in the cloud with NVIDIA NIM (no daily limit), Cloudflare Workers AI (10,000 Neurons/day), or OpenRouter + automatic local fallback in Settings.
 Tips to save quota:
 • Leave “View screen” (look) off if you do not need it – this saves requests and tokens.
 • In the game under Speaks up choose “Only when asked” so the companion does not talk unasked.
@@ -229,5 +273,10 @@ New in version 1.1.0:
 • Log file: every entry is also written to wingvox-protokoll.txt (without keys, rotated at 1 MB to wingvox-protokoll.alt); “Open log file” shows it.
 • Test companion: small input field in the main window tests the provider without the game; questions count towards the daily counter.
 • Not working? Check here: automatic checks in order with repair of small problems and a clear statement of what is missing.
-• Start automatically: under “More settings” Wingvox starts the companion automatically as soon as the game is running and disconnects when the game ends.
+• Start automatically: under “Settings” (or at the end of Setup) Wingvox starts the companion automatically as soon as the game is running and disconnects when the game ends.
+
+New: NVIDIA NIM, Qwen 3.5 2B & Comfort Features:
+• NVIDIA NIM (free, no daily limit): available in Setup and Settings (~40 requests/min, no credit card, key from build.nvidia.com), with automatic model fallback on 404 errors.
+• Qwen 3.5 2B (local, extra light): approx. 1.5 GB with tools & vision, runs smoothly alongside the game.
+• Auto local fallback, Extra frugal & Dark Mode: all available in Settings → Game & behavior; Activity tab includes filters and Auto-scroll.
 `

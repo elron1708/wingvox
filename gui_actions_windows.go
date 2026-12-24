@@ -48,10 +48,10 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	cfg.MinimierenTray = a.cfg.MinimierenTray
 	cfg.AutostartSpiel = a.cfg.AutostartSpiel
 	cfg.AutoUpdate = a.cfg.AutoUpdate
+	cfg.SparModus = a.cfg.SparModus
+	cfg.FallbackLokal = a.cfg.FallbackLokal
+	cfg.DunkelModus = a.cfg.DunkelModus
 	cfg.LokalEingerichtet = a.cfg.LokalEingerichtet
-	if id != "ollama" {
-		cfg.LokalEingerichtet = false
-	}
 	if a.grakaCombo.CurrentIndex() == 1 {
 		cfg.GrakaSchonen = "leise"
 	} else {
@@ -179,7 +179,10 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 		if aktuell == "" || !enthaelt(items, aktuell) {
 			aktuell = emp.Modell.ID
 		}
-		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Die Modelle sind fest im Lokal-Modus hinterlegt."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools & Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		if m, ok := lokal.ModellNachID(aktuell); ok && strings.TrimSpace(m.Beschreibung) != "" {
+			hinweis += "\n" + a.t(m.Beschreibung)
+		}
 	case "custom":
 		if aktuell != "" {
 			items = append(items, aktuell)
@@ -529,6 +532,38 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 				a.ui(func() { a.uebernehmeAnfrageStand(n, router.ActiveModel()) })
 			}
 			return err
+		}
+	}
+	if cfg.Anbieter != "ollama" && cfg.FallbackLokal {
+		graka := cfg.GrakaSchonen
+		m = &fallbackModel{
+			primary: m,
+			buildLokal: func(bctx context.Context) (provider.ChatModel, error) {
+				if _, _, err := a.lokalInst.StartetOderPrueft(bctx); err != nil {
+					return nil, err
+				}
+				modelle, err := a.lokalInst.Modelle(bctx)
+				if err != nil || len(modelle) == 0 {
+					return nil, fmt.Errorf("kein lokales Modell verfuegbar")
+				}
+				ziel := modelle[0]
+				for _, id := range modelle {
+					if id == "qwen3.5:2b-q4_K_M" || id == lokal.StandardModell().ID {
+						ziel = id
+						break
+					}
+				}
+				return provider.New(provider.Settings{
+					Preset:       "ollama",
+					Model:        ziel,
+					GrakaSchonen: graka,
+				})
+			},
+			onSwitch: func(modell string) {
+				a.ui(func() {
+					a.protokolliere(a.t("Tageslimit erreicht – wechsle automatisch auf lokale KI (%s).", modell))
+				})
+			},
 		}
 	}
 	return m, nil

@@ -74,9 +74,14 @@ type gmFunctionDecl struct {
 	Parameters  json.RawMessage `json:"parameters,omitempty"`
 }
 
+type gmThinkingConfig struct {
+	ThinkingBudget int `json:"thinkingBudget"`
+}
+
 type gmGenConfig struct {
-	Temperature     *float64 `json:"temperature,omitempty"`
-	MaxOutputTokens int      `json:"maxOutputTokens,omitempty"`
+	Temperature     *float64          `json:"temperature,omitempty"`
+	MaxOutputTokens int               `json:"maxOutputTokens,omitempty"`
+	ThinkingConfig  *gmThinkingConfig `json:"thinkingConfig,omitempty"`
 }
 
 type gmAntwort struct {
@@ -188,6 +193,10 @@ func (c *geminiClient) Chat(ctx context.Context, req Request) (*Response, error)
 		temp := req.Temperature
 		gen.Temperature = &temp
 	}
+	lm := strings.ToLower(c.model)
+	if strings.Contains(lm, "flash") && !strings.Contains(lm, "pro") {
+		gen.ThinkingConfig = &gmThinkingConfig{ThinkingBudget: 0}
+	}
 	anfrage.GenerationConfig = gen
 
 	headers := map[string]string{
@@ -197,6 +206,13 @@ func (c *geminiClient) Chat(ctx context.Context, req Request) (*Response, error)
 	status, respHeader, antwortBody, err := doJSON(ctx, c.hc, http.MethodPost, generateContentURL(c.baseURL, c.model), headers, anfrage, c.anbieterName)
 	if err != nil {
 		return nil, err
+	}
+	if status == http.StatusBadRequest && gen.ThinkingConfig != nil {
+		gen.ThinkingConfig = nil
+		status, respHeader, antwortBody, err = doJSON(ctx, c.hc, http.MethodPost, generateContentURL(c.baseURL, c.model), headers, anfrage, c.anbieterName)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if status < 200 || status >= 300 {
 		ae := fehlerAusAntwort(c.anbieterName, status, respHeader, antwortBody)

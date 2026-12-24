@@ -249,5 +249,16 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 - **Protokolldatei:** Jeder Protokolleintrag wird zusätzlich in `wingvox-protokoll.txt` neben Wingvox geschrieben (ohne Schlüssel, automatisch rotiert bei 1 MB als `wingvox-protokoll.alt`). Der Knopf **„Protokoll-Datei öffnen“** zeigt die Datei.
 - **Begleiter testen:** Im Hauptfenster gibt es ein kleines Eingabefeld **„Begleiter testen“** mit Knopf. Antwort, Dauer und ungefähre Token/Kosten (im Lokal-Modus nur die Dauer) werden angezeigt; Fragen zählen beim Tageszähler mit.
 - **Geht nicht? Hier prüfen:** Der Knopf prüft der Reihe nach Spiel, Schlüssel, Modell/Anbieter, lokale KI und Verbindung, repariert Kleinigkeiten (Ollama neu starten, Verbindung neu aufbauen) und meldet **„Alles bereit.“** oder was fehlt.
-- **Automatisch starten:** Unter **„Mehr Einstellungen“** kann Wingvox den Begleiter automatisch starten, sobald das Spiel läuft; bei Spielende trennt es sich und wartet auf den nächsten Start.
+- **Automatisch starten:** Unter **Einstellungen** (oder direkt am Ende der Einrichtung) kann Wingvox den Begleiter automatisch starten, sobald das Spiel läuft; bei Spielende trennt es sich und wartet auf den nächsten Start.
 - **Startprotokoll und Diagnose:** `%LOCALAPPDATA%\WingVox\startup.log` protokolliert den Start dauerhaft; Fehler zusätzlich in `wingvox-fehler.txt`; `-diagnose` schreibt ausführliche Schritte, ein sichtbarer Fehlerdialog meldet Startprobleme.
+
+---
+
+## Neu: NVIDIA NIM, Qwen 3.5 2B & Komfort-Funktionen
+
+- **NVIDIA NIM (kostenlos ohne Tageslimit):** Unter **Einstellungen → KI-Anbieter** (und in der Einrichtung) steht **NVIDIA NIM** bereit (~40 Anfragen/Minute, keine Kreditkarte nötig). Schlüssel kostenlos unter `https://build.nvidia.com/` holen (`nvapi-...`). Bei `404`-Fehlern wechselt Wingvox automatisch auf das nächste Modell der Liste.
+- **Qwen 3.5 2B (Lokal, extra leicht):** Im Lokal-Modus (Ollama) steht **Qwen3.5 2B** (~1,5 GB, mit Tools & Vision) bereit – läuft locker neben dem Spiel.
+- **Automatischer Lokal-Fallback:** Unter **Einstellungen → Spiel & Verhalten** kann **„Bei Tageslimit automatisch auf lokale KI wechseln“** aktiviert werden.
+- **Extra sparsam & Dark Mode:** Im selben Bereich lassen sich **Extra sparsam** (kürzerer Verlauf) und das **Dunkle Design (Dark Mode)** einschalten.
+- **Protokoll-Filter & Besatzung 01–08:** Alle 8 Plätze lassen sich im Tab **Besatzung** direkt bearbeiten (inkl. **„Aus Spiel-Einladung einfügen“**); im Tab **Protokoll** gibt es Filter nach Typ/Begleiter sowie **Auto-Scroll**.
+

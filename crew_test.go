@@ -59,8 +59,67 @@ func TestCrewLifecycle(t *testing.T) {
 	if len(seen) != 8 || !g.Snapshot().Laeuft {
 		t.Fatal(seen)
 	}
+	if liste := g.StatusListe(); len(liste) != 8 {
+		t.Fatalf("expected 8 status entries, got %d", len(liste))
+	}
 	g.Stop()
 	if g.Snapshot().Laeuft {
 		t.Fatal("still running")
+	}
+}
+
+func TestExtrahiereBegleiterName(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{`Nova`, "Nova"},
+		{`take_pilot(pilot="Spark")`, "Spark"},
+		{`{"pilot": "Raven"}`, "Raven"},
+		{"Companion: Vega\nRole: Fighter", "Vega"},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		if got := ExtrahiereBegleiterName(tc.in); got != tc.want {
+			t.Errorf("ExtrahiereBegleiterName(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+type limitBrain struct{ err error }
+
+func (b limitBrain) ActiveModel() string { return "cloud" }
+func (b limitBrain) Models() []provider.ModelInfo {
+	return nil
+}
+func (b limitBrain) Chat(context.Context, provider.Request) (*provider.Response, error) {
+	return nil, b.err
+}
+
+type okBrain struct{}
+
+func (okBrain) ActiveModel() string { return "qwen3.5:2b-q4_K_M" }
+func (okBrain) Models() []provider.ModelInfo {
+	return nil
+}
+func (okBrain) Chat(context.Context, provider.Request) (*provider.Response, error) {
+	return &provider.Response{Text: "ok", Model: "qwen3.5:2b-q4_K_M"}, nil
+}
+
+func TestFallbackModel(t *testing.T) {
+	switched := ""
+	fb := &fallbackModel{
+		primary: limitBrain{err: &provider.APIError{Art: "rate_limit", Status: 429, Nachricht: "limit"}},
+		buildLokal: func(context.Context) (provider.ChatModel, error) {
+			return okBrain{}, nil
+		},
+		onSwitch: func(m string) { switched = m },
+	}
+	resp, err := fb.Chat(context.Background(), provider.Request{})
+	if err != nil || resp == nil || resp.Text != "ok" {
+		t.Fatalf("expected fallback response, got resp=%v err=%v", resp, err)
+	}
+	if !fb.istLokalAktiv() || switched != "qwen3.5:2b-q4_K_M" || fb.ActiveModel() != "qwen3.5:2b-q4_K_M" {
+		t.Fatalf("fallback state not updated: aktiv=%v switched=%q active=%q", fb.istLokalAktiv(), switched, fb.ActiveModel())
 	}
 }

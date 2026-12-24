@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 // openAIClient spricht die OpenAI-kompatible Chat-Completions-API
 // (/chat/completions mit tools, temperature, max_tokens).
 type openAIClient struct {
+	mu             sync.Mutex
 	presetID       string
 	anbieterName   string
 	baseURL        string
@@ -27,11 +29,18 @@ type openAIClient struct {
 }
 
 // ActiveModel liefert den Namen des aktiven Modells.
-func (c *openAIClient) ActiveModel() string { return c.model }
+func (c *openAIClient) ActiveModel() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.model
+}
 
 // Models liefert das aktive Modell und die Alternativen als einfache Liste.
 func (c *openAIClient) Models() []ModelInfo {
-	return modelleAus(c.model, c.alternativen)
+	c.mu.Lock()
+	m := c.model
+	c.mu.Unlock()
+	return modelleAus(m, c.alternativen)
 }
 
 // Chat fuehrt einen Chat-Completions-Aufruf aus.
@@ -49,7 +58,27 @@ func (c *openAIClient) Chat(ctx context.Context, req Request) (*Response, error)
 		headers["X-Title"] = c.titel
 	}
 	url := strings.TrimRight(c.baseURL, "/") + "/chat/completions"
-	antwort, err := openAIChat(ctx, c.hc, url, headers, c.model, c.maxTokensFeld, c.anbieterName, c.presetID, req)
+	c.mu.Lock()
+	aktuellesModell := c.model
+	c.mu.Unlock()
+	antwort, err := openAIChat(ctx, c.hc, url, headers, aktuellesModell, c.maxTokensFeld, c.anbieterName, c.presetID, req)
+	if err != nil && strings.EqualFold(strings.TrimSpace(c.presetID), "nvidia") && len(c.alternativen) > 0 {
+		if ae, ok := err.(*APIError); ok && (ae.Art == "model" || ae.Art == "server" || ae.Status == http.StatusNotFound) {
+			for _, alt := range c.alternativen {
+				alt = strings.TrimSpace(alt)
+				if alt == "" || alt == aktuellesModell {
+					continue
+				}
+				altResp, altErr := openAIChat(ctx, c.hc, url, headers, alt, c.maxTokensFeld, c.anbieterName, c.presetID, req)
+				if altErr == nil {
+					c.mu.Lock()
+					c.model = alt
+					c.mu.Unlock()
+					return altResp, nil
+				}
+			}
+		}
+	}
 	if err != nil {
 		// Schluessel sicherheitshalber aus Fehlermeldungen entfernen.
 		if ae, ok := err.(*APIError); ok {
@@ -60,15 +89,21 @@ func (c *openAIClient) Chat(ctx context.Context, req Request) (*Response, error)
 	return antwort, nil
 }
 
+type oaReasoning struct {
+	Effort string `json:"effort,omitempty"`
+}
+
 type oaAnfrage struct {
-	Model               string   `json:"model"`
-	Messages            []oaMsg  `json:"messages"`
-	Tools               []oaTool `json:"tools,omitempty"`
-	ToolChoice          string   `json:"tool_choice,omitempty"`
-	Temperature         *float64 `json:"temperature,omitempty"`
-	MaxTokens           int      `json:"max_tokens,omitempty"`
-	MaxCompletionTokens int      `json:"max_completion_tokens,omitempty"`
-	Stream              bool     `json:"stream"`
+	Model               string       `json:"model"`
+	Messages            []oaMsg      `json:"messages"`
+	Tools               []oaTool     `json:"tools,omitempty"`
+	ToolChoice          string       `json:"tool_choice,omitempty"`
+	Temperature         *float64     `json:"temperature,omitempty"`
+	MaxTokens           int          `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int          `json:"max_completion_tokens,omitempty"`
+	Reasoning           *oaReasoning `json:"reasoning,omitempty"`
+	ReasoningEffort     string       `json:"reasoning_effort,omitempty"`
+	Stream              bool         `json:"stream"`
 }
 
 type oaMsg struct {
@@ -193,10 +228,24 @@ func openAIChat(ctx context.Context, hc *http.Client, url string, headers map[st
 	} else {
 		body.MaxTokens = tokens
 	}
+	switch strings.ToLower(strings.TrimSpace(presetID)) {
+	case "openrouter":
+		body.Reasoning = &oaReasoning{Effort: "low"}
+	case "groq", "cerebras":
+		body.ReasoningEffort = "low"
+	}
 
 	status, respHeader, antwortBody, err := doJSON(ctx, hc, http.MethodPost, url, headers, body, anbieter)
 	if err != nil {
 		return nil, err
+	}
+	if status == http.StatusBadRequest && (body.Reasoning != nil || body.ReasoningEffort != "") {
+		body.Reasoning = nil
+		body.ReasoningEffort = ""
+		status, respHeader, antwortBody, err = doJSON(ctx, hc, http.MethodPost, url, headers, body, anbieter)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if status < 200 || status >= 300 {
 		return nil, fehlerAusAntwort(anbieter, status, respHeader, antwortBody)

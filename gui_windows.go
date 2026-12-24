@@ -34,11 +34,30 @@ import (
 )
 
 var (
-	farbeHintergrund = walk.RGB(243, 246, 250) // heller Hintergrund
-	farbeText        = walk.RGB(22, 43, 68)    // dunkle Schrift
-	farbeLeise       = walk.RGB(65, 87, 113)   // Hinweise
-	farbeOrange      = walk.RGB(183, 70, 9)    // Akzent
+	farbeHintergrund = walk.RGB(241, 245, 249) // modernes helles Slate (#F1F5F9)
+	farbeKarte       = walk.RGB(255, 255, 255) // reine weisse Karten (#FFFFFF)
+	farbeText        = walk.RGB(15, 23, 42)    // dunkles Anthrazit (#0F172A) fuer helle Tabs/GroupBoxes
+	farbeLeise       = walk.RGB(100, 116, 139) // dezentes Grau (#64748B)
+	farbeOrange      = walk.RGB(217, 70, 14)   // warmes Akzent-Orange (#D9460E)
+	farbeKopfText    = walk.RGB(15, 23, 42)    // Textfarbe auf Fenster-Rahmen & Status-Karte
+	farbeKopfLeise   = walk.RGB(100, 116, 139) // Hinweisfarbe auf Fenster-Rahmen & Status-Karte
 )
+
+func setzeFarbschema(dunkel bool) {
+	if dunkel {
+		farbeHintergrund = walk.RGB(15, 23, 42)  // tiefes Weltraum-Slate (#0F172A)
+		farbeKarte = walk.RGB(30, 41, 59)        // dunkle Status-Karte (#1E293B)
+		farbeKopfText = walk.RGB(241, 245, 249)  // helles Slate (#F1F5F9)
+		farbeKopfLeise = walk.RGB(148, 163, 184) // gedämpftes Hellgrau (#94A3B8)
+		farbeOrange = walk.RGB(251, 146, 60)     // leuchtendes Orange (#FB923C)
+		return
+	}
+	farbeHintergrund = walk.RGB(241, 245, 249)
+	farbeKarte = walk.RGB(255, 255, 255)
+	farbeKopfText = walk.RGB(15, 23, 42)
+	farbeKopfLeise = walk.RGB(100, 116, 139)
+	farbeOrange = walk.RGB(217, 70, 14)
+}
 
 type logZeile struct {
 	Zeit string
@@ -78,18 +97,20 @@ type app struct {
 
 	mw               *walk.MainWindow
 	bgBrush          walk.Brush
+	cardBrush        walk.Brush
 	schriftTitel     *walk.Font
 	schriftAbschnitt *walk.Font
 	schriftNormal    *walk.Font
 	schriftButton    *walk.Font
 	schriftGross     *walk.Font
 
-	// gefuehrter Start
+	// Einrichtung / Anbieter / Besatzung
 	startBereich      *walk.Composite
 	anbieterCombo     *walk.ComboBox
 	anbieterIDs       []string
 	anbieterHinweis   *walk.TextLabel
 	openrouterHinweis *walk.TextLabel
+	lokalGroup        *walk.GroupBox
 	lokalBox          *walk.Composite
 	lokalEmpfehlung   *walk.TextLabel
 	lokalBtn          *walk.PushButton
@@ -97,11 +118,13 @@ type app struct {
 	keyBereich        *walk.Composite
 	keyLabel          *walk.Label
 	keyEdit           *walk.LineEdit
+	keyShowBtn        *walk.PushButton
 	keinKontoBtn      *walk.PushButton
 	anleitungLabel    *walk.TextLabel
 	keinKeyLabel      *walk.TextLabel
 	crew              [7]*walk.LineEdit
 	nameEdit          *walk.LineEdit
+	crewStatusLabel   *walk.TextLabel
 	testBtn           *walk.PushButton
 	testStatusLabel   *walk.TextLabel
 
@@ -120,25 +143,33 @@ type app struct {
 	quotaWarnText     string
 
 	// Protokoll
-	protokoll *walk.TextEdit
+	protokoll          *walk.TextEdit
+	logArtFilter       *walk.ComboBox
+	logPilotFilter     *walk.ComboBox
+	logAutoScrollCheck *walk.CheckBox
+	logClearBtn        *walk.PushButton
 
-	// Mehr Einstellungen
-	settingsBereich *walk.Composite
-	modellCombo     *walk.ComboBox
-	modellHinweis   *walk.TextLabel
-	bildHinweis     *walk.TextLabel
-	customURL       *walk.LineEdit
-	customKey       *walk.LineEdit
-	customModell    *walk.LineEdit
-	warteEdit       *walk.LineEdit
-	bildschirmBtn   *walk.PushButton
-	grakaLabel      *walk.Label
-	grakaCombo      *walk.ComboBox
-	spielOrdnerEdit *walk.LineEdit
-	ordnerBtn       *walk.PushButton
-	autostartCheck  *walk.CheckBox
-	autoUpdateCheck *walk.CheckBox
-	lokalBtn2       *walk.PushButton
+	// Einstellungen
+	steuerCard         *walk.Composite
+	settingsBereich    *walk.Composite
+	modellCombo        *walk.ComboBox
+	modellHinweis      *walk.TextLabel
+	bildHinweis        *walk.TextLabel
+	customBox          *walk.GroupBox
+	customURL          *walk.LineEdit
+	customKey          *walk.LineEdit
+	customModell       *walk.LineEdit
+	warteEdit          *walk.LineEdit
+	bildschirmBtn      *walk.PushButton
+	grakaLabel         *walk.Label
+	grakaCombo         *walk.ComboBox
+	spielOrdnerEdit    *walk.LineEdit
+	ordnerBtn          *walk.PushButton
+	autostartCheck     *walk.CheckBox
+	autoUpdateCheck    *walk.CheckBox
+	sparModusCheck     *walk.CheckBox
+	fallbackLokalCheck *walk.CheckBox
+	dunkelModusCheck   *walk.CheckBox
 
 	lokalStatusLabel *walk.TextLabel
 	lokalWechselBtn  *walk.PushButton
@@ -256,6 +287,7 @@ func runGUIIntern(version string) int {
 		logDatei:   protokoll.Neu(protokoll.Pfad(filepath.Dir(pfad))),
 		stopTicker: make(chan struct{}),
 	}
+	setzeFarbschema(a.cfg.DunkelModus)
 	if ladefehler == "" && a.cfg.OnboardingNoetig() {
 		startuplog.Log("GUI: Erster Start oder Einrichtung offen; oeffne Onboarding-Fenster")
 		onb := neuesOnboarding(a, &a.cfg, true)
@@ -367,8 +399,11 @@ func (a *app) baueFenster() error {
 	}
 	a.bgBrush = bg
 	mw.SetBackground(bg)
-	weich(mw.SetMinMaxSize(walk.Size{Width: 740, Height: 520}, walk.Size{}))
-	weich(mw.SetSize(walk.Size{Width: 920, Height: 720}))
+	if cb, cerr := walk.NewSolidColorBrush(farbeKarte); cerr == nil {
+		a.cardBrush = cb
+	}
+	weich(mw.SetMinMaxSize(walk.Size{Width: 780, Height: 560}, walk.Size{}))
+	weich(mw.SetSize(walk.Size{Width: 960, Height: 740}))
 
 	if ico, err := walk.NewIconFromResourceId(2); err == nil {
 		weich(mw.SetIcon(ico))
@@ -382,12 +417,12 @@ func (a *app) baueFenster() error {
 	a.schriftAbschnitt = pruefeWert(walk.NewFont("Segoe UI", 12, walk.FontBold))
 	a.schriftNormal = pruefeWert(walk.NewFont("Segoe UI", 10, 0))
 	a.schriftButton = pruefeWert(walk.NewFont("Segoe UI", 10, walk.FontBold))
-	a.schriftGross = pruefeWert(walk.NewFont("Segoe UI", 12, walk.FontBold))
+	a.schriftGross = pruefeWert(walk.NewFont("Segoe UI", 11, walk.FontBold))
 	mw.SetFont(a.schriftNormal)
 
 	layout := walk.NewVBoxLayout()
-	weich(layout.SetMargins(walk.Margins{HNear: 18, VNear: 14, HFar: 18, VFar: 12}))
-	weich(layout.SetSpacing(8))
+	weich(layout.SetMargins(walk.Margins{HNear: 20, VNear: 16, HFar: 20, VFar: 14}))
+	weich(layout.SetSpacing(10))
 	if err := mw.SetLayout(layout); err != nil {
 		return err
 	}
@@ -398,10 +433,17 @@ func (a *app) baueFenster() error {
 	}
 	kopfKnoepfeLay := walk.NewHBoxLayout()
 	weich(kopfKnoepfeLay.SetMargins(walk.Margins{}))
-	weich(kopfKnoepfeLay.SetSpacing(8))
+	weich(kopfKnoepfeLay.SetSpacing(10))
 	weich(kopfKnoepfe.SetLayout(kopfKnoepfeLay))
 
-	a.mustLabel(kopfKnoepfe, AppName, a.schriftTitel, farbeOrange)
+	titelBox := pruefeWert(walk.NewComposite(kopfKnoepfe))
+	tLay := walk.NewVBoxLayout()
+	weich(tLay.SetMargins(walk.Margins{}))
+	weich(tLay.SetSpacing(2))
+	weich(titelBox.SetLayout(tLay))
+	a.mustLabel(titelBox, AppName, a.schriftTitel, farbeOrange)
+	a.mustLabel(titelBox, "Galaxy Unwritten · KI-Begleiter", a.schriftNormal, farbeKopfLeise)
+
 	pruefeWert(walk.NewHSpacer(kopfKnoepfe))
 	anleitungBtn, err := walk.NewPushButton(kopfKnoepfe)
 	if err != nil {
@@ -411,12 +453,12 @@ func (a *app) baueFenster() error {
 	a.merkeText(anleitungBtn, "Anleitung")
 	anleitungBtn.Clicked().Attach(func() { a.zeigeAnleitung() })
 
-	pruefeWert(walk.NewHSpacer(kopfKnoepfe))
 	sprachLbl := pruefeWert(walk.NewLabel(kopfKnoepfe))
 	sprachLbl.SetFont(a.schriftNormal)
+	sprachLbl.SetTextColor(farbeKopfText)
 	a.merkeText(sprachLbl, "Sprache / Language:")
 	sprachCombo := pruefeWert(walk.NewDropDownBox(kopfKnoepfe))
-	weich(sprachCombo.SetMinMaxSize(walk.Size{Width: 120}, walk.Size{Width: 160}))
+	weich(sprachCombo.SetMinMaxSize(walk.Size{Width: 120}, walk.Size{Width: 150}))
 	sprachCombo.SetFont(a.schriftNormal)
 	weich(sprachCombo.SetModel([]string{"Deutsch", "English"}))
 	weich(sprachCombo.SetCurrentIndex(0))
@@ -431,7 +473,7 @@ func (a *app) baueFenster() error {
 	// Update-Hinweis (wird nur bei neuerer Version sichtbar)
 	a.baueUpdateBanner(mw)
 
-	// Bereich 1: gefuehrter Start
+	// Steuerungs-Karte
 	a.baueSteuerung(mw)
 	tabs := pruefeWert(walk.NewTabWidget(mw))
 	weich(layout.SetStretchFactor(tabs, 5))
@@ -444,7 +486,10 @@ func (a *app) baueFenster() error {
 			title = en
 		}
 		muss(t.SetTitle("   " + title + "   "))
-		muss(t.SetLayout(walk.NewVBoxLayout()))
+		tLay := walk.NewVBoxLayout()
+		weich(tLay.SetMargins(walk.Margins{HNear: 12, VNear: 10, HFar: 12, VFar: 10}))
+		weich(tLay.SetSpacing(10))
+		muss(t.SetLayout(tLay))
 		muss(tabs.Pages().Add(t))
 		if !scroll {
 			return t
@@ -452,35 +497,17 @@ func (a *app) baueFenster() error {
 		v := pruefeWert(walk.NewScrollView(t))
 		v.SetScrollbars(false, true)
 		l := walk.NewVBoxLayout()
-		muss(l.SetSpacing(10))
+		weich(l.SetMargins(walk.Margins{HNear: 4, VNear: 4, HFar: 4, VFar: 4}))
+		muss(l.SetSpacing(12))
 		muss(v.SetLayout(l))
 		return v
 	}
-	// Der fruehere Start-Assistent im Hauptfenster ist durch das eigene
-	// Onboarding-Fenster ersetzt. Die Felder bleiben fuer Konfiguration und
-	// Aktionen im Hintergrund bestehen, werden aber nicht mehr angezeigt.
-	setup := pruefeWert(walk.NewComposite(mw))
-	setup.SetVisible(false)
-	a.baueStartBereich(setup)
 	crew := page("Besatzung", "Crew", true)
-	a.mustLabel(crew, "02   –   08     •     Galaxy Unwritten", a.schriftNormal, farbeOrange)
-	hint := "Platz 1 ist der Begleiter aus der Einrichtung. Weitere Begleiter im Spiel einladen und die Namen hier exakt übernehmen. Leere Plätze bleiben frei. Alle teilen Modell und Tageslimit."
-	a.mustTextLabel(crew, hint, farbeLeise)
-	grid := a.newFormGrid(crew)
-	for i := range a.crew {
-		e := pruefeWert(walk.NewLineEdit(grid.parent))
-		a.crew[i] = e
-		e.SetFont(a.schriftNormal)
-		e.EditingFinished().Attach(func() { a.speichereStill() })
-		grid.addRow(a, fmt.Sprintf("%02d", i+2), e)
-	}
+	a.baueBesatzung(crew)
 	pruefeWert(walk.NewVSpacer(crew))
 	a.baueChat(page("Testchat", "Test chat", false))
 	logs := page("Protokoll", "Activity", false)
-	te := pruefeWert(walk.NewTextEditWithStyle(logs, win.WS_VSCROLL|win.ES_AUTOVSCROLL))
-	a.protokoll = te
-	muss(te.SetReadOnly(true))
-	te.SetFont(a.schriftNormal)
+	a.baueProtokoll(logs)
 	settings := page("Einstellungen", "Settings", true)
 	a.baueEinstellungen(settings)
 	pruefeWert(walk.NewVSpacer(settings))
@@ -564,22 +591,252 @@ func (a *app) zeigeAnleitung() {
 	dlg.Run()
 }
 
-func (a *app) baueStartBereich(parent walk.Container) {
+type groupTitleZiel struct{ g *walk.GroupBox }
+
+func (z groupTitleZiel) SetText(s string) error { return z.g.SetTitle(s) }
+
+func (a *app) newGroupBox(parent walk.Container, titel string) *walk.GroupBox {
+	gb := pruefeWert(walk.NewGroupBox(parent))
+	gb.SetFont(a.schriftButton)
+	a.merkeText(groupTitleZiel{gb}, titel)
+	lay := walk.NewVBoxLayout()
+	weich(lay.SetMargins(walk.Margins{HNear: 12, VNear: 10, HFar: 12, VFar: 10}))
+	weich(lay.SetSpacing(8))
+	weich(gb.SetLayout(lay))
+	return gb
+}
+
+func (a *app) baueBesatzung(parent walk.Container) {
+	gb := a.newGroupBox(parent, "Begleiter im Spiel (01 – 08)")
+	hint := "Namen wie im Spiel (01 ist Pflicht, 02–08 optional)."
+	a.mustTextLabel(gb, hint, farbeLeise)
+
+	cols := pruefeWert(walk.NewComposite(gb))
+	colsLay := walk.NewHBoxLayout()
+	weich(colsLay.SetMargins(walk.Margins{}))
+	weich(colsLay.SetSpacing(16))
+	weich(cols.SetLayout(colsLay))
+
+	leftGrid := a.newFormGrid(cols)
+	rightGrid := a.newFormGrid(cols)
+	weich(colsLay.SetStretchFactor(leftGrid.parent, 1))
+	weich(colsLay.SetStretchFactor(rightGrid.parent, 1))
+
+	a.nameEdit = pruefeWert(walk.NewLineEdit(leftGrid.parent))
+	a.nameEdit.SetFont(a.schriftNormal)
+	weich(a.nameEdit.SetCueBanner(a.t("z. B. Nova")))
+	a.nameEdit.EditingFinished().Attach(func() {
+		a.aktualisiereLogPilotFilter()
+		a.speichereStill()
+	})
+	leftGrid.addRow(a, "01", a.nameEdit)
+
+	for i := range a.crew {
+		target := leftGrid
+		if i >= 3 {
+			target = rightGrid
+		}
+		e := pruefeWert(walk.NewLineEdit(target.parent))
+		a.crew[i] = e
+		e.SetFont(a.schriftNormal)
+		e.EditingFinished().Attach(func() {
+			a.aktualisiereLogPilotFilter()
+			a.speichereStill()
+		})
+		target.addRow(a, fmt.Sprintf("%02d", i+2), e)
+	}
+
+	pasteBtn := pruefeWert(walk.NewPushButton(gb))
+	pasteBtn.SetFont(a.schriftButton)
+	a.merkeText(pasteBtn, "Aus Spiel-Einladung einfügen (Zwischenablage)")
+	pasteBtn.Clicked().Attach(func() { a.einladungEinfuegen() })
+
+	statusBox := a.newGroupBox(parent, "Status der Besatzung")
+	a.crewStatusLabel = a.mustTextLabel(statusBox, "Nicht verbunden. Drücke „Start“, um die Besatzung zu verbinden.", farbeLeise)
+}
+
+func (a *app) einladungEinfuegen() {
+	txt, err := walk.Clipboard().Text()
+	if err != nil || strings.TrimSpace(txt) == "" {
+		walk.MsgBox(a.mw, AppName, a.t("Die Zwischenablage ist leer. Kopiere zuerst die Einladung im Spiel unter „AI companions“."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
+		return
+	}
+	name := ExtrahiereBegleiterName(txt)
+	if name == "" {
+		walk.MsgBox(a.mw, AppName, a.t("In der Zwischenablage wurde kein Begleiter-Name erkannt. Trage den Namen bitte direkt ein."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
+		return
+	}
+	if a.nameEdit != nil && strings.TrimSpace(a.nameEdit.Text()) == "" {
+		weich(a.nameEdit.SetText(name))
+		a.aktualisiereLogPilotFilter()
+		a.speichereStill()
+		a.protokolliere(a.t("Begleiter %q aus Einladung auf Platz 01 übernommen.", name))
+		return
+	}
+	for i, e := range a.crew {
+		if e != nil && strings.TrimSpace(e.Text()) == "" {
+			weich(e.SetText(name))
+			a.aktualisiereLogPilotFilter()
+			a.speichereStill()
+			a.protokolliere(a.t("Begleiter %q aus Einladung auf Platz %02d übernommen.", name, i+2))
+			return
+		}
+	}
+	walk.MsgBox(a.mw, AppName, a.t("Alle 8 Begleiter-Plätze sind bereits belegt."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
+}
+
+func (a *app) baueProtokoll(parent walk.Container) {
+	bar := pruefeWert(walk.NewComposite(parent))
+	barLay := walk.NewHBoxLayout()
+	weich(barLay.SetMargins(walk.Margins{}))
+	weich(barLay.SetSpacing(8))
+	weich(bar.SetLayout(barLay))
+
+	lblArt := a.mustLabel(bar, "Filter:", a.schriftNormal, farbeText)
+	_ = lblArt
+	artCombo := pruefeWert(walk.NewDropDownBox(bar))
+	a.logArtFilter = artCombo
+	artCombo.SetFont(a.schriftNormal)
+	weich(artCombo.SetMinMaxSize(walk.Size{Width: 150}, walk.Size{Width: 210}))
+	weich(artCombo.SetModel([]string{
+		a.t("Alle Meldungen"),
+		a.t("Antworten (💬)"),
+		a.t("Fehler (⚠)"),
+		a.t("Aktionen & Ereignisse"),
+	}))
+	weich(artCombo.SetCurrentIndex(0))
+	artCombo.CurrentIndexChanged().Attach(func() { a.aktualisiereProtokoll() })
+
+	pilotCombo := pruefeWert(walk.NewDropDownBox(bar))
+	a.logPilotFilter = pilotCombo
+	pilotCombo.SetFont(a.schriftNormal)
+	weich(pilotCombo.SetMinMaxSize(walk.Size{Width: 140}, walk.Size{Width: 200}))
+	weich(pilotCombo.SetModel([]string{a.t("Alle Begleiter")}))
+	weich(pilotCombo.SetCurrentIndex(0))
+	pilotCombo.CurrentIndexChanged().Attach(func() { a.aktualisiereProtokoll() })
+
+	pruefeWert(walk.NewHSpacer(bar))
+
+	autoScroll := pruefeWert(walk.NewCheckBox(bar))
+	a.logAutoScrollCheck = autoScroll
+	autoScroll.SetFont(a.schriftNormal)
+	a.merkeText(autoScroll, "Auto-Scroll")
+	autoScroll.SetChecked(true)
+
+	clearBtn := pruefeWert(walk.NewPushButton(bar))
+	a.logClearBtn = clearBtn
+	clearBtn.SetFont(a.schriftButton)
+	a.merkeText(clearBtn, "Ansicht leeren")
+	clearBtn.Clicked().Attach(func() { a.leereProtokollAnsicht() })
+
+	te := pruefeWert(walk.NewTextEditWithStyle(parent, win.WS_VSCROLL|win.ES_AUTOVSCROLL))
+	a.protokoll = te
+	muss(te.SetReadOnly(true))
+	te.SetFont(a.schriftNormal)
+}
+
+func (a *app) baueSteuerung(parent walk.Container) {
+	card := pruefeWert(walk.NewComposite(parent))
+	a.steuerCard = card
+	if a.cardBrush != nil {
+		card.SetBackground(a.cardBrush)
+	}
+	cardLay := walk.NewVBoxLayout()
+	weich(cardLay.SetMargins(walk.Margins{HNear: 16, VNear: 12, HFar: 16, VFar: 12}))
+	weich(cardLay.SetSpacing(6))
+	weich(card.SetLayout(cardLay))
+
+	row := pruefeWert(walk.NewComposite(card))
+	rowLay := walk.NewHBoxLayout()
+	weich(rowLay.SetMargins(walk.Margins{}))
+	weich(rowLay.SetSpacing(12))
+	weich(row.SetLayout(rowLay))
+
+	a.statusLabel = a.mustLabel(row, "○ Getrennt", a.schriftAbschnitt, farbeKopfText)
+	weich(rowLay.SetStretchFactor(a.statusLabel, 2))
+	a.controlBtn = pruefeWert(walk.NewPushButton(row))
+	a.controlBtn.SetFont(a.schriftGross)
+	weich(a.controlBtn.SetMinMaxSize(walk.Size{Width: 130, Height: 34}, walk.Size{}))
+	a.merkeText(a.controlBtn, "Start")
+	a.controlBtn.Clicked().Attach(func() {
+		if a.istAktiv() || a.starting || a.stopping {
+			a.stoppeBegleiter()
+		} else {
+			a.starteBegleiter()
+		}
+	})
+	weich(rowLay.SetStretchFactor(a.controlBtn, 1))
+
+	a.beendenBtn = pruefeWert(walk.NewPushButton(row))
+	a.beendenBtn.SetFont(a.schriftButton)
+	weich(a.beendenBtn.SetMinMaxSize(walk.Size{Width: 96, Height: 34}, walk.Size{}))
+	a.merkeText(a.beendenBtn, "Beenden")
+	a.beendenBtn.Clicked().Attach(func() { a.beenden() })
+
+	a.statusDetail = a.mustTextLabel(card, "", farbeKopfLeise)
+	a.technikLabel = a.mustTextLabel(card, "", farbeKopfLeise)
+	a.modellInfo = a.mustLabel(card, "", a.schriftNormal, farbeKopfText)
+	a.quotaInfo = a.mustLabel(card, "", a.schriftNormal, farbeKopfText)
+	a.quotaWarnung = a.mustTextLabel(card, "", farbeOrange)
+	a.quotaWarnung.SetVisible(false)
+	link := pruefeWert(walk.NewLinkLabel(card))
+	a.quotaLink = link
+	link.SetFont(a.schriftNormal)
+	weich(link.SetText(`<a href="https://openrouter.ai/settings/credits">` + a.t("Guthaben aufladen") + `</a>`))
+	link.SetVisible(false)
+	link.LinkActivated().Attach(func(l *walk.LinkLabelLink) {
+		url := l.URL()
+		if strings.TrimSpace(url) == "" {
+			url = a.kontoLinkURL()
+		}
+		oeffneLink(url)
+	})
+}
+
+func (a *app) baueChat(parent walk.Container) {
+	gb := a.newGroupBox(parent, "Begleiter testen")
+	chatRow := pruefeWert(walk.NewComposite(gb))
+	chatLay := walk.NewHBoxLayout()
+	weich(chatLay.SetMargins(walk.Margins{}))
+	weich(chatLay.SetSpacing(8))
+	weich(chatRow.SetLayout(chatLay))
+	a.testChatEdit = pruefeWert(walk.NewLineEdit(chatRow))
+	a.testChatEdit.SetFont(a.schriftNormal)
+	weich(a.testChatEdit.SetCueBanner(a.t("Frage an den Begleiter (ohne Spielstart) …")))
+	weich(chatLay.SetStretchFactor(a.testChatEdit, 1))
+	a.testChatEdit.KeyPress().Attach(func(key walk.Key) {
+		if key == walk.KeyReturn {
+			a.starteTestChat()
+		}
+	})
+	a.testChatBtn = pruefeWert(walk.NewPushButton(chatRow))
+	a.testChatBtn.SetFont(a.schriftButton)
+	a.merkeText(a.testChatBtn, "Begleiter testen")
+	a.testChatBtn.Clicked().Attach(func() { a.starteTestChat() })
+	ans := pruefeWert(walk.NewTextEdit(gb))
+	a.testChatAntwort = ans
+	weich(ans.SetReadOnly(true))
+	ans.SetFont(a.schriftNormal)
+	weich(ans.SetMinMaxSize(walk.Size{Width: 0, Height: 160}, walk.Size{}))
+	a.testChatStatus = a.mustTextLabel(gb, "", farbeLeise)
+	weich(a.testChatStatus.SetText(a.t("Antwort erscheint hier. Fragen zählen beim Tageszähler mit.")))
+}
+
+func (a *app) baueEinstellungen(parent walk.Container) {
 	c := pruefeWert(walk.NewComposite(parent))
-	a.startBereich = c
+	a.settingsBereich = c
 	lay := walk.NewVBoxLayout()
 	weich(lay.SetMargins(walk.Margins{}))
-	weich(lay.SetSpacing(9))
+	weich(lay.SetSpacing(10))
 	weich(c.SetLayout(lay))
 
-	a.mustLabel(c, "Schritt 1: Anbieter wählen", a.schriftAbschnitt, farbeText)
-
-	combo := pruefeWert(walk.NewDropDownBox(c))
+	// 1. KI-Anbieter & Schluessel
+	anbieterGroup := a.newGroupBox(c, "KI-Anbieter & Schlüssel")
+	combo := pruefeWert(walk.NewDropDownBox(anbieterGroup))
 	a.anbieterCombo = combo
 	combo.SetFont(a.schriftNormal)
 	namen := []string{}
 	ids := []string{}
-	// Empfohlene zuerst, danach alle Presets aus Paket B, "Eigener Endpunkt" zuletzt.
 	hinzu := func(id string) {
 		for _, vorhanden := range ids {
 			if vorhanden == id {
@@ -598,6 +855,7 @@ func (a *app) baueStartBereich(parent walk.Container) {
 		ids = append(ids, id)
 	}
 	hinzu("openrouter")
+	hinzu("nvidia")
 	hinzu("gemini")
 	for _, p := range provider.Presets() {
 		if p.ID == "custom" {
@@ -618,7 +876,6 @@ func (a *app) baueStartBereich(parent walk.Container) {
 			a.aktualisiereBildschirmSchalter()
 			weich(a.keyEdit.SetText(""))
 			weich(a.customKey.SetText(""))
-			// Modell passt nicht mehr zum neuen Anbieter: neu vorschlagen lassen.
 			weich(a.modellCombo.SetText(""))
 			if neuID == "custom" {
 				weich(a.modellCombo.SetText(strings.TrimSpace(a.customModell.Text())))
@@ -628,44 +885,15 @@ func (a *app) baueStartBereich(parent walk.Container) {
 		a.speichereStill()
 	})
 
-	a.anbieterHinweis = a.mustTextLabel(c, "", farbeLeise)
-	a.openrouterHinweis = a.mustTextLabel(c, "", farbeOrange)
+	a.anbieterHinweis = a.mustTextLabel(anbieterGroup, "", farbeLeise)
+	a.openrouterHinweis = a.mustTextLabel(anbieterGroup, "", farbeOrange)
 	if p, ok := provider.Preset("openrouter"); ok && strings.TrimSpace(p.TagesHinweis) != "" {
 		weich(a.openrouterHinweis.SetText(a.t(p.TagesHinweis)))
 	} else {
 		weich(a.openrouterHinweis.SetText(a.t("Bei OpenRouter gibt es kostenlose Modelle mit einer Tagesgrenze (ca. 50 Anfragen pro Tag).")))
 	}
 
-	// Lokal-Box
-	lb := pruefeWert(walk.NewComposite(c))
-	a.lokalBox = lb
-	lbLay := walk.NewVBoxLayout()
-	weich(lbLay.SetMargins(walk.Margins{}))
-	weich(lbLay.SetSpacing(9))
-	weich(lb.SetLayout(lbLay))
-	a.lokalEmpfehlung = a.mustTextLabel(lb, "", farbeText)
-	a.aktualisiereLokalEmpfehlung()
-	lbtn := pruefeWert(walk.NewPushButton(lb))
-	a.lokalBtn = lbtn
-	lbtn.SetFont(a.schriftGross)
-	a.merkeText(lbtn, "Lokale KI einrichten (kostenlos, ohne Konto)")
-	lbtn.Clicked().Attach(func() { a.starteLokalEinrichtung() })
-	pb := pruefeWert(walk.NewProgressBar(lb))
-	a.lokalFortschritt = pb
-	pb.SetRange(0, 100)
-	pb.SetValue(0)
-	a.lokalStatusLabel = a.mustTextLabel(lb, "", farbeOrange)
-	a.lokalStatusLabel.SetVisible(false)
-	wbtn := pruefeWert(walk.NewPushButton(lb))
-	a.lokalWechselBtn = wbtn
-	wbtn.SetFont(a.schriftButton)
-	a.merkeText(wbtn, "Auf stärkeres Modell wechseln (Qwen3 8B, ca. 5,2 GB)")
-	wbtn.SetVisible(false)
-	wbtn.Clicked().Attach(func() { a.starteLokalWechsel() })
-
-	// Schritt 2: Schluessel
-	a.mustLabel(c, "Schritt 2: Schlüssel", a.schriftAbschnitt, farbeText)
-	kb := pruefeWert(walk.NewComposite(c))
+	kb := pruefeWert(walk.NewComposite(anbieterGroup))
 	a.keyBereich = kb
 	kbLay := walk.NewHBoxLayout()
 	weich(kbLay.SetMargins(walk.Margins{}))
@@ -683,119 +911,32 @@ func (a *app) baueStartBereich(parent walk.Container) {
 		}
 		a.speichereStill()
 	})
+	a.keyShowBtn = pruefeWert(walk.NewPushButton(kb))
+	a.keyShowBtn.SetFont(a.schriftButton)
+	a.merkeText(a.keyShowBtn, "Anzeigen")
+	a.keyShowBtn.Clicked().Attach(func() {
+		if a.keyEdit == nil {
+			return
+		}
+		versteckt := !a.keyEdit.PasswordMode()
+		a.keyEdit.SetPasswordMode(versteckt)
+		if a.customKey != nil {
+			a.customKey.SetPasswordMode(versteckt)
+		}
+		if versteckt {
+			a.merkeText(a.keyShowBtn, "Anzeigen")
+		} else {
+			a.merkeText(a.keyShowBtn, "Verbergen")
+		}
+	})
 	a.keinKontoBtn = pruefeWert(walk.NewPushButton(kb))
 	a.keinKontoBtn.SetFont(a.schriftButton)
 	a.merkeText(a.keinKontoBtn, "Ich habe noch kein Konto")
 	a.keinKontoBtn.Clicked().Attach(func() { a.zeigeKontoHilfe() })
-	a.anleitungLabel = a.mustTextLabel(c, "", farbeLeise)
-	a.keinKeyLabel = a.mustTextLabel(c, "Für Lokal brauchst du keinen Schlüssel – alles läuft auf deinem PC.", farbeLeise)
+	a.anleitungLabel = a.mustTextLabel(anbieterGroup, "", farbeLeise)
+	a.keinKeyLabel = a.mustTextLabel(anbieterGroup, "Für Lokal brauchst du keinen Schlüssel – alles läuft auf deinem PC.", farbeLeise)
 
-	// Schritt 3: Name
-	a.mustLabel(c, "Schritt 3: Name deines Begleiters", a.schriftAbschnitt, farbeText)
-	grid := a.newFormGrid(c)
-	a.nameEdit = pruefeWert(walk.NewLineEdit(grid.parent))
-	a.nameEdit.SetFont(a.schriftNormal)
-	weich(a.nameEdit.SetCueBanner(a.t("z. B. Nova")))
-	a.nameEdit.EditingFinished().Attach(func() { a.speichereStill() })
-	grid.addRow(a, "Name:", a.nameEdit)
-	a.mustTextLabel(c, "Lege den Begleiter im Spiel unter „AI companions“ mit genau diesem Namen an.", farbeLeise)
-
-	// Schritt 4: Test + Start
-	a.mustLabel(c, "Schritt 4: Verbindung testen und starten", a.schriftAbschnitt, farbeText)
-	tbtn := pruefeWert(walk.NewPushButton(c))
-	a.testBtn = tbtn
-	tbtn.SetFont(a.schriftButton)
-	a.merkeText(tbtn, "Verbindung testen")
-	tbtn.Clicked().Attach(func() { a.starteVerbindungstest() })
-	a.testStatusLabel = a.mustTextLabel(c, "", farbeText)
-}
-
-func (a *app) baueSteuerung(parent walk.Container) {
-
-	row := pruefeWert(walk.NewComposite(parent))
-	rowLay := walk.NewHBoxLayout()
-	weich(rowLay.SetMargins(walk.Margins{}))
-	weich(rowLay.SetSpacing(12))
-	weich(row.SetLayout(rowLay))
-
-	a.statusLabel = a.mustLabel(row, "○ Getrennt", a.schriftAbschnitt, farbeText)
-	weich(rowLay.SetStretchFactor(a.statusLabel, 2))
-	a.controlBtn = pruefeWert(walk.NewPushButton(row))
-	a.controlBtn.SetFont(a.schriftGross)
-	a.merkeText(a.controlBtn, "Start")
-	a.controlBtn.Clicked().Attach(func() {
-		if a.istAktiv() || a.starting || a.stopping {
-			a.stoppeBegleiter()
-		} else {
-			a.starteBegleiter()
-		}
-	})
-	weich(rowLay.SetStretchFactor(a.controlBtn, 1))
-
-	a.beendenBtn = pruefeWert(walk.NewPushButton(row))
-	a.beendenBtn.SetFont(a.schriftButton)
-	a.merkeText(a.beendenBtn, "Beenden")
-	a.beendenBtn.Clicked().Attach(func() { a.beenden() })
-
-	a.statusDetail = a.mustTextLabel(parent, "", farbeLeise)
-	a.technikLabel = a.mustTextLabel(parent, "", farbeLeise)
-	a.modellInfo = a.mustLabel(parent, "", a.schriftNormal, farbeText)
-	a.quotaInfo = a.mustLabel(parent, "", a.schriftNormal, farbeText)
-	a.quotaWarnung = a.mustTextLabel(parent, "", farbeOrange)
-	a.quotaWarnung.SetVisible(false)
-	link := pruefeWert(walk.NewLinkLabel(parent))
-	a.quotaLink = link
-	link.SetFont(a.schriftNormal)
-	weich(link.SetText(`<a href="https://openrouter.ai/settings/credits">` + a.t("Guthaben aufladen") + `</a>`))
-	link.SetVisible(false)
-	link.LinkActivated().Attach(func(l *walk.LinkLabelLink) {
-		url := l.URL()
-		if strings.TrimSpace(url) == "" {
-			url = a.kontoLinkURL()
-		}
-		oeffneLink(url)
-	})
-
-}
-func (a *app) baueChat(parent walk.Container) {
-	// Begleiter testen: kleine Eingabe direkt im Hauptfenster, ohne Spielstart.
-	a.mustLabel(parent, "Begleiter testen", a.schriftAbschnitt, farbeOrange)
-	chatRow := pruefeWert(walk.NewComposite(parent))
-	chatLay := walk.NewHBoxLayout()
-	weich(chatLay.SetMargins(walk.Margins{}))
-	weich(chatLay.SetSpacing(8))
-	weich(chatRow.SetLayout(chatLay))
-	a.testChatEdit = pruefeWert(walk.NewLineEdit(chatRow))
-	a.testChatEdit.SetFont(a.schriftNormal)
-	weich(a.testChatEdit.SetCueBanner(a.t("Frage an den Begleiter (ohne Spielstart) …")))
-	weich(chatLay.SetStretchFactor(a.testChatEdit, 1))
-	a.testChatEdit.KeyPress().Attach(func(key walk.Key) {
-		if key == walk.KeyReturn {
-			a.starteTestChat()
-		}
-	})
-	a.testChatBtn = pruefeWert(walk.NewPushButton(chatRow))
-	a.testChatBtn.SetFont(a.schriftButton)
-	a.merkeText(a.testChatBtn, "Begleiter testen")
-	a.testChatBtn.Clicked().Attach(func() { a.starteTestChat() })
-	ans := pruefeWert(walk.NewTextEdit(parent))
-	a.testChatAntwort = ans
-	weich(ans.SetReadOnly(true))
-	ans.SetFont(a.schriftNormal)
-	weich(ans.SetMinMaxSize(walk.Size{Width: 0, Height: 52}, walk.Size{}))
-	a.testChatStatus = a.mustTextLabel(parent, "", farbeLeise)
-	weich(a.testChatStatus.SetText(a.t("Antwort erscheint hier. Fragen zählen beim Tageszähler mit.")))
-}
-
-func (a *app) baueEinstellungen(parent walk.Container) {
-	c := pruefeWert(walk.NewComposite(parent))
-	a.settingsBereich = c
-	lay := walk.NewVBoxLayout()
-	weich(lay.SetMargins(walk.Margins{}))
-	weich(lay.SetSpacing(9))
-	weich(c.SetLayout(lay))
-
-	grid := a.newFormGrid(c)
+	grid := a.newFormGrid(anbieterGroup)
 	a.modellCombo = pruefeWert(walk.NewComboBox(grid.parent))
 	a.modellCombo.SetFont(a.schriftNormal)
 	a.modellCombo.EditingFinished().Attach(func() {
@@ -811,8 +952,10 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	a.bildHinweis = a.mustTextLabel(grid.parent, "", farbeOrange)
 	grid.addFull(a.bildHinweis)
 
-	a.mustLabel(c, "Eigener Endpunkt (nur für „Eigener Endpunkt“):", a.schriftNormal, farbeOrange)
-	grid2 := a.newFormGrid(c)
+	// 2. Eigener Endpunkt (nur sichtbar bei Anbieter == "custom")
+	customGroup := a.newGroupBox(c, "Eigener Endpunkt")
+	a.customBox = customGroup
+	grid2 := a.newFormGrid(customGroup)
 	a.customURL = pruefeWert(walk.NewLineEdit(grid2.parent))
 	a.customURL.SetFont(a.schriftNormal)
 	weich(a.customURL.SetCueBanner(a.t("https://…/v1")))
@@ -848,14 +991,72 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	})
 	grid2.addRow(a, "Modell:", a.customModell)
 
-	grid3 := a.newFormGrid(c)
-	a.warteEdit = pruefeWert(walk.NewLineEdit(grid3.parent))
-	a.warteEdit.SetFont(a.schriftNormal)
-	weich(a.warteEdit.SetCueBanner("Standard: " + strconv.Itoa(config.StandardWarteSekunden)))
-	a.warteEdit.EditingFinished().Attach(func() { a.speichereStill() })
-	grid3.addRow(a, "Warte-Sekunden:", a.warteEdit)
+	// 3. Lokale KI (Ollama)
+	lokalGroup := a.newGroupBox(c, "Lokale KI (Ollama)")
+	a.lokalGroup = lokalGroup
+	lb := pruefeWert(walk.NewComposite(lokalGroup))
+	a.lokalBox = lb
+	lbLay := walk.NewVBoxLayout()
+	weich(lbLay.SetMargins(walk.Margins{}))
+	weich(lbLay.SetSpacing(8))
+	weich(lb.SetLayout(lbLay))
+	a.lokalEmpfehlung = a.mustTextLabel(lb, "", farbeText)
+	a.aktualisiereLokalEmpfehlung()
+	lbtn := pruefeWert(walk.NewPushButton(lb))
+	a.lokalBtn = lbtn
+	lbtn.SetFont(a.schriftButton)
+	a.merkeText(lbtn, "Lokale KI einrichten (kostenlos, ohne Konto)")
+	lbtn.Clicked().Attach(func() { a.starteLokalEinrichtung() })
+	pb := pruefeWert(walk.NewProgressBar(lb))
+	a.lokalFortschritt = pb
+	pb.SetRange(0, 100)
+	pb.SetValue(0)
+	a.lokalStatusLabel = a.mustTextLabel(lb, "", farbeOrange)
+	a.lokalStatusLabel.SetVisible(false)
+	wbtn := pruefeWert(walk.NewPushButton(lb))
+	a.lokalWechselBtn = wbtn
+	wbtn.SetFont(a.schriftButton)
+	a.merkeText(wbtn, "Auf stärkeres Modell wechseln (Qwen3 8B, ca. 5,2 GB)")
+	wbtn.SetVisible(false)
+	wbtn.Clicked().Attach(func() { a.starteLokalWechsel() })
 
-	bBtn := pruefeWert(walk.NewPushButton(grid3.parent))
+	grakaGrid := a.newFormGrid(lb)
+	gCombo := pruefeWert(walk.NewDropDownBox(grakaGrid.parent))
+	a.grakaCombo = gCombo
+	gCombo.SetFont(a.schriftNormal)
+	weich(gCombo.SetModel([]string{a.t("ausgewogen (Grafikkarte nutzen)"), a.t("leise (Grafikkarte schonen)")}))
+	weich(gCombo.SetCurrentIndex(0))
+	gCombo.CurrentIndexChanged().Attach(func() {
+		if a.loading {
+			return
+		}
+		if gCombo.CurrentIndex() == 1 {
+			a.cfg.GrakaSchonen = "leise"
+		} else {
+			a.cfg.GrakaSchonen = "ausgewogen"
+		}
+		a.speichereStill()
+	})
+	grakaGrid.addRow(a, "Grafikkarte schonen:", gCombo)
+
+	// 4. Alltag & Automatik (nur das Wesentliche)
+	spielGroup := a.newGroupBox(c, "Alltag & Automatik")
+
+	tRow := pruefeWert(walk.NewComposite(spielGroup))
+	tLay := walk.NewHBoxLayout()
+	weich(tLay.SetMargins(walk.Margins{}))
+	weich(tLay.SetSpacing(10))
+	weich(tRow.SetLayout(tLay))
+	tbtn := pruefeWert(walk.NewPushButton(tRow))
+	a.testBtn = tbtn
+	tbtn.SetFont(a.schriftButton)
+	a.merkeText(tbtn, "Verbindung testen")
+	tbtn.Clicked().Attach(func() { a.starteVerbindungstest() })
+	a.testStatusLabel = a.mustTextLabel(tRow, "", farbeLeise)
+	weich(tLay.SetStretchFactor(a.testStatusLabel, 1))
+
+	gridMain := a.newFormGrid(spielGroup)
+	bBtn := pruefeWert(walk.NewPushButton(gridMain.parent))
 	a.bildschirmBtn = bBtn
 	bBtn.SetFont(a.schriftButton)
 	bBtn.Clicked().Attach(func() {
@@ -872,44 +1073,9 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 		a.aktualisiereBildschirmSchalter()
 		a.speichereStill()
 	})
-	grid3.addRow(a, "Bildschirm ansehen:", bBtn)
+	gridMain.addRow(a, "Bildschirm ansehen:", bBtn)
 
-	gLabel := a.mustLabel(grid3.parent, "Grafikkarte schonen:", a.schriftNormal, farbeText)
-	a.grakaLabel = gLabel
-	gCombo := pruefeWert(walk.NewDropDownBox(grid3.parent))
-	a.grakaCombo = gCombo
-	gCombo.SetFont(a.schriftNormal)
-	weich(gCombo.SetModel([]string{a.t("ausgewogen (Grafikkarte nutzen)"), a.t("leise (Grafikkarte schonen)")}))
-	weich(gCombo.SetCurrentIndex(0))
-	gCombo.CurrentIndexChanged().Attach(func() {
-		if a.loading {
-			return
-		}
-		if gCombo.CurrentIndex() == 1 {
-			a.cfg.GrakaSchonen = "leise"
-		} else {
-			a.cfg.GrakaSchonen = "ausgewogen"
-		}
-		a.speichereStill()
-	})
-	grid3.addRow(a, "Grafikkarte schonen:", gCombo)
-
-	ordnerRow := walk.NewHBoxLayout()
-	weich(ordnerRow.SetMargins(walk.Margins{}))
-	weich(ordnerRow.SetSpacing(8))
-	ordnerC := pruefeWert(walk.NewComposite(grid3.parent))
-	weich(ordnerC.SetLayout(ordnerRow))
-	a.spielOrdnerEdit = pruefeWert(walk.NewLineEdit(ordnerC))
-	weich(a.spielOrdnerEdit.SetReadOnly(true))
-	a.spielOrdnerEdit.SetFont(a.schriftNormal)
-	weich(ordnerRow.SetStretchFactor(a.spielOrdnerEdit, 3))
-	a.ordnerBtn = pruefeWert(walk.NewPushButton(ordnerC))
-	a.ordnerBtn.SetFont(a.schriftButton)
-	a.merkeText(a.ordnerBtn, "Spielordner wählen …")
-	a.ordnerBtn.Clicked().Attach(func() { a.waehleSpielordner() })
-	grid3.addRow(a, "Spielordner:", ordnerC)
-
-	a.autostartCheck = pruefeWert(walk.NewCheckBox(grid3.parent))
+	a.autostartCheck = pruefeWert(walk.NewCheckBox(spielGroup))
 	a.autostartCheck.SetFont(a.schriftNormal)
 	a.merkeText(a.autostartCheck, "Automatisch starten, wenn Galaxy Unwritten startet")
 	a.autostartCheck.SetChecked(a.cfg.AutostartSpiel)
@@ -933,7 +1099,77 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 			a.protokolliere(a.t("Automatischer Start bei Spielstart deaktiviert."))
 		}
 	})
-	grid3.addFull(a.autostartCheck)
+
+	a.fallbackLokalCheck = pruefeWert(walk.NewCheckBox(spielGroup))
+	a.fallbackLokalCheck.SetFont(a.schriftNormal)
+	a.merkeText(a.fallbackLokalCheck, "Bei Tageslimit automatisch auf lokale KI wechseln")
+	a.fallbackLokalCheck.SetChecked(a.cfg.FallbackLokal)
+	a.fallbackLokalCheck.CheckedChanged().Attach(func() {
+		if a.loading {
+			return
+		}
+		a.cfg.FallbackLokal = a.fallbackLokalCheck.Checked()
+		a.speichereStill()
+	})
+
+	// 5. Erweiterte Optionen (standardmaessig eingeklappt)
+	erwOffen := false
+	erwBtn := pruefeWert(walk.NewPushButton(c))
+	erwBtn.SetFont(a.schriftButton)
+	a.merkeText(erwBtn, "Erweiterte Optionen anzeigen")
+
+	erwBox := pruefeWert(walk.NewComposite(c))
+	erwLay := walk.NewVBoxLayout()
+	weich(erwLay.SetMargins(walk.Margins{}))
+	weich(erwLay.SetSpacing(8))
+	weich(erwBox.SetLayout(erwLay))
+	erwBox.SetVisible(false)
+
+	erwBtn.Clicked().Attach(func() {
+		erwOffen = !erwOffen
+		erwBox.SetVisible(erwOffen)
+		if erwOffen {
+			a.merkeText(erwBtn, "Erweiterte Optionen ausblenden")
+		} else {
+			a.merkeText(erwBtn, "Erweiterte Optionen anzeigen")
+		}
+	})
+
+	erwGroup := a.newGroupBox(erwBox, "Erweiterte Optionen")
+	grid3 := a.newFormGrid(erwGroup)
+	a.warteEdit = pruefeWert(walk.NewLineEdit(grid3.parent))
+	a.warteEdit.SetFont(a.schriftNormal)
+	weich(a.warteEdit.SetCueBanner("Standard: " + strconv.Itoa(config.StandardWarteSekunden)))
+	a.warteEdit.EditingFinished().Attach(func() { a.speichereStill() })
+	grid3.addRow(a, "Warte-Sekunden:", a.warteEdit)
+
+	ordnerRow := walk.NewHBoxLayout()
+	weich(ordnerRow.SetMargins(walk.Margins{}))
+	weich(ordnerRow.SetSpacing(8))
+	ordnerC := pruefeWert(walk.NewComposite(grid3.parent))
+	weich(ordnerC.SetLayout(ordnerRow))
+	a.spielOrdnerEdit = pruefeWert(walk.NewLineEdit(ordnerC))
+	weich(a.spielOrdnerEdit.SetReadOnly(true))
+	a.spielOrdnerEdit.SetFont(a.schriftNormal)
+	weich(ordnerRow.SetStretchFactor(a.spielOrdnerEdit, 3))
+	a.ordnerBtn = pruefeWert(walk.NewPushButton(ordnerC))
+	a.ordnerBtn.SetFont(a.schriftButton)
+	a.merkeText(a.ordnerBtn, "Spielordner wählen …")
+	a.ordnerBtn.Clicked().Attach(func() { a.waehleSpielordner() })
+	grid3.addRow(a, "Spielordner:", ordnerC)
+
+	a.sparModusCheck = pruefeWert(walk.NewCheckBox(grid3.parent))
+	a.sparModusCheck.SetFont(a.schriftNormal)
+	a.merkeText(a.sparModusCheck, "Extra sparsam (kürzerer Verlauf spart noch mehr Tokens)")
+	a.sparModusCheck.SetChecked(a.cfg.SparModus)
+	a.sparModusCheck.CheckedChanged().Attach(func() {
+		if a.loading {
+			return
+		}
+		a.cfg.SparModus = a.sparModusCheck.Checked()
+		a.speichereStill()
+	})
+	grid3.addFull(a.sparModusCheck)
 
 	a.autoUpdateCheck = pruefeWert(walk.NewCheckBox(grid3.parent))
 	a.autoUpdateCheck.SetFont(a.schriftNormal)
@@ -956,12 +1192,19 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	})
 	grid3.addFull(a.autoUpdateCheck)
 
-	lb2 := pruefeWert(walk.NewPushButton(grid3.parent))
-	a.lokalBtn2 = lb2
-	lb2.SetFont(a.schriftButton)
-	a.merkeText(lb2, "Lokale KI einrichten (kostenlos, ohne Konto)")
-	lb2.Clicked().Attach(func() { a.starteLokalEinrichtung() })
-	grid3.addFull(lb2)
+	a.dunkelModusCheck = pruefeWert(walk.NewCheckBox(grid3.parent))
+	a.dunkelModusCheck.SetFont(a.schriftNormal)
+	a.merkeText(a.dunkelModusCheck, "Dunkles Design (Dark Mode)")
+	a.dunkelModusCheck.SetChecked(a.cfg.DunkelModus)
+	a.dunkelModusCheck.CheckedChanged().Attach(func() {
+		if a.loading {
+			return
+		}
+		a.cfg.DunkelModus = a.dunkelModusCheck.Checked()
+		a.speichereStill()
+		a.wendeDesignAn()
+	})
+	grid3.addFull(a.dunkelModusCheck)
 
 	onbBtn := pruefeWert(walk.NewPushButton(grid3.parent))
 	onbBtn.SetFont(a.schriftButton)
@@ -1069,11 +1312,19 @@ func (a *app) wendeAnbieterAn(initial bool) {
 		}
 	}
 	a.openrouterHinweis.SetVisible(id == "openrouter")
-	a.lokalBox.SetVisible(id == "ollama")
+	if a.lokalGroup != nil {
+		a.lokalGroup.SetVisible(id == "ollama")
+	} else if a.lokalBox != nil {
+		a.lokalBox.SetVisible(id == "ollama")
+	}
+	if a.customBox != nil {
+		a.customBox.SetVisible(id == "custom")
+	}
 	a.keyBereich.SetVisible(id != "ollama")
 	a.keinKeyLabel.SetVisible(id == "ollama")
-	a.grakaLabel.SetVisible(id == "ollama")
-	a.grakaCombo.SetVisible(id == "ollama")
+	if a.grakaCombo != nil {
+		a.grakaCombo.SetVisible(id == "ollama")
+	}
 	if id == "custom" {
 		weich(a.keyLabel.SetText(a.t("Schlüssel (falls nötig):")))
 	} else {
@@ -1119,11 +1370,21 @@ func (a *app) ladeConfigInFelder() {
 	for i, e := range a.crew {
 		weich(e.SetText(c.Weitere[i]))
 	}
+	a.aktualisiereLogPilotFilter()
 	weich(a.customURL.SetText(c.BasisURL))
 	weich(a.warteEdit.SetText(strconv.Itoa(c.WarteSekunden)))
 	weich(a.bildschirmBtn.SetText(a.bildschirmText(c.BildschirmAnsehen)))
 	if a.autoUpdateCheck != nil {
 		a.autoUpdateCheck.SetChecked(c.AutoUpdate)
+	}
+	if a.sparModusCheck != nil {
+		a.sparModusCheck.SetChecked(c.SparModus)
+	}
+	if a.fallbackLokalCheck != nil {
+		a.fallbackLokalCheck.SetChecked(c.FallbackLokal)
+	}
+	if a.dunkelModusCheck != nil {
+		a.dunkelModusCheck.SetChecked(c.DunkelModus)
 	}
 	a.ladeSpracheInCombo()
 	if c.GrakaSchonen == "leise" {
@@ -1246,10 +1507,69 @@ func (a *app) leeresProtokoll() {
 	a.aktualisiereProtokoll()
 }
 
+func (a *app) leereProtokollAnsicht() {
+	a.guiLogs = nil
+	a.letzteLogs = nil
+	a.lastProtokoll = ""
+	if a.protokoll != nil {
+		weich(a.protokoll.SetText(""))
+	}
+}
+
+func (a *app) aktualisiereLogPilotFilter() {
+	if a.logPilotFilter == nil {
+		return
+	}
+	aktuell := strings.TrimSpace(a.logPilotFilter.Text())
+	items := []string{a.t("Alle Begleiter")}
+	addName := func(n string) {
+		n = strings.TrimSpace(n)
+		if n == "" {
+			return
+		}
+		for _, v := range items {
+			if strings.EqualFold(v, n) {
+				return
+			}
+		}
+		items = append(items, n)
+	}
+	if a.nameEdit != nil {
+		addName(a.nameEdit.Text())
+	} else {
+		addName(a.cfg.BegleiterName)
+	}
+	for i, e := range a.crew {
+		if e != nil {
+			addName(e.Text())
+		} else {
+			addName(a.cfg.Weitere[i])
+		}
+	}
+	weich(a.logPilotFilter.SetModel(items))
+	sel := 0
+	for i, v := range items {
+		if i > 0 && strings.EqualFold(v, aktuell) {
+			sel = i
+			break
+		}
+	}
+	weich(a.logPilotFilter.SetCurrentIndex(sel))
+}
+
 func (a *app) aktualisiereProtokoll() {
 	if a.protokoll == nil {
 		return
 	}
+	artIdx := 0
+	if a.logArtFilter != nil && a.logArtFilter.CurrentIndex() > 0 {
+		artIdx = a.logArtFilter.CurrentIndex()
+	}
+	pilotFilter := ""
+	if a.logPilotFilter != nil && a.logPilotFilter.CurrentIndex() > 0 {
+		pilotFilter = strings.TrimSpace(a.logPilotFilter.Text())
+	}
+
 	alle := make([]companion.LogEntry, 0, len(a.letzteLogs)+64)
 	alle = append(alle, a.letzteLogs...)
 	if a.hatSnap {
@@ -1257,12 +1577,35 @@ func (a *app) aktualisiereProtokoll() {
 	}
 	sort.SliceStable(alle, func(i, j int) bool { return alle[i].Zeit.Before(alle[j].Zeit) })
 	var b strings.Builder
-	for _, z := range a.guiLogs {
-		fmt.Fprintf(&b, "[%s] %s\r\n", z.Zeit, z.Text)
+	b.Grow(len(a.lastProtokoll) + 256)
+	if artIdx == 0 && pilotFilter == "" {
+		for _, z := range a.guiLogs {
+			fmt.Fprintf(&b, "[%s] %s\r\n", z.Zeit, z.Text)
+		}
 	}
 	for _, z := range alle {
 		if z.Text == "" {
 			continue
+		}
+		switch artIdx {
+		case 1:
+			if z.Art != "antwort" {
+				continue
+			}
+		case 2:
+			if z.Art != "fehler" {
+				continue
+			}
+		case 3:
+			if z.Art != "aktion" && z.Art != "ereignis" {
+				continue
+			}
+		}
+		if pilotFilter != "" {
+			prefix := "[" + pilotFilter + "] "
+			if !strings.HasPrefix(z.Text, prefix) {
+				continue
+			}
 		}
 		zeit := ""
 		if !z.Zeit.IsZero() {
@@ -1285,9 +1628,76 @@ func (a *app) aktualisiereProtokoll() {
 	}
 	a.lastProtokoll = neu
 	weich(a.protokoll.SetText(neu))
-	l := len([]rune(neu))
-	a.protokoll.SetTextSelection(l, l)
-	a.protokoll.ScrollToCaret()
+	if a.logAutoScrollCheck == nil || a.logAutoScrollCheck.Checked() {
+		l := len([]rune(neu))
+		a.protokoll.SetTextSelection(l, l)
+		a.protokoll.ScrollToCaret()
+	}
+}
+
+func (a *app) wendeDesignAn() {
+	setzeFarbschema(a.cfg.DunkelModus)
+	if a.mw != nil {
+		if bg, err := walk.NewSolidColorBrush(farbeHintergrund); err == nil {
+			a.bgBrush = bg
+			a.mw.SetBackground(bg)
+		}
+	}
+	if a.steuerCard != nil {
+		if cb, err := walk.NewSolidColorBrush(farbeKarte); err == nil {
+			a.cardBrush = cb
+			a.steuerCard.SetBackground(cb)
+		}
+	}
+	if a.infoLabel != nil {
+		a.infoLabel.SetTextColor(farbeKopfLeise)
+	}
+	if a.statusDetail != nil {
+		a.statusDetail.SetTextColor(farbeKopfLeise)
+	}
+	if a.technikLabel != nil {
+		a.technikLabel.SetTextColor(farbeKopfLeise)
+	}
+	if a.modellInfo != nil {
+		a.modellInfo.SetTextColor(farbeKopfText)
+	}
+	if a.quotaInfo != nil {
+		a.quotaInfo.SetTextColor(farbeKopfText)
+	}
+	a.statusSchluessel = ""
+	if a.hatSnap {
+		a.zeigeSnapshot(a.aktSnap)
+	} else {
+		a.setzeStatus(companion.StatusGetrennt, a.t("Nicht verbunden."))
+	}
+}
+
+func (a *app) aktualisiereCrewStatus() {
+	if a.crewStatusLabel == nil {
+		return
+	}
+	a.mu.Lock()
+	c := a.ctrl
+	a.mu.Unlock()
+	if c == nil {
+		weich(a.crewStatusLabel.SetText(a.t("Nicht verbunden. Drücke „Start“, um die Besatzung zu verbinden.")))
+		return
+	}
+	liste := c.StatusListe()
+	if len(liste) == 0 {
+		weich(a.crewStatusLabel.SetText(a.t("Keine Begleiter aktiv.")))
+		return
+	}
+	var teile []string
+	for _, p := range liste {
+		sym, text := a.statusSymbol(p.Status)
+		if p.Fehler != "" {
+			teile = append(teile, fmt.Sprintf("⚠ %s: %s", p.Name, p.Fehler))
+		} else {
+			teile = append(teile, fmt.Sprintf("%s %s: %s", sym, p.Name, text))
+		}
+	}
+	weich(a.crewStatusLabel.SetText(strings.Join(teile, "\r\n")))
 }
 
 func (a *app) zeigeOhneController() {
@@ -1302,6 +1712,7 @@ func (a *app) zeigeOhneController() {
 	if !a.hatSnap {
 		a.zeigeIdleInfo()
 	}
+	a.aktualisiereCrewStatus()
 }
 
 func (a *app) zeigeIdleInfo() {
@@ -1314,7 +1725,7 @@ func (a *app) setzeStatus(status, detail string) {
 		if schluessel != a.statusSchluessel {
 			a.statusSchluessel = schluessel
 			weich(a.statusLabel.SetText("○ " + a.t("Warte auf Spielstart …")))
-			a.statusLabel.SetTextColor(farbeLeise)
+			a.statusLabel.SetTextColor(farbeKopfLeise)
 		}
 		weich(a.statusDetail.SetText(detail))
 		return
@@ -1342,9 +1753,9 @@ func (a *app) setzeStatus(status, detail string) {
 		case companion.StatusWartet, companion.StatusArbeitet:
 			a.statusLabel.SetTextColor(farbeOrange)
 		case companion.StatusVerbinde:
-			a.statusLabel.SetTextColor(farbeText)
+			a.statusLabel.SetTextColor(farbeKopfText)
 		default:
-			a.statusLabel.SetTextColor(farbeLeise)
+			a.statusLabel.SetTextColor(farbeKopfLeise)
 		}
 	}
 	if detail != "" && detail != a.statusDetailText {
@@ -1389,6 +1800,7 @@ func (a *app) zeigeSnapshot(snap companion.Snapshot) {
 		a.cfg.Modell = snap.Modell
 	}
 	a.aktualisiereQuota(snap.AnfragenHeute, snap.TagesGrenze, snap.Modell)
+	a.aktualisiereCrewStatus()
 	if snap.LogVersion != a.gezeigteLogVersion {
 		a.gezeigteLogVersion = snap.LogVersion
 		a.aktualisiereProtokoll()
@@ -1506,6 +1918,12 @@ func (a *app) setzeEinstellungenAktiv(aktiv bool) {
 	if a.spielOrdnerEdit != nil {
 		a.spielOrdnerEdit.SetEnabled(aktiv)
 		a.ordnerBtn.SetEnabled(aktiv)
+	}
+	if a.sparModusCheck != nil {
+		a.sparModusCheck.SetEnabled(aktiv)
+	}
+	if a.fallbackLokalCheck != nil {
+		a.fallbackLokalCheck.SetEnabled(aktiv)
 	}
 	a.setzeLokalButtons(aktiv && !a.busyLokal)
 }

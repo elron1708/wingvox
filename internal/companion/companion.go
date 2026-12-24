@@ -528,7 +528,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
 		c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
-		history = append(history, provider.Message{Role: "user", Content: EreignisNachricht(ereignis)})
+		history = append(history, provider.Message{Role: "user", Content: EreignisNachrichtSprache(c.spracheJetzt(), ereignis)})
 		history, err = c.modellTurn(ctx, history, modellTools, tools)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -640,16 +640,23 @@ func modellVerwaltetQuota(m provider.ChatModel) bool {
 // modellTurn laesst das Modell so lange arbeiten, bis es nur noch Text oder
 // say liefert (hoechstens MaxModellRunden Runden).
 func (c *Controller) modellTurn(ctx context.Context, history []provider.Message, modellTools []provider.ToolDef, mcpTools []mcp.Tool) ([]provider.Message, error) {
-	// System-Prompt und Werkzeugliste bleiben waehrend der Sitzung byte-gleich.
-	systemPrompt := SystemPrompt(c.cfg.BildschirmAnsehen)
+	// System-Prompt und Werkzeugliste bleiben waehrend der Sitzung stabil.
+	systemPrompt := SystemPromptSprache(c.spracheJetzt(), c.cfg.BildschirmAnsehen)
 	var image *provider.Message
 	nachschlagenStichwort := map[string]string{}
 	for runde := 0; runde < MaxModellRunden; runde++ {
 		if ctx.Err() != nil {
 			return history, nil
 		}
-		// Verlauf kuerzen: letzte 12 Nachrichten, Werkzeug-Ergebnisse auf 400 Zeichen.
-		history = TrimHistory(history, VerlaufMaxNachrichten, ToolErgebnisMaxZeichen)
+		// Verlauf kuerzen: Standard 12 Nachrichten / 400 Zeichen, im Sparmodus 6 / 280.
+		c.mu.Lock()
+		spar := c.cfg.SparModus
+		c.mu.Unlock()
+		maxMsg, maxZ := VerlaufMaxNachrichten, ToolErgebnisMaxZeichen
+		if spar {
+			maxMsg, maxZ = 6, 280
+		}
+		history = TrimHistory(history, maxMsg, maxZ)
 
 		if !modellVerwaltetQuota(c.model) {
 			c.zaehleAnfrage()

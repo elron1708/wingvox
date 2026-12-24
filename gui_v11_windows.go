@@ -89,6 +89,20 @@ func (a *app) wendeSpracheAn() {
 	}
 	a.aktualisiereAnbieterAnzeige()
 	a.aktualisiereLokalEmpfehlung()
+	a.aktualisiereCrewStatus()
+	a.aktualisiereLogPilotFilter()
+	if a.logArtFilter != nil {
+		idx := a.logArtFilter.CurrentIndex()
+		weich(a.logArtFilter.SetModel([]string{
+			a.t("Alle Meldungen"),
+			a.t("Antworten (💬)"),
+			a.t("Fehler (⚠)"),
+			a.t("Aktionen & Ereignisse"),
+		}))
+		if idx >= 0 {
+			weich(a.logArtFilter.SetCurrentIndex(idx))
+		}
+	}
 	a.setzeQuotaWarnung(a.aktSnap.AnfragenHeute, a.aktSnap.TagesGrenze)
 	if a.hatSnap {
 		a.zeigeSnapshot(a.aktSnap)

@@ -143,3 +143,13 @@ New in version 1.1.0:
 • Not working? Check here: automatic checks in order with repair of small problems and a clear statement of what is missing.
 • Start automatically: under “More settings” Wingvox starts the companion automatically as soon as the game is running and disconnects when the game ends.
 • Startup log: `%LOCALAPPDATA%\WingVox\startup.log` records startup; errors also go to `wingvox-fehler.txt`; `-diagnose` adds detailed steps and a visible error dialog reports startup failures.
+
+---
+
+## New: NVIDIA NIM, Qwen 3.5 2B & Comfort Features
+
+- **NVIDIA NIM (free, no daily limit):** Available right in Setup and **Settings → AI provider & key** (~40 requests/minute, no credit card required; free key from `https://build.nvidia.com/`). On `404` model errors, Wingvox automatically falls back to the next model in the list.
+- **Qwen 3.5 2B (local, extra light):** In Local mode (Ollama), **Qwen3.5 2B** (~1.5 GB, with tools & vision) runs smoothly alongside the game.
+- **Automatic local fallback & Extra frugal:** In **Settings → Game & behavior**, enable **Automatically switch to local AI on daily limit**, **Extra frugal**, **Connect automatically**, or **Dark theme (Dark Mode)**.
+- **Crew & Activity filters:** All 8 companion slots (`01–08`) are editable directly in **Crew** (including **Paste from game invitation**), and **Activity** supports filtering by message type/companion plus **Auto-scroll**.
+

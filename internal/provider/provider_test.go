@@ -201,3 +201,151 @@ func TestRequireTools(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestNvidiaFallback(t *testing.T) {
+	var tried []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Model string `json:"model"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		tried = append(tried, req.Model)
+		w.Header().Set("Content-Type", "application/json")
+		if req.Model == "model-a" {
+			w.WriteHeader(http.StatusNotFound)
+			io.WriteString(w, `{"error":{"message":"Function not found"}}`)
+			return
+		}
+		io.WriteString(w, `{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`)
+	}))
+	defer srv.Close()
+
+	c := &openAIClient{
+		presetID:     "nvidia",
+		anbieterName: "NVIDIA NIM",
+		baseURL:      srv.URL,
+		apiKey:       "nvapi-test",
+		model:        "model-a",
+		alternativen: []string{"model-b"},
+		hc:           srv.Client(),
+	}
+	resp, err := c.Chat(context.Background(), testRequest())
+	if err != nil || resp == nil || resp.Text != "ok" {
+		t.Fatalf("expected fallback to succeed, got resp=%v err=%v", resp, err)
+	}
+	if c.ActiveModel() != "model-b" || len(tried) != 2 {
+		t.Fatalf("unexpected fallback state: model=%s tried=%v", c.ActiveModel(), tried)
+	}
+}
+
+func TestOpenRouterReasoningFallback(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			if body["reasoning"] == nil {
+				t.Fatalf("expected reasoning on first call")
+			}
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, `{"error":{"message":"unknown field reasoning"}}`)
+			return
+		}
+		if body["reasoning"] != nil {
+			t.Fatalf("expected reasoning to be omitted on retry")
+		}
+		io.WriteString(w, `{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`)
+	}))
+	defer srv.Close()
+
+	resp, err := openAIChat(context.Background(), srv.Client(), srv.URL, map[string]string{}, "test/free", "max_tokens", "OpenRouter", "openrouter", testRequest())
+	if err != nil || resp == nil || resp.Text != "ok" || calls != 2 {
+		t.Fatalf("unexpected result: resp=%v err=%v calls=%d", resp, err, calls)
+	}
+}
+
+func TestGeminiFlashThinkingFallback(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		gen, _ := body["generationConfig"].(map[string]any)
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			if gen == nil || gen["thinkingConfig"] == nil {
+				t.Fatalf("expected thinkingConfig on first call")
+			}
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, `{"error":{"message":"unknown field thinkingConfig"}}`)
+			return
+		}
+		if gen != nil && gen["thinkingConfig"] != nil {
+			t.Fatalf("expected thinkingConfig to be omitted on retry")
+		}
+		io.WriteString(w, `{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}`)
+	}))
+	defer srv.Close()
+
+	c := &geminiClient{
+		baseURL:      srv.URL,
+		apiKey:       "test-key",
+		model:        "gemini-3.8-flash",
+		hc:           srv.Client(),
+		anbieterName: "Gemini",
+	}
+	resp, err := c.Chat(context.Background(), testRequest())
+	if err != nil || resp == nil || resp.Text != "ok" || calls != 2 {
+		t.Fatalf("unexpected result: resp=%v err=%v calls=%d", resp, err, calls)
+	}
+}
+
+func TestGroqReasoningEffortFallback(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			if body["reasoning_effort"] != "low" {
+				t.Fatalf("expected reasoning_effort=low on first call, got %v", body["reasoning_effort"])
+			}
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, `{"error":{"message":"unknown field reasoning_effort"}}`)
+			return
+		}
+		if body["reasoning_effort"] != nil {
+			t.Fatalf("expected reasoning_effort to be omitted on retry")
+		}
+		io.WriteString(w, `{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`)
+	}))
+	defer srv.Close()
+
+	resp, err := openAIChat(context.Background(), srv.Client(), srv.URL, map[string]string{}, "openai/gpt-oss-120b", "max_tokens", "Groq", "groq", testRequest())
+	if err != nil || resp == nil || resp.Text != "ok" || calls != 2 {
+		t.Fatalf("unexpected result: resp=%v err=%v calls=%d", resp, err, calls)
+	}
+}
+
+func TestCloudflareFactoryKeyParsing(t *testing.T) {
+	if _, err := New(Settings{Preset: "cloudflare", APIKey: "nur-ein-token"}); err == nil {
+		t.Fatalf("expected error when account ID is missing")
+	}
+	cm, err := New(Settings{Preset: "cloudflare", APIKey: "acc123:tok456"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	oc, ok := cm.(*openAIClient)
+	if !ok {
+		t.Fatalf("expected *openAIClient, got %T", cm)
+	}
+	if oc.baseURL != "https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1" {
+		t.Fatalf("unexpected baseURL: %q", oc.baseURL)
+	}
+	if oc.apiKey != "tok456" {
+		t.Fatalf("unexpected apiKey: %q", oc.apiKey)
+	}
+}

@@ -2,6 +2,7 @@ package companion
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -537,5 +538,45 @@ func TestTrimToolSequence(t *testing.T) {
 		if m.Role == "tool" && (i == 0 || len(h[i-1].ToolCalls) != 1 || h[i-1].ToolCalls[0].ID != m.ToolCallID) {
 			t.Fatal("split pair")
 		}
+	}
+}
+
+func TestSystemPromptSprache(t *testing.T) {
+	de := SystemPromptSprache("de", false)
+	if !strings.Contains(de, "GALAXY UNWRITTEN") || !strings.Contains(de, "Deutsch") {
+		t.Fatalf("unexpected DE prompt: %s", de)
+	}
+	en := SystemPromptSprache("en", true)
+	if !strings.Contains(en, "You are a calm, helpful companion") || !strings.Contains(en, "look tool") {
+		t.Fatalf("unexpected EN prompt: %s", en)
+	}
+	if ev := EreignisNachrichtSprache("en", ""); !strings.Contains(ev, "New event from the game") {
+		t.Fatalf("unexpected EN event message: %s", ev)
+	}
+}
+
+func TestAlsProviderToolsKuerztBeschreibungMitSchemaErhalt(t *testing.T) {
+	lang := "Steuert das Schiff zu einem Zielpunkt im aktuellen Sektor.   " +
+		strings.Repeat("Sehr ausführliche Zusatzbeschreibung für das Handbuch und weitere Details. ", 4)
+	schema := json.RawMessage(`{"type":"object","properties":{"ziel":{"type":"string","enum":["station","tor"]}},"required":["ziel"]}`)
+	tools := []mcp.Tool{{
+		Name:        "fly_to",
+		Description: lang,
+		InputSchema: schema,
+	}}
+	out := AlsProviderTools(tools)
+	if len(out) != 1 {
+		t.Fatalf("erwartet 1 Tool, bekam %d", len(out))
+	}
+	if len([]rune(out[0].Description)) > 180 {
+		t.Fatalf("Beschreibung nicht gekürzt: %d Zeichen", len([]rune(out[0].Description)))
+	}
+	if string(out[0].Schema) != string(schema) {
+		t.Fatalf("Schema wurde verändert: %s", string(out[0].Schema))
+	}
+	// Determinismus (wichtig für Prefix-Caching).
+	out2 := AlsProviderTools(tools)
+	if out[0].Description != out2[0].Description {
+		t.Fatalf("Beschreibung nicht deterministisch: %q != %q", out[0].Description, out2[0].Description)
 	}
 }

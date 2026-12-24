@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"galaxyspar/internal/companion"
 
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -20,7 +22,11 @@ type sharedModel struct {
 func (m sharedModel) Chat(ctx context.Context, r provider.Request) (*provider.Response, error) {
 	// Lokale Ollama-Anfragen bleiben nacheinander (ein Modell im Speicher);
 	// Cloud-Anbieter duerfen dagegen parallel bedient werden.
-	if _, lokal := m.ChatModel.(*provider.OllamaClient); lokal && m.gate != nil {
+	_, lokal := m.ChatModel.(*provider.OllamaClient)
+	if fb, ok := m.ChatModel.(*fallbackModel); ok && fb.istLokalAktiv() {
+		lokal = true
+	}
+	if lokal && m.gate != nil {
 		if ctx == nil {
 			ctx = context.Background()
 		}
@@ -42,6 +48,115 @@ func (m sharedModel) VerwaltetQuota() bool {
 	}
 	_, ok := m.ChatModel.(interface{ ManagedQuota() })
 	return ok
+}
+
+type fallbackModel struct {
+	mu         sync.Mutex
+	primary    provider.ChatModel
+	fallback   provider.ChatModel
+	buildLokal func(context.Context) (provider.ChatModel, error)
+	onSwitch   func(string)
+	aktivLokal bool
+}
+
+func (f *fallbackModel) istLokalAktiv() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.aktivLokal
+}
+
+func (f *fallbackModel) ActiveModel() string {
+	f.mu.Lock()
+	m := f.primary
+	if f.aktivLokal && f.fallback != nil {
+		m = f.fallback
+	}
+	f.mu.Unlock()
+	return m.ActiveModel()
+}
+
+func (f *fallbackModel) Models() []provider.ModelInfo {
+	f.mu.Lock()
+	m := f.primary
+	if f.aktivLokal && f.fallback != nil {
+		m = f.fallback
+	}
+	f.mu.Unlock()
+	return m.Models()
+}
+
+func (f *fallbackModel) VerwaltetQuota() bool {
+	f.mu.Lock()
+	if f.aktivLokal {
+		f.mu.Unlock()
+		return false
+	}
+	p := f.primary
+	f.mu.Unlock()
+	if v, ok := p.(interface{ VerwaltetQuota() bool }); ok {
+		return v.VerwaltetQuota()
+	}
+	_, ok := p.(interface{ ManagedQuota() })
+	return ok
+}
+
+func (f *fallbackModel) Entlade(ctx context.Context) error {
+	f.mu.Lock()
+	fb := f.fallback
+	f.mu.Unlock()
+	if fb != nil {
+		if e, ok := fb.(interface{ Entlade(context.Context) error }); ok {
+			return e.Entlade(ctx)
+		}
+	}
+	return nil
+}
+
+func istLimitFehler(err error) bool {
+	if err == nil {
+		return false
+	}
+	var ae *provider.APIError
+	if errors.As(err, &ae) && ae.Art == "rate_limit" {
+		return true
+	}
+	low := strings.ToLower(err.Error())
+	return strings.Contains(low, "tageslimit") || strings.Contains(low, "daily limit") || strings.Contains(low, "429")
+}
+
+func (f *fallbackModel) Chat(ctx context.Context, req provider.Request) (*provider.Response, error) {
+	f.mu.Lock()
+	if f.aktivLokal && f.fallback != nil {
+		fb := f.fallback
+		f.mu.Unlock()
+		return fb.Chat(ctx, req)
+	}
+	p := f.primary
+	f.mu.Unlock()
+
+	resp, err := p.Chat(ctx, req)
+	if err == nil || !istLimitFehler(err) || f.buildLokal == nil {
+		return resp, err
+	}
+
+	var switchedTo string
+	f.mu.Lock()
+	if !f.aktivLokal {
+		fb, fbErr := f.buildLokal(ctx)
+		if fbErr != nil || fb == nil {
+			f.mu.Unlock()
+			return resp, err
+		}
+		f.fallback = fb
+		f.aktivLokal = true
+		switchedTo = fb.ActiveModel()
+	}
+	fb := f.fallback
+	f.mu.Unlock()
+	if switchedTo != "" && f.onSwitch != nil {
+		f.onSwitch(switchedTo)
+	}
+	return fb.Chat(ctx, req)
 }
 
 type crewGroup struct {
@@ -135,6 +250,30 @@ func (g *crewGroup) SetzeSprache(s string) {
 		p.SetzeSprache(s)
 	}
 }
+
+// PilotStatus beschreibt den aktuellen Zustand eines einzelnen Begleiters.
+type PilotStatus struct {
+	Name   string
+	Status string
+	Fehler string
+	Laeuft bool
+}
+
+// StatusListe liefert den Zustand jedes Begleiters in der konfigurierten Reihenfolge.
+func (g *crewGroup) StatusListe() []PilotStatus {
+	out := make([]PilotStatus, 0, len(g.pilots))
+	for _, p := range g.pilots {
+		s := p.Snapshot()
+		out = append(out, PilotStatus{
+			Name:   s.BegleiterName,
+			Status: s.Status,
+			Fehler: s.Fehler,
+			Laeuft: s.Laeuft,
+		})
+	}
+	return out
+}
+
 func (g *crewGroup) Snapshot() companion.Snapshot {
 	var out companion.Snapshot
 	var logs []companion.LogEntry
@@ -170,4 +309,43 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 		out.Technik = failed.Technik
 	}
 	return out
+}
+
+// ExtrahiereBegleiterName liest den Namen eines Begleiters aus einem
+// Einladungstext aus Galaxy Unwritten (oder einem direkt kopierten Namen).
+func ExtrahiereBegleiterName(roh string) string {
+	roh = strings.TrimSpace(roh)
+	if roh == "" {
+		return ""
+	}
+	schluessel := []string{"pilot", "companion", "begleiter", "name"}
+	for _, zeile := range strings.Split(strings.ReplaceAll(roh, "\r\n", "\n"), "\n") {
+		z := strings.TrimSpace(zeile)
+		if z == "" {
+			continue
+		}
+		low := strings.ToLower(z)
+		for _, k := range schluessel {
+			for _, sep := range []string{`"` + k + `":`, k + ":", k + "=", k + " "} {
+				if idx := strings.Index(low, sep); idx >= 0 {
+					rest := strings.TrimSpace(z[idx+len(sep):])
+					rest = strings.TrimLeft(rest, `"'`+"` ")
+					for _, ende := range []string{`"`, `'`, "`", ",", ")", "\n"} {
+						if e := strings.Index(rest, ende); e >= 0 {
+							rest = rest[:e]
+						}
+					}
+					rest = strings.TrimSpace(rest)
+					if rest != "" && len([]rune(rest)) <= 60 {
+						return rest
+					}
+				}
+			}
+		}
+	}
+	// Falls nur ein einzelner kurzer Name in der Zwischenablage liegt:
+	if !strings.Contains(roh, "\n") && !strings.Contains(roh, " ") && len([]rune(roh)) <= 40 {
+		return strings.Trim(roh, `"'`+"`")
+	}
+	return ""
 }

@@ -53,6 +53,9 @@ type onboardingFenster struct {
 	anbieterIDs       []string
 	keyEdit           *walk.LineEdit
 	keyLabel          *walk.Label
+	customBox         *walk.Composite
+	customURLEdit     *walk.LineEdit
+	customModellEdit  *walk.LineEdit
 	kontoLabel        *walk.TextLabel
 	openrouterHinweis *walk.TextLabel
 	lokalBox          *walk.Composite
@@ -72,6 +75,7 @@ type onboardingFenster struct {
 	chatStatus  *walk.TextLabel
 	chatLaeuft  bool
 
+	autostartCheck  *walk.CheckBox
 	autoUpdateCheck *walk.CheckBox
 	lokalInst       *lokal.Instanz
 }
@@ -184,10 +188,13 @@ func (o *onboardingFenster) baue() error {
 	o.fortschritt.SetValue(0)
 
 	o.inhalt = pruefeWert(walk.NewComposite(mw))
+	if cb, cerr := walk.NewSolidColorBrush(farbeKarte); cerr == nil {
+		o.inhalt.SetBackground(cb)
+	}
 	weich(lay.SetStretchFactor(o.inhalt, 1))
 	inhaltLay := walk.NewVBoxLayout()
-	weich(inhaltLay.SetMargins(walk.Margins{}))
-	weich(inhaltLay.SetSpacing(8))
+	weich(inhaltLay.SetMargins(walk.Margins{HNear: 18, VNear: 16, HFar: 18, VFar: 16}))
+	weich(inhaltLay.SetSpacing(10))
 	weich(o.inhalt.SetLayout(inhaltLay))
 
 	o.baueSpracheSeite(fNormal, fKlein)
@@ -300,10 +307,42 @@ func (o *onboardingFenster) baueWillkommenSeite(fNormal, fKlein *walk.Font) {
 	o.textLabel(p, "Viele Begleiter gleichzeitig verbrauchen viel KI-Kontingent – auch bei kostenlosen Modellen. Fang am besten mit einem Begleiter an.", farbeText)
 }
 
+func (o *onboardingFenster) waehleAnbieterID(id string) {
+	if o.anbieterCombo == nil {
+		return
+	}
+	for i, v := range o.anbieterIDs {
+		if v == id {
+			weich(o.anbieterCombo.SetCurrentIndex(i))
+			o.cfg.Anbieter = id
+			if id == "ollama" {
+				o.cfg.Modell = "qwen3.5:2b-q4_K_M"
+			} else if pf, ok := provider.Preset(id); ok {
+				o.cfg.Modell = pf.StandardModell
+			} else {
+				o.cfg.Modell = ""
+			}
+			weich(o.cfgSpeichern())
+			o.zeigeAnbieterFelder()
+			return
+		}
+	}
+}
+
 func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 	p := o.neueSeite(walk.NewVBoxLayout())
 	o.label(p, "Zugang einrichten", fNormal, farbeText)
-	o.textLabel(p, "Gib einen API-Schlüssel deines Anbieters ein oder richte die lokale KI auf deinem PC ein. Der Schlüssel bleibt auf deinem PC und wird nicht ins Protokoll geschrieben.", farbeLeise)
+	o.textLabel(p, "Wähle einfach aus, wie Wingvox laufen soll – ohne Fachbegriffe:", farbeLeise)
+
+	schnell := pruefeWert(walk.NewComposite(p))
+	sLay := walk.NewHBoxLayout()
+	weich(sLay.SetMargins(walk.Margins{}))
+	weich(sLay.SetSpacing(8))
+	weich(schnell.SetLayout(sLay))
+	btnLokal := o.button(schnell, "Auf meinem PC (kostenlos, ohne Konto)", fKlein)
+	btnLokal.Clicked().Attach(func() { o.waehleAnbieterID("ollama") })
+	btnNetz := o.button(schnell, "Über das Internet (kostenlos: NVIDIA)", fKlein)
+	btnNetz.Clicked().Attach(func() { o.waehleAnbieterID("nvidia") })
 
 	combo := pruefeWert(walk.NewDropDownBox(p))
 	combo.SetFont(fNormal)
@@ -328,12 +367,14 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 		ids = append(ids, id)
 	}
 	hinzu("openrouter")
+	hinzu("nvidia")
 	hinzu("gemini")
 	for _, pr := range provider.Presets() {
 		if pr.ID != "custom" {
 			hinzu(pr.ID)
 		}
 	}
+	hinzu("custom")
 	o.anbieterIDs = ids
 	weich(combo.SetModel(namen))
 	idx := 0
@@ -373,6 +414,30 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 		o.cfg.Schluessel = strings.TrimSpace(o.keyEdit.Text())
 		weich(o.cfgSpeichern())
 	})
+
+	o.customBox = pruefeWert(walk.NewComposite(p))
+	cLay := walk.NewVBoxLayout()
+	weich(cLay.SetMargins(walk.Margins{}))
+	weich(cLay.SetSpacing(4))
+	weich(o.customBox.SetLayout(cLay))
+	o.label(o.customBox, "Basis-URL:", fKlein, farbeText)
+	o.customURLEdit = pruefeWert(walk.NewLineEdit(o.customBox))
+	o.customURLEdit.SetFont(fNormal)
+	weich(o.customURLEdit.SetCueBanner(o.t("https://…/v1")))
+	weich(o.customURLEdit.SetText(o.cfg.BasisURL))
+	o.customURLEdit.EditingFinished().Attach(func() {
+		o.cfg.BasisURL = strings.TrimSpace(o.customURLEdit.Text())
+		weich(o.cfgSpeichern())
+	})
+	o.label(o.customBox, "Modell:", fKlein, farbeText)
+	o.customModellEdit = pruefeWert(walk.NewLineEdit(o.customBox))
+	o.customModellEdit.SetFont(fNormal)
+	weich(o.customModellEdit.SetCueBanner(o.t("Modellname beim Anbieter")))
+	weich(o.customModellEdit.SetText(o.cfg.Modell))
+	o.customModellEdit.EditingFinished().Attach(func() {
+		o.cfg.Modell = strings.TrimSpace(o.customModellEdit.Text())
+		weich(o.cfgSpeichern())
+	})
 	o.kontoLabel = o.textLabel(p, "", farbeLeise)
 
 	o.lokalBox = pruefeWert(walk.NewComposite(p))
@@ -398,7 +463,7 @@ func (o *onboardingFenster) baueAnlegenSeite(fNormal, fKlein *walk.Font) {
 	o.label(p, "Begleiter im Spiel anlegen", fNormal, farbeText)
 	o.textLabel(p, "1. Öffne Galaxy Unwritten und lade deinen Spielstand.", farbeText)
 	o.textLabel(p, "2. Öffne im Spiel den Reiter „AI companions“.", farbeText)
-	o.textLabel(p, "3. Lege dort einen neuen Begleiter an.", farbeText)
+	o.textLabel(p, "3. Lege dort beim ersten Mal einen neuen Begleiter an (danach verbindet sich Wingvox automatisch).", farbeText)
 	o.textLabel(p, "4. Merke dir den Namen genau – du trägst ihn im nächsten Schritt hier ein.", farbeText)
 	o.textLabel(p, "Wingvox wartet hier, bis du fertig bist. Drücke erst dann auf „Weiter“.", farbeOrange)
 }
@@ -407,13 +472,33 @@ func (o *onboardingFenster) baueVerbindenSeite(fNormal, fKlein *walk.Font) {
 	p := o.neueSeite(walk.NewVBoxLayout())
 	o.label(p, "Begleiter verbinden", fNormal, farbeText)
 	o.nameLabel = o.label(p, "Name deines Begleiters (genau wie im Spiel)", fKlein, farbeText)
-	o.nameEdit = pruefeWert(walk.NewLineEdit(p))
+	nameRow := pruefeWert(walk.NewComposite(p))
+	nl := walk.NewHBoxLayout()
+	weich(nl.SetMargins(walk.Margins{}))
+	weich(nl.SetSpacing(6))
+	weich(nameRow.SetLayout(nl))
+	o.nameEdit = pruefeWert(walk.NewLineEdit(nameRow))
 	o.nameEdit.SetFont(fNormal)
 	weich(o.nameEdit.SetText(o.cfg.BegleiterName))
+	weich(nl.SetStretchFactor(o.nameEdit, 1))
 	o.nameEdit.TextChanged().Attach(func() {
 		o.cfg.BegleiterName = strings.TrimSpace(o.nameEdit.Text())
 		weich(o.cfgSpeichern())
 		o.aktualisiereWeiterKnopf()
+	})
+	pasteBtn := o.button(nameRow, "Aus Einladung einfügen", fKlein)
+	pasteBtn.Clicked().Attach(func() {
+		txt, err := walk.Clipboard().Text()
+		if err != nil || strings.TrimSpace(txt) == "" {
+			walk.MsgBox(o.mw, AppName, o.t("Die Zwischenablage ist leer. Kopiere zuerst die Einladung im Spiel unter „AI companions“."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
+			return
+		}
+		name := ExtrahiereBegleiterName(txt)
+		if name == "" {
+			walk.MsgBox(o.mw, AppName, o.t("In der Zwischenablage wurde kein Begleiter-Name erkannt. Trage den Namen bitte direkt ein."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
+			return
+		}
+		weich(o.nameEdit.SetText(name))
 	})
 	zeile := pruefeWert(walk.NewComposite(p))
 	zl := walk.NewHBoxLayout()
@@ -437,6 +522,14 @@ func (o *onboardingFenster) baueFertigSeite(fNormal, fKlein *walk.Font) {
 	p := o.neueSeite(walk.NewVBoxLayout())
 	o.label(p, "Fertig!", fNormal, farbeOrange)
 	o.textLabel(p, "Alles ist eingerichtet. Du kannst Wingvox jetzt im Hauptfenster starten.", farbeText)
+	o.autostartCheck = pruefeWert(walk.NewCheckBox(p))
+	o.autostartCheck.SetFont(fNormal)
+	weich(o.autostartCheck.SetText(o.t("Automatisch verbinden, wenn Galaxy Unwritten startet")))
+	o.autostartCheck.SetChecked(o.cfg.AutostartSpiel)
+	o.autostartCheck.CheckedChanged().Attach(func() {
+		o.cfg.AutostartSpiel = o.autostartCheck.Checked()
+		weich(o.cfgSpeichern())
+	})
 	o.textLabel(p, "Selbst-Update: Wingvox aktualisiert sich automatisch. Du kannst das hier oder später in den Einstellungen abschalten.", farbeText)
 	o.autoUpdateCheck = pruefeWert(walk.NewCheckBox(p))
 	o.autoUpdateCheck.SetFont(fNormal)
@@ -471,6 +564,9 @@ func (o *onboardingFenster) zeigeAnbieterFelder() {
 	o.keyLabel.SetVisible(!istLokal)
 	o.keyEdit.SetVisible(!istLokal)
 	o.openrouterHinweis.SetVisible(id == "openrouter")
+	if o.customBox != nil {
+		o.customBox.SetVisible(id == "custom")
+	}
 	if o.lokalBox != nil {
 		o.lokalBox.SetVisible(istLokal)
 	}
@@ -480,7 +576,7 @@ func (o *onboardingFenster) zeigeAnbieterFelder() {
 			weich(o.kontoLabel.SetText(o.t(pf.KontoHinweis) + "\n" + pf.KontoLink))
 		}
 	} else {
-		weich(o.kontoLabel.SetText(o.t("Eigener Endpunkt: Basis-URL und Modell stellst du nach der Einrichtung in den Einstellungen ein.")))
+		weich(o.kontoLabel.SetText(o.t("Eigener Endpunkt: Trage Basis-URL, Modell und Schlüssel (falls nötig) ein.")))
 	}
 	if istLokal {
 		emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
@@ -547,6 +643,14 @@ func (o *onboardingFenster) sammleFelder() {
 	}
 	if o.anbieterCombo != nil {
 		o.cfg.Anbieter = o.gewaehlterAnbieter()
+	}
+	if o.cfg.Anbieter == "custom" {
+		if o.customURLEdit != nil {
+			o.cfg.BasisURL = strings.TrimSpace(o.customURLEdit.Text())
+		}
+		if o.customModellEdit != nil {
+			o.cfg.Modell = strings.TrimSpace(o.customModellEdit.Text())
+		}
 	}
 }
 

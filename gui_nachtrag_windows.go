@@ -25,7 +25,7 @@ import (
 // ---------- Lokale KI: Knoepfe, Status und Modellwechsel ----------
 
 func (a *app) setzeLokalButtons(aktiv bool) {
-	for _, b := range []*walk.PushButton{a.lokalBtn, a.lokalBtn2, a.lokalWechselBtn} {
+	for _, b := range []*walk.PushButton{a.lokalBtn, a.lokalWechselBtn} {
 		if b != nil {
 			b.SetEnabled(aktiv && !a.busyLokal)
 		}
@@ -52,10 +52,8 @@ func (a *app) aktualisiereLokalStatus() {
 	if istLokal {
 		weich(a.lokalStatusLabel.SetText(a.t("Lokale KI ist eingerichtet.")))
 		a.merkeText(a.lokalBtn, "Lokale KI ist eingerichtet")
-		a.merkeText(a.lokalBtn2, "Lokale KI ist eingerichtet")
 	} else {
 		a.merkeText(a.lokalBtn, "Lokale KI einrichten (kostenlos, ohne Konto)")
-		a.merkeText(a.lokalBtn2, "Lokale KI einrichten (kostenlos, ohne Konto)")
 	}
 }
 

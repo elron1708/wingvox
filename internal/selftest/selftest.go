@@ -294,7 +294,7 @@ func Run(log io.Writer, selfExe string) error {
 		byID[p.ID] = p
 	}
 	pflichtIDs := []string{"gemini", "deepseek", "opencode", "opencode-go", "openai", "anthropic",
-		"groq", "mistral", "cerebras", "huggingface", "xai", "openrouter", "ollama", "custom"}
+		"groq", "mistral", "cerebras", "huggingface", "xai", "openrouter", "nvidia", "cloudflare", "ollama", "custom"}
 	for _, id := range pflichtIDs {
 		p, da := byID[id]
 		if !da {
