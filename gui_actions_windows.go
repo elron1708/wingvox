@@ -196,7 +196,7 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 // zeigeInfo zeigt die fuenf Verantwortungs-Saetze wortgleich zum README.
 func (a *app) zeigeInfo() {
 	text := AppName + "\n" + AppUntertitel + "\n\n" + strings.Join(VerantwortungsSaetze, "\n\n") +
-		"\n\nLizenz: PolyForm Noncommercial License 1.0.0 (keine OSI-Open-Source-Lizenz; vollständiger Text in LICENSE)."
+		"\n\nLizenz: GNU GPLv3 (freie/Open-Source-Software; wer Wingvox verändert und weitergibt, muss den Code offen und unter GPLv3 lassen; vollständiger Text in LICENSE)."
 	walk.MsgBox(a.mw, AppName+" – Info", text, walk.MsgBoxIconInformation)
 }
 

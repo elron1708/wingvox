@@ -22,6 +22,7 @@ import (
 	"galaxyspar/internal/provider"
 
 	"github.com/lxn/walk"
+	"github.com/lxn/win"
 )
 
 var (
@@ -243,9 +244,18 @@ func (a *app) baueFenster() error {
 	_ = mustLabel(kopfZeile, AppName, a.schriftTitel, farbeOrange)
 	_ = mustLabel(kopfZeile, AppUntertitel, a.schriftNormal, farbeLeise)
 
-	// Umschalter fuer den gefuehrten Start. Er liegt ausserhalb des Bereichs,
-	// damit "Erste Schritte anzeigen" auch im eingeklappten Zustand sichtbar bleibt.
-	toggle, err := walk.NewPushButton(mw)
+	// Umschalter fuer den gefuehrten Start und Knopf fuer die Anleitung. Beide
+	// liegen ausserhalb des Bereichs, damit sie auch eingeklappt sichtbar bleiben.
+	kopfKnoepfe, err := walk.NewComposite(mw)
+	if err != nil {
+		return err
+	}
+	kopfKnoepfeLay := walk.NewHBoxLayout()
+	_ = kopfKnoepfeLay.SetMargins(walk.Margins{})
+	_ = kopfKnoepfeLay.SetSpacing(8)
+	_ = kopfKnoepfe.SetLayout(kopfKnoepfeLay)
+
+	toggle, err := walk.NewPushButton(kopfKnoepfe)
 	if err != nil {
 		return err
 	}
@@ -263,6 +273,15 @@ func (a *app) baueFenster() error {
 		}
 		a.speichereStill()
 	})
+	_ = kopfKnoepfeLay.SetStretchFactor(toggle, 1)
+
+	anleitungBtn, err := walk.NewPushButton(kopfKnoepfe)
+	if err != nil {
+		return err
+	}
+	anleitungBtn.SetFont(a.schriftButton)
+	anleitungBtn.SetText("Anleitung")
+	anleitungBtn.Clicked().Attach(func() { a.zeigeAnleitung() })
 
 	// Bereich 1: gefuehrter Start
 	a.baueStartBereich(mw)
@@ -315,6 +334,45 @@ func (a *app) baueFenster() error {
 	})
 
 	return nil
+}
+
+// zeigeAnleitung oeffnet ein eigenes Fenster mit der fest eingebauten,
+// scrollbaren Schritt-fuer-Schritt-Anleitung.
+func (a *app) zeigeAnleitung() {
+	dlg, err := walk.NewDialog(a.mw)
+	if err != nil {
+		walk.MsgBox(a.mw, AppName+" – Anleitung", anleitungText, walk.MsgBoxIconInformation)
+		return
+	}
+	defer dlg.Dispose()
+	dlg.SetTitle(AppName + " – Anleitung")
+	_ = dlg.SetMinMaxSize(walk.Size{Width: 560, Height: 420}, walk.Size{})
+	_ = dlg.SetSize(walk.Size{Width: 780, Height: 700})
+	lay := walk.NewVBoxLayout()
+	_ = lay.SetMargins(walk.Margins{HNear: 14, VNear: 12, HFar: 14, VFar: 12})
+	_ = lay.SetSpacing(8)
+	_ = dlg.SetLayout(lay)
+
+	te, err := walk.NewTextEditWithStyle(dlg, win.WS_VSCROLL|win.ES_AUTOVSCROLL)
+	if err == nil {
+		te.SetReadOnly(true)
+		te.SetFont(a.schriftNormal)
+		_ = te.SetText(anleitungText)
+		_ = lay.SetStretchFactor(te, 1)
+	}
+
+	zeile, _ := walk.NewComposite(dlg)
+	zeileLay := walk.NewHBoxLayout()
+	_ = zeileLay.SetMargins(walk.Margins{})
+	_ = zeileLay.SetSpacing(8)
+	_ = zeile.SetLayout(zeileLay)
+	_, _ = walk.NewHSpacer(zeile)
+	schliessenBtn, _ := walk.NewPushButton(zeile)
+	schliessenBtn.SetFont(a.schriftButton)
+	schliessenBtn.SetText("Schließen")
+	schliessenBtn.Clicked().Attach(func() { dlg.Accept() })
+	_ = dlg.SetCancelButton(schliessenBtn)
+	dlg.Run()
 }
 
 func (a *app) baueStartBereich(parent walk.Container) {
@@ -1106,5 +1164,3 @@ func (a *app) aktualisiereVerbindungsKnopf() {
 		a.startBigBtn.SetEnabled(true)
 	}
 }
-
-func (a *app) schliesseProtokoll() {}

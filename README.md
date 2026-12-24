@@ -35,12 +35,12 @@ Es gibt **keine Telemetrie, kein Tracking und keine Uploads** an den Autor oder 
 2. Du nutzt das Programm auf eigene Verantwortung und verwendest ausschliesslich deinen eigenen API-Schluessel und dein eigenes Konto beim jeweiligen Anbieter.
 3. Es gelten die Nutzungsbedingungen des Spiels und des von dir gewaehlten KI-Anbieters. Bitte lies sie vor der Nutzung und halte sie ein.
 4. Alle Kosten und jeder Verbrauch von Guthaben oder Anfragen entstehen auf deinem eigenen Konto und gehen zu deinen Lasten. Der Autor erhaelt davon nichts und erstattet nichts.
-5. Das Programm wird ohne jede Gewaehrleistung bereitgestellt (siehe PolyForm-Noncommercial-Lizenz). Der Autor haftet nicht fuer dein Handeln mit dem Programm; gesetzlich zwingende Haftung, zum Beispiel bei Vorsatz, bleibt unberuehrt.
+5. Das Programm wird ohne jede Gewaehrleistung bereitgestellt (siehe GNU-GPLv3-Lizenz). Der Autor haftet nicht fuer dein Handeln mit dem Programm; gesetzlich zwingende Haftung, zum Beispiel bei Vorsatz, bleibt unberuehrt.
 
 ## Lizenz
 
-Wingvox steht unter der **PolyForm Noncommercial License 1.0.0** (Required Notice: Copyright (c) 2026 Elronidas). Der vollständige Lizenztext liegt in [LICENSE](LICENSE).
+Wingvox ist freie/Open-Source-Software unter der **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas). Der vollständige Lizenztext liegt in [LICENSE](LICENSE).
 
-> **Ehrlich gesagt:** Der Quellcode ist offen einsehbar und für alle kostenlos nutzbar. Es ist aber **keine OSI-Open-Source-Lizenz**, weil die PolyForm-Lizenz die kommerzielle Nutzung ausschließt.
+> **Hinweis:** Wer Wingvox verändert und weitergibt, muss den Quellcode offen und unter der GNU GPLv3 lassen.
 
 Lizenzen der verwendeten Fremdkomponenten und Modelle stehen in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

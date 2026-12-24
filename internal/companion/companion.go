@@ -239,13 +239,6 @@ func (c *Controller) Status() string {
 	return c.status
 }
 
-// Protokoll liefert eine Kopie aller Protokoll-Eintraege (aelteste zuerst).
-func (c *Controller) Protokoll() []LogEntry {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return append([]LogEntry(nil), c.logs...)
-}
-
 // Snapshot liefert den kompletten Zustand fuer die Oberflaeche.
 func (c *Controller) Snapshot() Snapshot {
 	c.mu.Lock()

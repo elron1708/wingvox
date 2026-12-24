@@ -13,7 +13,7 @@ import (
 	"galaxyspar/internal/selftest"
 )
 
-// version wird beim Windows-Build gesetzt (kann leer bleiben).
+// Zentrale Anzeige-Namen des Programms.
 const (
 	// AppName ist der zentrale Programmname.
 	AppName = "Wingvox"
@@ -27,7 +27,7 @@ var VerantwortungsSaetze = []string{
 	"Du nutzt das Programm auf eigene Verantwortung und verwendest ausschliesslich deinen eigenen API-Schluessel und dein eigenes Konto beim jeweiligen Anbieter.",
 	"Es gelten die Nutzungsbedingungen des Spiels und des von dir gewaehlten KI-Anbieters. Bitte lies sie vor der Nutzung und halte sie ein.",
 	"Alle Kosten und jeder Verbrauch von Guthaben oder Anfragen entstehen auf deinem eigenen Konto und gehen zu deinen Lasten. Der Autor erhaelt davon nichts und erstattet nichts.",
-	"Das Programm wird ohne jede Gewaehrleistung bereitgestellt (siehe PolyForm-Noncommercial-Lizenz). Der Autor haftet nicht fuer dein Handeln mit dem Programm; gesetzlich zwingende Haftung, zum Beispiel bei Vorsatz, bleibt unberuehrt.",
+	"Das Programm wird ohne jede Gewaehrleistung bereitgestellt (siehe GNU-GPLv3-Lizenz). Der Autor haftet nicht fuer dein Handeln mit dem Programm; gesetzlich zwingende Haftung, zum Beispiel bei Vorsatz, bleibt unberuehrt.",
 }
 
 // version wird beim Windows-Build gesetzt (kann leer bleiben).

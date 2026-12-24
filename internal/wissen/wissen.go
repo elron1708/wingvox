@@ -13,8 +13,6 @@ import (
 	"sort"
 	"strings"
 	"unicode"
-
-	"galaxyspar/internal/mcp"
 )
 
 // Abschnitt ist ein einzelner Textteil des Nachschlagewerks.
@@ -78,11 +76,6 @@ func (idx *Index) Speichern(pfad string) error {
 		return err
 	}
 	return os.Rename(tmp, pfad)
-}
-
-// Leer meldet, ob noch kein Abschnitt vorhanden ist.
-func (idx *Index) Leer() bool {
-	return idx == nil || len(idx.Abschnitte) == 0
 }
 
 // Einlesen zerlegt einen Text in Abschnitte und haengt neue Abschnitte an.
@@ -509,16 +502,4 @@ func jsonAlsText(daten []byte) string {
 	}
 	sammeln(v)
 	return strings.TrimSpace(b.String())
-}
-
-// WerkzeugName ist der Name des lokalen Nachschlage-Werkzeugs.
-const WerkzeugName = "nachschlagen"
-
-// LokalesWerkzeug liefert die Werkzeugdefinition fuer das Modell.
-func LokalesWerkzeug() mcp.Tool {
-	return mcp.Tool{
-		Name:        WerkzeugName,
-		Description: "Schlaegt ein Stichwort im lokalen Nachschlagewerk nach und liefert den passenden Abschnitt.",
-		InputSchema: []byte(`{"type":"object","properties":{"stichwort":{"type":"string","description":"Stichwort oder kurze Frage zum Nachschlagen"}},"required":["stichwort"]}`),
-	}
 }

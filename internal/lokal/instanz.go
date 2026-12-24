@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -468,64 +467,6 @@ func (i *Instanz) Entlade(ctx context.Context, modell string) error {
 	return nil
 }
 
-// CheckErgebnis ist das Ergebnis des Lokal-Checks.
-type CheckErgebnis struct {
-	Erreichbar        bool       `json:"erreichbar"`
-	Gestartet         bool       `json:"gestartet"`
-	Wiederverwendet   bool       `json:"wiederverwendet"`
-	Modelle           []string   `json:"modelle"`
-	GrafikspeicherGB  int        `json:"grafikspeicherGB"`
-	GPUUnbekannt      bool       `json:"gpuUnbekannt"`
-	SpielLaeuft       bool       `json:"spielLaeuft"`
-	Empfehlung        Empfehlung `json:"-"`
-	EmpfehlungText    string     `json:"empfehlung"`
-	EmpfohlenesModell string     `json:"empfohlenesModell"`
-	Hinweis           string     `json:"hinweis,omitempty"`
-	WasTun            string     `json:"wasTun,omitempty"`
-}
-
-// LokalCheck prueft die eigene Instanz, liest Modelle und ermittelt die Empfehlung.
-func LokalCheck(ctx context.Context, inst *Instanz) CheckErgebnis {
-	if inst == nil {
-		inst = NeueInstanz()
-	}
-	erg := CheckErgebnis{SpielLaeuft: SpielLaeuft()}
-	vram, bekannt := GrafikspeicherGB()
-	erg.GrafikspeicherGB = vram
-	erg.GPUUnbekannt = !bekannt
-	erg.Empfehlung = EmpfehlungFuer(vram, bekannt)
-	erg.EmpfehlungText = erg.Empfehlung.Text
-	erg.EmpfohlenesModell = erg.Empfehlung.Modell.ID
-	gestartet, wieder, err := inst.StartetOderPrueft(ctx)
-	if err != nil {
-		if f, ok := err.(*Fehler); ok {
-			erg.Hinweis = f.Titel
-			erg.WasTun = f.WasTun
-		} else {
-			erg.Hinweis = err.Error()
-		}
-		return erg
-	}
-	erg.Gestartet = gestartet
-	erg.Wiederverwendet = wieder
-	erg.Erreichbar = true
-	modelle, err := inst.Modelle(ctx)
-	if err != nil {
-		if f, ok := err.(*Fehler); ok {
-			erg.Hinweis = f.Titel
-			erg.WasTun = f.WasTun
-		} else {
-			erg.Hinweis = err.Error()
-		}
-		return erg
-	}
-	if modelle == nil {
-		modelle = []string{}
-	}
-	erg.Modelle = modelle
-	return erg
-}
-
 // ModellVorhanden prueft, ob ein Modellname in der Tag-Liste ist (mit/ohne :latest).
 func ModellVorhanden(modelle []string, id string) bool {
 	id = strings.TrimSpace(id)
@@ -535,13 +476,4 @@ func ModellVorhanden(modelle []string, id string) bool {
 		}
 	}
 	return false
-}
-
-// FehlerAlsText liefert Titel und WasTun fuer die Oberflaeche.
-func FehlerAlsText(err error) (string, string) {
-	var f *Fehler
-	if errors.As(err, &f) {
-		return f.Titel, f.WasTun
-	}
-	return fmt.Sprint(err), ""
 }

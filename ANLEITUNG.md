@@ -171,5 +171,5 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 - **Schlüssel bleibt lokal:** Dein API-Schlüssel wird nur in `config.json` auf deinem PC gespeichert und nur an den von dir gewählten Anbieter geschickt. Im Lokal-Modus brauchst du gar keinen Schlüssel.
 - **Direkte Verbindungen:** Wingvox spricht nur mit dem Spiel auf deinem PC (lokaler MCP-Server) und mit dem gewählten KI-Anbieter bzw. deiner lokalen Ollama-Instanz.
 - **Quellcode liegt bei:** Der vollständige Quellcode ist offen einsehbar und kann in [BUILD.md](BUILD.md) selbst gebaut werden.
-- **Lizenz:** Wingvox steht unter der **PolyForm Noncommercial License 1.0.0** (Copyright (c) 2026 Elronidas, siehe [LICENSE](LICENSE)). Der Code ist kostenlos einsehbar und nutzbar, aber **keine OSI-Open-Source-Lizenz**, weil kommerzielle Nutzung ausgeschlossen ist.
+- **Lizenz:** Wingvox ist freie/Open-Source-Software unter der **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas, siehe [LICENSE](LICENSE)). Wer Wingvox verändert und weitergibt, muss den Quellcode offen und unter der GNU GPLv3 lassen.
 - **Rechtliches:** Die vollständigen fünf Verantwortungs-Sätze stehen im **Info**-Knopf im Programm und in der [README.md](README.md).

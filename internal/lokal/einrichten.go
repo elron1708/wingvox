@@ -145,20 +145,3 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 	}
 	return cfg, nil
 }
-
-// ModellWechseln wechselt bzw. installiert ein Modell im Lokal-Modus. Wie der
-// Download ist auch der Modell-Wechsel bei laufendem Spiel gesperrt.
-func ModellWechseln(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fortschritt func(Fortschritt)) (config.Config, error) {
-	return Einrichten(ctx, e, cfgPfad, modellID, fortschritt)
-}
-
-// BlockiertDurchSpiel meldet, ob Download bzw. Modell-Wechsel gerade gesperrt sind.
-func BlockiertDurchSpiel() (bool, error) {
-	if SpielLaeuft() {
-		return true, fehlerf(
-			"Das Spiel läuft gerade.",
-			"Warte mit dem Einrichten, bis das Spiel beendet ist – Einrichtung erst nach dem Spielen.",
-		)
-	}
-	return false, nil
-}

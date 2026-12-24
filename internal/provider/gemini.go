@@ -21,16 +21,12 @@ type geminiClient struct {
 	anbieterName string
 }
 
+// ActiveModel liefert den Namen des aktiven Modells.
 func (c *geminiClient) ActiveModel() string { return c.model }
 
+// Models liefert das aktive Modell und die Alternativen als einfache Liste.
 func (c *geminiClient) Models() []ModelInfo {
-	out := []ModelInfo{{ID: c.model, Name: c.model, SupportsTools: true}}
-	for _, a := range c.alternativen {
-		if a != "" && a != c.model {
-			out = append(out, ModelInfo{ID: a, Name: a, SupportsTools: true})
-		}
-	}
-	return out
+	return modelleAus(c.model, c.alternativen)
 }
 
 type gmAnfrage struct {

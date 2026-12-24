@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Wingvox selbst steht unter der PolyForm Noncommercial License 1.0.0 (siehe [LICENSE](LICENSE)). Im Projekt und zur Laufzeit werden folgende fremde Komponenten verwendet:
+Wingvox selbst ist freie/Open-Source-Software unter der GNU GPLv3 (siehe [LICENSE](LICENSE)). Im Projekt und zur Laufzeit werden folgende fremde Komponenten verwendet:
 
 ## Eingebundene Bibliotheken
 

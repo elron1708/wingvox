@@ -231,15 +231,6 @@ func newOpenRouterClient(basisURL, apiKey string, hc *http.Client, logf func(str
 func (c *OpenRouterClient) modelsURL() string { return c.basisURL + "/models" }
 func (c *OpenRouterClient) chatURL() string   { return c.basisURL + "/chat/completions" }
 
-// ModelleLaden holt die Modell-Liste (oder nutzt den kurzen Zwischenspeicher)
-// und liefert die gefilterten kostenlosen Modelle. Fuer die Oberflaeche.
-func (c *OpenRouterClient) ModelleLaden(ctx context.Context) ([]ModelInfo, error) {
-	if err := c.ensureModelle(ctx, false); err != nil {
-		return nil, err
-	}
-	return c.Models(), nil
-}
-
 func (c *OpenRouterClient) ensureModelle(ctx context.Context, immerNeu bool) error {
 	c.mu.Lock()
 	habe := c.modelleOK

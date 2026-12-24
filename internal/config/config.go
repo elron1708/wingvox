@@ -171,16 +171,3 @@ func Save(path string, cfg Config) error {
 	_ = os.Chmod(path, 0o600)
 	return nil
 }
-
-// Redacted liefert eine Kopie ohne Klartext-Schluessel (fuer Anzeige/Debug).
-func (c Config) Redacted() Config {
-	if c.Schluessel != "" {
-		c.Schluessel = "***"
-	}
-	return c
-}
-
-// KeyGesetzt meldet, ob ein Schluessel eingetragen ist (ohne ihn zu zeigen).
-func (c Config) KeyGesetzt() bool {
-	return strings.TrimSpace(c.Schluessel) != ""
-}

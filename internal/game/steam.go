@@ -10,8 +10,6 @@ import (
 )
 
 const (
-	// SteamAppID ist die Steam-App-ID von Galaxy Unwritten.
-	SteamAppID = "5489350"
 	// GameFolderName ist der Ordnername in steamapps/common.
 	GameFolderName = "Galaxy Unwritten"
 	// EnvGameDir ueberschreibt die automatische Spielsuche (fuer Tests und Hand-Eingabe).

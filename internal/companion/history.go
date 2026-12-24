@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"galaxyspar/internal/provider"
+	"galaxyspar/internal/wissen"
 )
 
 const (
@@ -16,18 +17,10 @@ const (
 
 // KuerzeText kuerzt Text auf hoechstens n Zeichen (nach Zeichen, nicht Bytes).
 func KuerzeText(s string, n int) string {
-	s = strings.TrimSpace(s)
 	if n <= 0 {
 		return ""
 	}
-	runes := []rune(s)
-	if len(runes) <= n {
-		return s
-	}
-	if n <= 1 {
-		return string(runes[:n])
-	}
-	return strings.TrimSpace(string(runes[:n-1])) + "…"
+	return wissen.Kuerzen(s, n)
 }
 
 // SaubereToolErgebnis entfernt ueberfluessige Formatierung, zieht Mehrfach-
@@ -77,11 +70,6 @@ func SaubereToolErgebnis(s string, maxZeichen int) string {
 func NormalisiereText(s string) string {
 	einzeilig := SaubereToolErgebnis(s, 1<<20)
 	return strings.ToLower(strings.Join(strings.Fields(einzeilig), " "))
-}
-
-// capToolErgebnis saeubert und kappt ein Werkzeug-Ergebnis fuer den Verlauf.
-func capToolErgebnis(s string, maxZeichen int) string {
-	return SaubereToolErgebnis(s, maxZeichen)
 }
 
 // SammelNotiz baut aus herausgefallenen Nachrichten eine kurze Systemzeile.
@@ -144,7 +132,7 @@ func TrimHistory(msgs []provider.Message, maxNachrichten, maxToolZeichen int) []
 			if strings.EqualFold(m.Name, "nachschlagen") && grenze < NachschlagenMaxZeichen {
 				grenze = NachschlagenMaxZeichen
 			}
-			kopie.Content = capToolErgebnis(m.Content, grenze)
+			kopie.Content = SaubereToolErgebnis(m.Content, grenze)
 		}
 		if m.Role == "assistant" {
 			kopie.ToolCalls = append([]provider.ToolCall(nil), m.ToolCalls...)
@@ -198,5 +186,5 @@ func TrimHistory(msgs []provider.Message, maxNachrichten, maxToolZeichen int) []
 
 // kurzText kuerzt Text fuer Protokollzeilen (mit Auslassungszeichen).
 func kurzText(s string, n int) string {
-	return KuerzeText(strings.TrimSpace(s), n)
+	return KuerzeText(s, n)
 }

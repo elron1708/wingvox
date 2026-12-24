@@ -1,7 +1,5 @@
 package provider
 
-import "sort"
-
 // Profil beschreibt einen fertigen Anbieter (Preset) fuer Oberflaeche,
 // Anleitung und Anbieter-Fabrik.
 type Profil struct {
@@ -257,13 +255,6 @@ func PresetIDs() []string {
 	for i, p := range presets {
 		ids[i] = p.ID
 	}
-	return ids
-}
-
-// SortiertePresetIDs liefert die Kennungen alphabetisch (fuer Tests/Anzeige).
-func SortiertePresetIDs() []string {
-	ids := PresetIDs()
-	sort.Strings(ids)
 	return ids
 }
 

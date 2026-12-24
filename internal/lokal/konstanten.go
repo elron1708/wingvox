@@ -15,7 +15,6 @@ const (
 
 	// Feste Anfrage-Werte fuer den Lokal-Modus.
 	NumCtx           = 16384
-	NumPredict       = 300
 	KeepAliveSitzung = "30m"
 )
 

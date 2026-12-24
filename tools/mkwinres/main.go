@@ -186,7 +186,7 @@ func drawIcon(size int) *image.NRGBA {
 				bgOben[2] + (bgUnten[2]-bgOben[2])*t,
 			}
 			// zarter oranger Schimmer oben rechts
-			schimmer := math.Exp(-(math.Pow(px-0.85*f, 2) + math.Pow(py-0.1*f, 2)) / (2*math.Pow(0.38*f, 2)))
+			schimmer := math.Exp(-(math.Pow(px-0.85*f, 2) + math.Pow(py-0.1*f, 2)) / (2 * math.Pow(0.38*f, 2)))
 			c[0] += 48 * schimmer
 			c[1] += 22 * schimmer
 			c[2] += 6 * schimmer

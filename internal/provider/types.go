@@ -67,6 +67,17 @@ type ModelInfo struct {
 	ContextLength int    `json:"contextLength,omitempty"`
 }
 
+// modelleAus liefert das aktive Modell und die Alternativen als einfache Liste.
+func modelleAus(aktiv string, alternativen []string) []ModelInfo {
+	out := []ModelInfo{{ID: aktiv, Name: aktiv, SupportsTools: true}}
+	for _, a := range alternativen {
+		if a != "" && a != aktiv {
+			out = append(out, ModelInfo{ID: a, Name: a, SupportsTools: true})
+		}
+	}
+	return out
+}
+
 // ChatModel ist die gemeinsame Schnittstelle aller Anbieter-Clients.
 // Das Paket C (Oberflaeche) und die Begleiter-Schleife sprechen nur hierueber.
 type ChatModel interface {

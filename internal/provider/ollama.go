@@ -307,7 +307,4 @@ func (c *OllamaClient) Entlade(ctx context.Context) error {
 	return nil
 }
 
-// OllamaSemaphore liefert das Semaphor (fuer Tests: Kapazitaet 1).
-func (c *OllamaClient) OllamaSemaphore() chan struct{} { return c.sem }
-
 var _ ChatModel = (*OllamaClient)(nil)
