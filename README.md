@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icon.png" width="120" alt="Wingvox-Logo">
+  <img src="banner.png" alt="Wingvox – KI-Begleiter für Galaxy Unwritten">
 </p>
 
 <h1 align="center">Wingvox</h1>
