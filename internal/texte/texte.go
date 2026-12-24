@@ -474,6 +474,7 @@ var englisch = map[string]string{
 	"Dunkles Design (Dark Mode)": "Dark theme (Dark Mode)",
 	"Namen wie im Spiel (01 ist Pflicht, 02–08 optional).": "Names as in-game (01 required, 02–08 optional).",
 	"Alltag und Automatik":           "Everyday and automation",
+	"Modell wählen:":                 "Choose model:",
 	"Erweiterte Optionen anzeigen":   "Show advanced options",
 	"Erweiterte Optionen ausblenden": "Hide advanced options",
 	"Erweiterte Optionen":            "Advanced options",

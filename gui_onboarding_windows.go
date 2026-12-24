@@ -49,23 +49,26 @@ type onboardingFenster struct {
 	spracheCombo *walk.ComboBox
 	sprachen     []string
 
-	anbieterCombo     *walk.ComboBox
-	anbieterIDs       []string
-	keyEdit           *walk.LineEdit
-	keyLabel          *walk.Label
-	customBox         *walk.Composite
-	customURLEdit     *walk.LineEdit
-	customModellEdit  *walk.LineEdit
-	kontoLabel        *walk.TextLabel
-	openrouterHinweis *walk.TextLabel
-	lokalBox          *walk.Composite
-	lokalBtn          *walk.PushButton
-	lokalInfo         *walk.TextLabel
-	lokalFortschritt  *walk.ProgressBar
-	lokalStatus       *walk.TextLabel
-	lokalBusy         bool
-	testBtn           *walk.PushButton
-	testStatus        *walk.TextLabel
+	anbieterCombo       *walk.ComboBox
+	anbieterIDs         []string
+	keyEdit             *walk.LineEdit
+	keyLabel            *walk.Label
+	customBox           *walk.Composite
+	customURLEdit       *walk.LineEdit
+	customModellEdit    *walk.LineEdit
+	kontoLabel          *walk.TextLabel
+	openrouterHinweis   *walk.TextLabel
+	lokalBox            *walk.Composite
+	lokalModellCombo    *walk.ComboBox
+	lokalModellIDs      []string
+	lokalModellGewaehlt bool
+	lokalBtn            *walk.PushButton
+	lokalInfo           *walk.TextLabel
+	lokalFortschritt    *walk.ProgressBar
+	lokalStatus         *walk.TextLabel
+	lokalBusy           bool
+	testBtn             *walk.PushButton
+	testStatus          *walk.TextLabel
 
 	nameEdit    *walk.LineEdit
 	nameLabel   *walk.Label
@@ -455,6 +458,28 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 	weich(lbl.SetMargins(walk.Margins{}))
 	weich(lbl.SetSpacing(6))
 	weich(o.lokalBox.SetLayout(lbl))
+	modellRow := pruefeWert(walk.NewComposite(o.lokalBox))
+	mrl := walk.NewHBoxLayout()
+	weich(mrl.SetMargins(walk.Margins{}))
+	weich(mrl.SetSpacing(8))
+	weich(modellRow.SetLayout(mrl))
+	o.label(modellRow, "Modell wählen:", fKlein, farbeText)
+	o.lokalModellCombo = pruefeWert(walk.NewComboBox(modellRow))
+	o.lokalModellCombo.SetFont(fKlein)
+	weich(mrl.SetStretchFactor(o.lokalModellCombo, 1))
+	katalog := lokal.Katalog
+	modellAnzeigen := make([]string, 0, len(katalog))
+	o.lokalModellIDs = make([]string, 0, len(katalog))
+	for _, m := range katalog {
+		o.lokalModellIDs = append(o.lokalModellIDs, m.ID)
+		modellAnzeigen = append(modellAnzeigen, fmt.Sprintf("%s (%s)", m.Anzeige, m.GroesseText))
+	}
+	weich(o.lokalModellCombo.SetModel(modellAnzeigen))
+	weich(o.lokalModellCombo.SetCurrentIndex(0))
+	o.lokalModellCombo.CurrentIndexChanged().Attach(func() {
+		o.lokalModellGewaehlt = true
+		o.aktualisiereLokalInfo()
+	})
 	o.lokalBtn = o.button(o.lokalBox, "Lokale KI einrichten (kostenlos, ohne Konto)", fKlein)
 	o.lokalBtn.Clicked().Attach(func() { o.starteLokal() })
 	o.lokalInfo = o.textLabel(o.lokalBox, "", farbeLeise)
@@ -595,15 +620,52 @@ func (o *onboardingFenster) zeigeAnbieterFelder() {
 		weich(o.kontoLabel.SetText(o.t("Eigener Endpunkt: Trage Basis-URL, Modell und Schlüssel (falls nötig) ein.")))
 	}
 	if istLokal {
-		if !o.a.grakaIstFertig() {
-			weich(o.lokalInfo.SetText(o.t("Grafikspeicher wird ermittelt …")))
-		} else {
+		if o.a.grakaIstFertig() && !o.lokalModellGewaehlt && o.lokalModellCombo != nil {
 			emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
-			empText := strings.TrimSuffix(strings.TrimSpace(emp.Text), ".")
-			weich(o.lokalInfo.SetText(o.t("Empfohlen: %s, %s. Download vor dem Start: %s.", emp.Modell.Anzeige, empText, emp.Modell.GroesseText)))
+			for idx, mid := range o.lokalModellIDs {
+				if mid == emp.Modell.ID {
+					weich(o.lokalModellCombo.SetCurrentIndex(idx))
+					break
+				}
+			}
 		}
+		o.aktualisiereLokalInfo()
 	}
 	o.aktualisiereWeiterKnopf()
+}
+
+func (o *onboardingFenster) gewaehltesLokalModell() lokal.Modell {
+	if o.lokalModellCombo != nil {
+		idx := o.lokalModellCombo.CurrentIndex()
+		if idx >= 0 && idx < len(o.lokalModellIDs) {
+			if m, ok := lokal.ModellNachID(o.lokalModellIDs[idx]); ok {
+				return m
+			}
+		}
+	}
+	return lokal.EmpfehlungFuer(o.a.grakaDaten()).Modell
+}
+
+func (o *onboardingFenster) aktualisiereLokalInfo() {
+	if o.lokalInfo == nil {
+		return
+	}
+	gewaehlt := o.gewaehltesLokalModell()
+	if !o.a.grakaIstFertig() {
+		weich(o.lokalInfo.SetText(o.t("Gewählt: %s (%s). Grafikspeicher wird ermittelt …", gewaehlt.Anzeige, gewaehlt.GroesseText)))
+		return
+	}
+	emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
+	hinweis := o.t("Empfehlung für deinen PC: %s", strings.TrimSpace(emp.Text))
+	if gewaehlt.ID != emp.Modell.ID {
+		hinweis += "\n" + o.t("Aktuell gewählt: %s (%s).", gewaehlt.Anzeige, gewaehlt.GroesseText)
+	} else {
+		hinweis += " " + o.t("Download: %s.", gewaehlt.GroesseText)
+	}
+	if strings.TrimSpace(gewaehlt.Beschreibung) != "" {
+		hinweis += "\n" + o.t(gewaehlt.Beschreibung)
+	}
+	weich(o.lokalInfo.SetText(hinweis))
 }
 
 func (o *onboardingFenster) zeigeSchritt() {
@@ -733,14 +795,14 @@ func (o *onboardingFenster) starteLokal() {
 	if o.lokalBusy {
 		return
 	}
-	emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
-	frage := o.t("Lokale KI herunterladen? %s braucht %s. Der Download läuft nur auf deinem PC.", emp.Modell.Anzeige, emp.Modell.GroesseText)
+	modell := o.gewaehltesLokalModell()
+	frage := o.t("Lokale KI herunterladen? %s braucht %s. Der Download läuft nur auf deinem PC.", modell.Anzeige, modell.GroesseText)
 	if walk.MsgBox(o.mw, o.t("Lokale KI einrichten"), frage, walk.MsgBoxYesNo|walk.MsgBoxIconQuestion) != walk.DlgCmdYes {
 		return
 	}
 	o.sammleFelder()
 	o.cfg.Anbieter = "ollama"
-	o.cfg.Modell = emp.Modell.ID
+	o.cfg.Modell = modell.ID
 	if !o.cfg.SpracheGewaehlt {
 		o.cfg.SpracheGewaehlt = true
 	}
@@ -750,6 +812,9 @@ func (o *onboardingFenster) starteLokal() {
 	}
 	o.lokalBusy = true
 	o.lokalBtn.SetEnabled(false)
+	if o.lokalModellCombo != nil {
+		o.lokalModellCombo.SetEnabled(false)
+	}
 	o.lokalFortschritt.SetVisible(true)
 	o.lokalFortschritt.SetValue(0)
 	weich(o.lokalStatus.SetText(o.t("Lokale KI wird vorbereitet …")))
@@ -783,10 +848,13 @@ func (o *onboardingFenster) starteLokal() {
 			})
 		}
 		einr := &lokal.Einrichter{}
-		neu, err := lokal.Einrichten(ctx, einr, o.cfgPath, emp.Modell.ID, fortschritt)
+		neu, err := lokal.Einrichten(ctx, einr, o.cfgPath, modell.ID, fortschritt)
 		o.ui(func() {
 			o.lokalBusy = false
 			o.lokalBtn.SetEnabled(true)
+			if o.lokalModellCombo != nil {
+				o.lokalModellCombo.SetEnabled(true)
+			}
 			if err != nil {
 				o.lokalFortschritt.SetValue(0)
 				o.lokalFortschritt.SetVisible(false)
@@ -803,7 +871,7 @@ func (o *onboardingFenster) starteLokal() {
 			neu.OnboardingAbgeschlossen = o.cfg.OnboardingAbgeschlossen
 			neu.BegleiterName = o.cfg.BegleiterName
 			o.lokalFortschritt.SetValue(100)
-			weich(o.lokalStatus.SetText(o.t("Lokale KI ist eingerichtet: %s ist bereit.", emp.Modell.Anzeige)))
+			weich(o.lokalStatus.SetText(o.t("Lokale KI ist eingerichtet: %s ist bereit.", modell.Anzeige)))
 			*o.cfg = neu
 			weich(o.cfgSpeichern())
 			weich(o.anbieterCombo.SetCurrentIndex(o.indexAnbieter("ollama")))
