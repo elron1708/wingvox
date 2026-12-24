@@ -33,7 +33,7 @@ var VerantwortungsSaetze = []string{
 }
 
 // version wird beim Windows-Build gesetzt (kann leer bleiben).
-var version = "1.3.3"
+var version = "1.3.4"
 
 func main() {
 	selftestFlag := flag.Bool("selftest", false, "Linux-Selbsttest mit Fake-Spielordner und Test-MCP-Server ausfuehren")

@@ -53,7 +53,7 @@ func vorStartPruefenMit(
 	if !autoUpdate {
 		return VorStartErgebnis{}
 	}
-	checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	rel, err := pruefeFn(checkCtx, aktuell)
 	if err != nil || !rel.NeuerAls {

@@ -172,6 +172,31 @@ jobs:
         run: |
           & .\.github\scripts\starttest.ps1 -Exe .\dist\Wingvox.exe -Label "linux-release"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows-Installer bauen (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $ver = "1.3.4"
+          $m = Select-String -Path .\main.go -Pattern 'var version = "([^"]+)"'
+          if ($m) { $ver = $m.Matches[0].Groups[1].Value }
+          & $iscc "/DMyAppVersion=$ver" .github\installer\wingvox.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setupHash = (Get-FileHash .\dist\Wingvox-Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$setupHash  Wingvox-Setup.exe" | Set-Content -Path .\dist\Wingvox-Setup.exe.sha256 -Encoding ASCII
+          Add-Content -Path .\dist\pruefsumme.txt -Value "$setupHash  Wingvox-Setup.exe" -Encoding ASCII
+      - name: Installer-Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: wingvox-windows-installer
+          path: |
+            dist/Wingvox-Setup.exe
+            dist/Wingvox-Setup.exe.sha256
+            dist/pruefsumme.txt
+          if-no-files-found: error
 
   release:
     name: Release (nur nach bestandenem Windows-Starttest)
@@ -186,16 +211,24 @@ jobs:
         with:
           name: wingvox-linux-release
           path: release-assets
+      - name: Windows-Installer laden
+        uses: actions/download-artifact@v4
+        with:
+          name: wingvox-windows-installer
+          path: release-assets
       - name: Pruefsumme im Asset pruefen
         run: |
           cd release-assets
           sha256sum -c Wingvox.exe.sha256
+          sha256sum -c Wingvox-Setup.exe.sha256
           sha256sum -c pruefsumme.txt
       - name: GitHub-Release veroeffentlichen
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            release-assets/Wingvox-Setup.exe
             release-assets/Wingvox.exe
+            release-assets/Wingvox-Setup.exe.sha256
             release-assets/Wingvox.exe.sha256
             release-assets/pruefsumme.txt
           generate_release_notes: true
