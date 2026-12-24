@@ -24,6 +24,12 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English:** Automatic self-update with SHA-256 checksum from the release, safe swap via `Wingvox.exe.alt`, rollback on errors, a startup notice after updating, and a new **Automatic updates** switch in the settings. Details in the [v1.2.0 release](https://github.com/elron1708/wingvox/releases/tag/v1.2.0).
 
+## Neu in v1.2.0: Selbst-Update
+
+**Deutsch:** Wingvox aktualisiert sich ab jetzt selbst: Beim Start wird geprueft, ob eine neuere Version vorliegt; sie wird dann automatisch heruntergeladen, per SHA-256-Pruefsumme verifiziert und sicher ausgetauscht (mit automatischer Rueckrollung bei Fehlern). In den Einstellungen abschaltbar. Details im [Release v1.2.0](https://github.com/elron1708/wingvox/releases/tag/v1.2.0).
+
+**English:** Wingvox now updates itself: at startup it checks for a newer version, downloads it automatically, verifies the SHA-256 checksum and swaps itself safely (with automatic rollback on errors). Can be switched off in the settings. Details in the [v1.2.0 release](https://github.com/elron1708/wingvox/releases/tag/v1.2.0).
+
 ## Patch v1.1.1
 
 **Deutsch:** Bis zu 8 Begleiter-Sitzungen gleichzeitig, neu organisierte Windows-Oberflaeche und technische Korrekturen an Anbieter-, MCP- und Ollama-Anbindung (aus dem Branch wingvox-crew-fixes). Versionsnummer durchgaengig auf 1.1.1 angehoben. Details im [Release v1.1.1](https://github.com/elron1708/wingvox/releases/tag/v1.1.1).
