@@ -18,6 +18,12 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and a local OpenRouter cap of 50 chat attempts per day. Screenshot sharing applies to the whole crew.
 
+## Patch v1.1.1
+
+**Deutsch:** Bis zu 8 Begleiter-Sitzungen gleichzeitig, neu organisierte Windows-Oberflaeche und technische Korrekturen an Anbieter-, MCP- und Ollama-Anbindung (aus dem Branch wingvox-crew-fixes). Versionsnummer durchgaengig auf 1.1.1 angehoben. Details im [Release v1.1.1](https://github.com/elron1708/wingvox/releases/tag/v1.1.1).
+
+**English:** Up to 8 companion sessions at once, a reorganized Windows UI and technical corrections to provider, MCP and Ollama handling (from the wingvox-crew-fixes branch). Version bumped consistently to 1.1.1. Details in the [v1.1.1 release](https://github.com/elron1708/wingvox/releases/tag/v1.1.1).
+
 ## Neu in v1.1.0 / What's new in v1.1.0
 
 🇬🇧 **English version below ↓**
