@@ -192,3 +192,11 @@ func TestOpenRouterNurBezahlteModelle(t *testing.T) {
 		t.Fatalf("es darf kein Chat-Aufruf passieren, kamen %d", posts)
 	}
 }
+
+func TestRequireTools(t *testing.T) {
+	raw, err := ParseOpenRouterModelle([]byte(`{"data":[{"id":"a:free","pricing":{"prompt":"0","completion":"0"},"supported_parameters":["temperature"]}]}`))
+	c := &OpenRouterClient{roh: raw}
+	if err != nil || len(c.kandidaten(false)) != 1 || len(c.kandidaten(true)) != 0 {
+		t.Fatal(err)
+	}
+}

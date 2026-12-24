@@ -35,3 +35,42 @@ func TestSaveParallelUndLesbar(t *testing.T) {
 		t.Fatalf("Datei nach parallelem Speichern nicht lesbar: %v", err)
 	}
 }
+
+func TestCrewLimit(t *testing.T) {
+	c := Default()
+	c.BegleiterName = "Nova"
+	c.Weitere = [7]string{"B", "C", "D", "E", "F", "G", "H"}
+	if n, e := c.Crew(); e != nil || len(n) != 8 {
+		t.Fatal(n, e)
+	}
+	c.Weitere[6] = " nova "
+	if _, e := c.Crew(); e == nil {
+		t.Fatal("duplicate")
+	}
+	c.Weitere[6] = ""
+	if n, _ := c.Crew(); len(n) != 7 {
+		t.Fatal(n)
+	}
+}
+func TestSharedQuota(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	day := "2026-12-24"
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Add(1)
+		go func() { defer wg.Done(); _, _ = Reserve(path, day, 5) }()
+	}
+	wg.Wait()
+	if err := Save(path, Default()); err != nil {
+		t.Fatal(err)
+	}
+	if c, e := Load(path); e != nil || c.AnfragenHeute != 5 {
+		t.Fatal(c, e)
+	}
+	if _, e := Reserve(path, day, 5); e == nil {
+		t.Fatal("limit")
+	}
+	if n, e := Reserve(path, "2026-12-25", 5); e != nil || n != 1 {
+		t.Fatal(n, e)
+	}
+}

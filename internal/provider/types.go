@@ -12,6 +12,8 @@ import (
 
 // Message ist eine Nachricht im anbieterneutralen Format.
 type Message struct {
+	Image      string     `json:"-"`
+	MIME       string     `json:"-"`
 	Role       string     `json:"role"` // "user", "assistant", "tool" (System steht getrennt in Request.System)
 	Content    string     `json:"content"`
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`

@@ -190,7 +190,7 @@ func (i *Instanz) Erreichbar(ctx context.Context) bool {
 func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wiederverwendet bool, err error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	if i.gestartet {
+	if i.gestartet && i.Erreichbar(ctx) {
 		return false, true, nil
 	}
 	// Laeuft der eigene Port schon (eigene Instanz von frueher), wiederverwenden.
@@ -385,7 +385,7 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 				"Prüfe den Modellnamen, die Internetverbindung und den freien Speicherplatz und versuche es dann noch einmal.",
 			)
 		}
-		gesehen = true
+		gesehen = zeile.Status == "success"
 		p := Fortschritt{Phase: "pull", Modell: modell, Status: zeile.Status, Total: zeile.Total, Completed: zeile.Completed, Text: zeile.Status}
 		if zeile.Total > 0 {
 			p.Prozent = float64(zeile.Completed) / float64(zeile.Total) * 100
@@ -401,7 +401,7 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 		return fehlerfFormat("Der Download von %s wurde unterbrochen: %v", modell, err)
 	}
 	if !gesehen {
-		return fehlerfFormat("Ollama /api/pull lieferte keinen Fortschritt fuer %s.", modell)
+		return fehlerfFormat("Ollama /api/pull lieferte keine Abschlussbestätigung fuer %s.", modell)
 	}
 	return nil
 }

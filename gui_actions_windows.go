@@ -33,6 +33,14 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	id := a.gewaehlterAnbieter()
 	cfg.Anbieter = id
 	cfg.BegleiterName = strings.TrimSpace(a.nameEdit.Text())
+	for i, e := range a.crew {
+		cfg.Weitere[i] = strings.TrimSpace(e.Text())
+	}
+	if strict {
+		if _, err := cfg.Crew(); err != nil {
+			return cfg, err
+		}
+	}
 	cfg.BildschirmAnsehen = a.cfg.BildschirmAnsehen
 	cfg.EinfuehrungZu = a.cfg.EinfuehrungZu
 	cfg.Sprache = a.sprache
@@ -491,6 +499,16 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 		msg := provider.Redact(err.Error(), cfg.Schluessel)
 		return nil, fmt.Errorf(a.t("%s"), msg)
 	}
+	if router, ok := m.(*provider.OpenRouterClient); ok {
+		router.BeforeAttempt = func() error {
+			p, _ := provider.Preset("openrouter")
+			n, err := config.Reserve(a.cfgPath, time.Now().Format("2006-01-02"), p.TagesGrenze)
+			if err == nil {
+				a.ui(func() { a.uebernehmeAnfrageStand(n, router.ActiveModel()) })
+			}
+			return err
+		}
+	}
 	return m, nil
 }
 
@@ -558,6 +576,9 @@ func (a *app) spielVerbinden(ctx context.Context, begleiter string) (*mcp.Client
 	if err != nil {
 		return nil, nil, fmt.Errorf(a.t("%s"), a.fehlerMitSchritt(err, "Klicke unter „Mehr Einstellungen“ auf „Spielordner wählen“ und wähle den richtigen Ordner."))
 	}
+	return a.verbindePilot(ctx, launch, begleiter)
+}
+func (a *app) verbindePilot(ctx context.Context, launch game.Launch, begleiter string) (*mcp.Client, []mcp.Tool, error) {
 	launch = launch.Resolve(begleiter)
 	client, err := mcp.Start(ctx, mcp.Config{Command: launch.Command, Args: launch.Args, Dir: launch.Dir, Env: launch.Env})
 	if err != nil {
@@ -646,6 +667,9 @@ func (a *app) starteBegleiter() {
 }
 
 func (a *app) starteBegleiterMit(automatisch bool) {
+	if a.testLaeuft {
+		return
+	}
 	if a.starting || a.stopping || a.istAktiv() {
 		return
 	}
@@ -684,14 +708,8 @@ func (a *app) starteBegleiterMit(automatisch bool) {
 			a.startFehlgeschlagen(err)
 			return
 		}
-		client, _, err := a.spielVerbinden(ctx, cfg.BegleiterName)
+		ctrl, err := a.neueCrew(ctx, cfg, model)
 		if err != nil {
-			a.startFehlgeschlagen(err)
-			return
-		}
-		ctrl, err := companion.New(cfg, client, model)
-		if err != nil {
-			weich(client.Close())
 			a.startFehlgeschlagen(err)
 			return
 		}
@@ -700,14 +718,14 @@ func (a *app) starteBegleiterMit(automatisch bool) {
 		a.mu.Lock()
 		if a.startAbbruch {
 			a.mu.Unlock()
-			weich(client.Close())
+			ctrl.Stop()
 			a.startAbgebrochen()
 			return
 		}
-		ctrl.SetzeKonfigurationspfad(a.cfgPath)
+
 		if err := ctrl.Start(context.Background()); err != nil {
 			a.mu.Unlock()
-			weich(client.Close())
+			ctrl.Stop()
 			a.ui(func() {
 				a.mu.Lock()
 				a.startCancel = nil
@@ -724,7 +742,7 @@ func (a *app) starteBegleiterMit(automatisch bool) {
 			return
 		}
 		a.ctrl = ctrl
-		a.client = client
+
 		a.startCancel = nil
 		a.mu.Unlock()
 		a.ui(func() {

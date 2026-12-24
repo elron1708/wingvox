@@ -129,11 +129,11 @@ func FindeMcpbDateien(spielOrdner string) []string {
 func cliRang(name string) int {
 	n := strings.ToLower(name)
 	switch {
-	case strings.Contains(n, "mcp"):
+	case n == "galaxymcp.exe" || n == "galaxyunwrittenmcp.exe":
 		return 0
-	case strings.Contains(n, "pilot"):
+	case n == "galaxypilot.exe" || n == "galaxyunwrittenpilot.exe":
 		return 1
-	case strings.Contains(n, "modder"):
+	case n == "galaxymodder.exe" || n == "galaxyunwrittenmodder.exe":
 		return 2
 	}
 	return -1

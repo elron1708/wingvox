@@ -73,7 +73,7 @@ type oaAnfrage struct {
 
 type oaMsg struct {
 	Role       string       `json:"role"`
-	Content    string       `json:"content"`
+	Content    any          `json:"content"`
 	ToolCalls  []oaToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string       `json:"tool_call_id,omitempty"`
 	Name       string       `json:"name,omitempty"`
@@ -159,6 +159,10 @@ func openAIChat(ctx context.Context, hc *http.Client, url string, headers map[st
 		case "tool":
 			body.Messages = append(body.Messages, oaMsg{Role: "tool", Content: m.Content, ToolCallID: m.ToolCallID, Name: m.Name})
 		case "user":
+			if m.Image != "" {
+				body.Messages = append(body.Messages, oaMsg{Role: "user", Content: []any{map[string]string{"type": "text", "text": m.Content}, map[string]any{"type": "image_url", "image_url": map[string]string{"url": "data:" + m.MIME + ";base64," + m.Image}}}})
+				continue
+			}
 			body.Messages = append(body.Messages, oaMsg{Role: "user", Content: m.Content})
 		default:
 			// Unbekannte Rolle wie Nutzertext behandeln, damit nichts verloren geht.

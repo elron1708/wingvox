@@ -173,7 +173,10 @@ func TrimHistory(msgs []provider.Message, maxNachrichten, maxToolZeichen int) []
 		if maxNachrichten > 1 && len(gekuerzt) >= maxNachrichten {
 			gekuerzt = gekuerzt[len(gekuerzt)-(maxNachrichten-1):]
 		}
-		einfuegen := 1
+		einfuegen := 0
+		if len(gekuerzt) > 0 && gekuerzt[0].Role == "user" {
+			einfuegen = 1
+		}
 		if einfuegen > len(gekuerzt) {
 			einfuegen = len(gekuerzt)
 		}

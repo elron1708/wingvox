@@ -46,6 +46,7 @@ type gmContent struct {
 }
 
 type gmPart struct {
+	Inline           map[string]string   `json:"inlineData,omitempty"`
 	Text             string              `json:"text,omitempty"`
 	FunctionCall     *gmFunctionCall     `json:"functionCall,omitempty"`
 	FunctionResponse *gmFunctionResponse `json:"functionResponse,omitempty"`
@@ -130,6 +131,10 @@ func (c *geminiClient) Chat(ctx context.Context, req Request) (*Response, error)
 				anhang("user", gmPart{Text: m.Content})
 			}
 		case "user":
+			if m.Image != "" {
+				anhang("user", gmPart{Inline: map[string]string{"mimeType": m.MIME, "data": m.Image}})
+				continue
+			}
 			anhang("user", gmPart{Text: m.Content})
 		case "assistant":
 			parts := []gmPart{}

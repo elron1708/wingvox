@@ -41,6 +41,7 @@ func Hat(deutsch string) bool {
 }
 
 var englisch = map[string]string{
+	"Platz 1 steht unter Einrichtung. Weitere Begleiter im Spiel einladen und die Namen hier exakt übernehmen. Leere Plätze bleiben frei. Alle teilen Modell und Tageslimit.": "Slot 1 is in Setup. Invite companions in game and enter their exact names here. Leave unused slots blank. All share one model and daily limit.",
 	// ---------- Allgemein / Hauptfenster ----------
 	"Untertitel":                "Inoffizielles Fan-Werkzeug. Nicht vom Entwickler von Galaxy Unwritten erstellt oder unterstützt.",
 	"Sprache / Language":        "Sprache / Language",

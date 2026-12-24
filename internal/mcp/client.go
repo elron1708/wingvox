@@ -161,7 +161,7 @@ func (c *Client) Initialize(ctx context.Context) (*InitializeResult, error) {
 			return nil, fmt.Errorf("Antwort auf initialize nicht lesbar: %w", err)
 		}
 	}
-	if err := c.Notify("notifications/initialized", map[string]any{}); err != nil {
+	if err := c.notify(ctx, "notifications/initialized", map[string]any{}); err != nil {
 		return nil, fmt.Errorf("MCP-Handshake (initialized) fehlgeschlagen: %w", err)
 	}
 	return res, nil
@@ -213,6 +213,9 @@ func (c *Client) CallTool(ctx context.Context, name string, arguments map[string
 
 // Notify sendet eine Benachrichtigung ohne Antwort (z. B. notifications/initialized).
 func (c *Client) Notify(method string, params any) error {
+	return c.notify(context.Background(), method, params)
+}
+func (c *Client) notify(ctx context.Context, method string, params any) error {
 	n := rpcAnfrage{JSONRPC: "2.0", Method: method, Params: params}
 	if params == nil {
 		n = rpcAnfrage{JSONRPC: "2.0", Method: method}
@@ -221,7 +224,7 @@ func (c *Client) Notify(method string, params any) error {
 	if err != nil {
 		return err
 	}
-	return c.writeMessage(data)
+	return c.send(ctx, data)
 }
 
 // Done liefert einen Kanal, der sich schliesst, wenn die Verbindung endet.
@@ -278,7 +281,7 @@ func (c *Client) request(ctx context.Context, method string, params any) (json.R
 		entfernen()
 		return nil, err
 	}
-	if err := c.writeMessage(data); err != nil {
+	if err := c.send(ctx, data); err != nil {
 		entfernen()
 		return nil, fmt.Errorf("Senden an Spiel-Server fehlgeschlagen: %w%s", err, c.stderrHinweis())
 	}
@@ -311,6 +314,22 @@ func (c *Client) connectionError() error {
 	return fmt.Errorf("%w%s", err, c.stderrHinweis())
 }
 
+func (c *Client) send(ctx context.Context, data []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	done := make(chan error, 1)
+	go func() { done <- c.writeMessage(data) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		if c.cmd != nil && c.cmd.Process != nil {
+			_ = c.cmd.Process.Kill()
+		}
+		return ctx.Err()
+	}
+}
 func (c *Client) writeMessage(data []byte) error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()

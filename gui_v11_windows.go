@@ -60,19 +60,12 @@ func (a *app) wendeSpracheAn() {
 	for _, e := range a.texte {
 		weich(e.ziel.SetText(a.t(e.text)))
 	}
-	if a.startToggle != nil {
-		if a.startBereich != nil && a.startBereich.Visible() {
-			weich(a.startToggle.SetText(a.t("Erste Schritte ausblenden")))
-		} else {
-			weich(a.startToggle.SetText(a.t("Erste Schritte anzeigen")))
+	for i, p := range a.pages {
+		lang := 0
+		if a.sprache == "en" {
+			lang = 1
 		}
-	}
-	if a.settingsToggle != nil && a.settingsBereich != nil {
-		if a.settingsBereich.Visible() {
-			weich(a.settingsToggle.SetText(a.t("Mehr Einstellungen ausblenden")))
-		} else {
-			weich(a.settingsToggle.SetText(a.t("Mehr Einstellungen anzeigen")))
-		}
+		weich(p.SetTitle("   " + a.pageNames[i][lang] + "   "))
 	}
 	a.aktualisiereBildschirmSchalter()
 	a.aktualisiereTrayTexte()

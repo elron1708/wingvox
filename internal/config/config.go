@@ -28,23 +28,24 @@ const StandardWarteSekunden = 300
 // Config ist die gespeicherte Einstellung. Die JSON-Namen sind deutsch und
 // stabil, damit Anleitung und Oberflaeche dieselben Begriffe nutzen.
 type Config struct {
-	Anbieter          string `json:"anbieter"`                // Preset-Kennung, z. B. "gemini", "openrouter", "custom", "ollama"
-	Schluessel        string `json:"schluessel"`              // API-Schluessel (nur lokal, nie ins Protokoll)
-	Modell            string `json:"modell"`                  // Modellname; leer = Standard des Presets
-	BasisURL          string `json:"basisUrl,omitempty"`      // nur fuer "custom" (freier OpenAI-kompatibler Endpunkt)
-	BegleiterName     string `json:"begleiterName"`           // Name des Begleiters, wie im Spiel angelegt
-	BildschirmAnsehen bool   `json:"bildschirmAnsehen"`       // look-Schalter, Standard AUS
-	WarteSekunden     int    `json:"warteSekunden"`           // Fallback-Wartezeit fuer wait seconds=...
-	AnfragenDatum     string `json:"anfragenDatum,omitempty"` // Tag (JJJJ-MM-TT) des OpenRouter-Zaehlers
-	AnfragenHeute     int    `json:"anfragenHeute,omitempty"` // OpenRouter-Anfragen am AnfragenDatum
-	GrakaSchonen      string `json:"grakaSchonen,omitempty"`  // "ausgewogen" (Standard, GPU) oder "leise" (nur CPU, num_gpu=0)
-	SpielOrdner       string `json:"spielOrdner,omitempty"`   // von Hand gewaehlter Spielordner
-	EinfuehrungZu     bool   `json:"einfuehrungZu,omitempty"` // gefuehrter Start eingeklappt
-	Sprache           string `json:"sprache,omitempty"`       // "de" (Standard) oder "en"
-	NichtMehrFragen   bool   `json:"nichtMehrFragen,omitempty"`
-	MinimierenTray    bool   `json:"minimierenTray,omitempty"`    // gemerkte X-Auswahl: true = Infobereich, false = beenden
-	AutostartSpiel    bool   `json:"autostartSpiel,omitempty"`    // Begleiter automatisch starten, wenn das Spiel startet
-	LokalEingerichtet bool   `json:"lokalEingerichtet,omitempty"` // Lokale KI wurde erfolgreich eingerichtet
+	Anbieter          string    `json:"anbieter"`           // Preset-Kennung, z. B. "gemini", "openrouter", "custom", "ollama"
+	Schluessel        string    `json:"schluessel"`         // API-Schluessel (nur lokal, nie ins Protokoll)
+	Modell            string    `json:"modell"`             // Modellname; leer = Standard des Presets
+	BasisURL          string    `json:"basisUrl,omitempty"` // nur fuer "custom" (freier OpenAI-kompatibler Endpunkt)
+	Weitere           [7]string `json:"weitere"`
+	BegleiterName     string    `json:"begleiterName"`           // Name des Begleiters, wie im Spiel angelegt
+	BildschirmAnsehen bool      `json:"bildschirmAnsehen"`       // look-Schalter, Standard AUS
+	WarteSekunden     int       `json:"warteSekunden"`           // Fallback-Wartezeit fuer wait seconds=...
+	AnfragenDatum     string    `json:"anfragenDatum,omitempty"` // Tag (JJJJ-MM-TT) des OpenRouter-Zaehlers
+	AnfragenHeute     int       `json:"anfragenHeute,omitempty"` // OpenRouter-Anfragen am AnfragenDatum
+	GrakaSchonen      string    `json:"grakaSchonen,omitempty"`  // "ausgewogen" (Standard, GPU) oder "leise" (nur CPU, num_gpu=0)
+	SpielOrdner       string    `json:"spielOrdner,omitempty"`   // von Hand gewaehlter Spielordner
+	EinfuehrungZu     bool      `json:"einfuehrungZu,omitempty"` // gefuehrter Start eingeklappt
+	Sprache           string    `json:"sprache,omitempty"`       // "de" (Standard) oder "en"
+	NichtMehrFragen   bool      `json:"nichtMehrFragen,omitempty"`
+	MinimierenTray    bool      `json:"minimierenTray,omitempty"`    // gemerkte X-Auswahl: true = Infobereich, false = beenden
+	AutostartSpiel    bool      `json:"autostartSpiel,omitempty"`    // Begleiter automatisch starten, wenn das Spiel startet
+	LokalEingerichtet bool      `json:"lokalEingerichtet,omitempty"` // Lokale KI wurde erfolgreich eingerichtet
 }
 
 // Default liefert die Standardwerte: Gemini als Anbieter, look AUS,
@@ -122,6 +123,9 @@ func Load(path string) (Config, error) {
 	}
 	dateiMutex.RLock()
 	defer dateiMutex.RUnlock()
+	return readConfig(path)
+}
+func readConfig(path string) (Config, error) {
 	cfg := Default()
 	daten, err := os.ReadFile(path)
 	if err != nil {
@@ -136,7 +140,17 @@ func Load(path string) (Config, error) {
 	if err := json.Unmarshal(daten, &cfg); err != nil {
 		return Default(), fmt.Errorf("Die Einstellungsdatei %s ist beschaedigt (kein gueltiges JSON). Was du jetzt tust: Datei loeschen oder umbenennen, das Programm legt dann eine neue an.", filepath.Base(path))
 	}
+	// Older releases did not transmit image data. Require fresh consent after upgrade.
+	var fields map[string]json.RawMessage
+	if cfg.BildschirmAnsehen && json.Unmarshal(daten, &fields) == nil && fields["weitere"] == nil {
+		cfg.BildschirmAnsehen = false
+	}
 	cfg.Normalize()
+	key, err := secret(cfg.Schluessel, false)
+	if err != nil {
+		return Default(), err
+	}
+	cfg.Schluessel = key
 	return cfg, nil
 }
 
@@ -147,7 +161,43 @@ func Save(path string, cfg Config) error {
 	}
 	dateiMutex.Lock()
 	defer dateiMutex.Unlock()
+	old, err := readConfig(path)
+	if err != nil {
+		return err
+	}
+	if old.AnfragenDatum > cfg.AnfragenDatum || old.AnfragenDatum == cfg.AnfragenDatum && old.AnfragenHeute > cfg.AnfragenHeute {
+		cfg.AnfragenDatum = old.AnfragenDatum
+		cfg.AnfragenHeute = old.AnfragenHeute
+	}
+	return writeConfig(path, cfg)
+}
+func Reserve(path, day string, limit int) (int, error) {
+	if path == "" {
+		path = DefaultPath()
+	}
+	dateiMutex.Lock()
+	defer dateiMutex.Unlock()
+	c, err := readConfig(path)
+	if err != nil {
+		return 0, err
+	}
+	if c.AnfragenDatum != day {
+		c.AnfragenDatum = day
+		c.AnfragenHeute = 0
+	}
+	if c.AnfragenHeute >= limit {
+		return 0, fmt.Errorf("OpenRouter: Tageslimit von %d Anfragen erreicht.", limit)
+	}
+	c.AnfragenHeute++
+	return c.AnfragenHeute, writeConfig(path, c)
+}
+func writeConfig(path string, cfg Config) error {
 	cfg.Normalize()
+	key, err := secret(cfg.Schluessel, true)
+	if err != nil {
+		return err
+	}
+	cfg.Schluessel = key
 	daten, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
@@ -190,4 +240,24 @@ func Save(path string, cfg Config) error {
 	erfolg = true
 	_ = os.Chmod(path, 0o600)
 	return nil
+}
+
+func (c Config) Crew() ([]string, error) {
+	var names []string
+	for _, n := range append([]string{c.BegleiterName}, c.Weitere[:]...) {
+		n = strings.TrimSpace(n)
+		if n == "" {
+			continue
+		}
+		for _, old := range names {
+			if strings.EqualFold(old, n) {
+				return nil, fmt.Errorf("Name doppelt vergeben: %s", n)
+			}
+		}
+		names = append(names, n)
+	}
+	if strings.TrimSpace(c.BegleiterName) == "" {
+		return nil, errors.New("Bitte den ersten Begleiter unter Einrichtung benennen.")
+	}
+	return names, nil
 }

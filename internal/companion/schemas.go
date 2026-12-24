@@ -170,7 +170,7 @@ func ErlaubteTools(tools []mcp.Tool, lookErlaubt bool) []mcp.Tool {
 		if !lookErlaubt && name == "look" {
 			continue
 		}
-		if name == "handbook" || name == "nachschlagen" {
+		if name == "wait" || name == "take_pilot" || name == "handbook" || name == "nachschlagen" {
 			continue
 		}
 		out = append(out, t)

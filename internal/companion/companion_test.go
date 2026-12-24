@@ -220,12 +220,12 @@ func TestSchemasUndLookSchalter(t *testing.T) {
 	if _, ok := FindeTool(ohneLook, "look"); ok {
 		t.Fatalf("look muss bei Schalter AUS entfernt sein")
 	}
-	if len(ohneLook) != len(tools)-1 {
-		t.Fatalf("ErlaubteTools entfernt falsche Anzahl: %d statt %d", len(tools)-1, len(ohneLook))
+	if len(ohneLook) != len(tools)-3 {
+		t.Fatalf("ErlaubteTools entfernt falsche Anzahl: %d statt %d", len(tools)-3, len(ohneLook))
 	}
 	pt := AlsProviderTools(ohneLook)
 	for _, p := range pt {
-		if p.Name == "look" {
+		if p.Name == "wait" || p.Name == "take_pilot" || p.Name == "look" {
 			t.Fatalf("look darf nicht an den Anbieter gehen")
 		}
 	}
@@ -402,8 +402,8 @@ func TestBegleiterSchleifeKomplett(t *testing.T) {
 			}
 		}
 	}
-	if len(reqs[0].Tools) != 6 {
-		t.Fatalf("Modell muss 6 Werkzeuge ohne look sehen, sind %d", len(reqs[0].Tools))
+	if len(reqs[0].Tools) != 4 {
+		t.Fatalf("Modell muss 4 Werkzeuge ohne look sehen, sind %d", len(reqs[0].Tools))
 	}
 	// Anfrage 2: look-Aufruf wurde abgelehnt und als Tool-Ergebnis zurueckgegeben.
 	letzte1 := reqs[1].Messages[len(reqs[1].Messages)-1]
@@ -523,5 +523,19 @@ func TestStartOhneNameUndSchluesselImFehler(t *testing.T) {
 	}
 	if !strings.Contains(alle, "***") {
 		t.Fatalf("Schluessel nicht als *** unkenntlich gemacht: %s", alle)
+	}
+}
+
+func TestTrimToolSequence(t *testing.T) {
+	h := []provider.Message{{Role: "user", Content: "start"}}
+	for i := range 8 {
+		id := string(rune('a' + i))
+		h = append(h, provider.Message{Role: "assistant", ToolCalls: []provider.ToolCall{{ID: id}}}, provider.Message{Role: "tool", ToolCallID: id})
+	}
+	h = TrimHistory(h, 12, 400)
+	for i, m := range h {
+		if m.Role == "tool" && (i == 0 || len(h[i-1].ToolCalls) != 1 || h[i-1].ToolCalls[0].ID != m.ToolCallID) {
+			t.Fatal("split pair")
+		}
 	}
 }

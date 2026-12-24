@@ -146,7 +146,7 @@ func (a *app) starteTestChat() {
 	a.testChatBtn.SetEnabled(false)
 	weich(a.testChatStatus.SetText(a.t("Modell antwortet …")))
 	weich(a.testChatAntwort.SetText(""))
-	a.zaehleTagesAnfrageUI(cfg)
+
 	go func() {
 		defer startuplog.Recover("nachtrag_windows-go-1", true)
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -213,11 +213,6 @@ func (a *app) testChatFrage(ctx context.Context, cfg config.Config, frage string
 		ein = grobeTokens(frage)
 		aus = grobeTokens(text)
 	}
-	if zaehlen && cfg.Anbieter == "openrouter" {
-		anzahl := a.zaehleTagesAnfrageDatei(cfg)
-		modell := cfg.Modell
-		a.ui(func() { a.uebernehmeAnfrageStand(anzahl, modell) })
-	}
 	return text, ein, aus, nil
 }
 
@@ -230,27 +225,8 @@ func (a *app) testChatStatusText(cfg config.Config, dauer time.Duration, ein, au
 		aus = grobeTokens(antwort)
 	}
 	gesamt := ein + aus
-	return a.t("Antwort in %.1f s · ca. %d Tokens · grob geschätzt ca. %.4f $ · Modell: %s",
-		dauer.Seconds(), gesamt, kostenSchaetzung(cfg.Anbieter, ein, aus), cfg.Modell)
-}
-
-func kostenSchaetzung(anbieter string, ein, aus int) float64 {
-	var inProMio, outProMio float64
-	switch anbieter {
-	case "openrouter", "groq", "cerebras", "ollama":
-		return 0
-	case "deepseek", "openai", "anthropic":
-		inProMio, outProMio = 0.10, 0.50
-	case "mistral":
-		inProMio, outProMio = 0.15, 0.60
-	case "xai":
-		inProMio, outProMio = 1.25, 2.50
-	case "gemini":
-		inProMio, outProMio = 0.10, 0.40
-	default:
-		inProMio, outProMio = 0.50, 1.50
-	}
-	return float64(ein)/1e6*inProMio + float64(aus)/1e6*outProMio
+	return a.t("Antwort in %.1f s · ca. %d Tokens · Modell: %s",
+		dauer.Seconds(), gesamt, cfg.Modell)
 }
 
 func grobeTokens(text string) int {
@@ -259,29 +235,6 @@ func grobeTokens(text string) int {
 		return 0
 	}
 	return (n + 3) / 4
-}
-
-// zaehleTagesAnfrageDatei erhoeht den Tageszaehler (OpenRouter) in config.json.
-// Der Aufruf darf aus einem Hintergrund-Thread kommen; die Oberflaeche wird
-// getrennt ueber uebernehmeAnfrageStand aktualisiert.
-func (a *app) zaehleTagesAnfrageDatei(cfg config.Config) int {
-	if cfg.Anbieter != "openrouter" {
-		return 0
-	}
-	cur, err := config.Load(a.cfgPath)
-	if err != nil {
-		cur = cfg
-	}
-	heute := time.Now().Format("2006-01-02")
-	if cur.AnfragenDatum != heute {
-		cur.AnfragenDatum = heute
-		cur.AnfragenHeute = 0
-	}
-	cur.AnfragenHeute++
-	if config.Save(a.cfgPath, cur) != nil {
-		return 0
-	}
-	return cur.AnfragenHeute
 }
 
 func (a *app) uebernehmeAnfrageStand(anzahl int, modell string) {
@@ -294,12 +247,6 @@ func (a *app) uebernehmeAnfrageStand(anzahl int, modell string) {
 	if p, ok := provider.Preset("openrouter"); ok {
 		a.aktualisiereQuota(anzahl, p.TagesGrenze, modell)
 	}
-}
-
-// zaehleTagesAnfrageUI zaehlt im UI-Thread vor dem Start der Testanfrage.
-func (a *app) zaehleTagesAnfrageUI(cfg config.Config) {
-	anzahl := a.zaehleTagesAnfrageDatei(cfg)
-	a.uebernehmeAnfrageStand(anzahl, cfg.Modell)
 }
 
 // ---------- Erste Hilfe ("Geht nicht? Hier prüfen") ----------
