@@ -112,32 +112,46 @@ func (a *app) wendeSpracheAn() {
 }
 
 func (a *app) grakaDaten() (int, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if a.grakaFertig {
 		return a.grakaGB, a.grakaBekannt
 	}
 	return 0, false
 }
 
+func (a *app) grakaIstFertig() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.grakaFertig
+}
+
 func (a *app) starteGrafikErkennung() {
+	a.mu.Lock()
 	if a.grakaFertig || a.grakaLaeuft {
+		a.mu.Unlock()
 		return
 	}
 	a.grakaLaeuft = true
+	a.mu.Unlock()
 	startuplog.Log("Grafik-Erkennung: Start im Hintergrund (versteckte Prozesse)")
 	startuplog.SafeGo("Grafik-Erkennung", func() {
 		gb, bekannt := lokal.GrafikspeicherGB()
 		startuplog.Log("Grafik-Erkennung: Ergebnis GB=%d bekannt=%v", gb, bekannt)
+		a.mu.Lock()
+		a.grakaGB = gb
+		a.grakaBekannt = bekannt
+		a.grakaFertig = true
+		a.grakaLaeuft = false
+		cb := a.onGrafikFertig
+		a.mu.Unlock()
+		if cb != nil {
+			cb()
+		}
 		a.ui(func() {
-			a.grakaGB = gb
-			a.grakaBekannt = bekannt
-			a.grakaFertig = true
-			a.grakaLaeuft = false
 			a.aktualisiereLokalEmpfehlung()
 			if a.anbieterCombo != nil && a.gewaehlterAnbieter() == "ollama" {
 				a.aktualisiereModellVorschlaege("ollama", false)
-			}
-			if a.onGrafikFertig != nil {
-				a.onGrafikFertig()
 			}
 		})
 	})

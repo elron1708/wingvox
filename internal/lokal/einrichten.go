@@ -77,6 +77,13 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 		})
 	}
 	inst := e.instanz()
+	if !inst.Erreichbar(ctx) {
+		if _, findErr := FindeOllamaProgramm(); findErr != nil {
+			if err := InstalliereOllamaFallsNoetig(ctx, fortschritt); err != nil {
+				return config.Default(), err
+			}
+		}
+	}
 	if _, _, err := inst.StartetOderPrueft(ctx); err != nil {
 		return config.Default(), err
 	}

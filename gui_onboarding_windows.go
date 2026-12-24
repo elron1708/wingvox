@@ -83,11 +83,15 @@ type onboardingFenster struct {
 func neuesOnboarding(a *app, cfg *config.Config, erstStart bool) *onboardingFenster {
 	o := &onboardingFenster{a: a, cfg: cfg, cfgPath: a.cfgPath, erstStart: erstStart}
 	o.lokalInst = lokal.NeueInstanz()
+	a.mu.Lock()
 	a.onGrafikFertig = func() {
-		if o.mw != nil && !o.mw.IsDisposed() && o.schritt == 2 {
-			o.zeigeAnbieterFelder()
-		}
+		o.ui(func() {
+			if o.mw != nil && !o.mw.IsDisposed() && o.schritt == 2 {
+				o.zeigeAnbieterFelder()
+			}
+		})
 	}
+	a.mu.Unlock()
 	a.starteGrafikErkennung()
 	return o
 }
@@ -591,7 +595,7 @@ func (o *onboardingFenster) zeigeAnbieterFelder() {
 		weich(o.kontoLabel.SetText(o.t("Eigener Endpunkt: Trage Basis-URL, Modell und Schlüssel (falls nötig) ein.")))
 	}
 	if istLokal {
-		if !o.a.grakaFertig {
+		if !o.a.grakaIstFertig() {
 			weich(o.lokalInfo.SetText(o.t("Grafikspeicher wird ermittelt …")))
 		} else {
 			emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
