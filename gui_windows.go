@@ -290,6 +290,10 @@ func runGUIIntern(version string) int {
 	}
 	setzeFarbschema(a.cfg.DunkelModus)
 	if ladefehler == "" && a.cfg.OnboardingNoetig() {
+		if res := updater.VorStartPruefen(context.Background(), a.version, a.cfg.AutoUpdate, os.Args[1:], startuplog.Log); res.Aktualisiert {
+			startuplog.Log("GUI: Vor-Start-Update auf %s installiert; beende alte Instanz", res.Version)
+			return 0
+		}
 		startuplog.Log("GUI: Erster Start oder Einrichtung offen; oeffne Onboarding-Fenster")
 		onb := neuesOnboarding(a, &a.cfg, true)
 		if err := onb.baue(); err != nil {
