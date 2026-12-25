@@ -77,6 +77,16 @@ func StandardModell() Modell {
 	return Katalog[0]
 }
 
+// LeichtModell liefert das extra leichte Vision+Tools-Modell fuer neben dem Spiel (Qwen3.5 2B).
+func LeichtModell() Modell {
+	for _, m := range Katalog {
+		if m.Rolle == "leicht" {
+			return m
+		}
+	}
+	return Katalog[0]
+}
+
 // ModellNachID findet ein Modell im Katalog.
 func ModellNachID(id string) (Modell, bool) {
 	id = strings.TrimSpace(id)
@@ -95,12 +105,12 @@ type Empfehlung struct {
 	Text         string
 }
 
-// EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB).
+// EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB):
 //   - >= 16 GB: 8B anbieten (ausgewogen, GPU)
-//   - 8-12 GB (bzw. 8 bis <16 GB): 4B (ausgewogen, GPU)
-//   - ca. 6 GB oder unbekannt: 4B auf CPU ("leise")
+//   - <= 12 GB oder unbekannt: Qwen3.5 2B (Vision + Tools) auf CPU ("leise", 0 MB VRAM),
+//     da das Spiel selbst im Flug bereits fast 12 GB VRAM belegt.
 func EmpfehlungFuer(vramGB int, bekannt bool) Empfehlung {
-	standard := StandardModell()
+	leicht := LeichtModell()
 	var staerker Modell
 	for _, m := range Katalog {
 		if m.Rolle == "staerker" {
@@ -110,9 +120,9 @@ func EmpfehlungFuer(vramGB int, bekannt bool) Empfehlung {
 	}
 	if !bekannt {
 		return Empfehlung{
-			Modell:       standard,
+			Modell:       leicht,
 			GrakaSchonen: "leise",
-			Text:         "Grafikspeicher unbekannt: " + standard.Anzeige + " auf der CPU (leise).",
+			Text:         "Grafikspeicher unbekannt: " + leicht.Anzeige + " auf der CPU (leise, 0 MB VRAM).",
 		}
 	}
 	switch {
@@ -122,17 +132,11 @@ func EmpfehlungFuer(vramGB int, bekannt bool) Empfehlung {
 			GrakaSchonen: "ausgewogen",
 			Text:         "Grafikspeicher ca. " + itoa(vramGB) + " GB: " + staerker.Anzeige + " wird angeboten (ausgewogen, GPU). " + staerker.Warntext,
 		}
-	case vramGB >= 8:
-		return Empfehlung{
-			Modell:       standard,
-			GrakaSchonen: "ausgewogen",
-			Text:         "Grafikspeicher ca. " + itoa(vramGB) + " GB: " + standard.Anzeige + " (ausgewogen, GPU).",
-		}
 	default:
 		return Empfehlung{
-			Modell:       standard,
+			Modell:       leicht,
 			GrakaSchonen: "leise",
-			Text:         "Grafikspeicher ca. " + itoa(vramGB) + " GB: " + standard.Anzeige + " auf der CPU (leise).",
+			Text:         "Grafikspeicher ca. " + itoa(vramGB) + " GB: " + leicht.Anzeige + " auf der CPU (leise, 0 MB VRAM – lässt der Grafikkarte vollen Platz fürs Spiel).",
 		}
 	}
 }

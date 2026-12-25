@@ -95,10 +95,10 @@ func TestEmpfehlung(t *testing.T) {
 	}{
 		{16, true, "qwen3:8b-q4_K_M", "ausgewogen"},
 		{24, true, "qwen3:8b-q4_K_M", "ausgewogen"},
-		{12, true, "qwen3.5:4b-q4_K_M", "ausgewogen"},
-		{8, true, "qwen3.5:4b-q4_K_M", "ausgewogen"},
-		{6, true, "qwen3.5:4b-q4_K_M", "leise"},
-		{0, false, "qwen3.5:4b-q4_K_M", "leise"},
+		{12, true, "qwen3.5:2b-q4_K_M", "leise"},
+		{8, true, "qwen3.5:2b-q4_K_M", "leise"},
+		{6, true, "qwen3.5:2b-q4_K_M", "leise"},
+		{0, false, "qwen3.5:2b-q4_K_M", "leise"},
 	}
 	for _, f := range faelle {
 		e := EmpfehlungFuer(f.vram, f.bekannt)
@@ -212,7 +212,7 @@ func TestPullFortschrittUndEinrichten(t *testing.T) {
 		t.Fatalf("Pull-Aufrufe: %d", pullAufrufe)
 	}
 	opts, _ := letzterChat["options"].(map[string]any)
-	if opts["num_ctx"].(float64) != 4096 || opts["temperature"].(float64) != 0 || opts["presence_penalty"].(float64) != 0 {
+	if opts["num_ctx"].(float64) != NumCtxCPU || opts["temperature"].(float64) != 0 || opts["presence_penalty"].(float64) != 0 {
 		t.Fatalf("Anfragewerte falsch: %v", opts)
 	}
 	if opts["num_gpu"].(float64) != 0 {

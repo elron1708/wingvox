@@ -175,20 +175,20 @@ func runB3(basis string, ok func(string)) error {
 	if e := lokal.EmpfehlungFuer(16, true); e.Modell.Groesse != "8B" || e.GrakaSchonen != "ausgewogen" {
 		return fmt.Errorf("Empfehlung >=16 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(10, true); e.Modell.Groesse != "4B" || e.GrakaSchonen != "ausgewogen" {
+	if e := lokal.EmpfehlungFuer(10, true); e.Modell.Groesse != "2B" || e.GrakaSchonen != "leise" {
 		return fmt.Errorf("Empfehlung 8-12 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(6, true); e.Modell.Groesse != "4B" || e.GrakaSchonen != "leise" {
+	if e := lokal.EmpfehlungFuer(6, true); e.Modell.Groesse != "2B" || e.GrakaSchonen != "leise" {
 		return fmt.Errorf("Empfehlung 6 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(0, false); e.Modell.Groesse != "4B" || e.GrakaSchonen != "leise" {
+	if e := lokal.EmpfehlungFuer(0, false); e.Modell.Groesse != "2B" || e.GrakaSchonen != "leise" {
 		return fmt.Errorf("Empfehlung unbekannt falsch: %+v", e)
 	}
 	std := lokal.StandardModell()
 	if std.ID != "qwen3.5:4b-q4_K_M" {
 		return fmt.Errorf("Standardmodell falsch: %s", std.ID)
 	}
-	ok("Empfehlungs-Regeln: >=16 GB 8B, 8-12 GB 4B, 6 GB/unbekannt 4B leise; Standard Qwen3.5 4B Q4_K_M")
+	ok("Empfehlungs-Regeln: >=16 GB 8B, <=12 GB/unbekannt 2B leise; Standard Qwen3.5 4B Q4_K_M")
 
 	// --- Einrichtung: Groesse, Pull, Config, Verbindungstest ---
 	cfgDir := filepath.Join(basis, "cfg-lokal")
@@ -280,7 +280,7 @@ func runB3(basis string, ok func(string)) error {
 		return err
 	}
 	opts, _ := letzterChat["options"].(map[string]any)
-	if opts["num_ctx"].(float64) != 4096 || opts["temperature"].(float64) != 0.6 ||
+	if opts["num_ctx"].(float64) != provider.OllamaNumCtxCPU || opts["temperature"].(float64) != 0.6 ||
 		opts["presence_penalty"].(float64) != 0 || opts["num_predict"].(float64) != provider.OllamaNumPredict ||
 		opts["num_gpu"].(float64) != 0 {
 		return fmt.Errorf("Anfragewerte leise falsch: %v", opts)
@@ -316,7 +316,7 @@ func runB3(basis string, ok func(string)) error {
 		return err
 	}
 	_ = fabrik
-	ok("Anfragewerte: num_ctx 8192 (4096 CPU), Temperatur 0.6, Presence 0, think aus, num_predict 400, keep_alive 30m, num_gpu 0 bei leise, format-Schema, Entladen")
+	ok("Anfragewerte: num_ctx 8192 (6144 CPU), Temperatur 0.6, Presence 0, think aus, num_predict 400, keep_alive 30m, num_gpu 0 bei leise, format-Schema, Entladen")
 
 	return nil
 }

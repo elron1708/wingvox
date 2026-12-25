@@ -15,7 +15,7 @@ import (
 const (
 	OllamaBasisURL    = "http://127.0.0.1:11435"
 	OllamaNumCtx      = 8192
-	OllamaNumCtxCPU   = 4096
+	OllamaNumCtxCPU   = 6144
 	OllamaNumPredict  = 400
 	OllamaKeepAlive   = "30m"
 	OllamaTemperatur  = 0.6
