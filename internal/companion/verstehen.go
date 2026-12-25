@@ -254,7 +254,7 @@ func (c *Controller) schadensstand() string {
 	if !reSchaden.MatchString(c.frage) {
 		return ""
 	}
-	return c.stand()
+	return c.schiffsstand()
 }
 
 var reBefinden = regexp.MustCompile(`(?i)wie geht|wie steht|zustand|status|how(?:'s| is| are)`)
@@ -265,7 +265,7 @@ func (c *Controller) befinden() string {
 	if !reBefinden.MatchString(c.frage) {
 		return ""
 	}
-	return c.stand()
+	return c.schiffsstand()
 }
 
 // ungenannt nennt ein eigenes Schiff, das der Befehl trifft, obwohl der Spieler
@@ -288,7 +288,7 @@ func (c *Controller) ungenannt(args map[string]any) string {
 	return ""
 }
 
-func (c *Controller) stand() string {
+func (c *Controller) schiffsstand() string {
 	text := ""
 	for _, s := range c.ziele() {
 		h, ok := s["hull"].(float64)
