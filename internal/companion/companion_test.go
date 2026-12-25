@@ -672,3 +672,35 @@ func TestFuehreToolAusErneuertPilotBeiTakePilotFirst(t *testing.T) {
 		t.Fatalf("unerwartetes Ergebnis nach Retry: %q", res)
 	}
 }
+
+func TestUebernehmeErkenntAnotherAIAlready(t *testing.T) {
+	h := &customCallHost{
+		callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+			return &mcp.ToolResult{
+				IsError: false,
+				Content: []mcp.Content{{
+					Type: "text",
+					Text: `{ "ok": false, "error": "Another AI is Nova already" }`,
+				}},
+			}, nil
+		},
+	}
+	c, _ := New(config.Config{BegleiterName: "Nova", Sprache: "de"}, h, &fakeModel{})
+	err := c.uebernehme(context.Background(), []mcp.Tool{{Name: "take_pilot"}})
+	if err == nil {
+		t.Fatalf("erwartete Fehler bei Another AI is Nova already")
+	}
+	var f *Fehler
+	if !errors.As(err, &f) {
+		t.Fatalf("erwartete *Fehler, bekam %T: %v", err, err)
+	}
+	if !strings.Contains(f.Titel, "anderen Sitzung verbunden") {
+		t.Fatalf("unerwarteter Titel: %q", f.Titel)
+	}
+	if !strings.Contains(f.WasTun, "Disconnect") {
+		t.Fatalf("erwartete Disconnect-Hinweis in WasTun: %q", f.WasTun)
+	}
+	if f.Technik != "" {
+		t.Fatalf("Technik-JSON soll nicht angezeigt werden, bekam %q", f.Technik)
+	}
+}

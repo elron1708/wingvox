@@ -580,6 +580,13 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 					Sprache: sprache,
 				}
 			}
+			if strings.Contains(strings.ToLower(fehlerText), "another ai is") {
+				return &Fehler{
+					Titel:   c.t("Begleiter %q ist im Spiel noch mit einer anderen Sitzung verbunden.", name),
+					WasTun:  c.t("Klicke im Spiel bei %q auf „Disconnect“ (oder warte einen Moment, bis die alte Verbindung getrennt ist) und drücke dann „Start“.", name),
+					Sprache: sprache,
+				}
+			}
 			if fehlerText == "" {
 				fehlerText = res.Text()
 			}

@@ -80,7 +80,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	}
 
 	// Anbieter, Schluessel, Modell
-	cfg.Modell = strings.TrimSpace(a.modellCombo.Text())
+	cfg.Modell = a.gewaehltesModellID()
 	key := strings.TrimSpace(a.keyEdit.Text())
 	switch id {
 	case "ollama":
@@ -152,17 +152,111 @@ func (a *app) speichereStill() {
 
 // ---------- Modellliste / Anbieter ----------
 
+func (a *app) gewaehltesModellID() string {
+	if a.modellCombo == nil {
+		return ""
+	}
+	txt := strings.TrimSpace(a.modellCombo.Text())
+	idx := a.modellCombo.CurrentIndex()
+	if idx >= 0 && idx < len(a.modellIDs) && idx < len(a.modellLabels) && txt == a.modellLabels[idx] {
+		return a.modellIDs[idx]
+	}
+	for i, lbl := range a.modellLabels {
+		if txt == lbl && i < len(a.modellIDs) {
+			return a.modellIDs[i]
+		}
+	}
+	return txt
+}
+
+func (a *app) lokalModellInstalliert(id string) bool {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false
+	}
+	if a.lokalModelleGeprueft {
+		return lokal.ModellVorhanden(a.installierteLokalModelle, id)
+	}
+	return a.cfg.LokalEingerichtet && strings.EqualFold(strings.TrimSpace(a.cfg.Modell), id)
+}
+
+func (a *app) pruefeInstallierteLokalModelleAsync() {
+	if a.lokalScanLaeuft {
+		return
+	}
+	a.lokalScanLaeuft = true
+	go func() {
+		defer startuplog.Recover("lokal_scan", true)
+		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+		defer cancel()
+		inst := lokal.NeueInstanz()
+		var liste []string
+		geprueft := false
+		if inst.Erreichbar(ctx) {
+			if m, err := inst.Modelle(ctx); err == nil {
+				liste = m
+				geprueft = true
+			}
+		}
+		a.ui(func() {
+			a.lokalScanLaeuft = false
+			if a.beendet.Load() {
+				return
+			}
+			if geprueft {
+				a.installierteLokalModelle = liste
+				a.lokalModelleGeprueft = true
+				if a.gewaehlterAnbieter() == "ollama" {
+					a.aktualisiereModellVorschlaege("ollama", false)
+					a.aktualisiereLokalStatus()
+				}
+			}
+		})
+	}()
+}
+
+func (a *app) aktualisiereModellHinweisAusAuswahl() {
+	if a.modellHinweis == nil {
+		return
+	}
+	id := a.gewaehlterAnbieter()
+	selID := a.gewaehltesModellID()
+	switch id {
+	case "ollama":
+		gb, bekannt := a.grakaDaten()
+		emp := lokal.EmpfehlungFuer(gb, bekannt)
+		hinweis := fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		if m, ok := lokal.ModellNachID(selID); ok && strings.TrimSpace(m.Beschreibung) != "" {
+			hinweis += "\n" + a.t(m.Beschreibung)
+		}
+		weich(a.modellHinweis.SetText(hinweis))
+	case "custom":
+		weich(a.modellHinweis.SetText(a.t("Basis-URL, Schlüssel und Modell für deinen eigenen Endpunkt trägst du hier unten ein.")))
+	default:
+		p, ok := provider.Preset(id)
+		if !ok {
+			return
+		}
+		if p.StandardModell == "" {
+			weich(a.modellHinweis.SetText(a.t("Leer lassen = automatisch: Das Programm wählt ein kostenloses Modell und merkt sich das aktive Modell.")))
+		} else {
+			weich(a.modellHinweis.SetText(a.t("Leer lassen = automatisch (%s). Du kannst auch ein anderes Modell aus der Liste wählen oder eintippen.", p.StandardModell)))
+		}
+	}
+}
+
 func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
-	aktuell := strings.TrimSpace(a.modellCombo.Text())
+	aktuell := a.gewaehltesModellID()
 	if initial {
 		if c := strings.TrimSpace(a.cfg.Modell); c != "" {
 			aktuell = c
 		}
 	}
 	var items []string
+	var ids []string
 	enthaelt := func(list []string, s string) bool {
 		for _, v := range list {
-			if v == s {
+			if strings.EqualFold(v, s) {
 				return true
 			}
 		}
@@ -172,11 +266,26 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 	switch id {
 	case "ollama":
 		for _, m := range lokal.Katalog {
-			items = append(items, m.ID)
+			ids = append(ids, m.ID)
+			if a.lokalModellInstalliert(m.ID) {
+				items = append(items, fmt.Sprintf("✓ %s — %s", a.t(m.Anzeige), a.t("installiert")))
+			} else if a.lokalModelleGeprueft {
+				items = append(items, fmt.Sprintf("○ %s — %s (%s)", a.t(m.Anzeige), a.t("noch nicht geladen"), m.GroesseText))
+			} else {
+				items = append(items, fmt.Sprintf("%s (%s)", a.t(m.Anzeige), m.GroesseText))
+			}
+		}
+		for _, extra := range a.installierteLokalModelle {
+			extra = strings.TrimSpace(extra)
+			if extra == "" || enthaelt(ids, extra) {
+				continue
+			}
+			ids = append(ids, extra)
+			items = append(items, fmt.Sprintf("✓ %s — %s", extra, a.t("installiert")))
 		}
 		gb, bekannt := a.grakaDaten()
 		emp := lokal.EmpfehlungFuer(gb, bekannt)
-		if aktuell == "" || !enthaelt(items, aktuell) {
+		if aktuell == "" || (!enthaelt(ids, aktuell) && !a.lokalModellInstalliert(aktuell)) {
 			aktuell = emp.Modell.ID
 		}
 		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
@@ -186,6 +295,7 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 	case "custom":
 		if aktuell != "" {
 			items = append(items, aktuell)
+			ids = append(ids, aktuell)
 		}
 		hinweis = a.t("Basis-URL, Schlüssel und Modell für deinen eigenen Endpunkt trägst du hier unten ein.")
 		if strings.TrimSpace(a.customModell.Text()) == "" && aktuell != "" {
@@ -195,19 +305,24 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 		p, ok := provider.Preset(id)
 		if !ok {
 			startuplog.Errorf("GUI: Unbekannter Anbieter-Preset %q bei Modellvorschlaegen", id)
+			a.modellIDs = nil
+			a.modellLabels = nil
 			weich(a.modellCombo.SetModel([]string{}))
 			return
 		}
 		if p.StandardModell != "" {
 			items = append(items, p.StandardModell)
+			ids = append(ids, p.StandardModell)
 		}
 		for _, m := range p.Alternativen {
-			if !enthaelt(items, m) {
+			if !enthaelt(ids, m) {
 				items = append(items, m)
+				ids = append(ids, m)
 			}
 		}
-		if aktuell != "" && !enthaelt(items, aktuell) {
+		if aktuell != "" && !enthaelt(ids, aktuell) {
 			items = append(items, aktuell)
+			ids = append(ids, aktuell)
 		}
 		if p.StandardModell == "" {
 			hinweis = a.t("Leer lassen = automatisch: Das Programm wählt ein kostenloses Modell und merkt sich das aktive Modell.")
@@ -215,12 +330,29 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 			hinweis = a.t("Leer lassen = automatisch (%s). Du kannst auch ein anderes Modell aus der Liste wählen oder eintippen.", p.StandardModell)
 		}
 	}
+	a.modellIDs = ids
+	a.modellLabels = items
+	vorherLoading := a.loading
+	a.loading = true
 	if len(items) > 0 {
 		weich(a.modellCombo.SetModel(items))
 	} else {
 		weich(a.modellCombo.SetModel([]string{}))
 	}
-	weich(a.modellCombo.SetText(aktuell))
+	selIdx := -1
+	for i, mid := range ids {
+		if strings.EqualFold(mid, aktuell) {
+			selIdx = i
+			break
+		}
+	}
+	if selIdx >= 0 {
+		weich(a.modellCombo.SetCurrentIndex(selIdx))
+		weich(a.modellCombo.SetText(items[selIdx]))
+	} else {
+		weich(a.modellCombo.SetText(aktuell))
+	}
+	a.loading = vorherLoading
 	weich(a.modellHinweis.SetText(hinweis))
 	a.aktualisiereBildHinweis()
 }
@@ -344,23 +476,18 @@ func (a *app) meldeFehler(text string) {
 // ---------- Lokal einrichten ----------
 
 func (a *app) starteLokalEinrichtung() {
+	selID := a.gewaehltesModellID()
+	if m, ok := lokal.ModellNachID(selID); ok {
+		a.starteLokalEinrichtungMit(m, false)
+		return
+	}
+	if selID != "" {
+		a.starteLokalEinrichtungMit(lokal.Modell{ID: selID, Anzeige: selID, GroesseText: a.t("unbekannte Größe")}, false)
+		return
+	}
 	gb, bekannt := a.grakaDaten()
 	emp := lokal.EmpfehlungFuer(gb, bekannt)
 	a.starteLokalEinrichtungMit(emp.Modell, false)
-}
-
-func (a *app) starteLokalWechsel() {
-	var staerker lokal.Modell
-	for _, m := range lokal.Katalog {
-		if m.Rolle == "staerker" {
-			staerker = m
-			break
-		}
-	}
-	if staerker.ID == "" {
-		return
-	}
-	a.starteLokalEinrichtungMit(staerker, true)
 }
 
 func (a *app) starteLokalEinrichtungMit(modell lokal.Modell, wechsel bool) {

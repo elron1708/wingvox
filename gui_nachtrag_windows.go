@@ -25,10 +25,8 @@ import (
 // ---------- Lokale KI: Knoepfe, Status und Modellwechsel ----------
 
 func (a *app) setzeLokalButtons(aktiv bool) {
-	for _, b := range []*walk.PushButton{a.lokalBtn, a.lokalWechselBtn} {
-		if b != nil {
-			b.SetEnabled(aktiv && !a.busyLokal)
-		}
+	if a.lokalBtn != nil {
+		a.lokalBtn.SetEnabled(aktiv && !a.busyLokal)
 	}
 }
 
@@ -40,20 +38,33 @@ func (a *app) aktualisiereLokalStatus() {
 	modell := ""
 	if a.modellCombo != nil {
 		id = a.gewaehlterAnbieter()
-		modell = strings.TrimSpace(a.modellCombo.Text())
+		modell = a.gewaehltesModellID()
 	}
-	istLokal := id == "ollama" && modell != "" && a.cfg.LokalEingerichtet
-	a.lokalStatusLabel.SetVisible(istLokal)
-	if a.lokalWechselBtn != nil {
-		zeigeWechsel := istLokal && modell != "qwen3:8b-q4_K_M" && !a.busyLokal
-		a.lokalWechselBtn.SetVisible(zeigeWechsel)
-		a.lokalWechselBtn.SetEnabled(zeigeWechsel)
+	if id != "ollama" {
+		a.lokalStatusLabel.SetVisible(false)
+		return
 	}
-	if istLokal {
-		weich(a.lokalStatusLabel.SetText(a.t("Lokale KI ist eingerichtet.")))
-		a.merkeText(a.lokalBtn, "Lokale KI ist eingerichtet")
+	anzeige := modell
+	groesse := ""
+	if m, ok := lokal.ModellNachID(modell); ok {
+		anzeige = a.t(m.Anzeige)
+		groesse = m.GroesseText
+	}
+	if anzeige == "" {
+		anzeige = a.t("Lokales Modell")
+	}
+	installiert := a.lokalModellInstalliert(modell)
+	a.lokalStatusLabel.SetVisible(true)
+	if installiert {
+		weich(a.lokalStatusLabel.SetText(a.t("✓ %s ist installiert und bereit.", anzeige)))
+		a.merkeText(a.lokalBtn, "Ausgewähltes Modell prüfen / reparieren")
 	} else {
-		a.merkeText(a.lokalBtn, "Lokale KI einrichten (kostenlos, ohne Konto)")
+		weich(a.lokalStatusLabel.SetText(a.t("○ %s ist noch nicht heruntergeladen.", anzeige)))
+		if groesse != "" {
+			weich(a.lokalBtn.SetText(a.t("Ausgewähltes Modell laden & einrichten (%s)", groesse)))
+		} else {
+			a.merkeText(a.lokalBtn, "Lokale KI einrichten (kostenlos, ohne Konto)")
+		}
 	}
 }
 

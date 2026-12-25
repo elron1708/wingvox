@@ -150,26 +150,31 @@ type app struct {
 	logClearBtn        *walk.PushButton
 
 	// Einstellungen
-	steuerCard         *walk.Composite
-	settingsBereich    *walk.Composite
-	modellCombo        *walk.ComboBox
-	modellHinweis      *walk.TextLabel
-	bildHinweis        *walk.TextLabel
-	customBox          *walk.GroupBox
-	customURL          *walk.LineEdit
-	customKey          *walk.LineEdit
-	customModell       *walk.LineEdit
-	warteEdit          *walk.LineEdit
-	bildschirmBtn      *walk.PushButton
-	grakaLabel         *walk.Label
-	grakaCombo         *walk.ComboBox
-	spielOrdnerEdit    *walk.LineEdit
-	ordnerBtn          *walk.PushButton
-	autostartCheck     *walk.CheckBox
-	autoUpdateCheck    *walk.CheckBox
-	sparModusCheck     *walk.CheckBox
-	fallbackLokalCheck *walk.CheckBox
-	dunkelModusCheck   *walk.CheckBox
+	steuerCard               *walk.Composite
+	settingsBereich          *walk.Composite
+	modellCombo              *walk.ComboBox
+	modellIDs                []string
+	modellLabels             []string
+	installierteLokalModelle []string
+	lokalModelleGeprueft     bool
+	lokalScanLaeuft          bool
+	modellHinweis            *walk.TextLabel
+	bildHinweis              *walk.TextLabel
+	customBox                *walk.GroupBox
+	customURL                *walk.LineEdit
+	customKey                *walk.LineEdit
+	customModell             *walk.LineEdit
+	warteEdit                *walk.LineEdit
+	bildschirmBtn            *walk.PushButton
+	grakaLabel               *walk.Label
+	grakaCombo               *walk.ComboBox
+	spielOrdnerEdit          *walk.LineEdit
+	ordnerBtn                *walk.PushButton
+	autostartCheck           *walk.CheckBox
+	autoUpdateCheck          *walk.CheckBox
+	sparModusCheck           *walk.CheckBox
+	fallbackLokalCheck       *walk.CheckBox
+	dunkelModusCheck         *walk.CheckBox
 
 	lokalStatusLabel *walk.TextLabel
 	lokalWechselBtn  *walk.PushButton
@@ -835,8 +840,8 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	weich(lay.SetSpacing(10))
 	weich(c.SetLayout(lay))
 
-	// 1. KI-Anbieter & Schluessel
-	anbieterGroup := a.newGroupBox(c, "KI-Anbieter & Schlüssel")
+	// 1. KI-Anbieter & Modell
+	anbieterGroup := a.newGroupBox(c, "KI-Anbieter & Modell")
 	combo := pruefeWert(walk.NewDropDownBox(anbieterGroup))
 	a.anbieterCombo = combo
 	combo.SetFont(a.schriftNormal)
@@ -892,11 +897,7 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 
 	a.anbieterHinweis = a.mustTextLabel(anbieterGroup, "", farbeLeise)
 	a.openrouterHinweis = a.mustTextLabel(anbieterGroup, "", farbeOrange)
-	if p, ok := provider.Preset("openrouter"); ok && strings.TrimSpace(p.TagesHinweis) != "" {
-		weich(a.openrouterHinweis.SetText(a.t(p.TagesHinweis)))
-	} else {
-		weich(a.openrouterHinweis.SetText(a.t("Bei OpenRouter gibt es kostenlose Modelle mit einer Tagesgrenze (ca. 50 Anfragen pro Tag).")))
-	}
+	a.openrouterHinweis.SetVisible(false)
 
 	kb := pruefeWert(walk.NewComposite(anbieterGroup))
 	a.keyBereich = kb
@@ -904,7 +905,7 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	weich(kbLay.SetMargins(walk.Margins{}))
 	weich(kbLay.SetSpacing(8))
 	weich(kb.SetLayout(kbLay))
-	a.keyLabel = a.mustLabel(kb, "Schlüssel:", a.schriftNormal, farbeText)
+	a.keyLabel = a.mustLabel(kb, "API-Schlüssel:", a.schriftNormal, farbeText)
 	a.keyEdit = pruefeWert(walk.NewLineEdit(kb))
 	a.keyEdit.SetPasswordMode(true)
 	a.keyEdit.SetFont(a.schriftNormal)
@@ -936,22 +937,30 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	})
 	a.keinKontoBtn = pruefeWert(walk.NewPushButton(kb))
 	a.keinKontoBtn.SetFont(a.schriftButton)
-	a.merkeText(a.keinKontoBtn, "Ich habe noch kein Konto")
+	a.merkeText(a.keinKontoBtn, "Konto einrichten / Hilfe")
 	a.keinKontoBtn.Clicked().Attach(func() { a.zeigeKontoHilfe() })
 	a.anleitungLabel = a.mustTextLabel(anbieterGroup, "", farbeLeise)
-	a.keinKeyLabel = a.mustTextLabel(anbieterGroup, "Für Lokal brauchst du keinen Schlüssel – alles läuft auf deinem PC.", farbeLeise)
+	a.keinKeyLabel = a.mustTextLabel(anbieterGroup, "✓ Kein Konto und kein Schlüssel nötig – alles läuft kostenlos auf deinem PC.", farbeLeise)
 
 	grid := a.newFormGrid(anbieterGroup)
 	a.modellCombo = pruefeWert(walk.NewComboBox(grid.parent))
 	a.modellCombo.SetFont(a.schriftNormal)
-	a.modellCombo.EditingFinished().Attach(func() {
-		if a.gewaehlterAnbieter() == "custom" {
-			weich(a.customModell.SetText(strings.TrimSpace(a.modellCombo.Text())))
+	modellGeaendert := func() {
+		if a.loading {
+			return
 		}
+		selID := a.gewaehltesModellID()
+		if a.gewaehlterAnbieter() == "custom" {
+			weich(a.customModell.SetText(selID))
+		}
+		a.aktualisiereModellHinweisAusAuswahl()
+		a.aktualisiereBildHinweis()
+		a.aktualisiereLokalStatus()
 		a.speichereStill()
-	})
-	a.modellCombo.EditingFinished().Attach(func() { a.aktualisiereBildHinweis() })
-	grid.addRow(a, "Modell (Handwahl):", a.modellCombo)
+	}
+	a.modellCombo.CurrentIndexChanged().Attach(modellGeaendert)
+	a.modellCombo.EditingFinished().Attach(modellGeaendert)
+	grid.addRow(a, "KI-Modell:", a.modellCombo)
 	a.modellHinweis = a.mustTextLabel(grid.parent, "", farbeLeise)
 	grid.addFull(a.modellHinweis)
 	a.bildHinweis = a.mustTextLabel(grid.parent, "", farbeOrange)
@@ -1019,18 +1028,12 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	pb.SetValue(0)
 	a.lokalStatusLabel = a.mustTextLabel(lb, "", farbeOrange)
 	a.lokalStatusLabel.SetVisible(false)
-	wbtn := pruefeWert(walk.NewPushButton(lb))
-	a.lokalWechselBtn = wbtn
-	wbtn.SetFont(a.schriftButton)
-	a.merkeText(wbtn, "Auf stärkeres Modell wechseln (Qwen3 8B, ca. 5,2 GB)")
-	wbtn.SetVisible(false)
-	wbtn.Clicked().Attach(func() { a.starteLokalWechsel() })
 
 	grakaGrid := a.newFormGrid(lb)
 	gCombo := pruefeWert(walk.NewDropDownBox(grakaGrid.parent))
 	a.grakaCombo = gCombo
 	gCombo.SetFont(a.schriftNormal)
-	weich(gCombo.SetModel([]string{a.t("ausgewogen (Grafikkarte nutzen)"), a.t("leise (Grafikkarte schonen)")}))
+	weich(gCombo.SetModel([]string{a.t("Grafikkarte nutzen (schneller, Standard)"), a.t("Nur Prozessor (CPU) nutzen (schont Grafikkarte, langsamer)")}))
 	weich(gCombo.SetCurrentIndex(0))
 	gCombo.CurrentIndexChanged().Attach(func() {
 		if a.loading {
@@ -1043,10 +1046,10 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 		}
 		a.speichereStill()
 	})
-	grakaGrid.addRow(a, "Grafikkarte schonen:", gCombo)
+	grakaGrid.addRow(a, "Leistung:", gCombo)
 
-	// 4. Alltag und Automatik (nur das Wesentliche)
-	spielGroup := a.newGroupBox(c, "Alltag und Automatik")
+	// 4. Verbindung & Spiel (nur das Wesentliche)
+	spielGroup := a.newGroupBox(c, "Verbindung & Spiel")
 
 	tRow := pruefeWert(walk.NewComposite(spielGroup))
 	tLay := walk.NewHBoxLayout()
@@ -1079,11 +1082,11 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 		a.aktualisiereBildschirmSchalter()
 		a.speichereStill()
 	})
-	gridMain.addRow(a, "Bildschirm ansehen:", bBtn)
+	gridMain.addRow(a, "Spielbild ansehen:", bBtn)
 
 	a.autostartCheck = pruefeWert(walk.NewCheckBox(spielGroup))
 	a.autostartCheck.SetFont(a.schriftNormal)
-	a.merkeText(a.autostartCheck, "Automatisch starten, wenn Galaxy Unwritten startet")
+	a.merkeText(a.autostartCheck, "Automatisch verbinden, wenn Galaxy Unwritten läuft")
 	a.autostartCheck.SetChecked(a.cfg.AutostartSpiel)
 	a.autostartCheck.CheckedChanged().Attach(func() {
 		if a.loading {
@@ -1108,7 +1111,7 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 
 	a.fallbackLokalCheck = pruefeWert(walk.NewCheckBox(spielGroup))
 	a.fallbackLokalCheck.SetFont(a.schriftNormal)
-	a.merkeText(a.fallbackLokalCheck, "Bei Tageslimit automatisch auf lokale KI wechseln")
+	a.merkeText(a.fallbackLokalCheck, "Bei Cloud-Tageslimit automatisch auf lokale KI wechseln")
 	a.fallbackLokalCheck.SetChecked(a.cfg.FallbackLokal)
 	a.fallbackLokalCheck.CheckedChanged().Attach(func() {
 		if a.loading {
@@ -1308,16 +1311,18 @@ func (a *app) wendeAnbieterAn(initial bool) {
 		hinweis = a.t("Freier OpenAI-kompatibler Endpunkt: Basis-URL, Schlüssel (falls nötig) und Modell unten eintragen.")
 	} else {
 		hinweis = strings.TrimSpace(a.t(p.KostenSatz) + " " + a.t(p.Hinweis))
-	}
-	weich(a.anbieterHinweis.SetText(hinweis))
-	if id == "openrouter" {
-		if ps, ok := provider.Preset("openrouter"); ok && strings.TrimSpace(ps.TagesHinweis) != "" {
-			weich(a.openrouterHinweis.SetText(a.t(ps.TagesHinweis)))
-		} else {
-			weich(a.openrouterHinweis.SetText(a.t("Bei OpenRouter gibt es kostenlose Modelle mit einer Tagesgrenze (ca. 50 Anfragen pro Tag).")))
+		if id == "openrouter" {
+			if strings.TrimSpace(p.TagesHinweis) != "" {
+				hinweis = strings.TrimSpace(hinweis + " " + a.t(p.TagesHinweis))
+			} else {
+				hinweis = strings.TrimSpace(hinweis + " " + a.t("Bei OpenRouter gibt es kostenlose Modelle mit einer Tagesgrenze (ca. 50 Anfragen pro Tag)."))
+			}
 		}
 	}
-	a.openrouterHinweis.SetVisible(id == "openrouter")
+	weich(a.anbieterHinweis.SetText(hinweis))
+	if a.openrouterHinweis != nil {
+		a.openrouterHinweis.SetVisible(false)
+	}
 	if a.lokalGroup != nil {
 		a.lokalGroup.SetVisible(id == "ollama")
 	} else if a.lokalBox != nil {
@@ -1334,21 +1339,25 @@ func (a *app) wendeAnbieterAn(initial bool) {
 	if id == "custom" {
 		weich(a.keyLabel.SetText(a.t("Schlüssel (falls nötig):")))
 	} else {
-		weich(a.keyLabel.SetText(a.t("Schlüssel:")))
+		weich(a.keyLabel.SetText(a.t("API-Schlüssel:")))
 	}
 	if id == "custom" && !initial {
 		if strings.TrimSpace(a.customKey.Text()) == "" && a.keyEdit.Text() != "" {
 			weich(a.customKey.SetText(a.keyEdit.Text()))
 		}
-		if strings.TrimSpace(a.customModell.Text()) == "" && a.modellCombo.Text() != "" {
-			weich(a.customModell.SetText(a.modellCombo.Text()))
+		if strings.TrimSpace(a.customModell.Text()) == "" && a.gewaehltesModellID() != "" {
+			weich(a.customModell.SetText(a.gewaehltesModellID()))
 		}
 		if strings.TrimSpace(a.customURL.Text()) == "" && a.cfg.BasisURL != "" {
 			weich(a.customURL.SetText(a.cfg.BasisURL))
 		}
 	}
 	weich(a.anleitungLabel.SetText(a.t("")))
-	a.aktualisiereModellVorschlaege(id, false)
+	a.aktualisiereModellVorschlaege(id, initial)
+	if id == "ollama" {
+		a.pruefeInstallierteLokalModelleAsync()
+	}
+	a.aktualisiereLokalStatus()
 	a.aktualisiereAnbieterAnzeige()
 }
 
@@ -1413,9 +1422,9 @@ func (a *app) ladeConfigInFelder() {
 
 func (a *app) bildschirmText(an bool) string {
 	if an {
-		return a.t("Bildschirm ansehen: AN")
+		return a.t("An (KI sieht Spielbild)")
 	}
-	return a.t("Bildschirm ansehen: AUS (Standard)")
+	return a.t("Aus (empfohlen – spart Tokens)")
 }
 
 func (a *app) aktualisiereBildschirmSchalter() {
@@ -1845,7 +1854,7 @@ func (a *app) aktualisiereQuota(heute, grenze int, modell string) {
 		return
 	}
 	if modell == "" {
-		modell = strings.TrimSpace(a.modellCombo.Text())
+		modell = a.gewaehltesModellID()
 	}
 	if modell == "" {
 		modell = a.t("automatisch (kostenloses Modell)")
@@ -1887,8 +1896,8 @@ func (a *app) aktualisiereAnbieterAnzeige() {
 }
 
 func (a *app) configModellFuerAnzeige() string {
-	if strings.TrimSpace(a.modellCombo.Text()) != "" {
-		return strings.TrimSpace(a.modellCombo.Text())
+	if m := a.gewaehltesModellID(); m != "" {
+		return m
 	}
 	return a.cfg.Modell
 }
