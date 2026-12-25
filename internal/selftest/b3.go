@@ -224,7 +224,7 @@ func runB3(basis string, ok func(string)) error {
 	if pulls != 1 {
 		return fmt.Errorf("Pull-Anzahl bei Einrichtung: %d", pulls)
 	}
-	if !strings.Contains(groesseText, "ungefähr") || !strings.Contains(groesseText, "3,4 GB") {
+	if !strings.Contains(groesseText, "ungefähr") || !strings.Contains(groesseText, "2,5 GB") {
 		return fmt.Errorf("Groessenangabe vor Download fehlt: %q", groesseText)
 	}
 	if len(phasen) == 0 || phasen[0] != "groesse" || phasen[len(phasen)-1] != "fertig" {

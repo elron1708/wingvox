@@ -203,7 +203,7 @@ func TestPullFortschrittUndEinrichten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if neu.Anbieter != "ollama" || neu.Modell != "qwen3.5:4b-q4_K_M" || neu.BasisURL != BasisURL || neu.GrakaSchonen != "leise" {
+	if neu.Anbieter != "ollama" || neu.Modell != "qwen3:4b-instruct-2507-q4_K_M" || neu.BasisURL != BasisURL || neu.GrakaSchonen != "leise" {
 		t.Fatalf("Config nicht gesetzt: %+v", neu)
 	}
 	if len(fortschritte) == 0 || fortschritte[0].Phase != "groesse" || !strings.Contains(fortschritte[0].Text, "ungefähr") {
