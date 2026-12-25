@@ -429,10 +429,14 @@ func (c *Controller) pruefeFunkspruch(roh string, jetzt time.Time) (text, grund 
 	if istStillWort(roh) {
 		roh = ""
 	}
-	text = saubererFunkspruch(roh, c.cfg.BegleiterName, 600)
-	if c.istLokal() {
-		text = ohneSatzUeberIhn(text)
+	if !c.istLokal() {
+		// Wie oft und was ein Cloud-Modell spricht, regelt allein das Spiel.
+		if text = KuerzeText(strings.TrimSpace(roh), 600); text == "" {
+			return "", "nur Floskeln"
+		}
+		return text, ""
 	}
+	text = ohneSatzUeberIhn(saubererFunkspruch(roh, c.cfg.BegleiterName, 600))
 	antwortAufSpieler := c.aktuelleAnfrageChat
 	if text == "" {
 		if !antwortAufSpieler {
@@ -490,6 +494,7 @@ func (c *Controller) merkeSpruch(text string, jetzt time.Time) {
 	c.sprueche++
 	c.letztesSayNorm = NormalisiereText(text)
 	c.letztesSayZeit = jetzt
+	c.merkeFloskeln(text)
 	c.letzteSprueche = append(c.letzteSprueche, spruch{text, jetzt})
 	if len(c.letzteSprueche) > 6 {
 		c.letzteSprueche = c.letzteSprueche[len(c.letzteSprueche)-6:]

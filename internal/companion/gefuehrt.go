@@ -38,8 +38,9 @@ type bordbuch struct {
 	befehle []string                  // zuletzt gegebene Befehle
 	notizen []string                  // was sich die Crew merken soll
 	geld    float64
-	spieler map[string]any // Schiff, in dem der Spieler sitzt
-	budget  float64        // was der Begleiter ausgeben darf
+	spieler map[string]any    // Schiff, in dem der Spieler sitzt
+	budget  float64           // was der Begleiter ausgeben darf
+	waren   map[string]string // Schluessel -> Name in der Sprache des Spielers
 }
 
 // lerne merkt sich die eigenen Schiffe aus jeder Antwort des Spiels, egal an
@@ -81,7 +82,8 @@ func (b *bordbuch) suche(v any) {
 var reAngedockt = regexp.MustCompile(`(?i)angedockt|docked`)
 
 func (b *bordbuch) merkeSpieler(m map[string]any) {
-	s := map[string]any{"id": m["id"], "name": m["name"], "sector": m["sector"], "sector_name": m["sector_name"], "docked_at": m["docked_at"], "hull": m["hull"]}
+	s := map[string]any{"id": m["id"], "name": m["name"], "sector": m["sector"], "sector_name": m["sector_name"], "docked_at": m["docked_at"], "hull": m["hull"],
+		"class": m["class"], "doing": m["doing"], "shield": m["shield"], "armor": m["armor"], "missiles": m["missiles"], "cargo": m["cargo"]}
 	if m["ship"] != nil { // Fassung aus „situation“
 		s["id"], s["name"] = m["ship"], m["ship_name"]
 	}
@@ -123,11 +125,12 @@ func (b *bordbuch) schiffeMerken(ships []any) {
 			b.schiffe = map[string]map[string]any{}
 		}
 		kurz := map[string]any{}
-		for _, k := range []string{"id", "name", "class", "sector", "sector_name", "docked_at", "doing", "order", "hull", "shield", "cargo"} {
+		for _, k := range []string{"id", "name", "class", "sector", "sector_name", "docked_at", "doing", "order", "hull", "shield", "cargo", "cargo_free_m3"} {
 			if v, ok := m[k]; ok && feldGesetzt(v) {
 				kurz[k] = v
 			}
 		}
+		b.lerneWaren(textFeld(m, "doing"), m["cargo"])
 		if a := arbeitAus(textFeld(m, "order")); a != "" && m["id"] != nil {
 			if b.arbeit == nil {
 				b.arbeit = map[string]string{}

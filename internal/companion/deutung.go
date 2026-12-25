@@ -62,7 +62,7 @@ var befehlsSinn = []struct{ wort, de, en string }{
 	{"sell", "geladene Ware verkaufen", "sell goods on board"},
 	{"take_mission", "einen Auftrag annehmen", "accept a mission"},
 	{"do_mission", "einen Auftrag des Spielers übernehmen", "take over a mission of the player"},
-	{"fit_module", "ein Modul einbauen oder tauschen", "fit or swap a module"},
+	{"fit_module", "aufrüsten: ein Modul einbauen oder tauschen", "upgrade: fit or swap a module"},
 	{"join_fleet", "sich der Flotte eines Schiffs anschließen", "join the fleet of a ship"},
 	{"clear_area", "alle Feinde in der Gegend vernichten", "destroy all enemies in the area"},
 }
@@ -129,7 +129,9 @@ func (c *Controller) befehlsarten(tools []mcp.Tool) []befehlsart {
 
 const deutungDe = `Du bist die Funkzentrale im Weltraumspiel Galaxy Unwritten. Der Spieler spricht frei, oft umgangssprachlich, in jeder Sprache, und manchmal hat die Spracherkennung Wörter verhört. Entscheide, was er will.
 
-sinn: Gib zuerst in höchstens zwölf einfachen Worten wieder, was er meint: welches Schiff soll was tun, oder dass er nur fragt oder plaudert.
+sinn: Gib zuerst in höchstens zwölf einfachen Worten wieder, was er meint: welches Schiff soll was tun, oder dass er nur fragt oder plaudert. Passt ein Wort nicht in den Satz, hat die Spracherkennung es verhört: Nimm das ähnlich klingende, das passt, zum Beispiel „Wie viele“ statt „Briefe“.
+
+Die geführten Schiffe nehmen Befehle an. Das eigene Schiff des Spielers fliegt nur er selbst.
 
 orders: Soll laut sinn ein Schiff etwas tun, steht hier jedes gemeinte Schiff mit seinem Befehl, sonst bleibt es leer. what ist das Ziel, der Ort oder die Ware, wenn er sie nennt. Nennt er kein Schiff, meint er alle, außer das Gespräch davor zeigt, wen er meint.
 
@@ -139,19 +141,23 @@ art:
 - talk: Plaudern, Gruß, Dank, Lob, Gefühl, Witz, Verbot. Kein Schiff soll etwas Neues tun.
 
 thema bei question:
-- ships: was eigene Schiffe tun, geladen haben, wo sie sind, wie es ihnen geht, Statusbericht
+- ships: was die geführten Schiffe tun, geladen haben, wo sie sind, wie es ihnen geht, Statusbericht
+- own: das Schiff, in dem der Spieler selbst sitzt („mein Schiff“): Zustand, Ladung, Laderaum
+- me: ob du selbst etwas kannst („kannst du …“), nicht wo oder wie der Spieler etwas macht
 - money: Kontostand
-- missions: Aufträge
+- missions: Aufträge, was dafür noch fehlt oder zu liefern ist, wie viel Zeit bleibt
 - enemies: Feinde und Gefahr
-- game: wie das Spiel funktioniert
-- other: alles andere, auch Preise und Orte
+- game: wie das Spiel funktioniert, wo oder wie man etwas baut, kauft, repariert oder aufrüstet, was etwas kostet
+- other: alles andere
 
 Befehle:
 `
 
 const deutungEn = `You are the radio desk in the space game Galaxy Unwritten. The player speaks freely, often in slang, in any language, and speech recognition sometimes mishears words. Decide what they want.
 
-sinn: First say in at most twelve simple words what they mean: which ship shall do what, or that they only ask or chat.
+sinn: First say in at most twelve simple words what they mean: which ship shall do what, or that they only ask or chat. If a word does not fit, speech recognition misheard it: take the similar sounding one that fits.
+
+The ships you lead take orders. The player flies their own ship themselves.
 
 orders: If by sinn a ship shall do something, list every ship meant with its order, otherwise leave it empty. what is the target, place or ware if they name one. If they name no ship, they mean all, unless the talk before shows whom they mean.
 
@@ -161,15 +167,24 @@ art:
 - talk: chatting, greeting, thanks, praise, feeling, joke, prohibition. No ship shall do anything new.
 
 thema for question:
-- ships: what own ships do, carry, where they are, how they are, status report
+- ships: what the ships you lead do, carry, where they are, how they are, status report
+- own: the ship the player sits in themselves ("my ship"): condition, cargo, hold
+- me: whether you yourself can do something ("can you …"), not where or how the player does something
 - money: account balance
-- missions: missions
+- missions: missions, what is still missing or to be delivered, the time left
 - enemies: enemies and danger
-- game: how the game works
-- other: everything else, also prices and places
+- game: how the game works, where or how to build, buy, repair or upgrade something, what something costs
+- other: everything else
 
 Orders:
 `
+
+var (
+	reIchSelbst = regexp.MustCompile(`(?i)\b(?:muss|soll|brauche?) ich\b|\b(?:do i (?:have to|need)|must i|should i)\b`)
+	reLieferung = regexp.MustCompile(`(?i)liefer|auftrag|mission|bringen|besorgen|deliver`)
+)
+
+var reFragtSinn = regexp.MustCompile(`(?i)\b(?:fragt|frage|wie ?viele?|wissen|asks?|how (?:many|much)|wants to know)\b`)
 
 // deute fragt das Modell, was der Spieler will. nil heisst: keine brauchbare
 // Antwort, dann gilt der alte Weg.
@@ -214,13 +229,16 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 		`"orders":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"ship":{"type":"string","enum":` + string(liste1) + `},` +
 		`"order":{"type":"string","enum":` + string(liste2) + `},"what":{"type":"string"}},"required":["ship","order"]}},` +
 		`"art":{"type":"string","enum":["` + artBefehl + `","` + artFrage + `","` + artPlausch + `"]},` +
-		`"thema":{"type":"string","enum":["ships","money","missions","enemies","game","other"]}},"required":["sinn","orders","art","thema"]}`)
-	text := c.t("Du heißt %s.", c.cfg.BegleiterName) + " " + c.t("Schiffe:") + "\n" + liste
+		`"thema":{"type":"string","enum":["ships","own","me","money","missions","enemies","game","other"]}},"required":["sinn","orders","art","thema"]}`)
+	text := c.t("Du heißt %s.", c.cfg.BegleiterName) + " " + c.t("Geführte Schiffe:") + "\n" + liste
+	if name := textFeld(c.buch.spieler, "name"); name != "" {
+		text += c.t("Eigenes Schiff des Spielers: %s", name) + "\n"
+	}
 	if c.zuvor != "" {
 		text += c.t("Davor:") + " " + c.zuvor + "\n"
 	}
 	text += "\n" + c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400))
-	antwort := c.kurzeAnfrage(ctx, system, text, schema, 300)
+	antwort := c.kurzeAnfrage(ctx, "verstehen", system, text, schema, 300)
 	var roh struct {
 		Sinn   string `json:"sinn"`
 		Art    string `json:"art"`
@@ -238,10 +256,25 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	if len(roh.Orders) > 0 && d.art == artPlausch {
 		d.art, d.umgedeutet = artBefehl, true // „Macht mal Pause“: Befehl erkannt, nur falsch einsortiert
 	}
+	if d.art == artBefehl && reIchSelbst.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+		// „… muss ich noch liefern“: Er redet von sich, kein Schiff soll losfliegen.
+		d.art = artFrage
+		if reLieferung.MatchString(c.frage) {
+			d.thema = "missions"
+		}
+		return d
+	}
 	if len(roh.Orders) == 0 && d.art == artBefehl {
+		if istFrage(c.frage) || reFragtSinn.MatchString(d.sinn) {
+			d.art = artFrage // „Briefe muss ich liefern“: im sinn steht die Frage richtig
+			return d
+		}
 		return nil // das Modell mit Werkzeugen sieht es sich genauer an
 	}
 	if d.art != artBefehl {
+		if d.art == artPlausch && istFrage(c.frage) && (d.thema == "own" || d.thema == "missions" || d.thema == "ships") {
+			d.art = artFrage
+		}
 		return d
 	}
 	bedacht := map[string]bool{}
@@ -340,12 +373,14 @@ func (d *deutung) einBefehl() bool {
 }
 
 // kurzeAnfrage stellt dem Modell eine einzelne Frage ohne Verlauf und Werkzeuge.
-func (c *Controller) kurzeAnfrage(ctx context.Context, system, text string, format json.RawMessage, maxToken int) string {
+func (c *Controller) kurzeAnfrage(ctx context.Context, zweck, system, text string, format json.RawMessage, maxToken int) string {
 	gefragt := time.Now()
-	antwort, err := c.model.Chat(ctx, provider.Request{
+	req := provider.Request{
 		System: system, Messages: []provider.Message{{Role: "user", Content: text}},
 		Format: format, Eindeutig: format != nil, Temperature: provider.StandardTemperatur, MaxTokens: maxToken,
-	})
+	}
+	antwort, err := c.model.Chat(ctx, req)
+	c.notiereKI(zweck, 0, req, antwort, err, gefragt)
 	if err != nil || antwort == nil {
 		return "" // der alte Weg meldet die Stoerung
 	}
@@ -355,8 +390,6 @@ func (c *Controller) kurzeAnfrage(ctx context.Context, system, text string, form
 	c.anzeigeToken = c.sitzungToken
 	c.stand++
 	c.mu.Unlock()
-	c.notiere("ki", map[string]any{"modell": c.aktuellesModell(), "ms": time.Since(gefragt).Milliseconds(), "gelesen": text,
-		"text": provider.Redact(antwort.Text, c.schluessel()), "token": []int{antwort.Usage.InputTokens, antwort.Usage.OutputTokens}})
 	return strings.TrimSpace(antwort.Text)
 }
 
@@ -384,8 +417,23 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		d.art, d.auftraege = artPlausch, nil
 	}
 	c.deut = d
+	if d.art != artBefehl && hoerSchleife(c.frage) {
+		// Aus Rauschen macht die Spracherkennung denselben Satz in Dauerschleife.
+		c.protokoll("info", c.t("Nur Geräusche im Mikrofon, darauf antwortet niemand: %s", kurzText(c.frage, 80)))
+		c.deut = nil
+		return "", true
+	}
+	if d.art == artBefehl && c.nurEigenes(d) {
+		return c.sprich(ctx, tools, c.t("Dein eigenes Schiff fliegst nur du. Befehle gebe ich an: %s.", c.gefuehrteNamen())), true
+	}
 	c.protokoll("info", c.t("Verstanden als: %s", d.text()))
-	defer func() { c.zuvor = KuerzeText("„"+c.frage+"“ = "+d.text(), 300) }()
+	beginn, tatsachen := time.Now(), ""
+	defer func() {
+		if erledigt {
+			c.notiereGespraech(tatsachen, antwort, beginn)
+		}
+		c.zuvor = KuerzeText("„"+c.frage+"“ = "+d.text(), 300)
+	}()
 	switch d.art {
 	case artBefehl:
 		var fakten []string
@@ -421,6 +469,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return "", false
 		}
 		text := strings.Join(fakten, " ")
+		tatsachen = text
 		// Nur sagen, was gilt: Ein kleines Modell liest auch das „falls“ vor.
 		bericht := c.t("Seinen Befehl führen jetzt aus: %s.\nSag ihm nur das, in einem kurzen Satz in deiner Art.", strings.Join(macht, "; "))
 		if len(macht) == 0 {
@@ -434,7 +483,8 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		if fakten == "" {
 			return "", false
 		}
-		return c.sprich(ctx, tools, c.redeInRolle(ctx, fakten, c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier.", fakten))), true
+		tatsachen = fakten
+		return c.sprich(ctx, tools, c.redeInRolle(ctx, fakten, c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier. Steht die Antwort nicht da, sag ihm das. Nur die Antwort, kein Spruch danach.", fakten))), true
 	}
 	return c.sprich(ctx, tools, c.redeInRolle(ctx, "", c.t("Antworte darauf in deiner Art. Kündige keine Taten an und erfinde keine Neuigkeiten."))), true
 }
@@ -540,7 +590,7 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 	if len(schiffe) == 1 {
 		text += " " + c.t("Nenne dabei %s beim Namen.", schiffe[0])
 	}
-	roh := reZeilenende.ReplaceAllString(c.kurzeAnfrage(ctx, system, text, nil, 220), " ")
+	roh := reZeilenende.ReplaceAllString(c.kurzeAnfrage(ctx, "sprechen", system, text, nil, 220), " ")
 	// Schiffsnamen setzen Modelle gern in Sternchen, sonst sind das Gesten.
 	roh = reBetont.ReplaceAllStringFunc(roh, func(w string) string {
 		if len(c.buch.beimNamen(w)) > 0 {
@@ -591,6 +641,69 @@ func (c *Controller) bisZumSchiff(text string) string {
 	return ""
 }
 
+// hoerSchleife: mindestens viermal hintereinander dieselben Worte.
+func hoerSchleife(text string) bool {
+	worte := inWorte(text)
+	for p := 1; p <= 10 && p*4 <= len(worte); p++ {
+		gleich := 0
+		for i := p; i < len(worte); i++ {
+			if worte[i] == worte[i-p] {
+				gleich++
+			}
+		}
+		if gleich*10 >= (len(worte)-p)*9 {
+			return true
+		}
+	}
+	return false
+}
+
+// nurEigenes: Der Befehl gilt dem Schiff, in dem der Spieler sitzt. Kein anderes
+// Schiff darf ihn stattdessen ausfuehren.
+func (c *Controller) nurEigenes(d *deutung) bool {
+	if !c.meintEigenes() {
+		return false
+	}
+	for _, a := range d.auftraege {
+		switch a.befehl {
+		case "follow", "protect", kommHer, "attack", anDieArbeit: // hier ist „mein Schiff“ das Ziel
+			return false
+		}
+	}
+	return true
+}
+
+func (c *Controller) gefuehrteNamen() string {
+	var namen []string
+	for _, s := range nachKennung(c.buch.mitKennung()) {
+		if !c.istEigenes(s) {
+			namen = append(namen, textFeld(s, "name"))
+		}
+	}
+	return strings.Join(namen, ", ")
+}
+
+// abgenutzt findet Sprueche wie „Hau rein“, die ohne Schiff und Zahl auskommen
+// und in dieser Sitzung schon fielen, auch mit anderem Ende.
+func (c *Controller) abgenutzt(satz string) bool {
+	kopf, _, _ := strings.Cut(satz, ",")
+	worte := inWorte(kopf)
+	if len(worte) < 2 || len(worte) > 6 || reZahl.MatchString(satz) || len(c.buch.beimNamen(satz)) > 0 {
+		return false
+	}
+	return c.gefallen[strings.Join(worte, " ")]
+}
+
+func (c *Controller) merkeFloskeln(text string) {
+	if c.gefallen == nil || len(c.gefallen) > 400 {
+		c.gefallen = map[string]bool{}
+	}
+	for _, satz := range inSaetze(text) {
+		kopf, _, _ := strings.Cut(satz, ",")
+		c.gefallen[strings.Join(inWorte(kopf), " ")] = true
+	}
+}
+
 // ohneWiederholung streicht Saetze, die der Begleiter gerade erst gesagt hat.
 // Im Auftrag stehen sie nicht, denn dort schreibt ein kleines Modell sie ab.
 func (c *Controller) ohneWiederholung(text string) string {
@@ -603,6 +716,9 @@ func (c *Controller) ohneWiederholung(text string) string {
 		if worte != "" && !alt {
 			gut = append(gut, strings.TrimSpace(satz))
 		}
+	}
+	if frisch := slices.DeleteFunc(slices.Clone(gut), c.abgenutzt); len(frisch) > 0 {
+		gut = frisch
 	}
 	return strings.Join(gut, " ")
 }

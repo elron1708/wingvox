@@ -34,7 +34,8 @@ type OllamaClient struct {
 	leise   bool // true: num_gpu=0 (nur CPU, "Grafikkarte schonen: leise")
 	hc      *http.Client
 
-	sem chan struct{} // Semaphor: Kapazitaet 1
+	sem            chan struct{} // Semaphor: Kapazitaet 1
+	letzteBelegung time.Time
 }
 
 // NewOllamaClient baut den Lokal-Client. Die Basis-URL wird intern auf den
@@ -268,6 +269,9 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		DoneReason    string `json:"done_reason"`
 		PromptEvalCnt int    `json:"prompt_eval_count"`
 		EvalCount     int    `json:"eval_count"`
+		LoadDauer     int64  `json:"load_duration"`
+		LeseDauer     int64  `json:"prompt_eval_duration"`
+		SchreibDauer  int64  `json:"eval_duration"`
 	}
 	if err := json.Unmarshal(body, &antwort); err != nil {
 		return nil, c.stoerung("parse", "Ollama lieferte keine gueltige Antwort: "+err.Error())
@@ -277,6 +281,12 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		Model:        antwort.Model,
 		FinishReason: antwort.DoneReason,
 		Usage:        Usage{InputTokens: antwort.PromptEvalCnt, OutputTokens: antwort.EvalCount},
+		Messung:      &Messung{KontextGrenze: numCtx, Laden: time.Duration(antwort.LoadDauer), Lesen: time.Duration(antwort.LeseDauer), Schreiben: time.Duration(antwort.SchreibDauer)},
+	}
+	// Die Semaphore schuetzt letzteBelegung mit.
+	if time.Since(c.letzteBelegung) > belegungsTakt {
+		c.letzteBelegung = time.Now()
+		out.Messung.ModellBytes, out.Messung.GrafikBytes = c.belegung(aussen)
 	}
 	if out.Model == "" {
 		out.Model = c.model
@@ -336,6 +346,39 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		}
 	}
 	return out, nil
+}
+
+const belegungsTakt = 5 * time.Minute
+
+// belegung fragt, wie viel vom Modell auf der Grafikkarte liegt.
+func (c *OllamaClient) belegung(ctx context.Context) (gesamt, grafik int64) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/ps", nil)
+	if err != nil {
+		return 0, 0
+	}
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return 0, 0
+	}
+	defer resp.Body.Close()
+	var ps struct {
+		Models []struct {
+			Name     string `json:"name"`
+			Size     int64  `json:"size"`
+			SizeVRAM int64  `json:"size_vram"`
+		} `json:"models"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&ps) != nil {
+		return 0, 0
+	}
+	for _, m := range ps.Models {
+		if m.Name == c.model {
+			return m.Size, m.SizeVRAM
+		}
+	}
+	return 0, 0
 }
 
 func (c *OllamaClient) lesefehler(aussen, innen context.Context, err error) error {

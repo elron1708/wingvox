@@ -138,16 +138,19 @@ type Controller struct {
 	sitzungToken        int
 
 	// Funkdisziplin (siehe funk.go); nur im Schleifen-Goroutine benutzt
-	kollegen       []string
-	klasse         ereignisKlasse
-	letzteAnfrage  time.Time
-	letzteSignatur string
-	verpasst       []string
-	verpassteLage  string
-	letzteSprueche []spruch
-	sprueche       int
-	sayErsatz      string
-	rollenNachtrag string
+	kollegen          []string
+	klasse            ereignisKlasse
+	letzteAnfrage     time.Time
+	letzteSignatur    string
+	verpasst          []string
+	verpassteLage     string
+	letzteSprueche    []spruch
+	seiten            []wissen.Seite    // das ganze Handbuch des Spiels, siehe handbuch.go
+	notierteAnleitung map[string]string // Zweck -> Anleitung, die schon im Mitschnitt steht
+	gefallen          map[string]bool   // Satzanfaenge dieser Sitzung, siehe abgenutzt
+	sprueche          int
+	sayErsatz         string
+	rollenNachtrag    string
 
 	// Gefuehrter Betrieb lokaler Modelle (siehe gefuehrt.go)
 	buch            bordbuch
@@ -865,6 +868,9 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 			if c.istLokal() && !istStory {
 				briefing = begleiterBriefing(res.Text(), sprache)
 			}
+			if !c.istLokal() {
+				briefing = wolkenBriefing(res.Text(), c.kompakt())
+			}
 			if briefing == "" {
 				briefing = extrahiereTakePilotBriefing(res.Text(), maxBriefing)
 			}
@@ -1061,14 +1067,16 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		}
 		c.protokoll("info", c.t("Anfrage an Anbieter %s geschickt (Modell %s).", c.cfg.Anbieter, c.aktuellesModell()))
 		gefragt := time.Now()
-		antwort, err := c.model.Chat(ctx, provider.Request{
+		req := provider.Request{
 			System:      systemPrompt,
 			Messages:    messages,
 			Tools:       modellTools,
 			Format:      format,
 			Temperature: provider.StandardTemperatur,
 			MaxTokens:   maxToken,
-		})
+		}
+		antwort, err := c.model.Chat(ctx, req)
+		c.notiereKI(zweckDerRunde(istStory, c.erz.ziel), runde+1, req, antwort, err, gefragt)
 		if err != nil {
 			if ctx.Err() != nil {
 				return history, nil
@@ -1100,12 +1108,6 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		c.anzeigeGespart = c.gespartZeichen / 4
 		c.stand++
 		c.mu.Unlock()
-		gelesen := ""
-		if runde == 0 && len(messages) > 0 {
-			gelesen = messages[len(messages)-1].Content
-		}
-		c.notiere("ki", map[string]any{"modell": c.aktuellesModell(), "ms": time.Since(gefragt).Milliseconds(), "runde": runde + 1, "gelesen": gelesen,
-			"text": provider.Redact(antwort.Text, c.schluessel()), "aufrufe": antwort.ToolCalls, "token": []int{antwort.Usage.InputTokens, antwort.Usage.OutputTokens}})
 		if istStory && istLokal && len(antwort.ToolCalls) == 0 {
 			if tc, ok := c.alsFunkspruch(antwort.Text); ok {
 				antwort.Text, antwort.ToolCalls = "", []provider.ToolCall{tc}
@@ -1348,7 +1350,15 @@ func (c *Controller) handbuchVorbereiten(ctx context.Context, tools []mcp.Tool) 
 		}
 	}
 
-	if tool, ok := FindeTool(tools, "handbook"); ok && len(idx.Abschnitte) == 0 {
+	tool, ok := FindeTool(tools, "handbook")
+	if ok && !IstStorytellerName(c.cfg.BegleiterName) {
+		if c.seiten = c.liesHandbuch(ctx, tool); len(c.seiten) > 0 {
+			idx.Ersetzen(c.seiten)
+			geaendert = true
+			c.protokoll("info", c.t("Handbuch des Spiels gelesen: %d Seiten.", len(c.seiten)))
+		}
+	}
+	if ok && len(idx.Abschnitte) == 0 {
 		args := wissen.HandbuchUebersichtsArgumente(tool.InputSchema)
 		res, err := c.host.CallTool(ctx, tool.Name, args)
 		if err == nil && res != nil && !res.IsError {
@@ -1695,7 +1705,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			return c.t("Der Spieler spricht gerade im Funk. Wiederhole say jetzt nicht und beende die Runde.")
 		}
 		c.protokoll("fehler", c.t("Werkzeug %s hat einen Fehler gemeldet: %s Was du jetzt tust: Prüfe die Eingabe des Modells oder drücke Stopp und Start.", tool.Name, kurzText(text, 200)))
-		return c.t("Fehler: %s", SaubereToolErgebnis(text, ToolErgebnisMaxZeichen))
+		return c.t("Fehler: %s", c.ergebnisFuersModell(text))
 	}
 
 	if istSay {
@@ -1739,8 +1749,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	} else {
 		c.protokoll("aktion", c.t("Werkzeug %s benutzt – Ergebnis: %s", tool.Name, kurzText(text, 160)))
 	}
-	// Spar-Trick: erst Formatierung/Leerraum saeubern, dann auf 400 Zeichen kappen.
-	return SaubereToolErgebnis(text, ToolErgebnisMaxZeichen)
+	return c.ergebnisFuersModell(text)
 }
 
 // sayRohtext liest den Text eines say-Aufrufs, egal wie das Feld heisst.

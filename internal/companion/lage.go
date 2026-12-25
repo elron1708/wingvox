@@ -417,7 +417,7 @@ func (c *Controller) missionsbrett(raw string) string {
 	})
 	var zeilen []string
 	for _, a := range m.Active {
-		zeilen = append(zeilen, c.t("Schon angenommen: %s", KuerzeText(textFeld(a, "title"), 70)))
+		zeilen = append(zeilen, c.t("Schon angenommen: %s", c.laufenderAuftrag(a)))
 	}
 	for _, b := range m.Boards {
 		ort := c.t("Aufträge am %s, Sektor %s", textFeld(b, "name"), textFeld(b, "sector_name"))

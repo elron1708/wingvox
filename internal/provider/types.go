@@ -8,6 +8,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"time"
 )
 
 // Message ist eine Nachricht im anbieterneutralen Format.
@@ -60,6 +61,14 @@ type Response struct {
 	FinishReason string
 	Usage        Usage
 	Model        string // tatsaechlich benutztes Modell (bei OpenRouter nach Wechsel)
+	Messung      *Messung
+}
+
+// Messung: was ein lokales Modell ueber die eine Anfrage verraet.
+type Messung struct {
+	KontextGrenze            int
+	Laden, Lesen, Schreiben  time.Duration
+	ModellBytes, GrafikBytes int64 // 0: diesmal nicht nachgesehen
 }
 
 // ModelInfo beschreibt ein verfuegbares Modell (v. a. OpenRouter).

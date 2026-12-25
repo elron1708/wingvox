@@ -1,0 +1,126 @@
+package wissen
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// Seite ist eine Seite aus dem Handbuch des Spiels. Wingvox liest es einmal ganz
+// und legt spaeter nur die eine Seite vor, um die es geht.
+type Seite struct {
+	Kapitel, Titel, Text string
+}
+
+func (s Seite) Name() string {
+	if s.Kapitel == "" || s.Kapitel == s.Titel {
+		return s.Titel
+	}
+	return s.Kapitel + ": " + s.Titel
+}
+
+// LiesUebersicht liefert die Nummern der Kapitel und die Seite mit den Menues.
+func LiesUebersicht(raw string) (kapitel []string, menues Seite) {
+	var doc struct {
+		Chapters []struct {
+			Topic any `json:"topic"`
+		} `json:"chapters"`
+		MenuPages []string `json:"menu_pages"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return nil, Seite{}
+	}
+	for _, k := range doc.Chapters {
+		if k.Topic != nil {
+			kapitel = append(kapitel, fmt.Sprint(k.Topic))
+		}
+	}
+	if len(doc.MenuPages) > 0 {
+		menues = Seite{Titel: "Menüseiten und ihre Tasten", Text: strings.Join(doc.MenuPages, "\n")}
+	}
+	return kapitel, menues
+}
+
+// LiesSeiten sammelt die Seiten aus der Antwort zu einem Kapitel, egal wie tief
+// sie darin stecken.
+func LiesSeiten(raw string) []Seite {
+	var doc any
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return nil
+	}
+	var seiten []Seite
+	var suche func(v any, kapitel string)
+	suche = func(v any, kapitel string) {
+		switch x := v.(type) {
+		case []any:
+			for _, e := range x {
+				suche(e, kapitel)
+			}
+		case map[string]any:
+			text, _ := x["text"].(string)
+			titel, _ := x["title"].(string)
+			if k, ok := x["chapter"].(string); ok {
+				kapitel = k
+			}
+			if text = strings.TrimSpace(text); text != "" && titel != "" {
+				for _, t := range alsTexte(x["keys"]) {
+					text += "\n" + t
+				}
+				seiten = append(seiten, Seite{kapitel, titel, text})
+				return
+			}
+			if titel != "" {
+				kapitel = titel
+			}
+			for _, k := range []string{"chapter", "pages", "sections"} {
+				suche(x[k], kapitel)
+			}
+		}
+	}
+	suche(doc, "")
+	return seiten
+}
+
+func alsTexte(v any) (out []string) {
+	liste, _ := v.([]any)
+	for _, e := range liste {
+		if s, ok := e.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Ersetzen macht die gelesenen Seiten zum Nachschlagewerk. Alte Fassungen aus
+// einer frueheren Spielversion oder Sprache fallen dabei weg.
+func (idx *Index) Ersetzen(seiten []Seite) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	idx.Abschnitte = make([]Abschnitt, 0, len(seiten))
+	for _, s := range seiten {
+		idx.Abschnitte = append(idx.Abschnitte, Abschnitt{Titel: s.Name(), Text: s.Text})
+	}
+	idx.gen++
+	idx.suchCache = nil
+}
+
+// Zeilen kuerzt eine lange Seite auf die Zeilen, die zur Frage passen.
+func (s Seite) Zeilen(frage string, laenge int) string {
+	if len([]rune(s.Text)) <= laenge {
+		return s.Text
+	}
+	var gut []string
+	for _, z := range strings.Split(s.Text, "\n") {
+		klein := strings.ToLower(z)
+		for _, w := range suchWoerter(strings.ToLower(frage)) {
+			if len([]rune(w)) > 3 && strings.Contains(klein, stamm(w)) {
+				gut = append(gut, z)
+				break
+			}
+		}
+	}
+	if len(gut) == 0 {
+		return Kuerzen(s.Text, laenge)
+	}
+	return Kuerzen(strings.Join(gut, "\n"), laenge)
+}

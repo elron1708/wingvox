@@ -2,8 +2,10 @@ package companion
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,32 +19,206 @@ import (
 // danach nur noch in Worte. Leer heisst: Dafuer braucht es die Werkzeuge.
 func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema string) string {
 	switch thema {
-	case "ships":
+	case "ships", "own":
 		c.frischeLage(ctx, tools)
-		return c.schiffsbericht()
+		if thema == "own" || c.meintEigenes() {
+			if reAuchAndere.MatchString(c.frage) {
+				return c.eigenesSchiff() + "\n" + c.schiffsbericht()
+			}
+			return c.eigenesSchiff()
+		}
+		return c.schiffsbericht() + c.handelsnotiz()
+	case "me":
+		switch {
+		case reGeschaeft.MatchString(c.frage):
+			c.frischeLage(ctx, tools)
+			return c.schiffsbericht() + c.handelsnotiz()
+		case reWoWie.MatchString(c.frage) || rePreisfrage.MatchString(c.frage):
+			return c.ausDemHandbuch(ctx, tools)
+		}
+		return c.faehigkeiten(tools)
 	case "money":
 		c.frischeLage(ctx, tools)
 		if c.buch.geld <= 0 {
 			return ""
 		}
-		text := c.t("Auf dem Konto des Spielers sind %s Credits.", c.tausender(c.buch.geld)) + c.rechnung()
-		if reErloes.MatchString(c.frage) {
-			text += " " + c.t("Was ein einzelner Handel eingebracht hat, zeigt das Spiel den Begleitern nicht.")
+		if reGeschaeft.MatchString(c.frage) {
+			return c.schiffsbericht() + c.handelsnotiz()
 		}
-		return text
-	case "missions", "enemies":
-		if text := strings.TrimSpace(c.vorabblick(ctx, tools, c.frage+" "+map[string]string{"missions": "mission", "enemies": "enemy"}[thema])); text != "" {
+		return c.t("Auf dem Konto des Spielers sind %s Credits.", c.tausender(c.buch.geld)) + c.rechnung()
+	case "missions":
+		return c.missionslage(ctx, tools)
+	case "enemies":
+		if text := strings.TrimSpace(c.vorabblick(ctx, tools, c.frage+" enemy")); text != "" {
 			return text + "\n" + strings.TrimSpace(c.schiffsbericht())
 		}
 	case "game":
-		if treffer := c.handbuchFuer(ctx, c.frage, tools); treffer != "" {
-			return KuerzeText(treffer, 1200)
+		return c.ausDemHandbuch(ctx, tools)
+	case "other":
+		switch {
+		case reGeschaeft.MatchString(c.frage):
+			c.frischeLage(ctx, tools)
+			return c.schiffsbericht() + c.handelsnotiz()
+		case rePreisfrage.MatchString(c.frage) && reSchiffswort.MatchString(c.frage):
+			return c.ausDemHandbuch(ctx, tools)
 		}
+		return c.handbuchText(ctx, tools) // leer: Dann braucht es die Werkzeuge
 	}
 	return ""
 }
 
-var reErloes = regexp.MustCompile(`(?i)gebracht|eingebracht|verdient|gewinn|erlös|earn|made|profit`)
+var (
+	reGeschaeft   = regexp.MustCompile(`(?i)eingebracht|verdient|gewinn|erlös|\b(?:ge|ver|ein)kauft\b|\beingekauft\b|earned|\b(?:sold|bought|profit)\b`)
+	rePreisfrage  = regexp.MustCompile(`(?i)kost|preis|teuer|billig|\b(?:cost|price|expensive|cheap)`)
+	reSchiffswort = regexp.MustCompile(`(?i)schiffe?s?\b|\bships?\b`)
+	reMeinSchiff  = regexp.MustCompile(`(?i)\b(?:mein|meine[mns]|eigene[smn]?) (?:eigenes |eigenen |eigenem )?(?:raum)?schiffs?\b|\bmy (?:own )?ship\b`)
+	reWoWie       = regexp.MustCompile(`(?i)^(?:\S+ ){0,2}(?:wo|wie|where|how)\b`)
+	reAuchAndere  = regexp.MustCompile(`(?i)\b(?:deine?|eure|die anderen|die übrigen|alle|your|the others|all)\b`)
+	reNeuerJob    = regexp.MustCompile(`(?i)neue|annehm|\bgib(?:t|ts|t's)\b|\bhier\b|\bjobs?\b|für mich|empfiehl|lohn|\b(?:new|available|accept|any|offer)`)
+)
+
+// handelsnotiz verhindert, dass aus „kauft 167 Energiezellen“ ein Preis wird.
+func (c *Controller) handelsnotiz() string {
+	if !reGeschaeft.MatchString(c.frage) && !rePreisfrage.MatchString(c.frage) {
+		return ""
+	}
+	return "\n" + c.t("Preise, Einnahmen und frühere Geschäfte der Schiffe zeigt das Spiel den Begleitern nicht. Die Zahlen oben sind Stückzahlen.")
+}
+
+// meintEigenes: „mein Schiff“ ist das, in dem der Spieler sitzt, ausser er nennt
+// eines der gefuehrten beim Namen.
+func (c *Controller) meintEigenes() bool {
+	if c.buch.spieler == nil || len(c.buch.beimNamen(c.frage)) > 0 {
+		return false
+	}
+	name := strings.ToLower(textFeld(c.buch.spieler, "name"))
+	return reMeinSchiff.MatchString(c.frage) || len(name) > 3 && strings.Contains(strings.ToLower(c.frage), name)
+}
+
+// eigenesSchiff beschreibt nur das Schiff, das der Spieler selbst fliegt.
+func (c *Controller) eigenesSchiff() string {
+	s := c.buch.spieler
+	if s == nil {
+		return ""
+	}
+	name := textFeld(s, "name")
+	text := c.t("Der Spieler fliegt selbst die %s", name)
+	if k := textFeld(s, "class"); k != "" && k != name {
+		text += c.t(", Klasse %s", k)
+	}
+	if ort := textFeld(s, "sector_name"); ort != "" {
+		text += c.t(", Sektor %s", ort)
+	}
+	text += "."
+	werte := []string{}
+	for _, w := range []struct{ feld, satz string }{{"hull", "Hülle %.0f Prozent"}, {"armor", "Panzerung %.0f Prozent"}, {"shield", "Schild %.0f Prozent"}, {"missiles", "%.0f Raketen"}} {
+		if n, ok := s[w.feld].(float64); ok {
+			werte = append(werte, c.t(w.satz, n))
+		}
+	}
+	if len(werte) > 0 {
+		text += " " + strings.Join(werte, ", ") + "."
+	}
+	if ladung := c.ladungsText(s["cargo"]); ladung != "" {
+		text += " " + c.t("Geladen: %s.", ladung)
+	} else if _, da := s["cargo"].(map[string]any); da {
+		text += " " + c.t("Der Laderaum ist leer.")
+	}
+	if reLaderaum.MatchString(c.frage) {
+		text += " " + c.t("Wie viel noch hineinpasst, zeigt das Spiel den Begleitern bei diesem Schiff nicht. Es steht in der Schiffsinfo.")
+	}
+	return text
+}
+
+var reLaderaum = regexp.MustCompile(`(?i)laden|lade ?raum|platz|passt|passen|kapazität|fracht|\b(?:cargo|hold|load|fit|space|capacity|carry)\b`)
+
+// faehigkeiten: was der Begleiter selbst tun kann.
+func (c *Controller) faehigkeiten(tools []mcp.Tool) string {
+	var namen, kann []string
+	for _, s := range nachKennung(c.buch.mitKennung()) {
+		if !c.istEigenes(s) {
+			namen = append(namen, textFeld(s, "name"))
+		}
+	}
+	if len(namen) == 0 {
+		return ""
+	}
+	for _, a := range c.befehlsarten(tools) {
+		kann = append(kann, c.befehlKurz(a.wort))
+	}
+	return c.t("Du führst diese Schiffe des Spielers: %s. Das kannst du ihnen befehlen: %s. Das Schiff, in dem der Spieler sitzt, fliegt nur er selbst.", strings.Join(namen, ", "), strings.Join(kann, "; "))
+}
+
+func (c *Controller) istEigenes(s map[string]any) bool {
+	return c.buch.spieler != nil && fmt.Sprint(s["id"]) == fmt.Sprint(c.buch.spieler["id"])
+}
+
+// missionslage nennt zuerst, was der Spieler angenommen hat, mit Ziel, Lohn und
+// Restzeit. Das Brett folgt nur, wenn er neue Auftraege sucht.
+func (c *Controller) missionslage(ctx context.Context, tools []mcp.Tool) string {
+	tool, ok := FindeTool(tools, "missions")
+	if !ok {
+		return ""
+	}
+	res, err := c.host.CallTool(ctx, tool.Name, map[string]any{})
+	if err != nil || res == nil || res.IsError {
+		return ""
+	}
+	var doc struct {
+		Missions struct {
+			Active []map[string]any `json:"active"`
+		} `json:"missions"`
+	}
+	if json.Unmarshal([]byte(res.Text()), &doc) != nil {
+		return ""
+	}
+	if len(doc.Missions.Active) > 0 && !reNeuerJob.MatchString(c.frage) {
+		var zeilen []string
+		for _, a := range doc.Missions.Active[:min(5, len(doc.Missions.Active))] {
+			zeilen = append(zeilen, c.laufenderAuftrag(a))
+		}
+		return c.t("Angenommene Aufträge des Spielers:") + "\n" + strings.Join(zeilen, "\n")
+	}
+	if brett := c.missionsbrett(res.Text()); brett != "" {
+		return brett
+	}
+	if len(doc.Missions.Active) == 0 {
+		return c.t("Der Spieler hat gerade keinen Auftrag angenommen.")
+	}
+	return ""
+}
+
+var reFortschritt = regexp.MustCompile(`(\d+)/(\d+) ([^\s]+)`)
+
+func (c *Controller) laufenderAuftrag(a map[string]any) string {
+	text := "„" + KuerzeText(textFeld(a, "title"), 80) + "“"
+	if z := textFeld(a, "objective"); z != "" {
+		text += ": " + KuerzeText(strings.Join(strings.Fields(strings.ReplaceAll(z, "·", ",")), " "), 200)
+		if m := reFortschritt.FindStringSubmatch(z); m != nil {
+			hat, _ := strconv.Atoi(m[1])
+			soll, _ := strconv.Atoi(m[2])
+			if soll > hat {
+				text += c.t(". Es fehlen noch %d %s", soll-hat, m[3])
+			}
+		}
+	}
+	if wo, ok := a["where"].(map[string]any); ok && textFeld(wo, "name") != "" {
+		text += c.t(". Ziel: %s, Sektor %s", textFeld(wo, "name"), textFeld(wo, "sector_name"))
+	}
+	if l := textFeld(a, "reward"); l != "" {
+		text += c.t(". Lohn: %s", l)
+	}
+	if rest, ok := a["seconds_left"].(float64); ok && rest > 0 {
+		if rest < 120 {
+			text += c.t(". Restzeit: %.0f Sekunden", rest)
+		} else {
+			text += c.t(". Restzeit: noch etwa %.0f Minuten", rest/60)
+		}
+	} else {
+		text += c.t(". Ohne Zeitlimit")
+	}
+	return text + "."
+}
 
 func (c *Controller) frischeLage(ctx context.Context, tools []mcp.Tool) {
 	if tool, ok := FindeTool(tools, "state"); ok {
@@ -71,6 +247,7 @@ func (c *Controller) schiffsbericht() string {
 	if len(schiffe) == 0 {
 		schiffe = nachKennung(c.buch.mitKennung())
 	}
+	schiffe = slices.DeleteFunc(slices.Clone(schiffe), c.istEigenes)
 	var zeilen []string
 	for _, s := range schiffe[:min(8, len(schiffe))] {
 		z := fmt.Sprintf("%v %s", s["name"], c.taetigkeit(s))
@@ -82,8 +259,11 @@ func (c *Controller) schiffsbericht() string {
 		} else if ok && reBefinden.MatchString(c.frage) {
 			z += c.t(", unbeschädigt")
 		}
-		if ladung := ladungsText(s["cargo"]); ladung != "" {
+		if ladung := c.ladungsText(s["cargo"]); ladung != "" {
 			z += c.t(", geladen: %s", ladung)
+		}
+		if frei, ok := s["cargo_free_m3"].(float64); ok && reLaderaum.MatchString(c.frage) {
+			z += c.t(", noch %.0f Kubikmeter frei", frei)
 		}
 		if grund := c.absagen[fmt.Sprint(s["id"])]; grund != "" && arbeitAus(textFeld(s, "order")) == "" {
 			z += c.t(", konnte den letzten Befehl nicht ausführen: %s", grund)
@@ -93,7 +273,7 @@ func (c *Controller) schiffsbericht() string {
 	return strings.Join(zeilen, "\n")
 }
 
-func ladungsText(v any) string {
+func (c *Controller) ladungsText(v any) string {
 	ladung, _ := v.(map[string]any)
 	waren := make([]string, 0, len(ladung))
 	for w := range ladung {
@@ -101,7 +281,7 @@ func ladungsText(v any) string {
 	}
 	sort.Strings(waren)
 	for i, w := range waren {
-		waren[i] = fmt.Sprintf("%v %s", ladung[w], strings.ReplaceAll(w, "_", " "))
+		waren[i] = fmt.Sprintf("%v %s", ladung[w], c.wareName(w))
 	}
 	return strings.Join(waren, ", ")
 }

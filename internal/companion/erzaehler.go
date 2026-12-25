@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ import (
 
 type figur struct {
 	schluessel, name, titel, wesen, haltung string
+	erzaehlt                                []string // Neuigkeiten, die der Spieler von ihr schon kennt
 	gesagt                                  []string // die letzten Worte zwischen Figur und Spieler
 	stumm                                   bool     // tot oder fort, das Spiel laesst sie nicht mehr sprechen
 }
@@ -38,17 +40,19 @@ type erzaehler struct {
 	letzterFehler                   string
 	schreibtBuch                    bool // gerade entsteht die Zusammenfassung, kein Funkspruch
 	festgefahren                    bool
-	laune                           int            // reihum durch gefechtsLaunen
-	zusatz                          map[string]any // Felder, die zum naechsten call gehoeren
-	schiffskurs                     map[string]any // order, der auf eine Zusage folgt
-	anlass                          int            // reihum durch meldeAnlaesse
-	imGefecht                       bool           // nur ein Funkspruch, sonst nichts
-	letztesGefecht                  time.Time      // damit nicht jeder Treffer einen Spruch ausloest
+	laune                           int                  // reihum durch gefechtsLaunen
+	zusatz                          map[string]any       // Felder, die zum naechsten call gehoeren
+	schiffskurs                     map[string]any       // order, der auf eine Zusage folgt
+	anlass                          int                  // reihum durch meldeAnlaesse
+	imGefecht                       bool                 // nur ein Funkspruch, sonst nichts
+	letztesGefecht                  time.Time            // damit nicht jeder Treffer einen Spruch ausloest
+	meldungen                       map[string]time.Time // Nachrichten, die schon ueber den Sender gingen
 }
 
 const (
 	gefechtsPause = 45 * time.Second
-	storyPause    = 2 * time.Minute  // Abstand zwischen zwei Szenen, nach denen niemand gefragt hat
+	storyPause    = 2 * time.Minute // Abstand zwischen zwei Szenen, nach denen niemand gefragt hat
+	meldungsPause = 30 * time.Minute
 	buchPause     = 10 * time.Minute // Abstand zwischen zwei Zusammenfassungen
 )
 
@@ -325,6 +329,8 @@ func (c *Controller) ereignisText(ev map[string]any) string {
 	f, spieler := c.sprecher(ev), c.erz.nameDesSpielers()
 	text := ""
 	switch typ := textFeld(ev, "event"); {
+	case typ == "docked" && textFeld(ev, "name") != "":
+		return c.t("%s hat gerade an der Station %s angedockt.", spieler, textFeld(ev, "name"))
 	case f == nil:
 	case typ == "attacked":
 		text = c.t("%s hat das Feuer auf %s eröffnet.", spieler, f.name)
@@ -352,7 +358,7 @@ func (c *Controller) ereignisText(ev map[string]any) string {
 			neues = append(neues, KuerzeText(n, 130))
 		}
 	}
-	if len(neues) > 0 {
+	if len(neues) > 0 && !reWillWissen.MatchString(spielerWorte(ev)+" "+textFeld(ev, "they_were_asked")) {
 		text += "\n" + c.t("Darüber redet man gerade:") + " " + strings.Join(neues, " ")
 	}
 	return text
@@ -400,7 +406,7 @@ func (c *Controller) antwortAufgabe(ev map[string]any) string {
 		}
 		text += c.t("Aufgabe: Schreib, was diese Figur jetzt antwortet: %s.", f.kurz(130))
 		if worte != "" {
-			text += " " + c.t(antwortAbsicht(worte), c.erz.nameDesSpielers()) + " " + c.t("Höchstens zwei kurze, einfache Sätze, danach nichts Neues anfangen.")
+			text += " " + c.antwortPlan(ev, f, worte) + " " + c.t("Höchstens zwei kurze, einfache Sätze, danach nichts Neues anfangen.")
 		}
 	} else {
 		text = c.t("Aufgabe: Antworte sofort mit einem call als die Figur, die hier angesprochen wurde.")
@@ -711,6 +717,7 @@ func (c *Controller) richteAktionen(args map[string]any) (problem string) {
 	}
 	liste, _ := args["actions"].([]any)
 	gut := make([]any, 0, len(liste))
+	doppelt := false
 	for _, el := range liste {
 		a, ok := el.(map[string]any)
 		if !ok {
@@ -730,6 +737,10 @@ func (c *Controller) richteAktionen(args map[string]any) (problem string) {
 			if s, ok := v.(string); ok {
 				if s = strings.TrimSpace(s); s == "" {
 					delete(a, k)
+					continue
+				}
+				if !c.istLokal() {
+					a[k] = s
 					continue
 				}
 				a[k] = c.ohneSpielerwort(s, k == "text" || k == "subject" || k == "so_far" || k == "why")
@@ -755,6 +766,12 @@ func (c *Controller) richteAktionen(args map[string]any) (problem string) {
 			if do == "order" && a["order"] == nil {
 				continue // ohne Befehl lehnt das Spiel die ganze Szene ab
 			}
+			if do == "news" {
+				if alt, da := c.erz.meldungen[NormalisiereText(textFeld(a, "text"))]; da && time.Since(alt) < meldungsPause {
+					doppelt = true
+					continue
+				}
+			}
 			if p := c.richteFunk(do, a); p != "" {
 				return p
 			}
@@ -763,6 +780,9 @@ func (c *Controller) richteAktionen(args map[string]any) (problem string) {
 	}
 	if args["actions"] != nil {
 		args["actions"] = gut
+	}
+	if len(gut) == 0 && doppelt {
+		return c.t("Diese Nachricht lief gerade erst.")
 	}
 	if len(gut) == 0 && len(liste) > 0 {
 		return c.t("Die Begleiter des Spielers sprechen selbst. Nimm eine andere Figur.")
@@ -850,6 +870,7 @@ func (c *Controller) merkeSzene(args map[string]any, ergebnis string) (rueckmeld
 	}
 	_ = json.Unmarshal([]byte(strings.TrimSpace(ergebnis)), &antwort)
 	liste, _ := args["actions"].([]any)
+	angekommen, verstummt := false, false
 	var fehler []string
 	for i, r := range antwort.Results {
 		if r.OK == nil || *r.OK {
@@ -859,7 +880,7 @@ func (c *Controller) merkeSzene(args map[string]any, ergebnis string) (rueckmeld
 		if i < len(liste) && reStumm.MatchString(r.Error) {
 			a, _ := liste[i].(map[string]any)
 			if f := e.findeFigur(textFeld(a, "person")); f != nil {
-				f.stumm = true
+				f.stumm, verstummt = true, true
 			}
 		}
 		if i < len(liste) {
@@ -872,7 +893,14 @@ func (c *Controller) merkeSzene(args map[string]any, ergebnis string) (rueckmeld
 			continue
 		}
 		e.letzteSzene = time.Now()
+		angekommen = true
 		if text := textFeld(a, "text"); text != "" {
+			if textFeld(a, "do") == "news" {
+				if e.meldungen == nil {
+					e.meldungen = map[string]time.Time{}
+				}
+				e.meldungen[NormalisiereText(text)] = time.Now()
+			}
 			wer := textFeld(a, "from", "do")
 			if f := e.findeFigur(textFeld(a, "person")); f != nil {
 				wer = f.name
@@ -886,10 +914,33 @@ func (c *Controller) merkeSzene(args map[string]any, ergebnis string) (rueckmeld
 	}
 	alle := strings.Join(fehler, "; ")
 	c.protokoll("info", c.t("Das Spiel hat eine Szene abgelehnt: %s", kurzText(alle, 240)))
+	if c.istLokal() && (angekommen || verstummt) {
+		return "" // ein Teil lief schon oder die Figur ist tot: nicht noch einmal von vorn
+	}
 	e.festgefahren = e.letzterFehler == alle
 	e.letzterFehler = alle
 	return c.t("Fehler: %s", KuerzeText(alle, 500))
 }
+
+// antwortPlan: Will der Spieler wissen, was die Figur weiss, bekommt er sofort
+// eine echte Neuigkeit aus dem Spiel. Sonst verspricht sie nur immer wieder etwas.
+func (c *Controller) antwortPlan(ev map[string]any, f *figur, worte string) string {
+	e := &c.erz
+	if !reWillWissen.MatchString(worte) && !(reWillWissen.MatchString(textFeld(ev, "they_were_asked")) && !reAbschied.MatchString(worte)) {
+		return c.t(antwortAbsicht(worte), e.nameDesSpielers())
+	}
+	for _, z := range alsListe(ev["their_logbook_lately"]) {
+		n, ok := strings.CutPrefix(fmt.Sprint(z), "Nachrichten: ")
+		if !ok || slices.Contains(f.erzaehlt, n) {
+			continue
+		}
+		f.erzaehlt = append(f.erzaehlt, n)
+		return c.t("Sie erzählt %s jetzt genau diese Neuigkeit in eigenen Worten: „%s“ Sie kündigt nichts weiter an.", e.nameDesSpielers(), KuerzeText(n, 200))
+	}
+	return c.t("Sie gibt offen zu, dass sie nichts Neues weiß, und verspricht nichts.")
+}
+
+var reWillWissen = regexp.MustCompile(`(?i)\binfos?\b|\binformation|neuigkeit|\bwas (?:weißt|hast) du\b|anzubieten|\berzähl|was gibt'?s neues|geheimnis|what do you know|\bnews\b|tell me|offer`)
 
 // antwortAbsicht gibt einer Figur genau eine Absicht. Ohne sie weicht ein kleines
 // Modell aus oder erfindet etwas.
@@ -908,6 +959,7 @@ func antwortAbsicht(worte string) string {
 }
 
 var (
+	reSeufzer   = regexp.MustCompile(`(?i)^(?:seufz(?:t|end)?|sigh(?:s|ing)?|grins(?:t)?|lacht|laughs)[.,!…:]*\s+`)
 	reStumm     = regexp.MustCompile(`(?i)dead or gone|speaks no more`)
 	reVerwirrt  = regexp.MustCompile(`(?i)(?:keinen?|kein|nicht viel) sinn|versteh\S* (?:ich |dich |dein\S* )*(?:\S+ )?nicht|quatsch|unsinn|wie bitte|was meinst|wovon redest|no sense|nonsense|don't understand|what do you mean`)
 	reAbschied  = regexp.MustCompile(`(?i)\b(?:tschüss|auf wiedersehen|bis (?:bald|dann|später)|mach'?s gut|guten flug|danke|bye|goodbye|see you|thanks|thank you)\b`)
@@ -917,6 +969,7 @@ var (
 
 // figurenSatz bringt die Worte einer Figur in sprechbare Form.
 func figurenSatz(text string) string {
+	text = reSeufzer.ReplaceAllString(strings.TrimSpace(text), "")
 	text = saubererFunkspruch(reZeilenende.ReplaceAllString(reOhnePunkt.ReplaceAllString(strings.TrimSpace(text), "$1. "), " "), "", 300)
 	saetze := inSaetze(text)
 	if n := len(saetze); n > 1 && reWeissNich.MatchString(strings.TrimSpace(saetze[n-1])) {
