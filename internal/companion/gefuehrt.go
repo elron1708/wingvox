@@ -79,7 +79,7 @@ func (b *bordbuch) schiffeMerken(ships []any) {
 			}
 		}
 		// Aus „hull 41“ allein schliessen kleine Modelle nicht auf einen Schaden.
-		if h, ok := m["hull"].(float64); ok && h < 100 {
+		if h, ok := m["hull"].(float64); ok && h > 1 && h < 100 {
 			kurz["zustand"] = fmt.Sprintf("beschädigt/damaged, %.0f %%", h)
 		}
 		b.schiffe[fmt.Sprint(m["id"], "|", m["name"])] = kurz

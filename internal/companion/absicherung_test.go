@@ -56,6 +56,23 @@ func TestAbsicherungKleinerModelle(t *testing.T) {
 	}
 }
 
+func TestAbsichtBlockiertKeineBefehle(t *testing.T) {
+	for frage, soll := range map[string][2]bool{ // nur Dank, nur Frage
+		"Danke, das war gut.":                          {true, false},
+		"Super, dann los":                              {false, false},
+		"Perfekt, mach das":                            {false, false},
+		"Klasse, auf nach Varna Station":               {false, false},
+		"Danke, und jetzt greif an":                    {false, false},
+		"Sollen wir angreifen?":                        {false, true},
+		"Welche Schiffe sind frei? Schick eins zu mir": {false, false},
+		"Kannst du Magpie folgen lassen?":              {false, false},
+	} {
+		if ist := [2]bool{nurDank(frage), nurFrage(frage)}; ist != soll {
+			t.Errorf("%q: ist %v, soll %v", frage, ist, soll)
+		}
+	}
+}
+
 func TestAufrufAlsTextWirdNichtVorgelesen(t *testing.T) {
 	for roh, soll := range map[string]string{
 		`say "Gern geschehen."`:           "Gern geschehen.",

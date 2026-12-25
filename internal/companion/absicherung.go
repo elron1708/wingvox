@@ -17,6 +17,9 @@ import (
 var (
 	reDank = regexp.MustCompile(`(?i)^\W*(?:(?:vielen|besten|lieben) dank|danke|dankeschön|gut gemacht|gute arbeit|super|prima|klasse|perfekt|thanks|thank you|well done|good job|nice)\b`)
 
+	// reWeiter: „Super, dann los“ ist Zustimmung und kein blosses Lob.
+	reWeiter = regexp.MustCompile(`(?i)\b(?:mach|los|nach|zu[mr]?|auf|ja|tu|dann|jetzt|weiter|go|do|to|yes|then|now)\b`)
+
 	// reBefehlswort: Woerter, mit denen ein Spieler ein Schiff losschickt.
 	reBefehlswort = regexp.MustCompile(`(?i)\b(?:soll(?:en|t|st)?|folg|begleit|eskort|beschütz|schütz|verteidig|greif|angreif|attackier|reparier|zur reparatur|flick|bau\S* .*\bab\b|abbau|schürf|stopp|halt|bleib|warte|dock|flieg|komm|kehr|bring|hol|liefer|verkauf|kauf|lad|schick|sende|lass|follow|escort|protect|defend|guard|attack|repair|mine\b|stop|hold|stay|wait|dock|fly|come|return|bring|fetch|deliver|sell|buy|load|send|let)`)
 
@@ -52,7 +55,12 @@ func ohneUmgebung(raw string) string {
 
 // nurDank meldet Lob oder Dank ohne neuen Auftrag.
 func nurDank(frage string) bool {
-	return reDank.MatchString(frage) && !reBefehlswort.MatchString(frage) && !istFrage(frage)
+	return reDank.MatchString(frage) && !reBefehlswort.MatchString(frage) && !reWeiter.MatchString(frage) && !istFrage(frage)
+}
+
+// nurFrage meldet eine reine Frage. Folgt noch ein Satz, kann er ein Befehl sein.
+func nurFrage(frage string) bool {
+	return reNurFrage.MatchString(frage) && len(inSaetze(frage)) == 1
 }
 
 // genannte liefert die eigenen Schiffe, deren Name im Text vorkommt.
@@ -81,7 +89,7 @@ func (c *Controller) absicht() string {
 	switch {
 	case nurDank(c.frage):
 		return "\n" + c.t("Das ist nur ein Dank: ein kurzer Satz mit say, kein order.")
-	case reNurFrage.MatchString(c.frage):
+	case nurFrage(c.frage):
 		return "\n" + c.t("Das ist nur eine Frage: Antworte mit say, kein order. Steht die Antwort nirgends hier, sag, dass du es nicht weißt.")
 	case c.istBefehl(c.frage):
 		var ziele []string
@@ -176,7 +184,7 @@ func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
 		c.protokoll("info", c.t("Kein Befehl nötig: Der Spieler hat sich nur bedankt."))
 		return c.t("Nicht ausgeführt.") + " " + c.t("Der Spieler hat sich nur bedankt. Antworte mit einem kurzen say.")
 	}
-	if reNurFrage.MatchString(c.frage) {
+	if nurFrage(c.frage) {
 		c.protokoll("info", c.t("Kein Befehl nötig: Der Spieler hat nur gefragt."))
 		return c.t("Nicht ausgeführt.") + " " + c.t("Der Spieler fragt nur. Antworte mit say und warte auf seine Entscheidung.")
 	}
