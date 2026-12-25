@@ -118,7 +118,13 @@ func istGefaehrlich(ev map[string]any) bool {
 			return true
 		}
 	}
+	if p, ok := ev["player"].(map[string]any); ok && feldGesetzt(p["hostile_ships_near"]) {
+		return true
+	}
 	ships, _ := ev["led_ships"].([]any)
+	if eigene, ok := ev["your_ships"].([]any); ok {
+		ships = eigene
+	}
 	for _, s := range ships {
 		m, ok := s.(map[string]any)
 		if !ok {
@@ -317,6 +323,8 @@ var (
 	reSayText    = regexp.MustCompile(`(?i)^\s*say\s*(?:\(\s*(?:text\s*[=:]\s*)?|:\s*)?["„“]([^"“”]+)["“”]?\)?`)
 	reSayDanach  = regexp.MustCompile(`(?i)([.!?…])\s+say\s*[(:]?\s*["„“].*$`)
 	reSayVorsatz = regexp.MustCompile(`(?i)^\s*say\s*:\s*`)
+	reSayAlsText = regexp.MustCompile(`(?i)^\s*say\b\s*[:(]?\s*["„“]`)
+	reSmiley     = regexp.MustCompile(`[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}]+`)
 	reNurRest    = regexp.MustCompile(`^[\s\p{P}]*$`)
 )
 
@@ -346,6 +354,7 @@ func inSaetze(text string) []string {
 func saubererFunkspruch(text, name string, maxZeichen int) string {
 	text = reDenken.ReplaceAllString(text, " ")
 	text = strings.ReplaceAll(text, "**", "")
+	text = reSmiley.ReplaceAllString(text, "") // die Stimme des Spiels kann sie nicht sprechen
 	text = reGesten.ReplaceAllString(text, " ")
 	text = reSayText.ReplaceAllString(text, "$1 ")
 	text = reSayVorsatz.ReplaceAllString(text, "")
@@ -526,8 +535,23 @@ func istStillWort(text string) bool {
 func (c *Controller) stufe() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.spielerWill && c.cfg.Redselig == config.RedenSelten {
+		return config.RedenNormal
+	}
 	return c.cfg.Redselig
 }
+
+// merkeRedewunsch uebernimmt „Meldet sich: Oft“ aus dem Spiel. Wer das dort
+// einstellt, soll nicht noch einmal in Wingvox danach suchen muessen.
+func (c *Controller) merkeRedewunsch(raw string) {
+	if m := reRedewunsch.FindStringSubmatch(raw); m != nil {
+		c.mu.Lock()
+		c.spielerWill = strings.EqualFold(m[1], "talkative")
+		c.mu.Unlock()
+	}
+}
+
+var reRedewunsch = regexp.MustCompile(`"talk"\s*:\s*"([a-z_ ]+)"`)
 
 // SetzeRedseligkeit aendert im laufenden Betrieb, wie oft sich der Begleiter
 // ungefragt melden darf.

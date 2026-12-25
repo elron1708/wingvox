@@ -127,7 +127,7 @@ func (idx *Index) Einlesen(text string) int {
 	hinzu := 0
 	for _, a := range neu {
 		k := schluessel(a)
-		if k == "" || vorhanden[k] {
+		if k == "" || vorhanden[k] || istRohdaten(a) {
 			continue
 		}
 		vorhanden[k] = true
@@ -139,6 +139,12 @@ func (idx *Index) Einlesen(text string) int {
 		idx.suchCache = nil
 	}
 	return hinzu
+}
+
+// istRohdaten: Die Kapiteluebersicht des Spiels ist JSON und kein Handbuchtext.
+func istRohdaten(a Abschnitt) bool {
+	t := strings.TrimSpace(a.Titel)
+	return strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[{")
 }
 
 func schluessel(a Abschnitt) string {
@@ -155,6 +161,9 @@ func (idx *Index) Bereinigen() {
 	gesehen := map[string]bool{}
 	out := make([]Abschnitt, 0, len(idx.Abschnitte))
 	for _, a := range idx.Abschnitte {
+		if istRohdaten(a) {
+			continue
+		}
 		a.Titel = strings.TrimSpace(a.Titel)
 		a.Text = strings.TrimSpace(a.Text)
 		if a.Text == "" {

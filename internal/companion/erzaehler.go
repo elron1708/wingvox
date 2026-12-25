@@ -1,0 +1,788 @@
+package companion
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/provider"
+)
+
+// Der Storyteller spricht nie selbst, sondern laesst ueber act Figuren anrufen
+// und Schiffe handeln. Ein Cloud-Modell bekommt dafuer die Anleitung des Spiels.
+// Ein lokales Modell bekommt nur das, was fuer das eine Ereignis zaehlt: wer
+// spricht, was zuletzt gesagt wurde und welche Schiffe da sind.
+
+type figur struct {
+	schluessel, name, titel, wesen, haltung string
+	gesagt                                  []string // die letzten Worte zwischen Figur und Spieler
+}
+
+type erzaehler struct {
+	spieler, sprache, vergangenheit string
+	wuensche                        string
+	figuren                         map[string]*figur
+	begleiter                       map[string]bool // Begleiter des Spielers sind keine Figuren
+	ziel                            string          // wer im aktuellen Ereignis antworten soll
+	letzteSzene                     time.Time
+	letztesBuch                     time.Time
+	schiffeDran                     bool // ruhige Szenen wechseln zwischen Figur und Schiff
+	letzterFehler                   string
+	schreibtBuch                    bool // gerade entsteht die Zusammenfassung, kein Funkspruch
+	festgefahren                    bool
+}
+
+const (
+	storyPause = 2 * time.Minute  // Abstand zwischen zwei Szenen, nach denen niemand gefragt hat
+	buchPause  = 10 * time.Minute // Abstand zwischen zwei Zusammenfassungen
+)
+
+// gefuehrterErzaehler: Storyteller auf einem lokalen Modell.
+func (c *Controller) gefuehrterErzaehler() bool {
+	return IstStorytellerName(c.cfg.BegleiterName) && c.istLokal()
+}
+
+func textFeld(m map[string]any, namen ...string) string {
+	for _, n := range namen {
+		if s, ok := m[n].(string); ok && strings.TrimSpace(s) != "" {
+			return strings.TrimSpace(s)
+		}
+	}
+	return ""
+}
+
+// lerne sammelt Figuren, Wuensche und Namen aus jeder Antwort des Spiels.
+func (e *erzaehler) lerne(raw string) {
+	var doc any
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) == nil {
+		e.suche(doc, false)
+	}
+}
+
+func (e *erzaehler) suche(v any, inFiguren bool) {
+	switch x := v.(type) {
+	case []any:
+		for _, el := range x {
+			e.suche(el, inFiguren)
+		}
+	case map[string]any:
+		schluessel := textFeld(x, "person")
+		if inFiguren && schluessel == "" {
+			schluessel = textFeld(x, "key")
+		}
+		if name := textFeld(x, "name"); schluessel != "" && name != "" {
+			e.merkeFigur(schluessel, name, x)
+		}
+		if n := textFeld(x, "players_name"); n != "" {
+			e.spieler = n
+			e.sprache = textFeld(x, "language")
+			e.vergangenheit = textFeld(x, "players_own_past")
+			var w []string
+			for _, k := range []string{"combat", "intrigue_and_betrayal", "politics_and_war", "discovery_and_mystery", "trade_and_business"} {
+				if s := textFeld(x, k); s != "" {
+					w = append(w, k+": "+s)
+				}
+			}
+			e.wuensche = strings.Join(w, ", ")
+		}
+		if hier, ok := x["companions_here"].([]any); ok {
+			for _, n := range hier {
+				if e.begleiter == nil {
+					e.begleiter = map[string]bool{}
+				}
+				e.begleiter[strings.ToLower(fmt.Sprint(n))] = true
+			}
+		}
+		for k, el := range x {
+			e.suche(el, k == "people" || k == "cast")
+		}
+	}
+}
+
+func (e *erzaehler) merkeFigur(schluessel, name string, x map[string]any) {
+	if e.figuren == nil {
+		e.figuren = map[string]*figur{}
+	}
+	f := e.figuren[schluessel]
+	if f == nil {
+		f = &figur{schluessel: schluessel}
+		e.figuren[schluessel] = f
+	}
+	f.name = name
+	if t := textFeld(x, "title"); t != "" {
+		f.titel = t
+	}
+	if w := textFeld(x, "nature"); w != "" {
+		f.wesen = w
+	}
+	for _, k := range []string{"regard_for_player", "regard_for_strangers"} {
+		if n, ok := x[k].(float64); ok {
+			switch {
+			case n <= -20:
+				f.haltung = "kann den Spieler nicht leiden"
+			case n >= 20:
+				f.haltung = "mag den Spieler"
+			default:
+				f.haltung = "steht dem Spieler neutral gegenüber"
+			}
+			break
+		}
+	}
+	for _, k := range []string{"last_words", "last_words_newest_last"} {
+		worte, ok := x[k].([]any)
+		if !ok || len(worte) == 0 {
+			continue
+		}
+		f.gesagt = nil
+		for _, w := range worte {
+			zeile := reZeitmarke.ReplaceAllString(fmt.Sprint(w), "")
+			if rest, ich := strings.CutPrefix(zeile, "me: "); ich {
+				zeile = name + ": " + rest
+			}
+			f.merke(KuerzeText(zeile, 160))
+		}
+	}
+}
+
+func (f *figur) merke(zeile string) {
+	if n := len(f.gesagt); n > 0 && f.gesagt[n-1] == zeile {
+		return
+	}
+	f.gesagt = append(f.gesagt, zeile)
+	if len(f.gesagt) > 5 {
+		f.gesagt = f.gesagt[len(f.gesagt)-5:]
+	}
+}
+
+func (f *figur) kurz(laenge int) string {
+	teile := []string{f.name}
+	if f.titel != "" {
+		teile[0] += ", " + f.titel
+	}
+	teile[0] += " (person: " + f.schluessel + ")"
+	if f.wesen != "" && laenge > 0 {
+		teile = append(teile, KuerzeText(f.wesen, laenge))
+	}
+	if f.haltung != "" {
+		teile = append(teile, f.haltung)
+	}
+	return strings.Join(teile, ". ")
+}
+
+// hatGesagt erkennt einen Satz, den die Figur gerade erst gesagt hat, und das
+// blosse Nachsprechen dessen, was der Spieler gesagt hat.
+func (f *figur) hatGesagt(text string) bool {
+	gleich := func(s string) string { return strings.Join(reWort.FindAllString(strings.ToLower(s), -1), " ") }
+	neu := gleich(text)
+	for _, zeile := range f.gesagt {
+		if _, alt, ok := strings.Cut(zeile, ": "); ok && len(neu) > 12 && gleich(alt) == neu {
+			return true
+		}
+	}
+	return false
+}
+
+// findeFigur loest Schluessel, Namen oder Nachnamen zur bekannten Figur auf.
+func (e *erzaehler) findeFigur(wer string) *figur {
+	wer = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(wer), "@"))
+	if wer == "" {
+		return nil
+	}
+	schluessel := make([]string, 0, len(e.figuren))
+	for k := range e.figuren {
+		if strings.EqualFold(k, wer) {
+			return e.figuren[k]
+		}
+		schluessel = append(schluessel, k)
+	}
+	sort.Strings(schluessel)
+	var treffer *figur
+	for _, k := range schluessel {
+		f := e.figuren[k]
+		name := strings.ToLower(f.name)
+		if name == wer {
+			return f
+		}
+		worte := strings.Fields(name)
+		if gesucht := strings.Fields(wer); len(worte) > 0 && len(gesucht) > 0 && len(gesucht[len(gesucht)-1]) > 3 &&
+			(worte[len(worte)-1] == gesucht[len(gesucht)-1] || worte[0] == gesucht[0]) {
+			if treffer != nil {
+				return nil // zwei Figuren kommen infrage
+			}
+			treffer = f
+		}
+	}
+	return treffer
+}
+
+// ---------- Welche Ereignisse eine Szene brauchen ----------
+
+var (
+	// reWartetAufAntwort: Der Spieler hat gesprochen, geschrieben oder geschossen.
+	reWartetAufAntwort = regexp.MustCompile(`(?i)hail|answer|wrote|berth|spoken|talks_to|attack|surrender`)
+	reWort             = regexp.MustCompile(`[\p{L}\d]+`)
+	reZeitmarke        = regexp.MustCompile(`^\[[^\]]*\]\s*`)
+	reLandeerlaubnis   = regexp.MustCompile(`(?i)berth|clearance`)
+)
+
+// spielerWorte liest, was der Spieler im Ereignis gesagt hat.
+func spielerWorte(ev map[string]any) string {
+	return textFeld(ev, "they_said", "said", "words", "text", "says", "answer", "in_their_words", "message", "the_player_said")
+}
+
+// erzaehlauftrag macht aus einem Ereignis eine klare Aufgabe. Leer heisst: Es
+// gibt gerade nichts zu erzaehlen.
+func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw string, jetzt time.Time) string {
+	e := &c.erz
+	e.ziel, e.letzterFehler, e.festgefahren, e.schreibtBuch = "", "", false, false
+	var doc struct {
+		Events []map[string]any `json:"events"`
+		Moment map[string]any   `json:"moment"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return ""
+	}
+	var antworten, buch, ruhig map[string]any
+	zerstoert := map[any]bool{}
+	for _, ev := range doc.Events {
+		if textFeld(ev, "event") == "ship_destroyed" {
+			zerstoert[ev["ship"]] = true
+		}
+	}
+	for _, ev := range doc.Events {
+		typ := textFeld(ev, "event")
+		switch {
+		case ev["ship"] != nil && zerstoert[ev["ship"]]:
+			// Wer mit seinem Schiff untergegangen ist, funkt nicht mehr.
+		case reWartetAufAntwort.MatchString(typ):
+			antworten = ev
+		case typ == "keep_the_book":
+			buch = ev
+		case ev["who"] != nil || ruhig == nil:
+			ruhig = ev
+		}
+	}
+	aufgabe := ""
+	var ereignis map[string]any
+	switch {
+	case antworten != nil:
+		ereignis = antworten
+		aufgabe = c.antwortAufgabe(antworten)
+	case buch != nil && jetzt.Sub(e.letztesBuch) > buchPause:
+		e.letztesBuch = jetzt
+		return c.buchAufgabe(ctx, tools)
+	case ruhig != nil:
+		frei, _ := doc.Moment["next_call_out_of_the_blue_in_seconds"].(float64)
+		if frei > 0 || jetzt.Sub(e.letzteSzene) < storyPause {
+			return ""
+		}
+		ereignis = ruhig
+		aufgabe = c.ruhigeAufgabe(ctx, tools, ruhig, doc.Moment)
+	}
+	if aufgabe == "" {
+		return ""
+	}
+	return c.t("Gerade passiert:") + "\n" + KuerzeText(schlankesEreignis(ereignis), 900) + "\n" + c.erzaehlLage(doc.Moment) + "\n" + aufgabe
+}
+
+// schlankesEreignis laesst weg, was die Figurenbeschreibung schon sagt.
+func schlankesEreignis(ev map[string]any) string {
+	kurz := map[string]any{}
+	for k, v := range ev {
+		if k != "who" && k != "their_logbook_lately" && k != "players_honor" {
+			kurz[k] = v
+		}
+	}
+	b, _ := json.Marshal(kurz)
+	return string(b)
+}
+
+func (c *Controller) sprecher(ev map[string]any) *figur {
+	e := &c.erz
+	if who, ok := ev["who"].(map[string]any); ok {
+		if f := e.findeFigur(textFeld(who, "person", "key", "name")); f != nil {
+			return f
+		}
+	}
+	return e.findeFigur(textFeld(ev, "person", "to", "from", "key"))
+}
+
+func (c *Controller) antwortAufgabe(ev map[string]any) string {
+	f := c.sprecher(ev)
+	text := ""
+	if f != nil {
+		c.erz.ziel = f.schluessel
+		worte := spielerWorte(ev)
+		if len(f.gesagt) > 0 {
+			text += c.t("Zuletzt gesagt:") + " " + strings.Join(f.gesagt, " / ") + "\n"
+		}
+		if worte != "" {
+			f.merke(c.erz.nameDesSpielers() + ": " + KuerzeText(worte, 160))
+		}
+		text += c.t("Aufgabe: Antworte sofort mit einem call als %s.", f.kurz(260))
+	} else {
+		text = c.t("Aufgabe: Antworte sofort mit einem call als die Figur, die hier angesprochen wurde.")
+	}
+	if textFeld(ev, "event") == "attacked" {
+		return text + " " + c.t("Der Spieler schießt gerade auf diese Figur: ein kurzer, atemloser Satz, so wie sie eben ist: Trotz, Fluch, Handel oder Flehen. Setze holds_fire auf true, wenn sie das Feuer einstellt und auf Antwort wartet.")
+	}
+	b, _ := json.Marshal(ev)
+	if reLandeerlaubnis.Match(b) {
+		text += " " + c.t("Der Spieler bittet um Landeerlaubnis: Setze im selben call clearance auf granted, außer das Ereignis sagt, dass es unmöglich ist.")
+	}
+	if ev["ship"] != nil {
+		text += " " + c.t("Sagt die Figur zu, mit ihrem Schiff etwas zu tun, gib dazu order mit ship %v.", ev["ship"])
+	}
+	return text
+}
+
+// ruhigeAufgabe fuellt eine stille Minute: Wer gerade beteiligt ist, meldet
+// sich, sonst wechseln sich Schiffe und bekannte Figuren ab.
+func (c *Controller) ruhigeAufgabe(ctx context.Context, tools []mcp.Tool, ev, moment map[string]any) string {
+	e := &c.erz
+	if f := c.sprecher(ev); f != nil {
+		e.ziel = f.schluessel
+		return c.t("Aufgabe: Lass %s den Spieler jetzt mit einem call ansprechen, passend zu dem, was gerade passiert ist.", f.kurz(260))
+	}
+	e.schiffeDran = !e.schiffeDran
+	if e.schiffeDran && moment["in_flight"] == true {
+		if schiffe := c.schiffeImSektor(ctx, tools, moment["sector"]); schiffe != "" {
+			return c.t("Schiffe in der Nähe:") + " " + schiffe + "\n" +
+				c.t("Aufgabe: Lass eines dieser Schiffe etwas tun, das der Spieler bemerkt (order), oder lass mit spawn ein bis zwei neue Schiffe einer dieser Fraktionen kommen (class wie in der Liste, near: player, order und to). Zeig ihm mit news kurz, was los ist.")
+		}
+	}
+	bekannte := e.bekannte(4)
+	if bekannte == "" {
+		return ""
+	}
+	return c.t("Figuren:") + "\n" + bekannte + "\n" + c.t("Aufgabe: Wähle eine Figur, die einen Grund hat, sich jetzt zu melden, und lass sie mit call oder message etwas Neues erzählen oder um etwas bitten.")
+}
+
+// bekannte listet die Figuren, mit denen der Spieler schon zu tun hatte, zuerst.
+func (e *erzaehler) bekannte(n int) string {
+	var liste []*figur
+	for _, f := range e.figuren {
+		liste = append(liste, f)
+	}
+	sort.Slice(liste, func(i, j int) bool {
+		if len(liste[i].gesagt) != len(liste[j].gesagt) {
+			return len(liste[i].gesagt) > len(liste[j].gesagt)
+		}
+		return liste[i].schluessel < liste[j].schluessel
+	})
+	var zeilen []string
+	for _, f := range liste[:min(n, len(liste))] {
+		z := "- " + f.kurz(140)
+		if len(f.gesagt) > 0 {
+			z += ". " + f.gesagt[len(f.gesagt)-1]
+		}
+		zeilen = append(zeilen, z)
+	}
+	return strings.Join(zeilen, "\n")
+}
+
+func (c *Controller) schiffeImSektor(ctx context.Context, tools []mcp.Tool, sektor any) string {
+	tool, ok := FindeTool(tools, "see")
+	if !ok || sektor == nil {
+		return ""
+	}
+	res, err := c.host.CallTool(ctx, tool.Name, map[string]any{"what": "ships", "sector": fmt.Sprint(sektor)})
+	if err != nil || res == nil || res.IsError {
+		return ""
+	}
+	if _, fehler := mcpFehlerAusText(res.Text()); fehler {
+		return ""
+	}
+	return KuerzeText(kompaktesJSON(res.Text()), 1400)
+}
+
+func (c *Controller) buchAufgabe(ctx context.Context, tools []mcp.Tool) string {
+	geschehen := ""
+	if tool, ok := FindeTool(tools, "story"); ok {
+		if res, err := c.host.CallTool(ctx, tool.Name, map[string]any{"part": "happened"}); err == nil && res != nil && !res.IsError {
+			geschehen = KuerzeText(kompaktesJSON(res.Text()), 1800)
+		}
+	}
+	text := ""
+	if geschehen != "" {
+		text = c.t("Was geschehen ist:") + " " + geschehen + "\n"
+	}
+	if b := c.erz.bekannte(4); b != "" {
+		text += c.t("Figuren:") + "\n" + b + "\n"
+	}
+	c.erz.schreibtBuch = true
+	return text + c.t("Aufgabe: Schreib in drei bis fünf Sätzen auf, was %s bisher erlebt hat. Nur der fertige Text, in der Vergangenheit.", c.erz.nameDesSpielers())
+}
+
+func (e *erzaehler) nameDesSpielers() string {
+	if e.spieler != "" {
+		return e.spieler
+	}
+	return "Captain"
+}
+
+func (c *Controller) erzaehlLage(moment map[string]any) string {
+	e := &c.erz
+	text := c.t("Der Spieler heißt %s", e.nameDesSpielers())
+	if ort := textFeld(moment, "sector_name"); ort != "" {
+		text += c.t(", ist im Sektor %s", ort)
+	}
+	if moment["in_flight"] == true {
+		text += c.t(" und fliegt")
+	}
+	text += "."
+	if e.wuensche != "" {
+		text += " " + c.t("Er wünscht sich: %s.", e.wuensche)
+	}
+	return text
+}
+
+// systemPromptBuch: Die Zusammenfassung ist ein einfacher Text ohne Werkzeug.
+func (c *Controller) systemPromptBuch() string {
+	return "Du führst das Logbuch zum Weltraumspiel GALAXY UNWRITTEN. Schreib kurz und lebendig nach, was geschehen ist. Erfinde nichts dazu, nenne keine Nummern und keine Schlüssel. Sprache: " + c.spielerSprache() + ".\n"
+}
+
+func (c *Controller) spielerSprache() string {
+	if c.erz.sprache != "" {
+		return c.erz.sprache
+	}
+	return map[string]string{"en": "English", "de": "German (de)"}[c.spracheJetzt()]
+}
+
+// SystemPromptErzaehler ist die kurze Anleitung fuer lokale Modelle.
+func (c *Controller) systemPromptErzaehler() string {
+	sprache := c.spielerSprache()
+	return "Du lenkst im Weltraumspiel GALAXY UNWRITTEN alle fremden Figuren und Schiffe. Der Spieler hört und sieht nur sie, dich bemerkt er nie.\n" +
+		"1. Antworte immer mit genau einem Aufruf von act. Jede Aktion ist ein flaches Objekt, alle Angaben stehen direkt neben do.\n" +
+		"   Beispiel Funk: {\"actions\":[{\"do\":\"call\",\"person\":\"st12_dock\",\"text\":\"…\",\"regard_by\":2,\"remember\":\"…\"}]}\n" +
+		"   Beispiel Schiff: {\"actions\":[{\"do\":\"order\",\"ship\":123,\"order\":\"follow\",\"target\":\"player\"}]}\n" +
+		"2. text ist das, was die Figur zum Spieler sagt: ein bis zwei kurze gesprochene Sätze, höchstens 160 Zeichen, in ihrer eigenen Art. Schreib nie, was der Spieler sagt.\n" +
+		"3. Alles, was der Spieler hört oder liest, ist in dieser Sprache: " + sprache + ".\n" +
+		"4. Nenne nur Orte, Schiffe und Ereignisse, die hier stehen. Geh auf das ein, was der Spieler wirklich gesagt hat, und wiederhole dich nicht.\n" +
+		"5. Schreib nie „der Spieler“ oder „the player“ in text, sondern seinen Namen, Captain oder du.\n" +
+		"6. Nichts Sexuelles, keine echten Personen, keine Hetze. Fragt der Mensch ernsthaft, ob eine KI spricht, sag ehrlich ja und setze out_of_story auf true.\n"
+}
+
+// erzaehlWerkzeug zeigt dem Modell die Felder einzeln. Das Spiel nennt sie nur
+// im Fliesstext; kleine Modelle packen dann alles in ein Feld „needs“.
+func erzaehlWerkzeug() []provider.ToolDef {
+	return []provider.ToolDef{{
+		Name:        "act",
+		Description: "Lässt Figuren sprechen und Schiffe handeln. Eine bis drei Aktionen, der Reihe nach.",
+		Schema: json.RawMessage(`{"type":"object","properties":{"actions":{"type":"array","items":{"type":"object","properties":{` +
+			`"do":{"type":"string","enum":["call","message","order","spawn","news","honor"],"description":"call: Figur funkt den Spieler an. message: Figur schreibt einen Brief. order: lenkt ein fremdes Schiff. spawn: neue Schiffe. news: Nachricht für alle. honor: Ruf des Spielers"},` +
+			`"person":{"type":"string","description":"call, message: Schlüssel der Figur, zum Beispiel st12_dock"},` +
+			`"text":{"type":"string","description":"call, message, news: die Worte selbst"},` +
+			`"subject":{"type":"string","description":"message, news: Betreff"},` +
+			`"regard_by":{"type":"integer","description":"call: ändert die Meinung der Figur, -10 bis 10"},` +
+			`"remember":{"type":"string","description":"call: eine Tatsache, die sich die Figur merkt"},` +
+			`"clearance":{"type":"string","enum":["granted","refused"],"description":"call: nur wenn um Landeerlaubnis gebeten wurde"},` +
+			`"holds_fire":{"type":"boolean","description":"call: true, wenn die Figur aufhört zu schießen und auf Antwort wartet"},` +
+			`"open":{"type":"boolean","description":"call: false, wenn das Gespräch zu Ende ist"},` +
+			`"out_of_story":{"type":"boolean"},` +
+			`"ship":{"type":"integer","description":"order: Nummer des Schiffs"},` +
+			`"order":{"type":"string","enum":["hold","go","attack","follow","guard","dock","leave","free"],"description":"order, spawn: was das Schiff tut"},` +
+			`"target":{"type":"string","description":"order: player oder Nummer eines Schiffs"},` +
+			`"station":{"type":"integer","description":"order dock: Nummer der Station"},` +
+			`"faction":{"type":"string","description":"spawn"},"class":{"type":"string","description":"spawn: Schiffsklasse"},"count":{"type":"integer","description":"spawn: 1 oder 2"},` +
+			`"near":{"type":"string","description":"spawn: player"},"to":{"type":"string","description":"spawn: Ziel des Befehls, zum Beispiel player"},` +
+			`"by":{"type":"integer","description":"honor: -12 bis 12"},"why":{"type":"string","description":"honor: Grund in einem Satz"}` +
+			`},"required":["do"]}}},"required":["actions"]}`),
+	}}
+}
+
+// ---------- Aktionen berichtigen, bevor sie ins Spiel gehen ----------
+
+var (
+	reThePlayers  = regexp.MustCompile(`(?i)\bthe player['’]s\b`)
+	reThePlayer   = regexp.MustCompile(`(?i)\bthe player\b`)
+	reDerSpieler  = regexp.MustCompile(`\b(?:[Dd]er|[Dd]en|[Dd]em) Spieler\b`)
+	reEnglischeWo = regexp.MustCompile(`(?i)\b(?:the|you|your|and|have|with|this|that|are|is|we)\b`)
+	reDeutscheWo  = regexp.MustCompile(`(?i)\b(?:der|die|das|du|dein|ich|und|ist|sie|nicht|ein|eine|wir|mit)\b`)
+)
+
+// klammerfelder: Darin verpacken Modelle die Angaben, weil die Aktionsliste des
+// Spiels sie unter „needs“ auffuehrt.
+var klammerfelder = []string{"needs", "arguments", "args", "parameters", "params", "fields", "data"}
+
+func (c *Controller) ohneSpielerwort(s string, sichtbar bool) string {
+	name := c.erz.nameDesSpielers()
+	genitiv := name + "s"
+	if strings.HasSuffix(name, "s") {
+		genitiv = name + "'"
+	}
+	s = reThePlayers.ReplaceAllString(s, genitiv)
+	s = reThePlayer.ReplaceAllString(s, name)
+	if sichtbar {
+		s = reDerSpieler.ReplaceAllString(s, name)
+	}
+	return s
+}
+
+// richteAktionen bringt die Aktionen in die Form, die das Spiel annimmt.
+// problem erklaert dem Modell, was es selbst besser machen muss.
+func (c *Controller) richteAktionen(args map[string]any) (problem string) {
+	if s, ok := args["actions"].(string); ok {
+		var v any
+		if json.Unmarshal([]byte(s), &v) == nil {
+			args["actions"] = v
+		}
+	}
+	if einzel, ok := args["actions"].(map[string]any); ok {
+		args["actions"] = []any{einzel}
+	}
+	if _, da := args["actions"]; !da && args["do"] != nil {
+		aktion := map[string]any{}
+		for k, v := range args {
+			if k != "pilot" && k != "then_wait" {
+				aktion[k] = v
+				delete(args, k)
+			}
+		}
+		args["actions"] = []any{aktion}
+	}
+	liste, _ := args["actions"].([]any)
+	gut := make([]any, 0, len(liste))
+	for _, el := range liste {
+		a, ok := el.(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, k := range klammerfelder {
+			if innen, ok := a[k].(map[string]any); ok {
+				for ik, iv := range innen {
+					if _, belegt := a[ik]; !belegt {
+						a[ik] = iv
+					}
+				}
+				delete(a, k)
+			}
+		}
+		for k, v := range a {
+			if s, ok := v.(string); ok {
+				if s = strings.TrimSpace(s); s == "" {
+					delete(a, k)
+					continue
+				}
+				a[k] = c.ohneSpielerwort(s, k == "text" || k == "subject" || k == "so_far" || k == "why")
+			} else if v == nil {
+				delete(a, k)
+			}
+		}
+		do := strings.ToLower(textFeld(a, "do"))
+		if c.gefuehrterErzaehler() {
+			if do == "person" && c.erz.begleiter[strings.ToLower(textFeld(a, "name"))] {
+				continue // Begleiter spielt der Begleiter selbst
+			}
+			if p := c.richteFunk(do, a); p != "" {
+				return p
+			}
+		}
+		gut = append(gut, a)
+	}
+	if args["actions"] != nil {
+		args["actions"] = gut
+	}
+	if len(gut) == 0 && len(liste) > 0 {
+		return c.t("Die Begleiter des Spielers sprechen selbst. Nimm eine andere Figur.")
+	}
+	return ""
+}
+
+// richteFunk prueft einen Funkspruch: richtige Figur, richtige Sprache, und die
+// Figur spricht den Spieler an statt sich selbst.
+func (c *Controller) richteFunk(do string, a map[string]any) string {
+	if do != "call" && do != "message" {
+		return ""
+	}
+	e := &c.erz
+	delete(a, "to")
+	delete(a, "why")
+	// Steht fest, wer gerade dran ist, spricht auch genau diese Figur.
+	f := e.figuren[e.ziel]
+	if f == nil {
+		f = e.findeFigur(textFeld(a, "person"))
+	}
+	if f == nil {
+		if textFeld(a, "from") != "" {
+			return ""
+		}
+		var namen []string
+		for k, x := range e.figuren {
+			namen = append(namen, k+" = "+x.name)
+		}
+		sort.Strings(namen)
+		return c.t("person muss eine dieser Figuren sein: %s", strings.Join(namen[:min(8, len(namen))], ", "))
+	}
+	a["person"] = f.schluessel
+	text := textFeld(a, "text")
+	if text == "" {
+		return c.t("text fehlt: die Worte der Figur")
+	}
+	if do == "call" {
+		text = KuerzeText(text, 400)
+	}
+	a["text"] = text
+	if n, ok := a["regard_by"].(float64); ok {
+		a["regard_by"] = max(-10, min(10, n))
+	}
+	if f.hatGesagt(text) {
+		return c.t("Das wurde gerade schon gesagt. %s antwortet darauf mit etwas Neuem.", f.name)
+	}
+	if anredeAnSichSelbst(text, f) {
+		return c.t("Falsch herum: %s spricht zu %s, nicht umgekehrt. Schreib, was %s sagt.", f.name, e.nameDesSpielers(), f.name)
+	}
+	if strings.HasPrefix(strings.ToLower(e.sprache), "german") && len(reEnglischeWo.FindAllString(text, 4)) > 3 && !reDeutscheWo.MatchString(text) {
+		return c.t("Der Text muss deutsch sein.")
+	}
+	return ""
+}
+
+// anredeAnSichSelbst: „Guten Tag, Dockmaster …“ aus dem Mund des Dockmasters.
+func anredeAnSichSelbst(text string, f *figur) bool {
+	anfang := []rune(strings.ToLower(text))
+	kopf := string(anfang[:min(40, len(anfang))])
+	namen := append(strings.Fields(strings.ToLower(f.name)), strings.ToLower(f.titel))
+	for _, n := range namen {
+		if len([]rune(n)) < 4 {
+			continue
+		}
+		q := regexp.QuoteMeta(n)
+		if regexp.MustCompile(`^(?:guten (?:tag|morgen|abend)|hallo|hi|hey|moin|danke|hello|thanks)[,!]? (?:(?:herr|frau|captain|mister) )?`+q+`\b`).MatchString(kopf) ||
+			regexp.MustCompile(`^`+q+`[,!] `).MatchString(kopf) {
+			return true
+		}
+	}
+	return false
+}
+
+// merkeSzene haelt fest, was angekommen ist, und erkennt Wiederholungen: Wer
+// zweimal denselben Fehler macht, macht ihn auch ein drittes Mal.
+func (c *Controller) merkeSzene(args map[string]any, ergebnis string) (rueckmeldung string) {
+	e := &c.erz
+	var antwort struct {
+		Results []struct {
+			Do    string `json:"do"`
+			OK    *bool  `json:"ok"`
+			Error string `json:"error"`
+		} `json:"results"`
+	}
+	_ = json.Unmarshal([]byte(strings.TrimSpace(ergebnis)), &antwort)
+	liste, _ := args["actions"].([]any)
+	var fehler []string
+	for i, r := range antwort.Results {
+		if r.OK == nil || *r.OK {
+			continue
+		}
+		fehler = append(fehler, r.Do+": "+r.Error)
+		if i < len(liste) {
+			liste[i] = nil
+		}
+	}
+	for _, el := range liste {
+		a, ok := el.(map[string]any)
+		if !ok {
+			continue
+		}
+		e.letzteSzene = time.Now()
+		if text := textFeld(a, "text"); text != "" {
+			wer := textFeld(a, "from", "do")
+			if f := e.findeFigur(textFeld(a, "person")); f != nil {
+				wer = f.name
+				f.merke(f.name + ": " + KuerzeText(text, 160))
+			}
+			c.protokoll("aktion", c.t("Storyteller, %s: %s", wer, kurzText(text, 300)))
+		}
+	}
+	if len(fehler) == 0 {
+		return ""
+	}
+	alle := strings.Join(fehler, "; ")
+	c.protokoll("info", c.t("Das Spiel hat eine Szene abgelehnt: %s", kurzText(alle, 240)))
+	e.festgefahren = e.letzterFehler == alle
+	e.letzterFehler = alle
+	return c.t("Fehler: %s", KuerzeText(alle, 500))
+}
+
+// alsFunkspruch rettet eine Antwort, die nur als Text kam, obwohl klar ist, wer
+// gerade spricht.
+func (c *Controller) alsFunkspruch(text string) (provider.ToolCall, bool) {
+	text = strings.TrimSpace(text)
+	if text == "" || istStillWort(text) {
+		return provider.ToolCall{}, false
+	}
+	if c.erz.schreibtBuch {
+		// Kleine Modelle erzaehlen gut nach, verpacken es aber nicht zuverlaessig.
+		b, err := json.Marshal(map[string]any{"actions": []any{map[string]any{"do": "recap", "so_far": KuerzeText(text, 1400),
+			"to_yourself": KuerzeText(text+"\n"+c.erz.bekannte(6), 2800)}}})
+		return provider.ToolCall{ID: "auto-act", Name: "act", Arguments: string(b)}, err == nil
+	}
+	args := argumentAlsMap(text)
+	if len(args) == 0 {
+		if c.erz.ziel == "" || strings.ContainsAny(text, "{}[]") {
+			return provider.ToolCall{}, false
+		}
+		text = saubererFunkspruch(text, "", 300)
+		if text == "" {
+			return provider.ToolCall{}, false
+		}
+		args = map[string]any{"actions": []any{map[string]any{"do": "call", "person": c.erz.ziel, "text": text}}}
+	} else if args["actions"] == nil && args["do"] == nil {
+		return provider.ToolCall{}, false
+	}
+	b, err := json.Marshal(args)
+	if err != nil {
+		return provider.ToolCall{}, false
+	}
+	return provider.ToolCall{ID: "auto-act", Name: "act", Arguments: string(b)}, true
+}
+
+// ---------- Kurzfassung der Spielanleitung fuer Cloud-Modelle ----------
+
+// erzaehlerBriefing stellt Figuren, Wuensche und Aktionen nach vorn. Vorher fuellte
+// die lange Erzaehlanleitung den Platz, und das Modell kannte keine Figur.
+func erzaehlerBriefing(doc map[string]any) string {
+	buch, ok := doc["book"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	var b strings.Builder
+	teil := func(titel string, v any, laenge int) {
+		if v == nil {
+			return
+		}
+		s, ok := v.(string)
+		if !ok {
+			roh, err := json.Marshal(v)
+			if err != nil {
+				return
+			}
+			s = string(roh)
+		}
+		if s = strings.TrimSpace(s); s != "" && s != "[]" && s != "{}" {
+			b.WriteString(titel + ": " + KuerzeText(s, laenge) + "\n")
+		}
+	}
+	teil("SO RUFST DU act AUF (alle Angaben direkt neben do, nie in ein Feld needs)", doc["how_to_act"], 800)
+	teil("WÜNSCHE DES SPIELERS", buch["the_player_asked_for"], 1500)
+	teil("GRENZEN", doc["limits"], 700)
+	teil("ZUSAMMENFASSUNG", buch["recap"], 900)
+	teil("FIGUREN (person = key)", buch["people"], 1500)
+	teil("OFFENE FÄDEN", buch["threads"], 500)
+	if aktionen, ok := doc["actions"].([]any); ok {
+		var zeilen []string
+		for _, el := range aktionen {
+			if a, ok := el.(map[string]any); ok {
+				zeilen = append(zeilen, textFeld(a, "do")+"("+textFeld(a, "needs")+")")
+			}
+		}
+		teil("ERLAUBTE AKTIONEN (act)", strings.Join(zeilen, "; "), 3800)
+	}
+	teil("STORYTELLER-ANWEISUNG", doc["how_to_tell"], 1800)
+	return strings.TrimSpace(b.String())
+}

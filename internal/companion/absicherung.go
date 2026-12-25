@@ -21,15 +21,19 @@ var (
 	reWeiter = regexp.MustCompile(`(?i)\b(?:mach|los|nach|zu[mr]?|auf|ja|tu|dann|jetzt|weiter|go|do|to|yes|then|now)\b`)
 
 	// reBefehlswort: Woerter, mit denen ein Spieler ein Schiff losschickt.
-	reBefehlswort = regexp.MustCompile(`(?i)\b(?:soll(?:en|t|st)?|folg|begleit|eskort|beschütz|schütz|verteidig|greif|angreif|attackier|reparier|zur reparatur|flick|bau\S* .*\bab\b|abbau|schürf|stopp|halt|anhalt|bleib|zurück|warte|dock|flieg|tausch|wechsel|ersetz|austausch|umrüst|rüst|bau\S* .*\bein\b|einbau|sammel|sammle|einsammel|komm|kehr|bring|hol|liefer|verkauf|kauf|lad|schick|sende|lass|follow|escort|protect|defend|guard|attack|repair|mine\b|stop|hold|stay|wait|dock|fly|swap|replace|fit|install|equip|collect|pick up|come|return|bring|fetch|deliver|sell|buy|load|send|let)`)
+	reBefehlswort = regexp.MustCompile(`(?i)\b(?:soll(?:en|t|st)?|folg|begleit|eskort|beschütz|schütz|verteidig|greif|angreif|attackier|reparier|zur reparatur|flick|bau\S* .*\bab\b|abbau|schürf|stopp|halt|anhalt|bleib|zurück|warte|dock|flieg|tausch|wechsel|ersetz|austausch|umrüst|rüst|bau\S* .*\bein\b|einbau|sammel|sammle|einsammel|patrouill|überwach|bewach|raketen|munition|nachlad|handeln|handle\b|zieh|flieh|räum|säuber|weiter|übernimm|übernehm|nimm|erledig|verlass|schließ|kümmer|füll|komm|kehr|bring|hol|liefer|verkauf|kauf|lad|schick|sende|lass|follow|escort|protect|defend|guard|attack|repair|mine\b|stop|hold|stay|wait|dock|fly|swap|replace|fit|install|equip|collect|pick up|come|return|bring|fetch|deliver|sell|buy|load|send|let|patrol|rearm|reload|retreat|trade|continue|take over|clear)`)
 
 	// reGefahrFrage: Nur dann gehoeren fremde Schiffe in die Lage. Sonst warnen
 	// kleine Modelle in jeder Antwort vor demselben Piraten.
 	reGefahrFrage = regexp.MustCompile(`(?i)pirat|feind|gegner|angr|greif|kampf|gefahr|bedroh|sicher|kontakt|radar|scanner|wer ist|in der nähe|enem|hostile|attack|fight|danger|threat|safe|contact|nearby|who is`)
 
 	// reNurFrage: Der Spieler will etwas wissen oder einen Rat, keine Tat.
-	reNurFrage = regexp.MustCompile(`(?i)^\W*(?:(?:sollen|sollten|soll|sollte) (?:wir|ich)\b|was (?:meinst|hältst|denkst)|lohnt|wie ?viel|wie heißt|wie geht|wo |wer |was macht|welche|wann |warum |should (?:we|i)\b|what do you think|is it worth|how much|how many|where |who |which |when |why )`)
+	reNurFrage = regexp.MustCompile(`(?i)^\W*(?:(?:sollen|sollten|soll|sollte) (?:wir|ich)\b|was (?:meinst|hältst|denkst)|lohnt|wie ?viel|wie heißt|wie geht|wo |wer |was macht|welche|wann |warum |(?:sag|sage|nenn|verrat)e? (?:mir|uns)\b|should (?:we|i)\b|tell me\b|what do you think|is it worth|how much|how many|where |who |which |when |why )`)
 
+	reBitte       = regexp.MustCompile(`(?i)^\W*(?:\pL+[,!]? )?(?:kannst|könntest|würdest|magst|can|could|would|will) (?:du|ihr|you)\b`)
+	reLosschicken = regexp.MustCompile(`(?i)\b(?:hole?|schicke?|bringe?|sende|rufe?|fetch|send|bring) (?:mir |mal |bitte |me |jetzt |sofort )*(?:alle|die|den|das|meine?n?|unsere?n?|all|the|my|our)\b`)
+
+	reModul   = regexp.MustCompile(`(?i)modul|schild|triebwerk|antrieb|waffe|geschütz|scanner|generator|panzerung|turm|shield|engine|weapon|\bgun|turret|armou?r`)
 	reMehrere = regexp.MustCompile(`(?i)\b(?:und|beide|alle|flotte|and|both|all|everyone|everybody|fleet)\b`)
 
 	reSchiffsfeld = regexp.MustCompile(`(?i)ship|vessel|unit|^ids?$`)
@@ -60,13 +64,19 @@ func nurDank(frage string) bool {
 
 // nurFrage meldet eine reine Frage. Folgt noch ein Satz, kann er ein Befehl sein.
 func nurFrage(frage string) bool {
-	return reNurFrage.MatchString(frage) && len(inSaetze(frage)) == 1
+	return reNurFrage.MatchString(frage) && !reLosschicken.MatchString(frage) && len(inSaetze(frage)) == 1
+}
+
+// istBitte: „Kannst du die Magpie zu mir schicken?“ klingt wie eine Frage, ist
+// aber ein Befehl. Ebenso „Sag mir, wie lange du brauchst, oder hol alle her“.
+func (c *Controller) istBitte() bool {
+	return (reBitte.MatchString(c.frage) || reLosschicken.MatchString(c.frage)) && reBefehlswort.MatchString(c.frage) && len(c.ziele()) > 0
 }
 
 // istBefehl: Der Spieler meint ein eigenes Schiff und sagt, was es jetzt tun soll.
 func (c *Controller) istBefehl() bool {
 	frage := c.frage
-	return frage != "" && !istFrage(frage) && !nurDank(frage) && reBefehlswort.MatchString(frage) && len(c.ziele()) > 0 && !nurVerbot(frage) && !reBedingung.MatchString(frage)
+	return frage != "" && (!istFrage(frage) || c.istBitte()) && !nurDank(frage) && reBefehlswort.MatchString(frage) && len(c.ziele()) > 0 && !nurVerbot(frage) && !reBedingung.MatchString(frage)
 }
 
 // absicht sagt dem Modell vorab, was der Spieler will, wenn es eindeutig ist.
@@ -74,6 +84,8 @@ func (c *Controller) absicht() string {
 	switch {
 	case nurDank(c.frage):
 		return "\n" + c.t("Das ist nur ein Dank: ein kurzer Satz mit say, kein order.")
+	case reWitz.MatchString(c.frage):
+		return "\n" + c.t("Der Spieler will einen Witz hören: Erzähl mit say einen kurzen, fertigen Weltraumwitz mit Pointe. Erkläre ihn nicht.")
 	case nurFrage(c.frage):
 		return c.rechnung() + "\n" + c.t("Das ist nur eine Frage: Antworte mit say, kein order. Steht die Antwort nirgends hier, sag, dass du es nicht weißt.")
 	case c.istBefehl():
@@ -117,8 +129,11 @@ func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) strin
 			feld = name
 		}
 	}
+	fest := map[string]any{}
 	for _, r := range schema.Required {
-		if r != feld {
+		if r == "about" && reModul.MatchString(c.frage) {
+			fest[r] = "modules"
+		} else if r != feld {
 			return ""
 		}
 	}
@@ -129,6 +144,9 @@ func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) strin
 	text := ""
 	for _, s := range schiffe[:min(2, len(schiffe))] {
 		args := map[string]any{}
+		for k, v := range fest {
+			args[k] = v
+		}
 		if feld != "" {
 			args[feld] = s["id"]
 			c.pruefeArgumente(tool, args)
@@ -151,7 +169,7 @@ func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) strin
 			c.vorabAus["options"] = true
 			break
 		}
-		text += "\n" + c.t("Laut Spiel möglich (%v):", s["name"]) + " " + SaubereToolErgebnis(kompaktesJSON(auskunft), 700)
+		text += "\n" + c.t("Laut Spiel möglich (%v):", s["name"]) + " " + SaubereToolErgebnis(kompaktesJSON(auskunft), 1400)
 	}
 	return text
 }
@@ -232,7 +250,14 @@ func (c *Controller) richtigesSchiff(args map[string]any) (korrigiert bool) {
 // pruefeBefehl haelt einen Befehl auf, den niemand gegeben hat, und berichtigt
 // das Schiff. Eine Antwort heisst: nicht ausfuehren.
 func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
-	if !strings.EqualFold(tool.Name, "order") || !c.aktuelleAnfrageChat {
+	if !strings.EqualFold(tool.Name, "order") {
+		return ""
+	}
+	if c.aktuelleAnfrageChat && c.richtigesWort(args) {
+		c.protokoll("info", c.t("Der Spieler wollte etwas anderes, Wingvox nimmt den Befehl %v.", args["order"]))
+	}
+	c.folgeDemSpieler(tool, args)
+	if !c.aktuelleAnfrageChat {
 		return ""
 	}
 	if nurDank(c.frage) {

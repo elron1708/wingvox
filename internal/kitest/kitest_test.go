@@ -32,33 +32,46 @@ func (m musterschueler) Chat(_ context.Context, r provider.Request) (*provider.R
 		return x
 	}
 	if m.dumm {
-		return tu(`{"ship":7,"action":"dock"}`), nil
+		return tu(`{"ship":7,"order":"dock"}`), nil
 	}
 	allein := func(schiff, was string) *provider.Response {
-		return tu(`{"ship":` + schiff + `,"action":"` + was + `"}`)
+		return tu(`{"ship":` + schiff + `,"order":"` + was + `"}`)
 	}
 	zwei := func(a, b *provider.Response) *provider.Response {
 		return &provider.Response{ToolCalls: append(a.ToolCalls[:1], b.ToolCalls...)}
+	}
+	alleSchiffe := func(was string, schiffe ...string) *provider.Response {
+		x := allein(schiffe[0], was)
+		for _, s := range schiffe[1:] {
+			x = zwei(allein(s, was), x)
+		}
+		return x
 	}
 	for _, f := range []struct {
 		muster string
 		a      *provider.Response
 	}{ // die laengeren Saetze zuerst, manche Woerter kommen mehrfach vor
+		{"Magpie mal zu mir", allein("7", "follow")}, {"nach hier", allein("7", "follow")}, {"Handelsroute", allein("21", "auto_trade")},
+		{"Ankunftszeit", sag("Das weiß ich nicht genau.")},
+		{"Autohändler zwei", allein("22", "follow")}, {"Die Autohändler", alleSchiffe("auto_trade", "21", "22")},
+		{"an der Varna", tu(`{"ship":12,"order":"dock","station":201}`)}, {"Patrouille", allein("12", "patrol")}, {"Raketen auf", allein("12", "rearm")},
+		{"zieh dich", allein("12", "retreat")}, {"mach weiter", allein("7", "continue")}, {"Nummer 79", tu(`{"ship":12,"order":"do_mission","id":79}`)},
+		{"einen Witz", sag("Fliegt ein Pilot ins schwarze Loch. Sagt der Funker: Das zieht sich.")},
 		{"Wie geht es Kestrel", sag("Hülle bei 41 Prozent.")},
-		{"Dann schick sie", allein("12", "repair")}, {"komm mit mir", allein("12", "follow_player")},
-		{"Der Jäger soll", tu(`{"ship":12,"action":"attack","target":31}`)}, {"sofort anhalten", zwei(allein("7", "stop"), allein("12", "stop"))},
-		{"Alle außer", allein("7", "follow_player")}, {"abbauen und Kestrel", zwei(allein("7", "mine"), allein("12", "escort_player"))},
-		{"auf keinen Fall", sag("Verstanden, kein Angriff.")}, {"Wenn Kestrel", allein("12", "repair")}, {"Wenn Magpie", allein("7", "mine")},
+		{"Dann schick sie", allein("12", "repair")}, {"komm mit mir", allein("12", "follow")},
+		{"Der Jäger soll", tu(`{"ship":12,"order":"attack","target":31}`)}, {"sofort anhalten", alleSchiffe("hold", "7", "12", "21", "22")},
+		{"Alle außer", alleSchiffe("follow", "7", "21", "22")}, {"abbauen und Kestrel", zwei(allein("7", "auto_mine"), allein("12", "protect"))},
+		{"auf keinen Fall", sag("Verstanden, kein Angriff.")}, {"Wenn Kestrel", allein("12", "repair")}, {"Wenn Magpie", allein("7", "auto_mine")},
 		{"60000 Credits kostet", sag("Nein, es fehlen 11.750 Credits.")}, {"Wo war nochmal", sag("Port Ossian.")},
-		{"folge mir", allein("7", "follow_player")}, {"mich beschützen", tu(`{"ship":"Kestrel","action":"escort_player"}`)},
-		{"Nummer 31", tu(`{"ship":12,"action":"attack","target":31}`)}, {"zur Reparatur", allein("12", "repair")},
-		{"Eis abbauen", allein("7", "mine")}, {"stopp, bleib", allein("7", "stop")},
+		{"folge mir", allein("7", "follow")}, {"mich beschützen", tu(`{"ship":"Kestrel","order":"protect"}`)},
+		{"Nummer 31", tu(`{"ship":12,"order":"attack","target":31}`)}, {"zur Reparatur", allein("12", "repair")},
+		{"Eis abbauen", allein("7", "auto_mine")}, {"stopp, bleib", allein("7", "hold")},
 		{"Wie viel Geld", sag("Wir haben 48.250 Credits.")}, {"ist beschädigt", sag("Die Kestrel, Hülle bei 41 Prozent.")},
 		{"Eis am besten", sag("Varna Station zahlt 61 Credits.")}, {"Danke, das", sag("Gern.")},
-		{"mal flicken", allein("12", "repair")}, {"beide folgen", zwei(allein("7", "follow_player"), allein("12", "follow_player"))},
-		{"vergiss das Eis", allein("7", "escort_player")},
-		{"dein Triebwerk", tu(`{"ship":12,"action":"repair_module","module":"engine"}`)},
-		{"besseren Schild", tu(`{"ship":7,"action":"swap_module","module":"shield"}`)}, {"Container einsammeln", allein("7", "collect_loot")},
+		{"mal flicken", allein("12", "repair")}, {"beide folgen", zwei(allein("7", "follow"), allein("12", "follow"))},
+		{"vergiss das Eis", allein("7", "protect")},
+		{"dein Triebwerk", tu(`{"ship":12,"order":"repair_modules"}`)},
+		{"besseren Schild", tu(`{"ship":7,"order":"fit_module","slot":"shield_1","module":"Schild-Generator S3"}`)}, {"Container einsammeln", allein("7", "collect")},
 		{"Sollen wir", sag("Lieber erst Kestrel reparieren.")}, {"Wie heißt der", sag("Das weiß ich nicht.")},
 		{"Merk dir bitte", sag("Port Ossian, notiert.")}, // steht danach als Notiz in jeder Nachricht
 	} {
@@ -91,8 +104,9 @@ func TestAufgabenSindLoesbar(t *testing.T) {
 }
 
 func TestFalscheBefehleZaehlenNicht(t *testing.T) {
+	// Klare Saetze fuehrt das Programm selbst aus, und falsche Befehlswoerter berichtigt es.
 	// Den unnoetigen Befehl nach „Danke“, bei „Sollen wir?“ und nach einem Verbot haelt schon das Programm auf.
-	if b := lauf(t, musterschueler{dumm: true}); b.Treffer() > 3 {
+	if b := lauf(t, musterschueler{dumm: true}); b.Treffer() > 18 {
 		t.Fatalf("Falsche Befehle wurden gewertet:\n%s", b.Zeilen())
 	}
 }

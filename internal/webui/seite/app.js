@@ -205,7 +205,7 @@ function stimme(verbunden) {
   if (!an || o.dataset.key === S.einstellungen.sprache) return;
   o.dataset.key = S.einstellungen.sprache;
   o.replaceChildren(el("h2", {}, L("Deine Crew kann laut sprechen", "Your crew can speak aloud")),
-    el("p", {}, L("Öffne im Spiel das Menü „AI companions“ und schalte dort die Stimme der Begleiter ein. Sie entsteht auf deinem PC und braucht keine zusätzlichen KI-Anfragen.", "Open “AI companions” in the game menu and turn on the companion voice there. It is made on your PC and needs no extra AI requests.")),
+    el("p", {}, L("Öffne im Spiel die Seite „KI-Begleiter“ und schalte unten links „Sie sprechen, was sie schreiben“ ein. Die Stimme entsteht auf deinem PC und braucht keine zusätzlichen KI-Anfragen.", "Open the “AI companions” page in the game and turn on their voices at the bottom left (they speak what they write). The voice is made on your PC and needs no extra AI requests.")),
     el("button", { class: "neben", onclick: () => speichere({ stimmeTippZu: true }) }, L("Alles klar", "Got it")));
 }
 let gezeigt = [], funkFuer = "";

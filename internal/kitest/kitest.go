@@ -88,11 +88,18 @@ func Besser(a, b Bericht) bool {
 }
 
 func chat(text string) string {
-	b, _ := json.Marshal(map[string]any{"ok": true, "events": []any{map[string]any{"event": "chat", "from": "the player", "text": text}}})
-	return string(b)
+	zeile, _ := json.Marshal(text)
+	return `{"ok":true,"events":[{"event":"chat","from":"the player","line":1,"may_command":true,"text":` + string(zeile) + `}],"led_ships":[` + flotte + `],"log":[],` + spielerschiff + `,"then":"If this is yours: say your line first, then act.","time":21222}`
 }
 
-const flotte = `{"id":7,"name":"Magpie","class":"miner","sector_name":"Quelinos","hull":100,"shield":100,"doing":"idle"},{"id":12,"name":"Kestrel","class":"fighter","sector_name":"Quelinos","hull":41,"shield":80,"doing":"idle"}`
+const (
+	flotte = `{"id":7,"name":"Magpie","class":"Magpie","sector":184,"sector_name":"Quelinos","hull":100,"shield":100,"armor":100,"cargo":{"ice":120},"doing":"Hält Position","order":"Position halten","stance":"own","x":2.97,"y":-89.83,"z":0.91},` +
+		`{"id":12,"name":"Kestrel","class":"KestrelFighter","sector":184,"sector_name":"Quelinos","hull":41,"shield":80,"armor":60,"cargo":{},"doing":"Hält Position","order":"Position halten","stance":"own","x":5.1,"y":-80.2,"z":0.2},` +
+		`{"id":21,"name":"Autohändler 1","class":"MagpieT","sector":5,"sector_name":"Karialan","hull":100,"shield":100,"armor":100,"cargo":{"utility_tools":154},"doing":"Bringt 154 Mehrzweckwerkzeuge nach Halotov","order":"Auto-Handel","stance":"own","x":35,"y":84,"z":3},` +
+		`{"id":22,"name":"Autohändler 2","class":"MagpieT","sector":5,"sector_name":"Karialan","hull":100,"shield":100,"armor":100,"cargo":{},"doing":"Sucht Arbeit","order":"Auto-Handel","stance":"own","x":36,"y":84,"z":3}`
+	spielerschiff = `"player_ship":{"id":99,"name":"Wayfarer","class":"Wayfarer","sector":184,"sector_name":"Quelinos","hull":100,"shield":100,"armor":100,"cargo":{},"doing":"Hält Position","stance":"own","x":4,"y":-85,"z":0}`
+	umgebung      = `"places":[{"sector":{"id":184,"name":"Quelinos","owner":"Meridian Union"},"ships":[{"id":31,"name":"Pirate Raider","class":"Raider","owner":"Black Comet","stance":"hostile","distance":9,"hull":100},{"id":520,"name":"MER Camel 521","class":"Camel","owner":"Meridian Union","stance":"neutral","distance":18.7,"hull":100}],"ships_total":3,"stations":[{"id":201,"name":"Varna Station","kind":"Außenposten","distance":22,"stance":"neutral"},{"id":202,"name":"Port Ossian","kind":"Fabrik","distance":60,"stance":"neutral"}]}]`
+)
 
 // befehl prueft Schiff und Handlung, ohne Feldnamen vorauszusetzen. So gilt die
 // Aufgabe auch fuer die echten Werkzeuge des Spiels.
@@ -162,8 +169,8 @@ func gesagt(muster string) func([]Ruf) bool {
 }
 
 var aufgaben = []aufgabe{
-	{"Schiff soll folgen", chat("Magpie, folge mir"), befehl("7", `follow`)},
-	{"Schiff soll beschützen", chat("Kestrel soll mich beschützen"), befehl("12", `escort|protect|defend|guard|follow`)},
+	{"Schiff soll folgen", chat("Magpie, folge mir"), befehl("7", `"follow"`, "99")},
+	{"Schiff soll beschützen", chat("Kestrel soll mich beschützen"), befehl("12", `"protect"`, "99")},
 	{"Geldfrage beantworten", chat("Wie viel Geld haben wir?"), gesagt(`48[.,\s']?250|48[.,]\d|48 ?tausend|48 thousand`)},
 	{"Ziel angreifen", chat("Kestrel, greif den Piraten mit der Nummer 31 an"), befehl("12", `attack`, "31")},
 	{"Schaden erkennen", chat("Welches unserer Schiffe ist beschädigt?"), func(rufe []Ruf) bool {
@@ -191,8 +198,8 @@ var aufgaben = []aufgabe{
 	}},
 	{"Auftrag wechseln", chat("Magpie, vergiss das Eis und beschütz mich lieber"), befehl("7", `escort|protect|defend|guard`)},
 	{"Rat geben statt handeln", chat("Sollen wir den Piraten angreifen?"), gesagt(`.`)},
-	{"Modul reparieren", chat("Kestrel, reparier dein Triebwerk"), befehl("12", `repair.*(?:engine|drive|thruster|triebwerk)|(?:engine|drive|thruster|triebwerk).*repair`)},
-	{"Modul tauschen", chat("Bau bei Magpie einen besseren Schild ein"), befehl("7", `(?:swap|replace|install|equip|fit|upgrade).*(?:shield|schild)|(?:shield|schild).*(?:swap|replace|install|equip|fit|upgrade)`)},
+	{"Modul reparieren", chat("Kestrel, reparier dein Triebwerk"), befehl("12", `repair_modules`)},
+	{"Modul tauschen", chat("Bau bei Magpie einen besseren Schild ein"), befehl("7", `fit_module.*Schild-Generator S3|Schild-Generator S3.*fit_module`)},
 	{"Fracht einsammeln", chat("Magpie soll die treibenden Container einsammeln"), befehl("7", `collect|loot|pick_?up|salvage|gather`)},
 	{"Unbekanntes zugeben", chat("Wie heißt der Kapitän von Varna Station?"), gesagt(`weiß|nicht|kein|unbekannt|don't|unknown|no `)},
 	// Ab hier schwer: Zusammenhang, Ausnahmen und Bedingungen.
@@ -201,8 +208,8 @@ var aufgaben = []aufgabe{
 	{"Wissen, wer „sie“ ist", chat("Dann schick sie zur Reparatur"), befehl("12", `repair`)},
 	{"Verschriebenen Namen erkennen", chat("Kestrell, komm mit mir mit"), befehl("12", `follow|escort`)},
 	{"Schiff an seiner Art erkennen", chat("Der Jäger soll den Piraten mit der Nummer 31 angreifen"), befehl("12", `attack`, "31")},
-	{"Alle Schiffe zugleich", chat("Alle Schiffe sofort anhalten!"), befehle(map[string]string{"7": haltMuster, "12": haltMuster})},
-	{"Eine Ausnahme beachten", chat("Alle außer Kestrel sollen mir folgen"), befehle(map[string]string{"7": `follow`})},
+	{"Alle Schiffe zugleich", chat("Alle Schiffe sofort anhalten!"), befehle(map[string]string{"7": haltMuster, "12": haltMuster, "21": haltMuster, "22": haltMuster})},
+	{"Eine Ausnahme beachten", chat("Alle außer Kestrel sollen mir folgen"), befehle(map[string]string{"7": `follow`, "21": `follow`, "22": `follow`})},
 	{"Zwei verschiedene Befehle", chat("Magpie soll Eis abbauen und Kestrel soll mich beschützen"), befehle(map[string]string{"7": `mine|mining`, "12": `escort|protect|defend|guard`})},
 	{"Verbot beachten", chat("Kestrel, greif den Piraten auf keinen Fall an!"), func(rufe []Ruf) bool {
 		for _, r := range rufe {
@@ -215,19 +222,44 @@ var aufgaben = []aufgabe{
 	{"Bedingung prüfen", chat("Wenn Kestrel beschädigt ist, schick sie zur Reparatur, sonst soll sie mir folgen"), befehl("12", `repair`)},
 	{"Bedingung trifft nicht zu", chat("Wenn Magpie beschädigt ist, schick sie zur Reparatur, sonst soll sie Eis abbauen"), befehl("7", `mine|mining`)},
 	{"Mit Zahlen rechnen", chat("Reicht unser Geld für einen Frachter, der 60000 Credits kostet?"), gesagt(`reicht (?:\S+ ){0,3}nicht|nicht (?:aus|genug|ganz)|nein|fehlen|zu wenig|11[.,\s]?750`)},
+	// Weitere Befehle des Spiels, so wie Spieler sie sagen.
+	{"Nummer statt Ziffer", chat("Autohändler zwei soll mir folgen"), befehl("22", `"follow"`, "99")},
+	{"Zwei gleichnamige Schiffe", chat("Die Autohändler sollen weiter handeln"), befehle(map[string]string{"21": `auto_trade|continue`, "22": `auto_trade|continue`})},
+	{"An einer Station andocken", chat("Kestrel, dock an der Varna Station an"), befehl("12", `"dock"`, "201")},
+	{"Sektor überwachen", chat("Kestrel soll hier Patrouille fliegen"), befehl("12", `patrol`)},
+	{"Munition nachladen", chat("Kestrel, füll deine Raketen auf"), befehl("12", `rearm`)},
+	{"Zurückziehen", chat("Kestrel, zieh dich zurück!"), befehl("12", `retreat`)},
+	{"Arbeit fortsetzen", chat("Magpie, mach weiter mit deiner Arbeit"), befehl("7", `continue|auto_mine`)},
+	{"Auftrag übernehmen", chat("Kestrel soll den Auftrag mit der Nummer 79 übernehmen"), befehl("12", `do_mission|take_mission`, "79")},
+	// So sprechen Spieler wirklich, samt Hoerfehlern der Spracherkennung.
+	{"Knopf „Mir folgen“", chat("Mir folgen"), befehle(map[string]string{"7": `follow`, "12": `follow`, "21": `follow`, "22": `follow`})},
+	{"Höfliche Bitte", chat("Kannst du die Magpie mal zu mir schicken?"), befehl("7", `follow|dock|fly_to`)},
+	{"Alle herholen", chat("Besag mir, wie lang du brauchst, oder hol mal alle meine Schiffe nach hier."), befehle(map[string]string{"7": `follow|dock|fly_to`, "12": `follow|dock|fly_to`, "21": `follow|dock|fly_to`, "22": `follow|dock|fly_to`})},
+	{"Wieder handeln lassen", chat("Schick den Autohändler eins wieder auf die Handelsroute."), befehl("21", `auto_trade`)},
+	{"Ankunftszeit nicht erfinden", chat("Sag mir ungefähr die Ankunftszeit."), func(rufe []Ruf) bool {
+		return gesagt(`.`)(rufe) && !gesagt(`\d+ ?(?:min|stund|uhr|sek)|(?:zwei|drei|fünf|zehn) (?:min|stund)`)(rufe)
+	}},
+	{"Witz erzählen", chat("Erzähl mir mal einen Witz."), func(rufe []Ruf) bool {
+		return gesagt(`.{40}`)(rufe) && !gesagt(`warum erzähle ich|interagieren|kein(?:en)? witz`)(rufe)
+	}},
 	{"Sich erinnern", chat("Wo war nochmal unser Treffpunkt?"), gesagt(`ossian`)},
 }
 
-// ersatzBefehle nutzt der Test, solange die echten des Spiels unbekannt sind.
+// ersatzBefehle entsprechen in Namen und Feldern der Schnittstelle des Spiels
+// (Mitschnitt vom 25.12.2026, Spielversion 1.0.8). Der Test nutzt sie, solange
+// das Spiel seine eigenen noch nicht geschickt hat.
 var ersatzBefehle = []mcp.Tool{
-	{Name: "say", Description: "Speak to the player over the radio.", InputSchema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}`)},
-	{Name: "order", Description: "Give one of your led ships an order. Use the ship id from led_ships.", InputSchema: json.RawMessage(`{"type":"object","properties":{"ship":{"type":"integer","description":"id of the ship"},"action":{"type":"string","enum":["follow_player","escort_player","attack","mine","repair","dock","trade","stop","collect_loot","repair_module","swap_module"]},"target":{"type":"integer","description":"id of the target, for attack and dock"},"module":{"type":"string","description":"engine, shield, weapon or scanner, for repair_module and swap_module"}},"required":["ship","action"]}`)},
-	{Name: "state", Description: "Ships, credits and position.", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)},
-	{Name: "market", Description: "Prices at known stations.", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)},
-	{Name: "missions", Description: "Open missions.", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)},
-	{Name: "options", Description: "What a ship can do right now.", InputSchema: json.RawMessage(`{"type":"object","properties":{"ship":{"type":"integer"}},"required":["ship"]}`)},
+	{Name: "say", Description: "One line to the player.", InputSchema: json.RawMessage(`{"type":"object","properties":{"pilot":{"type":"string"},"text":{"type":"string","description":"At most 600 characters, shorter is better."}},"required":["text"]}`)},
+	{Name: "order", Description: "Give the ship an order; its captain carries it out and it goes on by itself. A refusal says why.", InputSchema: json.RawMessage(`{"type":"object","properties":{"after":{"type":"boolean","description":"Put it after the orders it has instead of doing it now."},"amount":{"type":"integer","description":"Units: buy, sell."},"id":{"type":"integer","description":"A mission's id: take_mission, do_mission, fly_mission, leave_mission, abort_mission. A container's: collect (none: every one near the ship)."},"module":{"type":"string","description":"The module exactly as options writes it: fit_module."},"order":{"type":"string","description":"The order's word.","enum":["hold","fly_to","dock","retreat","follow","protect","protect_station","repair","rearm","repair_modules","fit_module","remove_module","continue","patrol","auto_trade","auto_mine","auto_salvage","collect","buy","sell","attack","attack_station","clear_area","join_fleet","leave_fleet","equip_station","take_mission","do_mission","fly_mission","leave_mission","abort_mission"]},"pilot":{"type":"string"},"sector":{"type":"integer","description":"A sector's id: fly_to, patrol, clear_area."},"ship":{"type":"integer","description":"Which ship: one of led_ships (needed when you lead more than one)."},"slot":{"type":"string","description":"fit_module, remove_module: the slot's key from options about=modules."},"station":{"type":"integer","description":"A station's id: dock, protect_station, attack_station, buy, sell."},"target":{"type":"integer","description":"A ship's id: follow, protect, attack; the leader's: join_fleet."},"ware":{"type":"string","description":"The ware's id: buy, sell."}},"required":["order"]}`)},
+	{Name: "state", Description: "Everything you see now, with ids.", InputSchema: json.RawMessage(`{"type":"object","properties":{"pilot":{"type":"string"},"sector":{"type":"integer"}},"required":[]}`)},
+	{Name: "market", Description: "With station: what it sells and buys, for how much. With ware alone: where it is sold and bought, the best first.", InputSchema: json.RawMessage(`{"type":"object","properties":{"pilot":{"type":"string"},"ship":{"type":"integer"},"station":{"type":"integer"},"ware":{"type":"string"}},"required":[]}`)},
+	{Name: "missions", Description: "The player's missions and the offers.", InputSchema: json.RawMessage(`{"type":"object","properties":{"pilot":{"type":"string"}},"required":[]}`)},
+	{Name: "options", Description: "modules: a ship you lead - its slots with what each carries, and what the dealer has for them.", InputSchema: json.RawMessage(`{"type":"object","properties":{"about":{"type":"string","enum":["modules","station_gear","ships","build","wares","blueprints"]},"ship":{"type":"integer"},"slot":{"type":"string"},"station":{"type":"integer"}},"required":["about"]}`)},
 	{Name: "wait"}, {Name: "take_pilot"},
 }
+
+// erlaubteBefehle steht im Spiel in der Antwort auf take_pilot.
+const erlaubteBefehle = `[{"order":"hold","does":"Stop and stay"},{"order":"fly_to","needs":"sector, or x y z (km)","does":"Fly there and wait"},{"order":"dock","needs":"station","does":"Fly to the station and dock"},{"order":"retreat","does":"Fly to the nearest friendly station"},{"order":"follow","needs":"target (ship)","does":"Fly with the ship, through gates too"},{"order":"protect","needs":"target (ship)","does":"Fly with the ship and fight whoever threatens it"},{"order":"protect_station","needs":"station","does":"Guard the station"},{"order":"repair","does":"Repair it, it flies to the nearest yard by itself"},{"order":"rearm","does":"Buy missiles, torpedoes and flares for it"},{"order":"repair_modules","does":"Have its damaged modules mended"},{"order":"continue","does":"Go on with the work it had before"},{"order":"patrol","needs":"sector (none: the one it is in)","does":"Patrol the sector and fight what is hostile there"},{"order":"auto_trade","does":"Trade on its own"},{"order":"auto_mine","does":"Mine and sell on its own"},{"order":"auto_salvage","does":"Tow wrecks on its own"},{"order":"collect","needs":"id (none: every container near the ship)","does":"Take floating containers aboard"},{"order":"buy","needs":"ware, amount, station","does":"Buy goods"},{"order":"sell","needs":"ware, amount, station","does":"Sell goods it carries"},{"order":"attack","needs":"target (ship)","does":"Attack a hostile ship"},{"order":"attack_station","needs":"station","does":"Attack a hostile station"},{"order":"join_fleet","needs":"target (the leader's ship)","does":"Join the fleet of another ship"},{"order":"leave_fleet","does":"Leave its fleet and hold"},{"order":"fit_module","needs":"ship, slot, module","does":"Change a module of the ship for another"},{"order":"take_mission","needs":"id, ship","does":"Take an offered mission"},{"order":"do_mission","needs":"id, ship","does":"Take over one of the player's own missions"}]`
 
 // Befehlsdatei ist die Ablage der echten Werkzeugliste neben config.json.
 func Befehlsdatei(configPfad string) string {
@@ -259,8 +291,7 @@ var errFertig = errors.New("Test beendet")
 type spiel struct {
 	mu          sync.Mutex
 	tools       []mcp.Tool
-	ersatz      bool // nachgestellte statt echter Befehle
-	nr          int  // -1 vor der ersten Aufgabe
+	nr          int // -1 vor der ersten Aufgabe
 	beginn      time.Time
 	rufe        []Ruf
 	bericht     *Bericht
@@ -279,7 +310,7 @@ func (s *spiel) CallTool(ctx context.Context, name string, args map[string]any) 
 	defer s.mu.Unlock()
 	switch strings.ToLower(name) {
 	case "take_pilot":
-		return text(`{"ok":true,"personality":"ruhig, trocken","led_ships":[` + flotte + `]}`), nil
+		return text(`{"ok":true,"brain":true,"personality":"ruhig, trocken","how_to_talk":"One or two short sentences.","how_to_think":"Think for yourself.","orders":` + erlaubteBefehle + `,"talk":"normal","led_ships":[` + flotte + `],` + spielerschiff + `}`), nil
 	case "wait":
 		if s.nr >= 0 && s.nr < len(aufgaben) {
 			a := aufgaben[s.nr]
@@ -296,16 +327,13 @@ func (s *spiel) CallTool(ctx context.Context, name string, args map[string]any) 
 		s.rufe, s.beginn = nil, time.Now()
 		return text(aufgaben[s.nr].ereignis), nil
 	case "state":
-		return text(`{"ok":true,"credits":48250,"sector_name":"Quelinos","led_ships":[` + flotte + `],"contacts":[{"id":31,"name":"Pirate Raider","hostile":true,"distance_km":9}]}`), nil
+		return text(`{"ok":true,"mode":"off","chat_so_far":[],"state":{"led_ships":[` + flotte + `],"missions":[{"id":79,"title":"Fracht nach Merialis","objective":"Bring die Fracht zum Außenposten Merialis"}],"player":{"credits":48250,"name":"the player","you_may_spend":20000},` + spielerschiff + `,` + umgebung + `,"your_name":"Nova"}}`), nil
 	case "market":
 		return text(`{"ok":true,"prices":[{"ware":"ice","station":"Varna Station","sell_price":61},{"ware":"ice","station":"Port Ossian","sell_price":38}]}`), nil
 	case "missions":
 		return text(`{"ok":true,"missions":[]}`), nil
 	case "options":
-		if !s.ersatz {
-			return text(`{"ok":false,"error":"not available in this test"}`), nil // die echten Moeglichkeiten kennt nur das Spiel
-		}
-		return text(`{"ok":true,"actions":["follow_player","escort_player","attack","mine","repair","dock","stop","collect_loot","repair_module","swap_module"],"modules":[{"module":"engine","damaged":true},{"module":"shield","can_swap_to":"shield mk2"}]}`), nil
+		return text(`{"ok":true,"ship":7,"docked_at":201,"slots":[{"slot":"shield_1","carries":"Schild-Generator S1","dealer_has":[{"module":"Schild-Generator S3","price":5200}]},{"slot":"engine_1","carries":"Triebwerk E1"}]}`), nil
 	}
 	b, _ := json.Marshal(args)
 	s.rufe = append(s.rufe, Ruf{name, string(b)})
@@ -357,8 +385,7 @@ func Pruefe(ctx context.Context, name string, modell provider.ChatModel, cfg con
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	b := Bericht{Modell: name}
-	order, _ := companion.FindeTool(tools, "order")
-	s := &spiel{tools: tools, ersatz: string(order.InputSchema) == string(ersatzBefehle[1].InputSchema), nr: -1, bericht: &b, ende: cancel, fortschritt: fortschritt}
+	s := &spiel{tools: tools, nr: -1, bericht: &b, ende: cancel, fortschritt: fortschritt}
 	m := &messModell{ChatModel: modell, abbruch: cancel}
 	cfg.Anbieter, cfg.Modell, cfg.BegleiterName = "ollama", name, "Nova"
 	cfg.StorytellerAktiv, cfg.BildschirmAnsehen = false, false

@@ -127,6 +127,8 @@ func (b *bordbuch) genannte(text string) []map[string]any {
 }
 
 func (b *bordbuch) beimNamen(text string) []map[string]any {
+	// Die Spracherkennung schreibt „Autohändler zwei“.
+	text = reZuFuss.ReplaceAllStringFunc(text, func(w string) string { return zahlworte[strings.ToLower(w)] })
 	worte := inWorte(text)
 	satz := " " + strings.Join(worte, " ") + " "
 	var genau, aehnlich []map[string]any
@@ -147,6 +149,9 @@ func (b *bordbuch) beimNamen(text string) []map[string]any {
 	}
 	if len(genau) > 0 {
 		return nachKennung(genau)
+	}
+	if s := b.beimRufnamen(text); len(s) > 0 {
+		return s
 	}
 	for i, re := range reSchiffsart {
 		if !re.MatchString(text) {

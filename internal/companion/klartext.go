@@ -1,0 +1,397 @@
+package companion
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/provider"
+)
+
+// Klare Befehle fuer lokale Modelle: „Mir folgen“, „Halte die Stellung“ und die
+// uebrigen Knoepfe im Funkfenster haben genau eine Bedeutung. Wingvox gibt sie
+// selbst weiter. So geht keiner verloren, und die Antwort kommt sofort.
+
+// klareBefehle passen auf den Satz ohne Schiffsnamen und Hoeflichkeiten. Die
+// ersten sechs enthalten die Knoepfe des Spiels, deutsch und englisch.
+var klareBefehle = []struct {
+	satz    *regexp.Regexp
+	befehle []string
+}{
+	{regexp.MustCompile(`^(?:mir folgen|folg(?:e|en|t)? mir|follow me)$`), []string{"follow"}},
+	{regexp.MustCompile(`^(?:beschütz(?:e|en|t)? mich|mich beschützen|gib(?:t)? mir deckung|protect me|cover me)$`), []string{"protect"}},
+	{regexp.MustCompile(`^(?:mein ziel angreifen|greif(?:e|t)? mein ziel an|attack my target)$`), []string{"attack"}},
+	{regexp.MustCompile(`^(?:(?:geh |kehr |kehrt |flieg )?zurück zur basis|kehr(?:t|e)? zur basis zurück|go back to the base|back to base|return to base)$`), []string{"retreat"}},
+	{regexp.MustCompile(`^(?:repariere? und lade? munition nach|reparieren und (?:munition )?nachladen|repair and rearm)$`), []string{"repair", "rearm"}},
+	{regexp.MustCompile(`^(?:halt(?:e|et)? die stellung|(?:halt(?:e|et)? )?position(?: halten)?|hold (?:your )?position|stopp?|halt(?:e|et)? an|anhalten|stop)$`), []string{"hold"}},
+	{regexp.MustCompile(`^(?:reparier(?:e|t|en)?|lass(?:t)? (?:dich|euch) reparieren|repair)$`), []string{"repair"}},
+	{regexp.MustCompile(`^(?:lade? munition nach|munition nachladen|rearm)$`), []string{"rearm"}},
+	{regexp.MustCompile(`^(?:mach(?:e|t)? weiter|weitermachen|continue|carry on)$`), []string{"continue"}},
+}
+
+var (
+	reHoeflich   = regexp.MustCompile(`^(?:bitte|mal|jetzt|sofort|alle|meine|unsere|schiffe|sollen|soll|ok|okay|hey|please|now|all|my|ships|everyone)$`)
+	reUnd        = regexp.MustCompile(`(?i)\b(?:und|dann|danach|anschließend|and|then)\b`)
+	reInKlammern = regexp.MustCompile(`\(([^)]*)\)`)
+)
+
+// klarerBefehl erkennt Saetze mit genau einer Bedeutung und die Schiffe dazu.
+// Bleibt ein Wort uebrig, das niemand erklaeren kann, entscheidet das Modell.
+func (c *Controller) klarerBefehl() (befehle []string, schiffe []map[string]any) {
+	if c.frage == "" || reAusnahme.MatchString(c.frage) || istFrage(c.frage) && !c.istBitte() {
+		return nil, nil
+	}
+	schiffe = c.ziele()
+	weg := map[string]bool{}
+	for _, w := range inWorte(c.cfg.BegleiterName) {
+		weg[w] = true
+	}
+	for _, s := range schiffe {
+		for _, w := range inWorte(fmt.Sprint(s["name"])) {
+			weg[w] = true
+		}
+	}
+	var rest []string
+	for _, w := range inWorte(reInKlammern.ReplaceAllString(c.frage, " ")) {
+		zahl := zahlworte[w]
+		if weg[w] || zahl != "" && weg[zahl] || reHoeflich.MatchString(w) {
+			continue
+		}
+		rest = append(rest, w)
+	}
+	satz := strings.Join(rest, " ")
+	for _, k := range klareBefehle {
+		if !k.satz.MatchString(satz) {
+			continue
+		}
+		if len(schiffe) == 0 {
+			for _, s := range c.buch.schiffe {
+				if s["id"] != nil {
+					schiffe = append(schiffe, s)
+				}
+			}
+		}
+		return k.befehle, nachKennung(schiffe)
+	}
+	// „Kannst du Magpie mal zu mir schicken“: Schiff genannt, genau ein Vorhaben.
+	// Bei „Magpie soll das und Kestrel jenes“ teilt lieber das Modell auf.
+	if len(schiffe) > 0 && c.istBefehl() && (reAlleSchiffe.MatchString(c.frage) || len(schiffe) == 1 && !reUnd.MatchString(c.frage)) {
+		if b := c.vorhaben(); b != "" {
+			return []string{b}, schiffe
+		}
+	}
+	return nil, nil
+}
+
+// vorhaben nennt den Befehl, wenn der Satz genau einen enthaelt.
+func (c *Controller) vorhaben() string {
+	if reModul.MatchString(c.frage) || reBedingung.MatchString(c.frage) || nurVerbot(c.frage) {
+		return ""
+	}
+	soll := ""
+	for _, w := range befehlswoerter {
+		if !w.re.MatchString(c.frage) {
+			continue
+		}
+		if soll != "" || w.befehl == "" {
+			return ""
+		}
+		soll = w.befehl
+	}
+	return soll
+}
+
+// fuehreKlartextAus gibt einen klaren Befehl ohne Modell weiter und meldet
+// ehrlich, was daraus wurde. false heisst: Das Modell soll antworten.
+func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, ereignis string) (antwort string, erledigt bool) {
+	if c.mehrereFunksprueche(ereignis) || c.fuerJemandAnderen(ereignis) {
+		return "", false
+	}
+	befehle, schiffe := c.klarerBefehl()
+	tool, hatOrder := FindeTool(tools, "order")
+	if _, hatSay := FindeTool(tools, "say"); len(befehle) == 0 || len(schiffe) == 0 || !hatOrder || !hatSay {
+		return "", false
+	}
+	schema, _ := leseSchema(tool)
+	zusatz := map[string]any{}
+	komm := befehle[0] == kommHer
+	if komm {
+		befehle = []string{"follow"}
+		if station, ok := fuehrendeZahl(c.buch.spieler["docked_at"]); ok {
+			befehle, zusatz["station"] = []string{"dock"}, station
+		}
+	}
+	var feld feldSchema
+	_ = json.Unmarshal(schema.Properties["order"], &feld)
+	for _, b := range befehle {
+		if erlaubt := feld.Enum; len(erlaubt) > 0 && !slices.ContainsFunc(erlaubt, func(e any) bool { return e == b }) {
+			return "", false
+		}
+	}
+	switch befehle[0] {
+	case "follow", "protect":
+		if c.buch.spieler["id"] == nil {
+			return "", false
+		}
+		zusatz["target"] = c.buch.spieler["id"]
+	case "attack":
+		ziel := c.zielDesSpielers(ctx, tools, ereignis)
+		if ziel == nil {
+			return c.sprich(ctx, tools, c.t("Ich sehe hier kein feindliches Ziel. Nenn mir den Namen, dann greifen wir an.")), true
+		}
+		zusatz["target"] = ziel
+	}
+	var gut []string
+	schlecht := ""
+	for _, s := range schiffe {
+		if ctx.Err() != nil {
+			return "", true
+		}
+		klappt := false
+		for i, b := range befehle {
+			args := map[string]any{"order": b, "ship": s["id"]}
+			for k, v := range zusatz {
+				args[k] = v
+			}
+			if _, hat := schema.Properties["after"]; hat && i > 0 && klappt {
+				args["after"] = true // erst reparieren, dann nachladen
+			}
+			roh, _ := json.Marshal(args)
+			ergebnis := c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(roh)}, tools, nil)
+			if c.befehlGescheitert(ergebnis) {
+				if schlecht == "" {
+					schlecht = c.t("%v kann das gerade nicht.", s["name"])
+				}
+				continue
+			}
+			klappt = true
+		}
+		if klappt {
+			gut = append(gut, fmt.Sprint(s["name"]))
+		}
+	}
+	text := schlecht
+	if len(gut) > 0 {
+		wer := strings.Join(gut, c.t(" und "))
+		if len(gut) > 2 {
+			wer = c.t("Alle %d Schiffe", len(gut))
+		}
+		wort := befehle[0]
+		if komm {
+			wort = kommHer
+		}
+		text = strings.TrimSpace(c.t(klartextAntwort[wort], wer) + " " + schlecht)
+	}
+	return c.sprich(ctx, tools, text), true
+}
+
+var klartextAntwort = map[string]string{
+	"follow":     "Verstanden. %s: Kurs auf dich, wir folgen dir.",
+	"protect":    "Verstanden. %s: Wir halten dir den Rücken frei.",
+	"attack":     "Verstanden. %s: Angriff auf dein Ziel.",
+	"retreat":    "Verstanden. %s: zurück zur nächsten sicheren Station.",
+	"repair":     "Verstanden. %s: ab in die Werft.",
+	"rearm":      "Verstanden. %s: Wir laden Munition nach.",
+	"hold":       "Verstanden. %s: Wir halten die Stellung.",
+	"continue":   "Verstanden. %s: Wir machen weiter.",
+	"patrol":     "Verstanden. %s: auf Patrouille.",
+	"auto_trade": "Verstanden. %s: zurück auf die Handelsroute.",
+	"auto_mine":  "Verstanden. %s: ab zum Bergbau.",
+	kommHer:      "Verstanden. %s: Kurs auf dich, bin unterwegs.",
+}
+
+func (c *Controller) sprich(ctx context.Context, tools []mcp.Tool, text string) string {
+	b, _ := json.Marshal(map[string]string{"text": text})
+	c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-say", Name: "say", Arguments: string(b)}, tools, nil)
+	return text
+}
+
+func (c *Controller) befehlGescheitert(ergebnis string) bool {
+	return strings.HasPrefix(ergebnis, "Fehler") || strings.HasPrefix(ergebnis, "Error") || strings.HasPrefix(ergebnis, c.t("Nicht ausgeführt.")) || istAbsage(ergebnis)
+}
+
+// mehrereFunksprueche: Kamen zwei Saetze auf einmal, darf keiner untergehen.
+func (c *Controller) mehrereFunksprueche(ereignis string) bool {
+	var doc struct {
+		Events []map[string]any `json:"events"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(ereignis)), &doc) != nil {
+		return true
+	}
+	n := 0
+	for _, ev := range doc.Events {
+		if textFeld(ev, "event") == "chat" {
+			n++
+		}
+	}
+	return n != 1
+}
+
+// fuerJemandAnderen: Der Satz nennt niemanden, und zuletzt sprach der Spieler
+// mit einem anderen Begleiter. Folgen, Schuetzen und Angreifen gilt trotzdem
+// fuer die ganze Crew, so will es das Spiel.
+func (c *Controller) fuerJemandAnderen(ereignis string) bool {
+	if reGanzeCrew.MatchString(c.frage) {
+		return false
+	}
+	var doc map[string]any
+	_ = json.Unmarshal([]byte(strings.TrimSpace(ereignis)), &doc)
+	wer := textFeld(doc, "if_unclear")
+	for _, e := range alsListe(doc["events"]) {
+		if ev, ok := e.(map[string]any); ok && textFeld(ev, "if_unclear") != "" {
+			wer = textFeld(ev, "if_unclear")
+		}
+	}
+	return wer != "" && !strings.EqualFold(wer, "you") && !strings.EqualFold(wer, c.cfg.BegleiterName)
+}
+
+var reGanzeCrew = regexp.MustCompile(`(?i)folg|follow|schütz|protect|cover|deckung|ziel|target|\balle\b|everyone`)
+
+func alsListe(v any) []any {
+	l, _ := v.([]any)
+	return l
+}
+
+// zielDesSpielers: das Ziel, das das Spiel nennt, sonst der naechste Feind im
+// Sektor des Spielers.
+func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, ereignis string) any {
+	raw := ""
+	if tool, ok := FindeTool(tools, "state"); ok {
+		if res, err := c.host.CallTool(ctx, tool.Name, map[string]any{}); err == nil && res != nil && !res.IsError {
+			raw = res.Text()
+		}
+	}
+	var name string
+	if m := reInKlammern.FindStringSubmatch(c.frage); m != nil {
+		name = strings.ToLower(strings.TrimSpace(m[1]))
+	}
+	var ziel, naechster any
+	abstandKm := 0.0
+	var suche func(v any)
+	suche = func(v any) {
+		switch x := v.(type) {
+		case []any:
+			for _, e := range x {
+				suche(e)
+			}
+		case map[string]any:
+			for _, k := range []string{"player", "player_ship"} {
+				if p, ok := x[k].(map[string]any); ok && ziel == nil {
+					ziel = kennung(p["target"])
+				}
+			}
+			if textFeld(x, "stance") == "hostile" && x["id"] != nil {
+				if name != "" && strings.ToLower(textFeld(x, "name")) == name {
+					ziel = x["id"]
+				}
+				if km, ok := x["distance"].(float64); ok && (naechster == nil || km < abstandKm) {
+					naechster, abstandKm = x["id"], km
+				}
+			}
+			for _, e := range x {
+				suche(e)
+			}
+		}
+	}
+	for _, s := range []string{ereignis, raw} {
+		var doc any
+		if json.Unmarshal([]byte(strings.TrimSpace(s)), &doc) == nil {
+			suche(doc)
+		}
+	}
+	if ziel != nil {
+		return ziel
+	}
+	return naechster
+}
+
+func kennung(v any) any {
+	switch x := v.(type) {
+	case float64:
+		if x > 0 {
+			return x
+		}
+	case map[string]any:
+		return kennung(x["id"])
+	}
+	return nil
+}
+
+// ---------- Das richtige Befehlswort ----------
+
+// befehlswoerter: Wovon der Satz handelt. Trifft genau eines zu, muss auch der
+// Befehl des Modells dazu passen.
+// kommHer steht fuer dock an der Station des Spielers oder follow.
+const kommHer = "herkommen"
+
+var befehlswoerter = []struct {
+	re     *regexp.Regexp
+	befehl string
+}{
+	{regexp.MustCompile(`(?i)\bfolg(?:e|t|en|st)? (?:mir|uns)\b|\b(?:mir|uns) folgen\b|\bfollow (?:me|us)\b`), "follow"},
+	{regexp.MustCompile(`(?i)beschütz\w* (?:mich|uns)|(?:mich|uns) (?:be)?schützen|begleite?t? mich|\b(?:protect|escort) me\b`), "protect"},
+	{regexp.MustCompile(`(?i)halt\w* die stellung|position halten|\banhalten\b|\bhalt\w* an\b|\bbleib\w* (?:stehen|dort|da|wo)\b|\bhold (?:your )?position\b`), "hold"},
+	{regexp.MustCompile(`(?i)reparier|zur reparatur|\brepair\b`), "repair"},
+	{regexp.MustCompile(`(?i)munition|raketen (?:nach|auf)|\brearm\b`), "rearm"},
+	{regexp.MustCompile(`(?i)handelsroute|auto-?handel|(?:wieder|weiter|selbst) handeln|trade route|auto-?trade`), "auto_trade"},
+	{regexp.MustCompile(`(?i)\b(?:zum|im|in den|wieder|weiter|auf) (?:auto-?)?bergbau\b|\bbergbau (?:mach|betreib)|schürf|auto-?mine\b`), "auto_mine"},
+	{regexp.MustCompile(`(?i)patrouill|\bpatrol\b`), "patrol"},
+	{regexp.MustCompile(`(?i)zur(?:ück)? (?:zur )?basis|rückzug|\bretreat\b|back to (?:the )?base`), "retreat"},
+	{reHerkommen, kommHer},
+	{regexp.MustCompile(`(?i)abbau|angreif|greif|\battack\b|\bkauf|verkauf|\bbuy\b|\bsell\b|sammel|collect|mission|andock|\bdock\b`), ""},
+}
+
+// richtigesWort berichtigt den Befehl, wenn das Modell zum Beispiel auf „wieder
+// auf die Handelsroute“ mit fly_to antwortet.
+func (c *Controller) richtigesWort(args map[string]any) bool {
+	gewaehlt := strings.ToLower(textFeld(args, "order"))
+	if !flottenBefehle[gewaehlt] {
+		return false
+	}
+	soll := c.vorhaben()
+	if soll == "" || soll == kommHer || soll == gewaehlt || strings.HasPrefix(gewaehlt, soll+"_") {
+		return false
+	}
+	for _, k := range []string{"sector", "station", "target", "x", "y", "z"} {
+		delete(args, k)
+	}
+	args["order"] = soll
+	return true
+}
+
+// ---------- Nachplappern ----------
+
+// nachgeplappert: Kleine Modelle antworten auf eine neue Frage gern Wort fuer
+// Wort mit einem alten Spruch. Einmal pro Ereignis wird dann neu gefragt.
+func (c *Controller) nachgeplappert(antwort *provider.Response) bool {
+	if c.neuGedacht {
+		return false
+	}
+	texte := []string{antwort.Text}
+	for _, tc := range antwort.ToolCalls {
+		if strings.EqualFold(tc.Name, "say") {
+			texte = append(texte, sayRohtext(tc.Arguments))
+		}
+	}
+	for _, t := range texte {
+		norm := NormalisiereText(t)
+		if len([]rune(norm)) <= 30 {
+			continue
+		}
+		for _, spruch := range c.letzteSprueche {
+			alt := NormalisiereText(spruch.text)
+			if len([]rune(alt)) <= 30 {
+				continue // „Verstanden.“ darf immer wieder kommen
+			}
+			if strings.HasPrefix(norm, alt) || strings.HasPrefix(alt, norm) {
+				c.neuGedacht = true
+				return true
+			}
+		}
+	}
+	return false
+}
