@@ -149,7 +149,7 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 	}
 	cfg.Normalize()
 	if fortschritt != nil {
-		fortschritt(Fortschritt{Phase: "test", Modell: modell.ID, Text: "Verbindungs-Test mit " + modell.Anzeige + " läuft …"})
+		fortschritt(Fortschritt{Phase: "test", Modell: modell.ID, Prozent: 100, Text: "Ollama startet und lädt " + modell.Anzeige + " zum ersten Mal (bitte kurz warten) …"})
 	}
 	leise := strings.EqualFold(cfg.GrakaSchonen, "leise")
 	if err := inst.ChatTest(ctx, modell.ID, leise); err != nil {

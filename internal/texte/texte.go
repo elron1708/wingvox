@@ -484,6 +484,8 @@ var englisch = map[string]string{
 	"Alles läuft automatisch: Klicke einfach auf „Lokale KI einrichten“ – Wingvox lädt Ollama (falls noch nicht vorhanden) und das passende Modell selbstständig herunter.": "Everything runs automatically: simply click “Set up local AI” – Wingvox downloads Ollama (if not installed yet) and the matching model on its own.",
 	"Empfehlung: Qwen3.5 2B (~1,5 GB) läuft locker neben dem Spiel, benötigt kein Konto und hat kein Tageslimit.":                                                           "Recommendation: Qwen3.5 2B (~1.5 GB) runs smoothly alongside the game, needs no account and has no daily limit.",
 	"Auf dem Prozessor (CPU) ausführen – schont die Grafikkarte für das Spiel, ist aber langsamer":                                                                          "Run on processor (CPU) – spares the graphics card for the game, but is slower",
+	"Fertig! %s ist eingerichtet und bereit. Klicke jetzt unten rechts auf „Weiter“.":                                                                                       "Done! %s is set up and ready. Click “Next” in the bottom right now.",
+	"Lokal eingerichtet. Klicke jetzt unten rechts auf „Weiter“.":                                                                                                           "Local AI is set up. Click “Next” in the bottom right now.",
 	"Erweiterte Optionen anzeigen":   "Show advanced options",
 	"Erweiterte Optionen ausblenden": "Hide advanced options",
 	"Erweiterte Optionen":            "Advanced options",

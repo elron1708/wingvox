@@ -848,6 +848,12 @@ func (o *onboardingFenster) starteLokal() {
 	if o.lokalModellCombo != nil {
 		o.lokalModellCombo.SetEnabled(false)
 	}
+	if o.lokalCPUCheck != nil {
+		o.lokalCPUCheck.SetEnabled(false)
+	}
+	if o.weiterBtn != nil {
+		o.weiterBtn.SetEnabled(false)
+	}
 	o.lokalFortschritt.SetVisible(true)
 	o.lokalFortschritt.SetValue(0)
 	weich(o.lokalStatus.SetText(o.t("Lokale KI wird vorbereitet …")))
@@ -856,10 +862,12 @@ func (o *onboardingFenster) starteLokal() {
 		defer startuplog.Recover("onboarding-lokal", true)
 		defer cancel()
 		var letzteZeit time.Time
+		var letztePhase string
 		fortschritt := func(f lokal.Fortschritt) {
-			if time.Since(letzteZeit) < 250*time.Millisecond && f.Phase != "fertig" {
+			if f.Phase == letztePhase && time.Since(letzteZeit) < 250*time.Millisecond && f.Phase != "fertig" {
 				return
 			}
+			letztePhase = f.Phase
 			letzteZeit = time.Now()
 			pct := int(f.Prozent)
 			if pct < 0 {
@@ -888,6 +896,10 @@ func (o *onboardingFenster) starteLokal() {
 			if o.lokalModellCombo != nil {
 				o.lokalModellCombo.SetEnabled(true)
 			}
+			if o.lokalCPUCheck != nil {
+				o.lokalCPUCheck.SetEnabled(true)
+			}
+			o.aktualisiereWeiterKnopf()
 			if err != nil {
 				o.lokalFortschritt.SetValue(0)
 				o.lokalFortschritt.SetVisible(false)
@@ -910,12 +922,17 @@ func (o *onboardingFenster) starteLokal() {
 					neu.GrakaSchonen = "ausgewogen"
 				}
 			}
+			// Windows-ProgressBar-Animation direkt auf 100% schnappen lassen.
+			o.lokalFortschritt.SetValue(99)
 			o.lokalFortschritt.SetValue(100)
-			weich(o.lokalStatus.SetText(o.t("Lokale KI ist eingerichtet: %s ist bereit.", modell.Anzeige)))
+			weich(o.lokalStatus.SetText(o.t("Fertig! %s ist eingerichtet und bereit. Klicke jetzt unten rechts auf „Weiter“.", modell.Anzeige)))
 			*o.cfg = neu
 			weich(o.cfgSpeichern())
 			weich(o.anbieterCombo.SetCurrentIndex(o.indexAnbieter("ollama")))
-			weich(o.testStatus.SetText(o.t("Lokal eingerichtet. Du kannst jetzt „Verbindung testen“ drücken.")))
+			weich(o.testStatus.SetText(o.t("Lokal eingerichtet. Klicke jetzt unten rechts auf „Weiter“.")))
+			if o.weiterBtn != nil {
+				weich(o.weiterBtn.SetFocus())
+			}
 		})
 	}()
 }

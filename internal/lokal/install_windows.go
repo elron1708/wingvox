@@ -30,7 +30,7 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 			fortschritt(Fortschritt{Phase: phase, Prozent: pct, Text: text})
 		}
 	}
-	melde("ollama_download", 0, "Ollama wird heruntergeladen …")
+	melde("ollama_download", 0, "Schritt 1/3 – Ollama wird heruntergeladen …")
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ollamaWindowsInstallerURL, nil)
 	if err != nil {
@@ -74,7 +74,7 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 				if pct > 100 {
 					pct = 100
 				}
-				melde("ollama_download", pct, fmt.Sprintf("Ollama wird heruntergeladen: %.0f %% (%s / %s)", pct, formatBytesDE(geladen), formatBytesDE(total)))
+				melde("ollama_download", pct, fmt.Sprintf("Schritt 1/3 – Ollama wird heruntergeladen: %.0f %% (%s / %s)", pct, formatBytesDE(geladen), formatBytesDE(total)))
 				letzteMeldung = time.Now()
 			}
 		}
@@ -105,7 +105,7 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 		}
 	}
 
-	melde("ollama_install", 0, "Ollama wird automatisch installiert (bitte kurz warten) …")
+	melde("ollama_install", 0, "Schritt 2/3 – Ollama wird installiert (dauert ca. 20–30 Sek., bitte warten) …")
 	cmd := exec.CommandContext(ctx, tmpPfad, "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES")
 	winproc.Hide(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
