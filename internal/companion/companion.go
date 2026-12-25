@@ -154,6 +154,7 @@ type Controller struct {
 	gehandelt bool
 	gemahnt   bool
 	vorabAus  map[string]bool
+	gefragt   map[string]bool // schon im Handbuch des Spiels gesucht
 
 	// Einteilung und Aussetzer des KI-Dienstes (siehe haushalt.go)
 	haushalt    *Haushalt
@@ -491,11 +492,6 @@ func (c *Controller) lauf(ctx context.Context) {
 	c.protokoll("fehler", text)
 }
 
-func fehlerZerlegen(err error) (string, string) {
-	t, w, _ := fehlerZerlegenSprache(err, "de")
-	return t, w
-}
-
 func fehlerZerlegenSprache(err error, sprache string) (string, string, string) {
 	var f *Fehler
 	if errors.As(err, &f) {
@@ -653,7 +649,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 		if c.frage != "" && (c.kompakt() || c.istLokal() || c.knapp()) && c.handbuch != nil {
 			if istFrage(c.frage) {
-				if treffer := c.handbuch.Durchsuchen(c.frage); treffer != "" {
+				if treffer := c.handbuchFuer(ctx, c.frage, tools); treffer != "" {
 					nachricht += "\n" + c.t("Aus dem Handbuch (nur nutzen, wenn es zur Frage passt):") + "\n" + KuerzeText(treffer, 600)
 				}
 			}
@@ -926,6 +922,12 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			if ctx.Err() != nil {
 				return history, nil
 			}
+			// Eine einzelne missglueckte Anfrage (z. B. ein vom Dienst abgelehnter
+			// Werkzeugaufruf) beendet den Abend nicht; der Verlauf beginnt neu.
+			if verschluckt(err) && c.aussetzer < 3 {
+				c.funkpause(ctx, err, mcpTools)
+				return nil, nil
+			}
 			if voruebergehend(err) {
 				c.funkpause(ctx, err, mcpTools)
 				return history, nil
@@ -1139,6 +1141,32 @@ func (c *Controller) handbuchVorbereiten(ctx context.Context, tools []mcp.Tool) 
 	} else {
 		c.protokoll("info", c.t("Lokales Nachschlagewerk ist noch leer; das Handbuch wird beim ersten Nachschlagen geholt."))
 	}
+}
+
+// handbuchFuer sucht zur Frage des Spielers einen Abschnitt. Fehlt er, wird
+// einmal das Handbuch des Spiels gefragt und das Ergebnis behalten: So waechst
+// mit jeder Spielrunde das eigene Wissen, ganz ohne KI-Anfrage.
+func (c *Controller) handbuchFuer(ctx context.Context, frage string, tools []mcp.Tool) string {
+	if treffer := c.handbuch.Durchsuchen(frage); treffer != "" {
+		return treffer
+	}
+	begriffe := wissen.Suchbegriffe(frage)
+	tool, ok := FindeTool(tools, "handbook")
+	if !ok || begriffe == "" || c.gefragt[begriffe] {
+		return ""
+	}
+	if c.gefragt == nil {
+		c.gefragt = map[string]bool{}
+	}
+	c.gefragt[begriffe] = true
+	res, err := c.host.CallTool(ctx, tool.Name, wissen.HandbuchSuchArgumente(tool.InputSchema, begriffe))
+	if err != nil || res == nil || res.IsError || c.handbuch.Einlesen(res.Text()) == 0 {
+		return ""
+	}
+	if err := c.handbuch.Speichern(c.handbuchPfad); err != nil {
+		c.protokoll("info", c.t("Handbuch konnte nicht gespeichert werden: %s", err.Error()))
+	}
+	return c.handbuch.Durchsuchen(frage)
 }
 
 // nachschlagen sucht zuerst lokal. Ist der Index leer, wird ausnahmsweise das
@@ -1654,36 +1682,6 @@ func kompaktesJSON(raw string) string {
 		return raw
 	}
 	return string(b)
-}
-
-var reSayFloskelSatz = regexp.MustCompile(`(?i)(?:sag (?:mir )?(?:einfach |kurz |ruhig )?bescheid|meld(?:e)? dich|lass (?:es )?mich wissen|wenn du (?:mal )?(?:etwas|was|hilfe|mich) (?:brauchst|willst)|ich (?:warte|bleibe hier|bin (?:hier|bereit))[^.!?]*(?:befehl|anweisung|brauchst|willst)|willst du (?:etwas|was)|kann ich (?:dir |ihnen )?(?:sonst noch )?helfen|ich habe nichts, was ich jetzt sagen muss|ich kann nichts bestimmtes sagen|let me know if you need|just ask if you need|awaiting your orders)`)
-
-// bereinigeSayFloskel entfernt einen angehaengten KI-Assistenten-Schlusssatz
-// (immer satzweise ab dem letzten .!? – niemals mitten nach einem Komma),
-// sofern davor mindestens ein vollstaendiger Satz steht.
-func bereinigeSayFloskel(text string) string {
-	sauber := strings.TrimSpace(text)
-	if sauber == "" {
-		return sauber
-	}
-	for i := 0; i < 2; i++ {
-		// Letzten Satz ab dem vorletzten Satzende (.!?) finden.
-		ende := len(sauber)
-		if ende > 0 && (sauber[ende-1] == '.' || sauber[ende-1] == '!' || sauber[ende-1] == '?') {
-			ende--
-		}
-		trenner := strings.LastIndexAny(sauber[:ende], ".!?")
-		if trenner < 0 {
-			break
-		}
-		vorher := strings.TrimSpace(sauber[:trenner+1])
-		letzterSatz := strings.TrimSpace(sauber[trenner+1:])
-		if len([]rune(vorher)) < 8 || !reSayFloskelSatz.MatchString(letzterSatz) {
-			break
-		}
-		sauber = vorher
-	}
-	return sauber
 }
 
 // komprimiereEreignisDelta verkleinert wiederkehrende "situation"-Events:

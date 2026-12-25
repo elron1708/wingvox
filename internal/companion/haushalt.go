@@ -98,6 +98,11 @@ func voruebergehend(err error) bool {
 	return ae.Art == "rate_limit" || ae.Art == "server" || ae.Art == "network"
 }
 
+func verschluckt(err error) bool {
+	var ae *provider.APIError
+	return errors.As(err, &ae) && (ae.Art == "bad_request" || ae.Art == "parse" || ae.Art == "blocked")
+}
+
 // funkpause ueberbrueckt Aussetzer des KI-Dienstes. Die Crew bleibt an Bord,
 // statt den Abend mit einer Fehlermeldung zu beenden.
 func (c *Controller) funkpause(ctx context.Context, err error, tools []mcp.Tool) {

@@ -32,13 +32,13 @@ func (c *anthropicClient) Models() []ModelInfo {
 }
 
 type anAnfrage struct {
-	Model       string    `json:"model"`
-	MaxTokens   int       `json:"max_tokens"`
-	System      []anBlock `json:"system,omitempty"`
-	Messages    []anMsg   `json:"messages"`
-	Tools       []anTool  `json:"tools,omitempty"`
-	Temperature *float64  `json:"temperature,omitempty"`
-	Stream      bool      `json:"stream"`
+	Model     string      `json:"model"`
+	MaxTokens int         `json:"max_tokens"`
+	System    []anBlock   `json:"system,omitempty"`
+	Messages  []anMsg     `json:"messages"`
+	Tools     []anTool    `json:"tools,omitempty"`
+	Thinking  *oaThinking `json:"thinking,omitempty"`
+	Stream    bool        `json:"stream"`
 }
 
 // anCacheControl markiert einen Cache-Bruchpunkt (Prompt-Caching der
@@ -191,9 +191,11 @@ func (c *anthropicClient) Chat(ctx context.Context, req Request) (*Response, err
 	if n := len(body.Tools); n > 0 {
 		body.Tools[n-1].CacheControl = &anCacheControl{Type: "ephemeral"}
 	}
-	if req.Temperature > 0 && hatTemperatur("anthropic", c.model) {
-		temp := req.Temperature
-		body.Temperature = &temp
+	// temperature gibt es ab API-Version 2026-10-21 nicht mehr. Claude 5 denkt
+	// von sich aus nach; fuer kurze Funksprueche schalten wir das ab.
+	merker := "anthropic|" + c.model
+	if _, abgelehnt := zusatzAbgelehnt.Load(merker); !abgelehnt && !strings.Contains(c.model, "-4-") {
+		body.Thinking = &oaThinking{Type: "disabled"}
 	}
 
 	headers := map[string]string{
@@ -204,6 +206,17 @@ func (c *anthropicClient) Chat(ctx context.Context, req Request) (*Response, err
 	status, respHeader, antwortBody, err := doJSON(ctx, c.hc, http.MethodPost, messagesURL(c.baseURL), headers, body, c.anbieterName)
 	if err != nil {
 		return nil, err
+	}
+	if status == http.StatusBadRequest && body.Thinking != nil {
+		body.Thinking = nil
+		body.MaxTokens = max(body.MaxTokens, 2000) // Denken zaehlt zur Antwortlaenge
+		status, respHeader, antwortBody, err = doJSON(ctx, c.hc, http.MethodPost, messagesURL(c.baseURL), headers, body, c.anbieterName)
+		if err != nil {
+			return nil, err
+		}
+		if status >= 200 && status < 300 {
+			zusatzAbgelehnt.Store(merker, true)
+		}
 	}
 	if status < 200 || status >= 300 {
 		ae := fehlerAusAntwort(c.anbieterName, status, respHeader, antwortBody)

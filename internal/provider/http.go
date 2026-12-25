@@ -259,10 +259,6 @@ func hatTemperatur(presetID, modell string) bool {
 		"gpt-5", "gpt-6") {
 		return false
 	}
-	// Claude 4.x erlaubt temperature (nur bei Anthropic-Art relevant).
-	if strings.HasPrefix(strings.ToLower(presetID), "anthropic") {
-		return ohne("claude-haiku-4", "claude-sonnet-4", "claude-opus-4") || !strings.HasPrefix(m, "claude-")
-	}
 	return true
 }
 

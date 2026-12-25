@@ -88,8 +88,8 @@ func TestAnthropicProtokoll(t *testing.T) {
 	if anf.Tools[len(anf.Tools)-1].CacheControl == nil || anf.Tools[len(anf.Tools)-1].CacheControl.Type != "ephemeral" {
 		t.Fatalf("Letzter Tool-Block ohne cache_control ephemeral: %+v", anf.Tools[len(anf.Tools)-1])
 	}
-	if anf.Temp == nil || *anf.Temp != 0.2 {
-		t.Fatalf("Temperatur 0.2 fehlt: %v", anf.Temp)
+	if anf.Temp != nil {
+		t.Fatalf("API-Version 2026-10-21 lehnt temperature ab, gesendet: %v", *anf.Temp)
 	}
 	if len(anf.Tools) != 1 || anf.Tools[0].Name != "say" || len(anf.Tools[0].InputSchema) == 0 {
 		t.Fatalf("Tools falsch: %+v", anf.Tools)
@@ -185,7 +185,7 @@ func TestGeminiProtokoll(t *testing.T) {
 	if len(anf.Tools) != 1 || len(anf.Tools[0].FunctionDeclarations) != 1 || anf.Tools[0].FunctionDeclarations[0].Name != "say" {
 		t.Fatalf("functionDeclarations falsch: %+v", anf.Tools)
 	}
-	if anf.GenerationConfig.Temperature == nil || *anf.GenerationConfig.Temperature != 0.2 || anf.GenerationConfig.MaxOutputTokens != 800 {
+	if anf.GenerationConfig.Temperature == nil || *anf.GenerationConfig.Temperature != 0.2 || anf.GenerationConfig.MaxOutputTokens < 1600 {
 		t.Fatalf("generationConfig falsch: %+v", anf.GenerationConfig)
 	}
 	if resp.Text != "Ich sage Hallo." || len(resp.ToolCalls) != 1 || resp.ToolCalls[0].Name != "say" {

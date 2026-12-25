@@ -97,6 +97,18 @@ var schluesselMuster = []struct {
 	{"gemini", regexp.MustCompile(`^AIza[A-Za-z0-9_-]{30,}$`)},
 }
 
+// HatErkennbarenSchluessel sagt, ob Wingvox einen kopierten Schluessel dieses
+// Dienstes am Aufbau sicher erkennt. Bei allen anderen drueckt der Nutzer selbst
+// auf Einfuegen, damit nie ein kopiertes Passwort bei einem KI-Dienst landet.
+func HatErkennbarenSchluessel(dienst string) bool {
+	for _, m := range schluesselMuster {
+		if m.dienst == dienst {
+			return true
+		}
+	}
+	return false
+}
+
 // ErkenneDienst liest am Aufbau eines Schluessels ab, zu welchem Dienst er
 // gehoert. Leer, wenn das nicht eindeutig ist.
 func ErkenneDienst(schluessel string) string {

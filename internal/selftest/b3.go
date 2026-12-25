@@ -319,7 +319,7 @@ func runB3(basis string, ok func(string)) error {
 		return err
 	}
 	_ = fabrik
-	ok("Anfragewerte: num_ctx 8192, Temperatur 0.7, Presence 0.4, think aus, num_predict 600, keep_alive 30m, num_gpu 0 bei leise, native tools, Entladen")
+	ok("Anfragewerte: num_ctx 8192, Temperatur 0.4, Presence 0.2, think aus, num_predict 600, keep_alive 30m, num_gpu 0 bei leise, native tools, Entladen")
 
 	return nil
 }

@@ -58,10 +58,19 @@ type webFenster struct {
 
 	mu        sync.Mutex
 	letzter   webui.Stand
+	letzterAm time.Time
 	anmeldung *provider.Anmeldung // laufende Browser-Anmeldung
 	warte     string              // Dienst, auf den gewartet wird
 	warteBis  time.Time
 	erfolg    string
+
+	// Gefuehrter Start: Wingvox beobachtet Spiel und Einladungen selbst.
+	spiel      string
+	gefunden   string
+	verbindeAm time.Time
+
+	anbieterFuer  string // wofuer anbieterListe berechnet wurde
+	anbieterListe []webui.Anbieter
 }
 
 // webFensterOffen ist das eine Fenster; nur im GUI-Thread benutzt.
@@ -138,6 +147,7 @@ func (a *app) starteWebOberflaeche() error {
 	}
 	a.web = w
 	startuplog.SafeGo("Oberflaeche-Wache", w.wache)
+	startuplog.SafeGo("Gefuehrter-Start", w.fuehre)
 	return nil
 }
 
@@ -372,6 +382,15 @@ func (w *webFenster) Stand() webui.Stand {
 		defer w.mu.Unlock()
 		return w.letzter // im Infobereich nichts neu berechnen
 	}
+	// Liegt das Spiel davor, genuegt eine Auffrischung alle zwei Sekunden.
+	if win.GetForegroundWindow() != w.hwnd {
+		w.mu.Lock()
+		alt, frisch := w.letzter, time.Since(w.letzterAm) < 2*time.Second
+		w.mu.Unlock()
+		if frisch {
+			return alt
+		}
+	}
 	ch := make(chan webui.Stand, 1)
 	w.a.ui(func() { ch <- w.a.webStand() })
 	select {
@@ -381,7 +400,11 @@ func (w *webFenster) Stand() webui.Stand {
 			w.warte, w.anmeldung = "", nil
 		}
 		s.Warte, s.Erfolg = w.warte, w.erfolg
-		w.letzter = s
+		s.Spiel = w.spiel
+		if !w.verbindeAm.IsZero() {
+			s.Gleich = max(int(time.Until(w.verbindeAm).Seconds())+1, 1)
+		}
+		w.letzter, w.letzterAm = s, time.Now()
 		w.mu.Unlock()
 		return s
 	case <-time.After(1500 * time.Millisecond):
@@ -389,6 +412,24 @@ func (w *webFenster) Stand() webui.Stand {
 		defer w.mu.Unlock()
 		return w.letzter
 	}
+}
+
+// webAnbieterListe rechnet die Dienste nur neu aus, wenn sich etwas aendert.
+func (a *app) webAnbieterListe(emp lokal.Empfehlung) []webui.Anbieter {
+	w := a.web
+	if w == nil {
+		return webAnbieter(a.aktuSprache(), emp, a.lokalModellInstalliert)
+	}
+	fuer := a.aktuSprache() + "|" + emp.Modell.ID
+	for _, m := range lokal.Katalog {
+		if a.lokalModellInstalliert(m.ID) {
+			fuer += "|" + m.ID
+		}
+	}
+	if w.anbieterFuer != fuer {
+		w.anbieterFuer, w.anbieterListe = fuer, webAnbieter(a.aktuSprache(), emp, a.lokalModellInstalliert)
+	}
+	return w.anbieterListe
 }
 
 func (a *app) webStand() webui.Stand {
@@ -399,7 +440,7 @@ func (a *app) webStand() webui.Stand {
 		StatusText: a.t("Lade deinen Spielstand und verbinde dann die Crew."),
 		Laeuft:     a.istAktiv(), Startet: a.starting, Stoppt: a.stopping, WartetSpiel: a.warteAufSpiel,
 		Fehler: a.webFehler, Einstellungen: webEinstellungen(a.cfg),
-		Anbieter:    webAnbieter(a.aktuSprache(), emp, a.lokalModellInstalliert),
+		Anbieter:    a.webAnbieterListe(emp),
 		Empfehlung:  a.t("Empfehlung für deinen PC: %s", emp.Text),
 		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testStatusLabel.Text(),
 		AktivesModell: a.cfg.Modell,
@@ -560,18 +601,21 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 	switch name {
 	case "speichern":
 		return true, w.speichere(daten)
+	case "losfliegen":
+		return true, w.losfliegen()
 	case "start", "testen":
-		var name1 string
-		if err := w.imFenster(func() { name1 = a.cfg.BegleiterName }); err != nil {
+		var name1, fehlt string
+		if err := w.imFenster(func() { name1, fehlt = a.cfg.BegleiterName, fehltZumStart(a.cfg) }); err != nil {
 			return nil, err
 		}
-		if name1 == "" {
-			// Niemand muss Namen abtippen: Wingvox fragt das Spiel selbst.
-			if _, err := w.sucheCrew(); err != nil {
-				return nil, err
-			}
+		if fehlt != "" {
+			return nil, errors.New(fehlt)
 		}
-		var fehlt string
+		// Niemand muss Namen abtippen: Wingvox fragt das Spiel selbst und nimmt
+		// auch Begleiter mit, die seit dem letzten Mal dazugekommen sind.
+		if _, err := w.sucheCrew(); err != nil && name1 == "" {
+			return nil, err
+		}
 		if err := w.imFenster(func() {
 			a.webFehler = ""
 			if fehlt = fehltZumStart(a.cfg); fehlt != "" {
@@ -623,15 +667,12 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		return w.hilfe()
 	case "protokollDatei":
 		return einfach(a.oeffneProtokollDatei)
-	case "kontoSeite":
-		var link string
-		err := w.imFenster(func() {
-			if p, ok := provider.Preset(a.cfg.Anbieter); ok {
-				link = p.KontoLink
-			}
-		})
-		oeffneLink(link)
-		return true, err
+	case "einfuegen":
+		text := w.zwischenablage()
+		if text == "" || strings.ContainsAny(text, " \n\t") {
+			return nil, errors.New(a.t("Es ist kein Schlüssel kopiert. Klicke auf der Webseite neben dem Schlüssel auf Kopieren und versuche es noch einmal."))
+		}
+		return true, w.nimmSchluessel(text, ein.Dienst)
 	case "updateSeite":
 		return einfach(func() {
 			link := a.updateInfo.HTMLURL
@@ -706,6 +747,10 @@ func (w *webFenster) schluesselHolen(dienst string) (any, error) {
 	if !ok || p.KontoLink == "" {
 		return nil, errors.New(w.a.t("Diesen KI-Dienst kennt Wingvox nicht."))
 	}
+	if !provider.HatErkennbarenSchluessel(dienst) {
+		oeffneLink(p.KontoLink)
+		return true, nil
+	}
 	bis := time.Now().Add(20 * time.Minute)
 	w.mu.Lock()
 	w.warte, w.warteBis, w.erfolg, w.anmeldung = dienst, bis, "", nil
@@ -753,6 +798,9 @@ func (w *webFenster) nimmSchluessel(key, dienst string) error {
 	}
 	if key == "" || dienst == "" {
 		return errors.New(a.t("Diesen Schlüssel kann Wingvox keinem Dienst zuordnen. Wähle unten unter „Alle Dienste“ den passenden aus und füge ihn dort ein."))
+	}
+	if dienst == "cloudflare" && !strings.Contains(strings.Trim(key, ":"), ":") {
+		return errors.New(a.t("Bei Cloudflare braucht Wingvox beides: die Account ID und das Token."))
 	}
 	b, err := json.Marshal(map[string]string{"anbieter": dienst, "schluessel": key})
 	if err != nil {
@@ -828,19 +876,106 @@ func (w *webFenster) einladung(text string) (any, error) {
 	return nil, errors.New(w.a.t("Alle acht Plätze sind belegt."))
 }
 
-func (w *webFenster) sucheCrew() (any, error) {
+// fuehre begleitet die erste Einrichtung: Wingvox merkt selbst, ob das Spiel
+// laeuft und wer eingeladen ist, und verbindet kurz nach der letzten Einladung.
+// Sobald die Crew einmal verbunden war, ist diese Beobachtung beendet.
+func (w *webFenster) fuehre() {
+	a := w.a
+	var noetig bool
+	if w.imFenster(func() { noetig = a.cfg.BegleiterName == "" }) != nil || !noetig {
+		return
+	}
+	for ; !a.beendet.Load(); time.Sleep(3 * time.Second) {
+		var ende, ruhig, ki bool
+		if w.imFenster(func() {
+			ende = a.web != w || a.istAktiv() || a.starting
+			ruhig = !a.testLaeuft && !a.busyLokal && !a.stopping
+			ki = fehltZumStart(a.cfg) == ""
+		}) != nil || !ruhig {
+			continue
+		}
+		if ende {
+			w.setzeSpiel("", "", time.Time{})
+			return
+		}
+		if !lokal.SpielLaeuft() {
+			w.setzeSpiel("aus", "", time.Time{})
+			continue
+		}
+		namen, story, err := w.frageSpiel()
+		if err != nil {
+			w.setzeSpiel("offen", "", time.Time{})
+			continue
+		}
+		neu := strings.Join(namen, ", ")
+		w.mu.Lock()
+		alt, am := w.gefunden, w.verbindeAm
+		w.mu.Unlock()
+		if len(namen) == 0 || !ki {
+			w.setzeSpiel("bereit", "", time.Time{})
+			continue
+		}
+		if neu != alt {
+			if w.crewPatch(namen, story) != nil {
+				continue
+			}
+			am = time.Now().Add(45 * time.Second)
+		}
+		w.setzeSpiel("bereit", neu, am)
+		if time.Now().After(am) {
+			if err := w.losfliegen(); err != nil {
+				a.ui(func() { a.webFehler = err.Error() })
+				w.setzeSpiel("bereit", neu, time.Now().Add(45*time.Second))
+			}
+		}
+	}
+}
+
+func (w *webFenster) setzeSpiel(spiel, gefunden string, am time.Time) {
+	w.mu.Lock()
+	w.spiel, w.gefunden, w.verbindeAm = spiel, gefunden, am
+	w.mu.Unlock()
+}
+
+// losfliegen verbindet zum ersten Mal und schaltet das Verbinden von selbst
+// ein, damit beim naechsten Spielabend kein Knopf mehr noetig ist.
+func (w *webFenster) losfliegen() error {
+	if err := w.speichere(json.RawMessage(`{"autostart":true}`)); err != nil {
+		return err
+	}
+	return w.imFenster(func() {
+		if !w.a.istAktiv() && !w.a.starting {
+			w.a.webFehler = ""
+			w.a.starteBegleiter()
+		}
+	})
+}
+
+// frageSpiel fragt den geladenen Spielstand nach eingeladenen Begleitern.
+func (w *webFenster) frageSpiel() (namen []string, story bool, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	client, _, err := w.a.spielVerbinden(ctx, "")
 	if err != nil {
+		return nil, false, err
+	}
+	defer func() { weich(client.Close()) }()
+	res, err := client.CallTool(ctx, "pilots", map[string]any{})
+	if err != nil || res == nil || res.IsError {
+		return nil, false, errors.New(w.a.t("Das Spiel antwortet nicht. Lade deinen Spielstand und suche noch einmal."))
+	}
+	namen, story = ParsePilotsAntwort(res.Text())
+	if len(namen) > 8 {
+		namen = namen[:8]
+	}
+	return namen, story, nil
+}
+
+func (w *webFenster) sucheCrew() (any, error) {
+	namen, story, err := w.frageSpiel()
+	if err != nil {
 		return nil, err
 	}
-	res, err := client.CallTool(ctx, "pilots", map[string]any{})
-	weich(client.Close())
-	if err != nil || res == nil {
-		return nil, errors.New(w.a.t("Das Spiel antwortet nicht. Lade deinen Spielstand und suche noch einmal."))
-	}
-	namen, story := ParsePilotsAntwort(res.Text())
 	if len(namen) == 0 && !story {
 		return nil, errors.New(w.a.t("Im Spiel sind noch keine Begleiter eingeladen. Lade deinen Spielstand und lade sie unter „AI companions“ ein."))
 	}

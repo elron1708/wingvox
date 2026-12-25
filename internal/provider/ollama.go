@@ -20,8 +20,8 @@ const (
 	OllamaNumCtxCPU   = 8192 // Regeln, alle Werkzeuge und Verlauf muessen hineinpassen
 	OllamaNumPredict  = 600
 	OllamaKeepAlive   = "30m"
-	OllamaTemperatur  = 0.7
-	OllamaPresencePen = 0.4
+	OllamaTemperatur  = 0.4 // Befehle sollen stimmen, der Ton kommt aus der Rolle
+	OllamaPresencePen = 0.2 // hoeher straft Schiffsnamen und Werkzeugfelder ab
 )
 
 // OllamaClient spricht die EIGENE Ollama-Instanz auf 127.0.0.1:11435 ueber
@@ -170,6 +170,8 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 		"num_predict":      numPredict,
 		"temperature":      OllamaTemperatur,
 		"presence_penalty": OllamaPresencePen,
+		"top_p":            0.8,
+		"top_k":            20,
 	}
 	if c.leise {
 		options["num_gpu"] = 0

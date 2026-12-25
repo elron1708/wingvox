@@ -59,6 +59,7 @@ function kopf() {
   setze("schrift", S.einstellungen.grosseSchrift ? L("Schrift kleiner", "Smaller text") : L("Schrift größer", "Larger text"));
   $("schrift").onclick = () => speichere({ grosseSchrift: !S.einstellungen.grosseSchrift });
   document.documentElement.classList.toggle("gross", S.einstellungen.grosseSchrift);
+  if (ansicht !== "bruecke") $("haupt").hidden = gefuehrt;
   const b = $("haupt"), an = S.laeuft || S.startet;
   b.className = "haupt" + (an ? " stopp" : "");
   setze("haupt", S.stoppt ? L("Stoppt …", "Stopping …") : S.startet ? L("Abbrechen", "Cancel") : S.laeuft ? L("Crew trennen", "Disconnect crew") : L("Crew verbinden", "Connect crew"));
@@ -97,10 +98,11 @@ function monde() {
   }));
 }
 function bruecke() {
+  start3();
   monde();
   const da = S.piloten.filter(p => p.status === "wartet" || p.status === "arbeitet").length;
   let titel = L("Crew ist nicht verbunden", "Crew is not connected"), text = S.statusText;
-  if (!S.laeuft && !S.startet && !S.wartetSpiel) text = L("Lade deinen Spielstand und verbinde dann die Crew.", "Load your save, then connect the crew.");
+  if (!S.laeuft && !S.startet && !S.wartetSpiel) text = gefuehrt ? L("Folge einfach den Schritten.", "Just follow the steps.") : L("Lade deinen Spielstand und verbinde dann die Crew.", "Load your save, then connect the crew.");
   if (S.startet || S.status === "verbinde") titel = L("Crew kommt an Bord", "Crew is coming aboard");
   else if (S.wartetSpiel) titel = L("Wartet auf das Spiel", "Waiting for the game");
   else if (S.status === "arbeitet") titel = L("Crew denkt nach", "Crew is thinking");
@@ -120,7 +122,9 @@ function bruecke() {
   if (S.token) b.push(L(`${S.token.toLocaleString("de")} Token in dieser Sitzung.`, `${S.token.toLocaleString("en")} tokens this session.`));
   setze("bilanz", b.join(" "));
   $("bilanz").hidden = !b.length;
-  funk(); start3();
+  setze("hilfeKnopf", L("Etwas klappt nicht?", "Something not working?"));
+  $("hilfeKnopf").disabled = gesperrt();
+  funk();
 }
 function funk() {
   setze("funkTitel", pilotFilter ? L("Funk von ", "Radio from ") + pilotFilter : L("Funk", "Radio"));
@@ -145,17 +149,54 @@ function kiFertig() {
   if (e.anbieter === "custom") return !!(e.basisUrl && e.modell);
   return e.schluesselGesetzt;
 }
+/* ---------- Gefuehrter Start: immer genau ein Schritt, der sich selbst abhakt ---------- */
+let gefuehrt = false;
 function start3() {
-  const ki = kiFertig(), crew = !!S.einstellungen.crew[0], zu = (ki && crew) || S.laeuft;
-  const key = JSON.stringify([ki, crew, zu, S.einstellungen.sprache]);
+  const ki = kiFertig(), crew = !!S.einstellungen.crew[0];
+  if (S.laeuft) gefuehrt = false; else if (!ki || !crew) gefuehrt = true;
+  $("s-bruecke").classList.toggle("gefuehrt", gefuehrt);
+  $("start3").hidden = !gefuehrt;
+  $("haupt").hidden = gefuehrt;
+  if (!gefuehrt) return;
+  const nr = !ki ? 1 : crew && (S.startet || S.gleich || S.spiel === "" || S.spiel === "bereit") ? 4 : S.spiel === "bereit" ? 3 : 2;
+  const key = JSON.stringify([nr, S.warte, S.startet, S.statusText, S.gleich, S.lokalLaeuft && [S.lokalProzent, S.lokalText], S.einstellungen.crew, S.einstellungen.sprache]);
   if ($("start3").dataset.key === key) return;
   $("start3").dataset.key = key;
-  $("start3").hidden = zu;
-  const punkt = (nr, ok, titel, text, ziel) => el("li", {}, el("button", { class: ok ? "fertig" : "", onclick: ziel }, el("em", {}, ok ? "✓" : nr), el("span", {}, el("strong", {}, titel), el("span", {}, text))));
-  $("start3").replaceChildren(el("ol", {},
-    punkt("1", ki, L("KI wählen", "Choose an AI"), L("Kostenlos, mit einem Klick", "Free, with one click"), () => wechsle("ki")),
-    punkt("2", crew, L("Im Spiel Begleiter einladen", "Invite companions in the game"), L("Im Spielmenü unter „AI companions“. Die Namen findet Wingvox selbst", "In the game menu under “AI companions”. Wingvox finds the names itself"), () => wechsle("crew")),
-    punkt("3", false, L("Crew verbinden", "Connect crew"), L("Spielstand laden, dann oben rechts verbinden", "Load your save, then connect at the top right"), () => $("haupt").focus())));
+  const p = text => el("p", {}, text), gross = (text, f) => el("button", { class: "haupt", onclick: f }, text), klein = (text, f) => el("button", { class: "neben", onclick: f }, text);
+  const warten = text => el("p", { class: "warten" }, el("i"), text);
+  const selbst = klein(L("Das habe ich schon gemacht", "I have already done that"), () => { melde(null); aktion("start"); });
+  let titel, teile;
+  if (nr === 1) {
+    titel = L("Gib deiner Crew ein Gehirn", "Give your crew a brain");
+    if (S.lokalLaeuft) teile = [p(S.lokalText), el("div", { class: "balken" }, el("i", { style: `width:${S.lokalProzent}%` })), p(L("Das dauert ein paar Minuten. Du musst nichts tun.", "This takes a few minutes. You do not need to do anything."))];
+    else if (S.warte) teile = [p(L("Melde dich auf der Webseite an, die sich gerade geöffnet hat. Danach geht es hier von selbst weiter.", "Sign in on the web page that has just opened. Afterwards this continues by itself.")), warten(L("Wartet auf deine Anmeldung", "Waiting for you to sign in")), klein(L("Abbrechen", "Cancel"), () => aktion("abbrechen"))];
+    else teile = [p(L("Damit deine Begleiter reden können, brauchen sie eine KI. Das ist kostenlos. Klicke auf den Knopf und melde dich mit Google oder deiner E-Mail an.", "To be able to talk, your companions need an AI. It is free. Click the button and sign in with Google or your email.")),
+      gross(L("Kostenlos anmelden", "Sign in for free"), () => { melde(null); aktion("anmelden"); }), klein(L("Lieber ohne Anmeldung auf meinem PC", "Rather without signing in, on my PC"), () => wechsle("ki"))];
+  } else if (nr === 2) {
+    titel = L("Starte Galaxy Unwritten", "Start Galaxy Unwritten");
+    teile = S.spiel === "offen" ? [p(L("Das Spiel läuft. Lade jetzt deinen Spielstand.", "The game is running. Now load your save.")), warten(L("Wartet auf deinen Spielstand", "Waiting for your save")), selbst]
+      : [p(L("Starte das Spiel wie immer und lade deinen Spielstand. Lass Wingvox dabei offen.", "Start the game as usual and load your save. Leave Wingvox open.")), warten(L("Wartet auf das Spiel", "Waiting for the game")), selbst];
+  } else if (nr === 3) {
+    titel = L("Lade einen Begleiter ein", "Invite a companion");
+    teile = [p(L("Öffne im Spiel das Menü und wähle „AI companions“. Lade dort einen oder mehrere Begleiter ein. Den Einladungstext brauchst du nicht zu kopieren.", "Open the menu in the game and choose “AI companions”. Invite one or more companions there. You do not need to copy the invitation text.")), warten(L("Wartet auf deine Einladung", "Waiting for your invitation")), selbst];
+  } else {
+    const namen = S.einstellungen.crew.filter(Boolean).join(", ");
+    titel = S.startet ? L("Deine Crew kommt an Bord", "Your crew is coming aboard") : L("Deine Crew ist da", "Your crew is here");
+    teile = S.startet ? [p(namen), warten(S.statusText || L("Einen Moment", "One moment"))]
+      : [p(L("Gefunden: ", "Found: ") + namen + "."), S.gleich ? p(L(`Wingvox verbindet in ${S.gleich} Sekunden von selbst. Lädst du noch jemanden ein, wartet es wieder.`, `Wingvox connects by itself in ${S.gleich} seconds. If you invite someone else, it waits again.`)) : null,
+        gross(L("Losfliegen", "Take off"), () => { melde(null); aktion("losfliegen"); }), p(L("Beim nächsten Mal geht das alles von selbst.", "Next time all of this happens by itself."))];
+  }
+  const namen = [L("KI", "AI"), L("Spiel", "Game"), L("Begleiter", "Companions"), L("Losfliegen", "Take off")];
+  $("start3").replaceChildren(
+    el("ol", { class: "weganzeige" }, ...namen.map((n, i) => el("li", { class: i + 1 < nr ? "fertig" : i + 1 === nr ? "jetzt" : "", "aria-current": i + 1 === nr ? "step" : null }, el("em", {}, i + 1 < nr ? "✓" : String(i + 1)), n))),
+    el("div", { "aria-live": "polite" }, el("h2", {}, titel), ...teile.filter(Boolean)));
+}
+async function hilfeZeigen() {
+  const d = $("hilfe"), text = el("p", { class: "ergebnis" }, L("Wingvox prüft KI und Spiel. Das dauert bis zu einer Minute …", "Wingvox is checking the AI and the game. This takes up to a minute …"));
+  d.replaceChildren(el("h2", {}, L("Prüfung", "Check")), text, el("div", { class: "reihe" }, el("button", { class: "haupt", onclick: () => d.close() }, L("Schließen", "Close")),
+    el("button", { class: "neben", onclick: () => aktion("protokollDatei") }, L("Protokolldatei öffnen", "Open log file"))));
+  d.showModal();
+  text.textContent = await aktion("hilfe") || (meldung ? meldung.text : L("Die Prüfung wurde abgebrochen.", "The check was stopped."));
 }
 
 /* ---------- Formulare: nur neu zeichnen, wenn niemand gerade tippt ---------- */
@@ -228,10 +269,22 @@ function kiSeite() {
     } else {
       const eigen = e.anbieter === "custom";
       if (eigen) teile.push(zeile(L("Adresse", "Address"), el("input", { value: e.basisUrl, disabled: zu, placeholder: "https://", onchange: ev => speichere({ basisUrl: ev.target.value.trim() }) })));
-      teile.push(zeile(L("Schlüssel", "Key"), el("div", { class: "reihe" },
-        el("input", { type: "password", autocomplete: "off", disabled: zu, placeholder: e.schluesselGesetzt ? L("Gespeichert. Zum Ändern neuen Schlüssel einfügen", "Saved. Paste a new key to change it") : L("Schlüssel einfügen", "Paste your key"), onchange: ev => { const v = ev.target.value.trim(); if (v) { ev.target.value = ""; ev.target.blur(); formStand = {}; aktion("schluessel", { text: v, dienst: e.anbieter }); } } }),
-        d.hatLink ? el("button", { class: "neben", onclick: () => aktion("kontoSeite") }, L("Schlüssel holen", "Get a key")) : null), d.anleitung),
-        eigen ? zeile(L("Modell", "Model"), el("input", { value: e.modell, disabled: zu, onchange: ev => speichere({ modell: ev.target.value.trim() }) })) : zeile(L("Modell", "Model"), liste));
+      const nimm = text => { formStand = {}; melde(null); aktion("schluessel", { text, dienst: d.id }); };
+      const feld = (id, platz) => el("input", { id, type: "password", autocomplete: "off", disabled: zu, placeholder: e.schluesselGesetzt ? L("Gespeichert. Zum Ändern neu einfügen", "Saved. Paste again to change it") : platz });
+      const holen = d.hatLink ? el("button", { class: "neben", disabled: zu, onclick: () => { melde(null); aktion("schluesselHolen", { dienst: d.id }); } }, L("1. Webseite öffnen", "1. Open web page")) : null;
+      if (d.id === "cloudflare") {
+        const senden = () => { const [k, t] = ["cfKonto", "cfToken"].map(i => $(i).value.trim()); if (k && t) { $("cfToken").blur(); nimm(k + ":" + t); } };
+        const konto = feld("cfKonto", "Account ID"), token = feld("cfToken", "API Token");
+        konto.type = "text"; konto.onchange = token.onchange = senden;
+        teile.push(zeile("Account ID", el("div", { class: "reihe" }, konto, holen), d.anleitung), zeile("API Token", token));
+      } else {
+        const ein = feld("schluessel", L("Oder hier einfügen", "Or paste it here"));
+        ein.onchange = () => { const v = ein.value.trim(); if (v) { ein.value = ""; ein.blur(); nimm(v); } };
+        teile.push(zeile(L("Schlüssel", "Key"), el("div", { class: "reihe" }, holen,
+          el("button", { class: "neben", disabled: zu, onclick: () => { formStand = {}; melde(null); aktion("einfuegen", { dienst: d.id }); } }, holen ? L("2. Kopierten Schlüssel einfügen", "2. Paste copied key") : L("Kopierten Schlüssel einfügen", "Paste copied key")), ein),
+          S.warte === d.id ? L("Wingvox wartet auf den Schlüssel. Sobald du ihn kopierst, geht es von selbst weiter.", "Wingvox is waiting for the key. As soon as you copy it, this continues by itself.") : d.anleitung));
+      }
+      teile.push(        eigen ? zeile(L("Modell", "Model"), el("input", { value: e.modell, disabled: zu, onchange: ev => speichere({ modell: ev.target.value.trim() }) })) : zeile(L("Modell", "Model"), liste));
     }
     teile.push(zeile(L("Verbindung", "Connection"), el("div", { class: "reihe" }, el("button", { class: "neben", disabled: zu || S.testLaeuft, onclick: () => aktion("testen") }, S.testLaeuft ? L("Teste …", "Testing …") : L("Verbindung testen", "Test connection"))), L("Prüft KI und Spiel zusammen.", "Checks the AI and the game together.")));
     if (S.testText) teile.push(el("p", { class: "ergebnis" }, S.testText));
@@ -254,12 +307,11 @@ function optionenSeite() {
       schalter("autoUpdate", L("Automatisch aktualisieren", "Update automatically"), L("Neue Versionen werden geprüft und beim Start eingespielt.", "New versions are verified and installed at startup."), true)),
     el("h2", {}, L("Hilfe", "Help")),
     el("div", { class: "reihe", style: "margin-top:10px" },
-      el("button", { class: "neben", disabled: gesperrt(), onclick: async ev => { const b = ev.target; b.disabled = true; $("diagnose").hidden = false; setze("diagnose", L("Prüfung läuft …", "Checking …")); const r = await aktion("hilfe"); b.disabled = false; setze("diagnose", r || L("Prüfung abgebrochen.", "Check stopped.")); } }, L("Problem finden", "Find the problem")),
+      el("button", { class: "neben", disabled: gesperrt(), onclick: hilfeZeigen }, L("Problem finden", "Find the problem")),
       el("button", { class: "neben", onclick: async () => { const t = await aktion("updateSuchen"); if (t) melde(t, true); } }, L("Nach Updates suchen", "Check for updates")),
       el("button", { class: "neben", onclick: () => aktion("protokollDatei") }, L("Protokolldatei öffnen", "Open log file")),
       el("button", { class: "neben", onclick: () => aktion("klassisch") }, L("Klassisches Fenster", "Classic window")),
       el("button", { class: "neben", onclick: () => aktion("beenden") }, L("Wingvox beenden", "Quit Wingvox"))),
-    el("p", { class: "ergebnis", id: "diagnose", hidden: true }),
     el("p", { style: "margin-top:28px;color:var(--leise);max-width:75ch" }, L("Wingvox ", "Wingvox ") + S.version + L(" ist ein kostenloses, inoffizielles Hobby-Projekt unter GPLv3 und steht in keiner Verbindung zum Entwickler von Galaxy Unwritten. Verbrauch und Kosten beim KI-Dienst laufen über dein eigenes Konto.", " is a free, unofficial hobby project under GPLv3 and is not affiliated with the developer of Galaxy Unwritten. Usage and costs at the AI service run on your own account."))]);
 }
 
@@ -270,6 +322,7 @@ function zeichne() {
   ({ bruecke, crew: crewSeite, ki: kiSeite, optionen: optionenSeite })[ansicht]();
 }
 
+$("hilfeKnopf").addEventListener("click", hilfeZeigen);
 $("alles").addEventListener("change", zeichne);
 $("probe").addEventListener("submit", async ev => {
   ev.preventDefault();

@@ -264,8 +264,6 @@ func (o *onboardingFenster) baue() error {
 	return nil
 }
 
-func fSmall(f *walk.Font) *walk.Font { return f }
-
 func (o *onboardingFenster) letzterSchritt() int { return onboardingSchritte - 1 }
 
 func (o *onboardingFenster) ersterSchritt() int { return 0 }

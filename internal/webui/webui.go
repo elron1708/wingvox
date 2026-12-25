@@ -115,6 +115,8 @@ type Stand struct {
 	LokalText     string        `json:"lokalText,omitempty"`
 	TestLaeuft    bool          `json:"testLaeuft"`
 	TestText      string        `json:"testText,omitempty"`
+	Spiel         string        `json:"spiel"`            // aus, offen (laeuft), bereit (Spielstand antwortet)
+	Gleich        int           `json:"gleich,omitempty"` // Sekunden bis zum Verbinden von selbst
 	Update        string        `json:"update,omitempty"`
 	Warte         string        `json:"warte,omitempty"`  // Dienst, auf dessen Anmeldung gewartet wird
 	Erfolg        string        `json:"erfolg,omitempty"` // gute Nachricht nach der Einrichtung
