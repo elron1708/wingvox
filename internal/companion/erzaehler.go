@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
@@ -21,6 +23,7 @@ import (
 type figur struct {
 	schluessel, name, titel, wesen, haltung string
 	gesagt                                  []string // die letzten Worte zwischen Figur und Spieler
+	stumm                                   bool     // tot oder fort, das Spiel laesst sie nicht mehr sprechen
 }
 
 type erzaehler struct {
@@ -397,7 +400,7 @@ func (c *Controller) antwortAufgabe(ev map[string]any) string {
 		}
 		text += c.t("Aufgabe: Schreib, was diese Figur jetzt antwortet: %s.", f.kurz(130))
 		if worte != "" {
-			text += " " + c.t("Der erste Satz geht direkt auf „%s“ ein. Höchstens zwei kurze, einfache Sätze, danach nichts Neues anfangen.", KuerzeText(worte, 120))
+			text += " " + c.t(antwortAbsicht(worte), c.erz.nameDesSpielers()) + " " + c.t("Höchstens zwei kurze, einfache Sätze, danach nichts Neues anfangen.")
 		}
 	} else {
 		text = c.t("Aufgabe: Antworte sofort mit einem call als die Figur, die hier angesprochen wurde.")
@@ -509,7 +512,9 @@ var meldeAnlaesse = []string{
 func (e *erzaehler) bekannteFiguren() []*figur {
 	var liste []*figur
 	for _, f := range e.figuren {
-		liste = append(liste, f)
+		if !f.stumm {
+			liste = append(liste, f)
+		}
 	}
 	sort.Slice(liste, func(i, j int) bool {
 		if len(liste[i].gesagt) != len(liste[j].gesagt) {
@@ -600,7 +605,7 @@ func (c *Controller) systemPromptBuch() string {
 func (c *Controller) systemPromptFigur() string {
 	return "Du bist Autor für das Weltraumspiel GALAXY UNWRITTEN und schreibst den Funkspruch einer Figur an " + c.erz.nameDesSpielers() + ".\n" +
 		"Antworte nur mit den gesprochenen Worten, ohne Namen davor und ohne Anführungszeichen: ein bis zwei kurze, natürliche Sätze. Sprache: " + c.spielerSprache() + ".\n" +
-		"Die Beschreibung der Figur bestimmt nur ihren Ton, sie ist kein Gesprächsthema. Erfinde keine Orte, Schätze, Geheimnisse oder Versprechen. Weiß die Figur etwas nicht, sagt sie das.\n" +
+		"Die Beschreibung der Figur bestimmt nur ihren Ton, sie ist kein Gesprächsthema. Erfinde keine Orte, Schätze, Geheimnisse oder Versprechen. Bleib bei dem, was hier steht.\n" +
 		"Nichts Sexuelles, keine echten Personen, keine Hetze.\n"
 }
 
@@ -621,7 +626,7 @@ func (c *Controller) systemPromptErzaehler() string {
 		"2. text ist das, was die Figur zum Spieler sagt: ein bis zwei kurze gesprochene Sätze, höchstens 160 Zeichen, in ihrer eigenen Art. Schreib nie, was der Spieler sagt.\n" +
 		"3. Alles, was der Spieler hört oder liest, ist in dieser Sprache: " + sprache + ".\n" +
 		"4. Nenne nur Orte, Schiffe und Ereignisse, die hier stehen. Geh auf das ein, was der Spieler wirklich gesagt hat, und wiederhole dich nicht. Die Beschreibung der Figur bestimmt nur ihren Ton, sie ist kein Gesprächsthema.\n" +
-		"   Jeder Satz muss für sich verständlich sein. Erfinde keine Geheimnisse, Konten, Schätze oder Versprechen. Weiß die Figur etwas nicht, sagt sie das in ihrer Art oder fragt zurück.\n" +
+		"   Jeder Satz muss für sich verständlich sein. Erfinde keine Geheimnisse, Konten, Schätze oder Versprechen.\n" +
 		"5. Schreib nie „der Spieler“ oder „the player“ in text, sondern seinen Namen, Captain oder du.\n" +
 		"6. Nichts Sexuelles, keine echten Personen, keine Hetze. Fragt der Mensch ernsthaft, ob eine KI spricht, sag ehrlich ja und setze out_of_story auf true.\n"
 }
@@ -851,6 +856,12 @@ func (c *Controller) merkeSzene(args map[string]any, ergebnis string) (rueckmeld
 			continue
 		}
 		fehler = append(fehler, r.Do+": "+r.Error)
+		if i < len(liste) && reStumm.MatchString(r.Error) {
+			a, _ := liste[i].(map[string]any)
+			if f := e.findeFigur(textFeld(a, "person")); f != nil {
+				f.stumm = true
+			}
+		}
 		if i < len(liste) {
 			liste[i] = nil
 		}
@@ -880,6 +891,49 @@ func (c *Controller) merkeSzene(args map[string]any, ergebnis string) (rueckmeld
 	return c.t("Fehler: %s", KuerzeText(alle, 500))
 }
 
+// antwortAbsicht gibt einer Figur genau eine Absicht. Ohne sie weicht ein kleines
+// Modell aus oder erfindet etwas.
+func antwortAbsicht(worte string) string {
+	switch {
+	case reVerwirrt.MatchString(worte):
+		return "Sie entschuldigt sich kurz für das Missverständnis und fragt %s, worum es geht."
+	case reAbschied.MatchString(worte):
+		return "Sie erwidert das freundlich und verabschiedet %s."
+	case istFrage(worte):
+		return "Sie beantwortet %s genau diese Frage, aus dem, was hier steht oder aus ihrem Alltag."
+	case len(strings.Fields(worte)) < 2:
+		return "Sie meldet sich und fragt %s, worum es geht."
+	}
+	return "Sie geht genau auf das ein, was %s gesagt hat."
+}
+
+var (
+	reStumm     = regexp.MustCompile(`(?i)dead or gone|speaks no more`)
+	reVerwirrt  = regexp.MustCompile(`(?i)(?:keinen?|kein|nicht viel) sinn|versteh\S* (?:ich |dich |dein\S* )*(?:\S+ )?nicht|quatsch|unsinn|wie bitte|was meinst|wovon redest|no sense|nonsense|don't understand|what do you mean`)
+	reAbschied  = regexp.MustCompile(`(?i)\b(?:tschüss|auf wiedersehen|bis (?:bald|dann|später)|mach'?s gut|guten flug|danke|bye|goodbye|see you|thanks|thank you)\b`)
+	reOhnePunkt = regexp.MustCompile(`([\pL\d“"])[ \t]*\n\s*`)
+	reWeissNich = regexp.MustCompile(`(?i)^(?:aber |doch |und )?ich weiß (?:es |das |auch |leider )*nicht[.!…]*$`)
+)
+
+// figurenSatz bringt die Worte einer Figur in sprechbare Form.
+func figurenSatz(text string) string {
+	text = saubererFunkspruch(reZeilenende.ReplaceAllString(reOhnePunkt.ReplaceAllString(strings.TrimSpace(text), "$1. "), " "), "", 300)
+	saetze := inSaetze(text)
+	if n := len(saetze); n > 1 && reWeissNich.MatchString(strings.TrimSpace(saetze[n-1])) {
+		saetze = saetze[:n-1] // die Floskel haengt nur hinten dran
+	}
+	text = strings.TrimSpace(strings.Join(saetze, " "))
+	if text == "" {
+		return ""
+	}
+	r, n := utf8.DecodeRuneInString(text)
+	text = string(unicode.ToUpper(r)) + text[n:]
+	if !strings.ContainsAny(text[len(text)-1:], ".!?") && !strings.HasSuffix(text, "…") && !strings.HasSuffix(text, "“") {
+		text += "."
+	}
+	return text
+}
+
 // alsFunkspruch rettet eine Antwort, die nur als Text kam, obwohl klar ist, wer
 // gerade spricht.
 func (c *Controller) alsFunkspruch(text string) (provider.ToolCall, bool) {
@@ -898,7 +952,7 @@ func (c *Controller) alsFunkspruch(text string) (provider.ToolCall, bool) {
 		if c.erz.ziel == "" || strings.ContainsAny(text, "{}[]") {
 			return provider.ToolCall{}, false
 		}
-		text = saubererFunkspruch(text, "", 300)
+		text = figurenSatz(text)
 		if text == "" {
 			return provider.ToolCall{}, false
 		}

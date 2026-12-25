@@ -67,6 +67,13 @@ func nurFrage(frage string) bool {
 	return reNurFrage.MatchString(frage) && !reLosschicken.MatchString(frage) && len(inSaetze(frage)) == 1
 }
 
+func (c *Controller) nurFrage() bool {
+	if c.deut != nil {
+		return c.deut.art == artFrage
+	}
+	return nurFrage(c.frage)
+}
+
 // istBitte: „Kannst du die Magpie zu mir schicken?“ klingt wie eine Frage, ist
 // aber ein Befehl. Ebenso „Sag mir, wie lange du brauchst, oder hol alle her“.
 func (c *Controller) istBitte() bool {
@@ -75,6 +82,9 @@ func (c *Controller) istBitte() bool {
 
 // istBefehl: Der Spieler meint ein eigenes Schiff und sagt, was es jetzt tun soll.
 func (c *Controller) istBefehl() bool {
+	if c.deut != nil {
+		return c.deut.art == artBefehl
+	}
 	frage := c.frage
 	return frage != "" && (!istFrage(frage) || c.istBitte()) && !nurDank(frage) && reBefehlswort.MatchString(frage) && len(c.ziele()) > 0 && !nurVerbot(frage) && !reBedingung.MatchString(frage)
 }
@@ -82,11 +92,13 @@ func (c *Controller) istBefehl() bool {
 // absicht sagt dem Modell vorab, was der Spieler will, wenn es eindeutig ist.
 func (c *Controller) absicht() string {
 	switch {
+	case c.deut != nil && c.deut.art == artBefehl:
+		return c.deutungsHinweis()
 	case nurDank(c.frage):
 		return "\n" + c.t("Das ist nur ein Dank: ein kurzer Satz mit say, kein order.")
 	case reWitz.MatchString(c.frage):
 		return "\n" + c.t("Der Spieler will einen Witz hören: Erzähl mit say einen kurzen, fertigen Weltraumwitz mit Pointe. Erkläre ihn nicht.")
-	case nurFrage(c.frage):
+	case c.nurFrage():
 		return c.rechnung() + c.befinden() + "\n" + c.t("Das ist nur eine Frage: Kein order. Suche die Antwort in den Angaben hier (Schiffe mit zustand, Credits, Aufträge, Stationen) und sag sie mit say, mit Namen und Zahl. Preise zeigt market. Nur wenn auch Nachsehen nichts bringt, sag, dass du es nicht weißt.")
 	case c.istBefehl():
 		if len(c.ziele()) > 1 {
@@ -178,7 +190,7 @@ func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) strin
 // Modelle gern das zweite Schiff.
 func (c *Controller) offeneSchiffe() []map[string]any {
 	genannt := c.ziele()
-	if len(genannt) < 2 || !reMehrere.MatchString(c.frage) || !c.istBefehl() {
+	if len(genannt) < 2 || c.deut == nil && !reMehrere.MatchString(c.frage) || !c.istBefehl() {
 		return nil
 	}
 	var offen []map[string]any
@@ -264,7 +276,7 @@ func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
 		c.protokoll("info", c.t("Kein Befehl nötig: Der Spieler hat sich nur bedankt."))
 		return c.t("Nicht ausgeführt.") + " " + c.t("Der Spieler hat sich nur bedankt. Antworte mit einem kurzen say.")
 	}
-	if nurFrage(c.frage) {
+	if c.nurFrage() {
 		c.protokoll("info", c.t("Kein Befehl nötig: Der Spieler hat nur gefragt."))
 		return c.t("Nicht ausgeführt.") + " " + c.t("Der Spieler fragt nur. Antworte mit say und warte auf seine Entscheidung.")
 	}

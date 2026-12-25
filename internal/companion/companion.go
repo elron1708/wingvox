@@ -151,9 +151,15 @@ type Controller struct {
 
 	// Gefuehrter Betrieb lokaler Modelle (siehe gefuehrt.go)
 	buch            bordbuch
-	erz             erzaehler // siehe erzaehler.go
-	spielerWill     bool      // im Spiel steht „Meldet sich: Oft“
-	frage           string    // Text des Spielers im aktuellen Ereignis
+	deut            *deutung          // was der Spieler im aktuellen Satz will
+	zuvor           string            // Satz davor und was daraus wurde
+	wesen           string            // Charakter, den der Spieler festgelegt hat
+	angebot         []befehlsart      // Befehle, die das Spiel gerade anbietet
+	unbewaffnet     map[string]bool   // Schiffe, die im Kampf nicht helfen koennen
+	absagen         map[string]string // je Schiff der Grund, warum es zuletzt nicht konnte
+	erz             erzaehler         // siehe erzaehler.go
+	spielerWill     bool              // im Spiel steht „Meldet sich: Oft“
+	frage           string            // Text des Spielers im aktuellen Ereignis
 	gehandelt       bool
 	gemahnt         bool
 	besprochen      string          // Kennung des Schiffs, um das es zuletzt ging
@@ -639,7 +645,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 		c.klasse = c.klassifiziere(ereignis)
 		c.frage, c.gehandelt, c.gemahnt, c.gemahntSchiff, c.befohlen = "", false, false, false, nil
-		c.gegeben, c.zuletztBefohlen, c.neuGedacht = nil, nil, false
+		c.gegeben, c.zuletztBefohlen, c.neuGedacht, c.deut = nil, nil, false, nil
 		c.aktuelleAnfrageChat = c.klasse == klasseSpieler || c.klasse == klasseUnbekannt && istSpielerChatEreignis(ereignis)
 		c.sprueche = 0
 		jetzt := time.Now()
@@ -705,7 +711,15 @@ func (c *Controller) schleife(ctx context.Context) error {
 			c.frage = c.spielerText(ereignis)
 		}
 		if gefuehrt && c.frage != "" {
-			if antwort, erledigt := c.fuehreKlartextAus(ctx, tools, ereignis); erledigt {
+			antwort, erledigt := c.fuehreKlartextAus(ctx, tools, ereignis, false)
+			if erledigt {
+				c.zuvor = KuerzeText("„"+c.frage+"“", 200)
+			} else if !c.fuerJemandAnderen(ereignis) {
+				if antwort, erledigt = c.beantworte(ctx, tools, ereignis); !erledigt && c.deut == nil {
+					antwort, erledigt = c.fuehreKlartextAus(ctx, tools, ereignis, true)
+				}
+			}
+			if erledigt {
 				c.merkeGespraech()
 				history = append(history, provider.Message{Role: "user", Content: "Spieler: " + c.frage}, provider.Message{Role: "assistant", Content: antwort})
 				continue
@@ -842,6 +856,9 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		istStory := IstStorytellerName(name)
 		if istStory {
 			maxBriefing = 11000 // Figuren und Aktionen, siehe erzaehlerBriefing
+		}
+		if !istStory {
+			c.merkeBefehlsarten(res.Text())
 		}
 		if c.takePilotInfo == "" {
 			briefing := ""
@@ -1658,6 +1675,12 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			text = c.t("unbekannter Fehler")
 		}
 		c.spielFehler = text
+		if strings.EqualFold(tool.Name, "order") && args["ship"] != nil {
+			if c.absagen == nil {
+				c.absagen = map[string]string{}
+			}
+			c.absagen[fmt.Sprint(args["ship"])] = KuerzeText(text, 160)
+		}
 		if istSay && strings.Contains(strings.ToLower(text), "spoke on your own") {
 			c.protokoll("info", c.t("say wegen 20-Sekunden-Pause übersprungen: %s", kurzText(text, 160)))
 			return c.t("say wurde wegen der 20-Sekunden-Pause abgelehnt. Wiederhole say jetzt nicht; führe nur falls nötig Befehle aus oder beende die Runde.")
@@ -1697,6 +1720,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		}
 	}
 	if strings.EqualFold(tool.Name, "order") {
+		delete(c.absagen, fmt.Sprint(args["ship"]))
 		c.gehandelt = true
 		c.merkeBefohlen(args)
 		if c.gegeben == nil {

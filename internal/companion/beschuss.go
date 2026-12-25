@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -69,7 +71,11 @@ func (c *Controller) warneBeiBeschuss(ctx context.Context, tools []mcp.Tool, raw
 	}
 	if verloren {
 		c.kampf = beschuss{}
-		c.melde(ctx, tools, c.t("Dein Schiff ist zerstört! Drück Umschalt und A, dann bist du an Bord deines nächsten Schiffs."))
+		text := c.t("Dein Schiff ist zerstört! Drück Umschalt und A, dann bist du an Bord deines nächsten Schiffs.")
+		c.melde(ctx, tools, text)
+		if c.sprueche == 0 {
+			c.holeNach(ctx, tools, text)
+		}
 		return true
 	}
 	if jetzt.Sub(c.kampf.zuletzt) > kampfPause {
@@ -116,16 +122,54 @@ func (c *Controller) schickeHilfe(ctx context.Context, tools []mcp.Tool, spieler
 		return ""
 	}
 	for _, s := range nachKennung(c.buch.mitKennung()) {
-		if s["sector"] != c.buch.spieler["sector"] || s["docked_at"] != nil || fmt.Sprint(s["id"]) == fmt.Sprint(spieler) || ctx.Err() != nil {
+		if s["sector"] != c.buch.spieler["sector"] || s["docked_at"] != nil || fmt.Sprint(s["id"]) == fmt.Sprint(spieler) || c.unbewaffnet[fmt.Sprint(s["id"])] || ctx.Err() != nil {
 			continue
 		}
 		args, _ := json.Marshal(map[string]any{"order": "protect", "ship": s["id"], "target": spieler})
 		if !c.befehlGescheitert(c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(args)}, tools, nil)) {
 			return fmt.Sprint(s["name"])
 		}
+		if reUnbewaffnet.MatchString(c.spielFehler) {
+			if c.unbewaffnet == nil {
+				c.unbewaffnet = map[string]bool{}
+			}
+			c.unbewaffnet[fmt.Sprint(s["id"])] = true
+		}
 	}
 	return ""
 }
+
+var (
+	reUnbewaffnet = regexp.MustCompile(`(?i)unbewaffnet|unarmed|no weapons`)
+	reVorSekunden = regexp.MustCompile(`(?i)on your own (\d+) seconds? ago`)
+)
+
+// funkAbstand: Ungefragt laesst das Spiel nur alle 20 Sekunden einen Satz zu.
+const funkAbstand = 20
+
+// holeNach wiederholt eine wichtige Meldung, sobald das Spiel sie zulaesst.
+// Das Spiel antwortet waehrenddessen weiter, deshalb laeuft es nebenher.
+func (c *Controller) holeNach(ctx context.Context, tools []mcp.Tool, text string) {
+	m := reVorSekunden.FindStringSubmatch(c.spielFehler)
+	say, ok := FindeTool(tools, "say")
+	if m == nil || !ok {
+		return
+	}
+	her, _ := strconv.Atoi(m[1])
+	args := map[string]any{"text": text}
+	c.merkeSpruch(text, time.Now()) // sonst kaeme ihm der naechste Alltagssatz zuvor
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Duration(max(funkAbstand-her, 0)+1) * nachholTakt):
+			if res, err := c.host.CallTool(ctx, say.Name, args); err == nil && res != nil && !res.IsError && !istAbsage(res.Text()) {
+				c.protokoll("antwort", c.t("Begleiter sagt: %s", text))
+			}
+		}
+	}()
+}
+
+var nachholTakt = time.Second // im Test kuerzer
 
 // melde funkt sofort, ohne Ruecksicht auf die Sprechpause.
 func (c *Controller) melde(ctx context.Context, tools []mcp.Tool, text string) {

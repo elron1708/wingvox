@@ -121,6 +121,7 @@ type Stand struct {
 	KiTest        string        `json:"kiTest,omitempty"` // Fortschritt des Modellvergleichs
 	Update        string        `json:"update,omitempty"`
 	Mitschnitt    bool          `json:"mitschnitt,omitempty"` // Testversion schreibt mit
+	Testname      string        `json:"testname,omitempty"`   // zum Beispiel test7
 	Warte         string        `json:"warte,omitempty"`      // Dienst, auf dessen Anmeldung gewartet wird
 	Erfolg        string        `json:"erfolg,omitempty"`     // gute Nachricht nach der Einrichtung
 	Beendet       bool          `json:"beendet,omitempty"`

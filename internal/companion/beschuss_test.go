@@ -62,3 +62,34 @@ func TestSpielSeitenBeantwortenFragen(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestWichtigeMeldungWirdNachgeholt(t *testing.T) {
+	warner.wer, warner.bis = nil, time.Time{}
+	nachholTakt = time.Millisecond
+	defer func() { nachholTakt = time.Second }()
+	gesagt := make(chan string, 4)
+	versuche := 0
+	c, err := New(config.Config{Anbieter: "ollama", Modell: "x", BegleiterName: "Nova"}, &customCallHost{callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+		versuche++
+		if versuche == 1 {
+			return textErgebnis(`{"ok":false,"error":"You spoke on your own 12 seconds ago. Unasked, one line in 20 seconds"}`), nil
+		}
+		gesagt <- fmt.Sprint(args["text"])
+		return textErgebnis(`{"ok":true}`), nil
+	}}, &drehbuchModell{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.kampf.stufe, c.beschossen = 3, "99"
+	if !c.warneBeiBeschuss(context.Background(), []mcp.Tool{{Name: "say"}}, `{"events":[{"event":"ship_lost","ship":99}]}`, time.Now()) {
+		t.Fatal("Verlust nicht erkannt")
+	}
+	select {
+	case s := <-gesagt:
+		if !strings.Contains(s, "zerstört") {
+			t.Error(s)
+		}
+	case <-time.After(3 * time.Second):
+		t.Error("die abgelehnte Meldung ging verloren")
+	}
+}

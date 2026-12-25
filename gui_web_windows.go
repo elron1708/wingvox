@@ -162,7 +162,7 @@ func (w *webFenster) erzeuge() error {
 	if err != nil {
 		return err
 	}
-	titel, err := syscall.UTF16PtrFromString(AppName)
+	titel, err := syscall.UTF16PtrFromString(fensterTitel())
 	if err != nil {
 		return err
 	}
@@ -448,7 +448,7 @@ func (a *app) webStand() webui.Stand {
 		Anbieter:    a.webAnbieterListe(emp),
 		Empfehlung:  emp.Text(func(s string) string { return texte.T(a.aktuSprache(), s) }),
 		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testStatusLabel.Text(),
-		AktivesModell: a.cfg.Modell, Mitschnitt: mitschnitt.Pfad() != "",
+		AktivesModell: a.cfg.Modell, Mitschnitt: mitschnitt.Pfad() != "", Testname: testName(),
 	}
 	if !a.grakaIstFertig() {
 		s.Empfehlung = a.t("Dein PC wird gerade geprüft …")

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"galaxyspar/internal/mcp"
@@ -42,10 +43,10 @@ var (
 	reInKlammern    = regexp.MustCompile(`\(([^)]*)\)`)
 )
 
-// klarerBefehl erkennt Saetze mit genau einer Bedeutung und die Schiffe dazu.
-// Bleibt ein Wort uebrig, das niemand erklaeren kann, entscheidet das Modell.
-func (c *Controller) klarerBefehl() (befehle []string, schiffe []map[string]any) {
-	if c.frage == "" || reAusnahme.MatchString(c.frage) || istFrage(c.frage) && !c.istBitte() {
+// knopfBefehl erkennt die Knoepfe des Spiels und ebenso kurze Zurufe, dazu die
+// genannten Schiffe. Bleibt ein Wort uebrig, versteht das Modell den Satz.
+func (c *Controller) knopfBefehl() (befehle []string, schiffe []map[string]any) {
+	if c.frage == "" || reAusnahme.MatchString(c.frage) || istFrage(c.frage) {
 		return nil, nil
 	}
 	schiffe = c.ziele()
@@ -76,19 +77,28 @@ func (c *Controller) klarerBefehl() (befehle []string, schiffe []map[string]any)
 		}
 		return k.befehle, nachKennung(schiffe)
 	}
+	return nil, nil
+}
+
+// netzBefehl ist das Sicherheitsnetz, wenn das Modell keine brauchbare Deutung
+// liefert: Schiff genannt, genau ein Vorhaben. Bei „Magpie soll das und Kestrel
+// jenes“ teilt lieber das Modell auf.
+func (c *Controller) netzBefehl() (befehl string, schiffe []map[string]any) {
+	if c.frage == "" || reAusnahme.MatchString(c.frage) || istFrage(c.frage) && !c.istBitte() {
+		return "", nil
+	}
+	schiffe = c.ziele()
 	alle := reAlleSchiffe.MatchString(c.frage)
 	if len(schiffe) == 0 && (reSchiffe.MatchString(c.frage) || reArbeitAuftrag.MatchString(c.frage)) && c.vorhaben() == anDieArbeit {
 		// „Also Schiffe, Arbeit wieder aufnehmen“ meint die ganze Flotte.
 		alle, schiffe = true, nachKennung(c.buch.mitKennung())
 	}
-	// „Kannst du Magpie mal zu mir schicken“: Schiff genannt, genau ein Vorhaben.
-	// Bei „Magpie soll das und Kestrel jenes“ teilt lieber das Modell auf.
 	if len(schiffe) > 0 && (alle || c.istBefehl() && !reUnd.MatchString(c.frage)) {
 		if b := c.vorhaben(); b != "" {
-			return []string{b}, schiffe
+			return b, schiffe
 		}
 	}
-	return nil, nil
+	return "", nil
 }
 
 func (b *bordbuch) mitKennung() (out []map[string]any) {
@@ -102,6 +112,12 @@ func (b *bordbuch) mitKennung() (out []map[string]any) {
 
 // vorhaben nennt den Befehl, wenn der Satz genau einen enthaelt.
 func (c *Controller) vorhaben() string {
+	if c.deut != nil {
+		if c.deut.einBefehl() && c.deut.auftraege[0].befehl != "other" {
+			return c.deut.auftraege[0].befehl
+		}
+		return ""
+	}
 	if reModul.MatchString(c.frage) || reBedingung.MatchString(c.frage) || nurVerbot(c.frage) {
 		return ""
 	}
@@ -120,99 +136,203 @@ func (c *Controller) vorhaben() string {
 
 // fuehreKlartextAus gibt einen klaren Befehl ohne Modell weiter und meldet
 // ehrlich, was daraus wurde. false heisst: Das Modell soll antworten.
-func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, ereignis string) (antwort string, erledigt bool) {
+func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, ereignis string, netz bool) (antwort string, erledigt bool) {
 	if c.mehrereFunksprueche(ereignis) || c.fuerJemandAnderen(ereignis) {
 		return "", false
 	}
-	befehle, schiffe := c.klarerBefehl()
-	tool, hatOrder := FindeTool(tools, "order")
-	if _, hatSay := FindeTool(tools, "say"); len(befehle) == 0 || len(schiffe) == 0 || !hatOrder || !hatSay {
+	befehle, schiffe := c.knopfBefehl()
+	if netz {
+		befehle = nil
+		if b, s := c.netzBefehl(); b != "" {
+			befehle, schiffe = []string{b}, s
+		}
+	}
+	if _, hatSay := FindeTool(tools, "say"); len(befehle) == 0 || !hatSay {
 		return "", false
+	}
+	var texte []string
+	for i, b := range befehle {
+		gut, absagen, ok := c.gibBefehle(ctx, tools, ereignis, b, "", schiffe, i > 0)
+		if !ok {
+			if i == 0 {
+				return "", false
+			}
+			continue
+		}
+		texte = append(texte, c.ergebnisText(b, gut, absagen))
+		if len(gut) == 0 {
+			break
+		}
+	}
+	if ctx.Err() != nil {
+		return "", true
+	}
+	return c.sprich(ctx, tools, strings.Join(texte, " ")), true
+}
+
+// gibBefehle schickt einen Befehl an mehrere Schiffe. ok ist false, wenn noch
+// etwas fehlt, das erst nachgesehen werden muss; dann ging nichts hinaus.
+func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis, wort, was string, schiffe []map[string]any, danach ...bool) (gut, absagen []string, ok bool) {
+	tool, hatOrder := FindeTool(tools, "order")
+	if !hatOrder || len(schiffe) == 0 {
+		return nil, nil, false
 	}
 	schema, _ := leseSchema(tool)
 	zusatz := map[string]any{}
-	wort := befehle[0]
-	komm := wort == kommHer
+	befehl := wort
 	arbeit := wort == anDieArbeit
 	if arbeit {
-		befehle = []string{"continue"}
+		befehl = "continue"
 	}
-	if komm {
-		befehle = []string{"follow"}
-		if station, ok := fuehrendeZahl(c.buch.spieler["docked_at"]); ok {
-			befehle, zusatz["station"] = []string{"dock"}, station
+	if wort == kommHer {
+		befehl = "follow"
+		if station, angedockt := fuehrendeZahl(c.buch.spieler["docked_at"]); angedockt {
+			befehl, zusatz["station"] = "dock", station
 		}
 	}
 	var feld feldSchema
 	_ = json.Unmarshal(schema.Properties["order"], &feld)
-	for _, b := range befehle {
-		if erlaubt := feld.Enum; len(erlaubt) > 0 && !slices.ContainsFunc(erlaubt, func(e any) bool { return e == b }) {
-			return "", false
-		}
+	if erlaubt := feld.Enum; len(erlaubt) > 0 && !slices.ContainsFunc(erlaubt, func(e any) bool { return e == befehl }) {
+		return nil, nil, false
 	}
-	switch befehle[0] {
-	case "follow", "protect":
-		if c.buch.spieler["id"] == nil {
-			return "", false
-		}
+	switch {
+	case wort == kommHer && befehl == "dock":
+	case befehl == "follow", befehl == "protect":
 		zusatz["target"] = c.buch.spieler["id"]
-	case "attack":
-		ziel := c.zielDesSpielers(ctx, tools, ereignis)
+		if ziel := c.buch.beimNamen(was); was != "" && len(ziel) == 1 && !enthaelt(schiffe, ziel[0]) {
+			zusatz["target"] = ziel[0]["id"]
+		}
+		if zusatz["target"] == nil {
+			return nil, nil, false
+		}
+	case befehl == "attack":
+		ziel := c.zielDesSpielers(ctx, tools, ereignis, was)
 		if ziel == nil {
-			return c.sprich(ctx, tools, c.t("Ich sehe hier kein feindliches Ziel. Nenn mir den Namen, dann greifen wir an.")), true
+			return nil, []string{c.t("Ich sehe hier kein feindliches Ziel. Nenn mir den Namen, dann greifen wir an.")}, true
 		}
 		zusatz["target"] = ziel
+	case befehl == "fly_to", befehl == "dock":
+		if strings.TrimSpace(was) == "" {
+			return nil, []string{c.t("Wohin soll %v fliegen?", schiffe[0]["name"])}, true
+		}
+		feldname := map[string]string{"fly_to": "sector", "dock": "station"}[befehl]
+		ort := c.sucheOrt(ctx, tools, feldname, was)
+		if ort == nil {
+			return nil, nil, false
+		}
+		zusatz[feldname] = ort
 	}
-	var gut []string
-	var absagen []string
 	for _, s := range schiffe {
 		if ctx.Err() != nil {
-			return "", true
+			return gut, absagen, true
 		}
 		if len(schiffe) > 1 && c.buch.spieler != nil && fmt.Sprint(s["id"]) == fmt.Sprint(c.buch.spieler["id"]) {
 			continue // darin sitzt der Spieler selbst
 		}
-		klappt := false
-		for i, b := range befehle {
-			if arbeit {
-				b = c.buch.gewohnteArbeit(s)
+		b := befehl
+		if arbeit || befehl == "auto_trade" && len(schiffe) > 1 {
+			// Bei „alle sollen handeln“ bleibt das Bergbauschiff beim Bergbau.
+			if gewohnt := c.buch.gewohnteArbeit(s); arbeit || gewohnt != "continue" {
+				b = gewohnt
 			}
-			args := map[string]any{"order": b, "ship": s["id"]}
-			for k, v := range zusatz {
-				args[k] = v
-			}
-			if _, hat := schema.Properties["after"]; hat && i > 0 && klappt {
-				args["after"] = true // erst reparieren, dann nachladen
-			}
-			roh, _ := json.Marshal(args)
-			c.spielFehler = ""
-			ergebnis := c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(roh)}, tools, nil)
-			if c.befehlGescheitert(ergebnis) {
-				absage := c.t("%v kann das gerade nicht.", s["name"])
-				if grund := strings.TrimSpace(c.spielFehler); grund != "" {
-					absage = c.t("%v kann das gerade nicht: %s", s["name"], KuerzeText(grund, 160))
-				}
-				if i == 0 && len(absagen) < 3 {
-					absagen = append(absagen, absage)
-				}
-				continue
-			}
-			klappt = true
 		}
-		if klappt {
-			gut = append(gut, fmt.Sprint(s["name"]))
+		args := map[string]any{"order": b, "ship": s["id"]}
+		for k, v := range zusatz {
+			args[k] = v
+		}
+		if _, hat := schema.Properties["after"]; hat && len(danach) > 0 && danach[0] {
+			args["after"] = true // erst reparieren, dann nachladen
+		}
+		roh, _ := json.Marshal(args)
+		c.spielFehler = ""
+		if c.befehlGescheitert(c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(roh)}, tools, nil)) {
+			absage := c.t("%v kann das gerade nicht.", s["name"])
+			if grund := strings.TrimSpace(c.spielFehler); grund != "" {
+				absage = c.t("%v kann das gerade nicht: %s", s["name"], KuerzeText(grund, 160))
+			}
+			absagen = append(absagen, absage)
+			continue
+		}
+		gut = append(gut, fmt.Sprint(s["name"]))
+	}
+	return gut, absagen, true
+}
+
+func enthaelt(schiffe []map[string]any, s map[string]any) bool {
+	return slices.ContainsFunc(schiffe, func(x map[string]any) bool { return fmt.Sprint(x["id"]) == fmt.Sprint(s["id"]) })
+}
+
+func (c *Controller) ergebnisText(wort string, gut, absagen []string) string {
+	text := strings.Join(absagen[:min(3, len(absagen))], " ")
+	if len(gut) == 0 {
+		return text
+	}
+	wer := strings.Join(gut, c.t(" und "))
+	if len(gut) > 2 {
+		wer = c.t("Alle %d Schiffe", len(gut))
+	}
+	satz := klartextAntwort[wort]
+	if satz == "" {
+		satz = "Verstanden. %s: wird gemacht."
+	}
+	return strings.TrimSpace(c.t(satz, wer) + " " + text)
+}
+
+// sucheOrt loest den Namen eines Sektors oder einer Station zur Nummer auf.
+func (c *Controller) sucheOrt(ctx context.Context, tools []mcp.Tool, art, name string) any {
+	gesucht := strings.Join(inWorte(name), " ")
+	if n, err := strconv.ParseFloat(gesucht, 64); err == nil && n > 0 {
+		return n
+	}
+	if len([]rune(gesucht)) < 3 {
+		return nil
+	}
+	treffer := map[any]bool{}
+	genau := map[any]bool{}
+	var suche func(v any, hier string)
+	suche = func(v any, hier string) {
+		switch x := v.(type) {
+		case []any:
+			for _, e := range x {
+				suche(e, hier)
+			}
+		case map[string]any:
+			if n := strings.Join(inWorte(textFeld(x, "name")), " "); n != "" && strings.HasPrefix(hier, art) {
+				if id := kennung(x["id"]); id != nil {
+					if n == gesucht {
+						genau[id] = true
+					} else if strings.Contains(" "+n+" ", " "+gesucht+" ") || strings.Contains(" "+gesucht+" ", " "+n+" ") || abstand(n, gesucht) <= len([]rune(n))/6 {
+						treffer[id] = true
+					}
+				}
+			}
+			for k, e := range x {
+				suche(e, k)
+			}
 		}
 	}
-	schlecht := strings.Join(absagen, " ")
-	text := schlecht
-	if len(gut) > 0 {
-		wer := strings.Join(gut, c.t(" und "))
-		if len(gut) > 2 {
-			wer = c.t("Alle %d Schiffe", len(gut))
+	for _, w := range []string{"state", "map"} {
+		tool, ok := FindeTool(tools, w)
+		if !ok {
+			continue
 		}
-		text = strings.TrimSpace(c.t(klartextAntwort[wort], wer) + " " + schlecht)
+		res, err := c.host.CallTool(ctx, tool.Name, map[string]any{})
+		if err != nil || res == nil || res.IsError {
+			continue
+		}
+		var doc any
+		if json.Unmarshal([]byte(strings.TrimSpace(res.Text())), &doc) == nil {
+			suche(doc, "")
+		}
+		for _, menge := range []map[any]bool{genau, treffer} {
+			if len(menge) == 1 {
+				for id := range menge {
+					return id
+				}
+			}
+		}
 	}
-	return c.sprich(ctx, tools, text), true
+	return nil // unbekannt oder mehrdeutig
 }
 
 var klartextAntwort = map[string]string{
@@ -288,7 +408,7 @@ func alsListe(v any) []any {
 
 // zielDesSpielers: das Ziel, das das Spiel nennt, sonst der naechste Feind im
 // Sektor des Spielers.
-func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, ereignis string) any {
+func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, ereignis, was string) any {
 	raw := ""
 	if tool, ok := FindeTool(tools, "state"); ok {
 		if res, err := c.host.CallTool(ctx, tool.Name, map[string]any{}); err == nil && res != nil && !res.IsError {
@@ -299,6 +419,7 @@ func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, erei
 	if m := reInKlammern.FindStringSubmatch(c.frage); m != nil {
 		name = strings.ToLower(strings.TrimSpace(m[1]))
 	}
+	worte := " " + strings.Join(inWorte(was+" "+c.frage), " ") + " "
 	var ziel, naechster any
 	abstandKm := 0.0
 	var suche func(v any)
@@ -315,7 +436,8 @@ func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, erei
 				}
 			}
 			if textFeld(x, "stance") == "hostile" && x["id"] != nil {
-				if name != "" && strings.ToLower(textFeld(x, "name")) == name {
+				feind := strings.ToLower(textFeld(x, "name"))
+				if name != "" && feind == name || feind != "" && strings.Contains(worte, " "+feind+" ") || strings.Contains(worte, fmt.Sprintf(" %v ", x["id"])) {
 					ziel = x["id"]
 				}
 				if km, ok := x["distance"].(float64); ok && (naechster == nil || km < abstandKm) {
@@ -388,7 +510,7 @@ func (c *Controller) richtigesWort(args map[string]any) bool {
 		args["order"] = "repair_modules" // „Reparier dein Triebwerk“ meint nicht die Huelle
 		return true
 	}
-	if !flottenBefehle[gewaehlt] {
+	if !flottenBefehle[gewaehlt] && c.deut == nil {
 		return false
 	}
 	soll := c.vorhaben()

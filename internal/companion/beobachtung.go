@@ -54,7 +54,7 @@ func (c *Controller) beobachtung(ereignisse []map[string]any, jetzt time.Time) s
 	}
 	schiffe := nachKennung(c.buch.mitKennung())
 	for _, s := range schiffe {
-		if fmt.Sprint(s["id"]) != fmt.Sprint(c.buch.spieler["id"]) && reArbeitslos.MatchString(textFeld(s, "doing")) && neu("frei"+fmt.Sprint(s["id"])) {
+		if fmt.Sprint(s["id"]) != fmt.Sprint(c.buch.spieler["id"]) && reArbeitslos.MatchString(textFeld(s, "doing")) && arbeitAus(textFeld(s, "order")) == "" && neu("frei"+fmt.Sprint(s["id"])) {
 			return c.t("%s hat gerade nichts zu tun. Sag einfach „an die Arbeit“.", s["name"])
 		}
 	}

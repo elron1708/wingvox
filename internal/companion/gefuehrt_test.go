@@ -17,9 +17,18 @@ type drehbuchModell struct {
 	antworten []*provider.Response
 	fehler    []error
 	anfragen  []provider.Request
+	deutungen []string // Antworten des Verstehens-Schritts; ohne sie gilt der alte Weg
 }
 
 func (m *drehbuchModell) Chat(_ context.Context, r provider.Request) (*provider.Response, error) {
+	if strings.Contains(string(r.Format), `"thema"`) {
+		if len(m.deutungen) == 0 {
+			return &provider.Response{}, nil
+		}
+		d := m.deutungen[0]
+		m.deutungen = m.deutungen[1:]
+		return &provider.Response{Text: d}, nil
+	}
 	i := len(m.anfragen)
 	r.Messages = append([]provider.Message(nil), r.Messages...)
 	m.anfragen = append(m.anfragen, r)

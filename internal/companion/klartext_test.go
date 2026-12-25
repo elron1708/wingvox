@@ -95,7 +95,7 @@ func TestAnDieArbeitUndEhrlicheAbsage(t *testing.T) {
 	c.buch.lerne(`{"led_ships":[{"id":1,"name":"DU Magpie 1","order":"Auto-Bergbau"},{"id":2,"name":"Autohändler 1"},{"id":3,"name":"Kestrel"}]}`)
 	c.buch.lerne(`{"led_ships":[{"id":1,"name":"DU Magpie 1","order":"Fliegen nach · Varna"}]}`)
 	c.aktuelleAnfrageChat, c.frage = true, "Du sollst alle drei Raumschiffe wieder an die Arbeit schicken, damit sie mir Geld machen."
-	_, erledigt := c.fuehreKlartextAus(context.Background(), []mcp.Tool{{Name: "say"}, {Name: "order"}}, `{"events":[{"event":"chat"}]}`)
+	_, erledigt := c.fuehreKlartextAus(context.Background(), []mcp.Tool{{Name: "say"}, {Name: "order"}}, `{"events":[{"event":"chat"}]}`, true)
 	if !erledigt || fmt.Sprint(befehle) != "[auto_mine1 auto_trade2 continue3]" || len(gesagt) != 1 || !strings.Contains(gesagt[0], "Laderaum ist voll") {
 		t.Errorf("%v %v %q", erledigt, befehle, gesagt)
 	}

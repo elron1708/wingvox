@@ -185,6 +185,9 @@ func (b *bordbuch) beimNamen(text string) []map[string]any {
 // ziele sind die Schiffe, die der Spieler gerade meint. Nennt er keines, sagt
 // aber „schick sie zur Reparatur“, ist es das zuletzt besprochene.
 func (c *Controller) ziele() []map[string]any {
+	if c.deut != nil && c.deut.art == artBefehl {
+		return c.deut.schiffe()
+	}
 	if s := c.buch.genannte(c.frage); len(s) > 0 {
 		return s
 	}

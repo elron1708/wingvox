@@ -97,6 +97,9 @@ func main() {
 		e.Sprache = "en"
 	}
 	d.s.Spiel, e.Schriftstufe, d.s.Mitschnitt = "aus", *schrift, *mitschnitt
+	if *mitschnitt {
+		d.s.Testname = "test"
+	}
 	namen := []string{"Nova", "Sam", "Anna", "Kestrel"}
 	if *voll {
 		namen = append(namen, "Bartholomäus", "Mira", "Tolga", "Juniper")

@@ -288,6 +288,13 @@ func runGUIIntern(version string) int {
 			startuplog.Errorf("Spielordner konnte nicht als Umgebungsvariable gesetzt werden: %v", err)
 		}
 	}
+	frei, allein := nurEinmal(5 * time.Second)
+	if !allein {
+		startuplog.Log("GUI: Wingvox laeuft schon, dieser Start endet")
+		startuplog.ZeigeFehlerdialog("Wingvox", texte.T(cfg.Sprache, "Wingvox läuft schon. Du findest das Fenster unten in der Taskleiste oder neben der Uhr. Möchtest du eine andere Version starten, beende zuerst die laufende."))
+		return 0
+	}
+	defer frei()
 	nachUpdate := false
 	if exe, exeErr := os.Executable(); exeErr == nil {
 		nachUpdate = updater.RaeumeAlteSicherungAuf(exe, startuplog.Log)
@@ -437,7 +444,7 @@ func (a *app) baueFenster() error {
 		return err
 	}
 	a.mw = mw
-	weich(mw.SetTitle(AppName))
+	weich(mw.SetTitle(fensterTitel()))
 
 	bg, err := walk.NewSolidColorBrush(farbeHintergrund)
 	if err != nil {

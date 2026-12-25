@@ -184,7 +184,7 @@ function bruecke() {
   if (S.token) b.push(L(`${S.token.toLocaleString("de")} Token in dieser Sitzung.`, `${S.token.toLocaleString("en")} tokens this session.`));
   setze("bilanz", b.join(" "));
   $("bilanz").hidden = !b.length || !$("alles").checked;
-  setze("mitschnitt", L("Mitschnitt zeigen", "Show recording"));
+  setze("mitschnitt", (S.testname ? S.testname + ": " : "") + L("Mitschnitt zeigen", "Show recording"));
   $("mitschnitt").hidden = !S.mitschnitt;
   setze("hilfeKnopf", L("Etwas klappt nicht?", "Something not working?"));
   funk();

@@ -1,0 +1,193 @@
+package companion
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"galaxyspar/internal/config"
+	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/provider"
+)
+
+type satzProbe struct{ satz, soll string }
+
+// Saetze, wie Spieler wirklich reden. „bekannt“ diente zum Abstimmen, „frei“ und
+// „andere“ sind nur zum Messen da: nicht darauf hin verbessern.
+var satzProben = map[string][]satzProbe{
+	"bekannt": {
+		{"Lasst die Magpies wieder handeln, die sollen ihre eigentliche Handelsaufgabe wieder aufnehmen.", "m=auto_trade"},
+		{"Autohändler 1 an die Arbeit.", "a=arbeit"},
+		{"Autohändler 2, auch an die Arbeit.", "b=arbeit"},
+		{"Handel fortsetzen mit all deinen schiffen", "a=auto_trade b=auto_trade m=auto_trade"},
+		{"Autohändler 2 auch wieder auf Autohandel.", "b=auto_trade"},
+		{"Magpie 1 auf die automatische Bergbauroute.", "m=auto_mine"},
+		{"Magpie 1 ist aber kein Händler, sondern ein Bergbauschiff.", "m=auto_mine"},
+		{"Dann lass Autohändler 1 seine Sachen verkaufen.", "a=sell"},
+		{"Was baut Magpie 1 denn gerade?", "frage"},
+		{"Statusbericht", "frage"},
+		{"Läuft der Autohandel noch?", "frage"},
+		{"Kannst du mich hören?", "plausch"},
+		{"Wie viele Credits habe ich auf dem Konto?", "frage"},
+		{"Sie riecht.", "plausch"},
+		{"Alle meine Schiffe sollen zu mir kommen", "a=herkommen b=herkommen m=herkommen"},
+		{"Folge mir", "a=follow b=follow m=follow"},
+		{"Magpie soll anhalten und Autohändler 1 soll mich beschützen", "a=protect m=hold"},
+		{"Danke dir, gut gemacht", "plausch"},
+		{"Schick Autohändler 2 nach Varna", "b=fly_to"},
+		{"Wieso macht Autohändler 1 nichts?", "frage"},
+	},
+	"frei": {
+		{"Kannst du mal gucken dass der Einser Händler wieder Kohle ranschafft?", "a=arbeit"},
+		{"Sag dem Magpie er soll aufhören mit dem was er da macht und einfach stehen bleiben", "m=hold"},
+		{"Ich will dass beide Händler jetzt sofort hier antanzen", "a=herkommen b=herkommen"},
+		{"Der Zweier Autohändler sieht übel aus, bring den mal in die Werkstatt", "b=repair"},
+		{"Magpie, hau die Raketen wieder voll", "m=rearm"},
+		{"Hier wird scharf geschossen, ich brauch Rückendeckung von allen!", "a=protect b=protect m=protect"},
+		{"Lass den Magpie mal ein bisschen Erz buddeln", "m=auto_mine"},
+		{"Alle Mann hinter mir her", "a=follow b=follow m=follow"},
+		{"Der erste Autohändler soll da wo er ist auf Streife gehen", "a=patrol"},
+		{"Mach mit Magpie da weiter wo ihr aufgehört habt", "m=arbeit"},
+		{"Knöpf dir mal den Piraten da vorne vor", "a=attack b=attack m=attack"},
+		{"Autohändler 2 soll sich verkrümeln, das ist zu gefährlich für den", "b=retreat"},
+		{"Sammelt mal den ganzen Schrott ein der hier rumfliegt, Magpie macht das", "m=collect"},
+		{"Flieg mit dem Magpie rüber nach Ostukar", "m=fly_to"},
+		{"Autohändler 1 soll an der Merialis-Handelsstation festmachen", "a=dock"},
+		{"Könntest du Autohändler 2 bitte 50 Waffenkomponenten besorgen lassen", "b=buy"},
+		{"Der Magpie hat noch Eis an Bord, das soll weg, mach Geld draus", "m=sell"},
+		{"Magpie bleibt hier, die beiden anderen gehen wieder handeln", "a=auto_trade b=auto_trade m=hold"},
+		{"Autohändler eins zu mir und Autohändler zwei zurück in den Handel", "a=herkommen b=auto_trade"},
+		{"Alle außer dem Magpie sollen warten", "a=hold b=hold"},
+		{"Nimm du dir die Patrouillenmission am Außenposten mit dem Magpie", "m=take_mission"},
+		{"Bring die Triebwerke vom Magpie wieder in Ordnung", "m=repair_modules"},
+		{"Schluss jetzt mit Trödeln, ran an die Buletten!", "a=arbeit b=arbeit m=arbeit"},
+		{"Pass auf mich auf Magpie", "m=protect"},
+		{"Na dann los, ab nach Hause mit euch", "a=retreat b=retreat m=retreat"},
+		{"Get both traders back to making money please", "a=arbeit b=arbeit"},
+		{"Magpie, on me", "m=follow"},
+		{"Tell trader two to stop", "b=hold"},
+		{"Everybody go fix your ships", "a=repair b=repair m=repair"},
+		{"Wo steckt eigentlich der Magpie?", "frage"},
+		{"Wie läufts denn so mit dem Geldverdienen?", "frage"},
+		{"Lohnt sich das überhaupt was die Händler da treiben?", "frage"},
+		{"Was hat Autohändler 2 gerade geladen?", "frage"},
+		{"Wie komm ich am schnellsten an ein größeres Schiff?", "frage"},
+		{"Sollen wir lieber nach Varna fliegen oder hier bleiben?", "frage"},
+		{"Gibts hier irgendwo Aufträge für mich?", "frage"},
+		{"Ist Magpie heil geblieben?", "frage"},
+		{"What is trader one doing right now?", "frage"},
+		{"Hast du gut geschlafen?", "plausch"},
+		{"Boah ist das schön hier draußen", "plausch"},
+		{"Erzähl mir mal einen Witz", "plausch"},
+		{"Ach vergiss es, war nur Spaß", "plausch"},
+		{"Du bist echt ne Nervensäge weißt du das", "plausch"},
+		{"Moin Nova, alles klar bei dir?", "plausch"},
+		{"Tschüss, ich mach Schluss für heute", "plausch"},
+		{"Alles gut, lass die mal machen", "plausch"},
+		{"Der Magpie ist ein tolles Schiff", "plausch"},
+		{"Haltet euch bloß von den Piraten fern", "plausch"},
+	},
+	"andere": {
+		{"Schrotti, ab in die Mine mit dir", "s=auto_mine"},
+		{"Die Lady soll mir den Rücken freihalten", "l=protect"},
+		{"Fischbrötchen, park mal bei der Varna Station", "f=dock"},
+		{"Ich hätt gern dass Schrotti und die Lady Luck mal zu mir rüberkommen", "l=herkommen s=herkommen"},
+		{"Lady Luck kümmert sich um den Piraten, Fischbrötchen haut ab", "f=retreat l=attack"},
+		{"Kannst du dem Fischbrötchen sagen, es soll sein Zeug verticken?", "f=sell"},
+		{"Wäre cool wenn Schrotti mal die Kisten da draußen einsackt", "s=collect"},
+		{"Tja, die Lady hat ganz schön was abbekommen, da muss ein Mechaniker ran", "l=repair"},
+		{"Alles stehen und liegen lassen, sofort!", "f=hold l=hold s=hold"},
+		{"Fischbrötchen kann von mir aus wieder Waren rumkutschieren", "f=auto_trade"},
+		{"Lady Luck, dreh hier mal ein paar Runden und halt die Augen offen", "l=patrol"},
+		{"Ich fliege jetzt los, bleibt dicht hinter mir", "f=follow l=follow s=follow"},
+		{"Lady Luck needs more missiles", "l=rearm"},
+		{"Send Schrotti back to digging", "s=auto_mine"},
+		{"Lady Luck, protège-moi s'il te plaît", "l=protect"},
+		{"Schrotti, dur orada", "s=hold"},
+		{"Was treibt Schrotti da eigentlich die ganze Zeit?", "frage"},
+		{"Haben wir noch genug Kohle auf der Kante?", "frage"},
+		{"Wer von euch hat noch Platz im Laderaum?", "frage"},
+		{"Wie rüste ich eigentlich meine Waffen auf?", "frage"},
+		{"Ist die Gegend hier gefährlich?", "frage"},
+		{"Où est Fischbrötchen en ce moment ?", "frage"},
+		{"Puh, das war knapp eben", "plausch"},
+		{"Ihr seid die Besten", "plausch"},
+		{"Mir ist langweilig", "plausch"},
+		{"Wie heißt du eigentlich?", "plausch"},
+		{"Gute Nacht zusammen", "plausch"},
+		{"Schrotti ist mein Lieblingsschiff", "plausch"},
+		{"Greift bloß keinen an!", "plausch"},
+		{"Lol was für ein Tag", "plausch"},
+	},
+}
+
+var probeFlotten = map[string]string{
+	"":       `{"led_ships":[{"id":1,"name":"DU Magpie 1","class":"Magpie","doing":"Sucht Arbeit","order":"Auto-Bergbau"},{"id":2,"name":"Autohändler 1","class":"MagpieT","doing":"Sucht Arbeit","order":"Position halten"},{"id":3,"name":"Autohändler 2","class":"MagpieT","doing":"Unterwegs","order":"Fliegen nach · Merialis"}],"player_ship":{"id":99,"name":"Wayfarer"}}`,
+	"andere": `{"led_ships":[{"id":1,"name":"Schrotti","class":"Magpie Miner","doing":"Baut Eis ab","order":"Auto-Bergbau"},{"id":2,"name":"Lady Luck","class":"KestrelFighter","doing":"Hält Position","order":"Position halten"},{"id":3,"name":"Fischbrötchen","class":"Camel Freighter","doing":"Sucht Arbeit","order":"Auto-Handel"}],"player_ship":{"id":99,"name":"Wayfarer"}}`,
+}
+
+var probeBuchstaben = map[string]string{"DU Magpie 1": "m", "Autohändler 1": "a", "Autohändler 2": "b", "Schrotti": "s", "Lady Luck": "l", "Fischbrötchen": "f"}
+
+func (d *deutung) kurz() string {
+	switch {
+	case d == nil:
+		return "nichts"
+	case d.art == artFrage:
+		return "frage"
+	case d.art == artPlausch:
+		return "plausch"
+	}
+	var teile []string
+	for _, a := range d.auftraege {
+		b := a.befehl
+		teile = append(teile, probeBuchstaben[fmt.Sprint(a.schiff["name"])]+"="+b)
+	}
+	sort.Strings(teile)
+	return strings.Join(teile, " ")
+}
+
+// TestVerstehtFreieSaetze fragt ein echtes Modell:
+// WINGVOX_MODELL=wingvox-nemotron-bolt:e4b WINGVOX_PROBE=frei go test -run FreieSaetze -v ./internal/companion
+func TestVerstehtFreieSaetze(t *testing.T) {
+	modell := os.Getenv("WINGVOX_MODELL")
+	if modell == "" {
+		t.Skip("braucht ein laufendes Modell")
+	}
+	probe := os.Getenv("WINGVOX_PROBE")
+	host := &customCallHost{callFn: func(string, map[string]any) (*mcp.ToolResult, error) { return textErgebnis(`{"ok":true}`), nil }}
+	c, err := New(config.Config{Anbieter: "ollama", Modell: modell, BegleiterName: "Käpt'n Knopf"}, host, provider.NewOllamaClient("http://127.0.0.1:11435", modell, false, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range strings.Fields("hold fly_to dock retreat follow protect protect_station repair rearm repair_modules continue patrol auto_trade auto_mine auto_salvage collect buy sell attack attack_station clear_area join_fleet leave_fleet fit_module remove_module take_mission do_mission") {
+		c.angebot = append(c.angebot, befehlsart{w, w})
+	}
+	flotte := probeFlotten[probe]
+	if flotte == "" {
+		flotte = probeFlotten[""]
+	}
+	// Gleichwertig: Beides laesst das Schiff genau das tun, was gemeint war.
+	gleich := strings.NewReplacer("m=arbeit", "m=auto_mine", "s=arbeit", "s=auto_mine", "a=arbeit", "a=auto_trade", "b=arbeit", "b=auto_trade", "f=arbeit", "f=auto_trade")
+	richtig, still := 0, 0
+	beginn := time.Now()
+	for _, p := range satzProben[probe] {
+		c.buch = bordbuch{}
+		c.buch.lerne(flotte)
+		c.frage, c.deut = p.satz, nil
+		ist := c.deute(context.Background(), []mcp.Tool{spielOrderGanz, {Name: "say"}}).kurz()
+		redet := func(s string) bool { return s == "frage" || s == "plausch" }
+		if gleich.Replace(ist) == gleich.Replace(p.soll) || redet(ist) && redet(p.soll) {
+			richtig++
+			if ist != p.soll && redet(ist) {
+				still++
+			}
+			continue
+		}
+		t.Logf("FALSCH %s: soll %s, ist %s", p.satz, p.soll, ist)
+	}
+	t.Logf("%s, %s: %d von %d richtig, davon %d mit Frage und Plaudern vertauscht, %.1f s je Satz", modell, probe, richtig, len(satzProben[probe]), still, time.Since(beginn).Seconds()/float64(len(satzProben[probe])))
+}

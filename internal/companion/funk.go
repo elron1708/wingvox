@@ -589,6 +589,9 @@ func (c *Controller) merkeRolle(raw string) {
 				nur[k] = v
 			}
 		}
+		if w := textFeld(nur, "personality"); w != "" {
+			c.wesen = w
+		}
 		if b, err := json.Marshal(nur); err == nil {
 			if info := extrahiereTakePilotBriefing(string(b), 1200); info != "" {
 				c.rollenNachtrag = info

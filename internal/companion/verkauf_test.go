@@ -56,17 +56,17 @@ func TestVerkaufNimmtDieLadungUndFragtNachPreisen(t *testing.T) {
 
 func TestSaetzeAusDemMitschnitt(t *testing.T) {
 	for frage, soll := range map[string]string{
-		"Also Schiffe wieder steuern und Arbeit wieder aufnehmen.": "[arbeit] 3",
-		"Schick die Händler wieder auf die Handelsroute.":          "[auto_trade] 2",
-		"Schick mal einen Händler wieder auf die Handelsroute.":    "[] 0",
-		"Magpie soll Eis abbauen und Autohändler 2 mir folgen.":    "[] 0",
-		"Du sollst Geld verdienen.":                                "[arbeit] 3",
-		"Besort einfach Geld verdienen.":                           "[arbeit] 3",
-		"Wie kann ich hier Geld verdienen?":                        "[] 0",
-		"Wann nehmen die Schiffe ihre Arbeit wieder auf?":          "[] 0",
+		"Also Schiffe wieder steuern und Arbeit wieder aufnehmen.": "arbeit 3",
+		"Schick die Händler wieder auf die Handelsroute.":          "auto_trade 2",
+		"Schick mal einen Händler wieder auf die Handelsroute.":    " 0",
+		"Magpie soll Eis abbauen und Autohändler 2 mir folgen.":    " 0",
+		"Du sollst Geld verdienen.":                                "arbeit 3",
+		"Besort einfach Geld verdienen.":                           "arbeit 3",
+		"Wie kann ich hier Geld verdienen?":                        " 0",
+		"Wann nehmen die Schiffe ihre Arbeit wieder auf?":          " 0",
 	} {
 		c, _ := verkaufsCrew(t, frage)
-		b, s := c.klarerBefehl()
+		b, s := c.netzBefehl()
 		if got := fmt.Sprint(b, " ", len(s)); got != soll {
 			t.Errorf("%q: %s statt %s", frage, got, soll)
 		}
