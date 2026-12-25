@@ -1152,11 +1152,14 @@ func (a *app) schliessen() {
 			a.lokalInst.Stop()
 		}
 		if a.web != nil {
-			a.web.stop()
+			a.web.srv.Stop()
 		}
 		startuplog.Log("GUI: Aufraeumen abgeschlossen")
 		a.mw.Synchronize(func() {
 			a.allowClose = true
+			if a.web != nil {
+				a.web.zerstoere()
+			}
 			if a.trayIcon != nil {
 				weich(a.trayIcon.Dispose())
 			}

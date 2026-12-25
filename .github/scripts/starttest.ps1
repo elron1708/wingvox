@@ -138,7 +138,7 @@ function Invoke-Szenario {
     $psi.EnvironmentVariables["APPDATA"] = $appDataDir
     $psi.EnvironmentVariables["GALAXY_SPAR_OLLAMA"] = (Join-Path $root "gibt-es-nicht\ollama.exe")
     $psi.EnvironmentVariables["GALAXY_SPAR_SPIEL_LAEUFT"] = "0"
-    # Der Starttest prueft das klassische Fenster; die neue Oberflaeche laeuft in Edge.
+    # Der Starttest prueft das klassische Fenster; die neue Oberflaeche hat unten ihr eigenes Szenario.
     $psi.EnvironmentVariables["WINGVOX_KLASSISCH"] = "1"
     $psi.EnvironmentVariables["HTTPS_PROXY"] = "http://127.0.0.1:9"
     $psi.EnvironmentVariables["HTTP_PROXY"] = "http://127.0.0.1:9"
@@ -237,7 +237,7 @@ Invoke-Szenario -Name "wiederholter-start" -ConfigContent "__DELETE__" -RunIndex
 # 5) Start mit -diagnose: ausfuehrliche Startschritte im Protokoll
 Invoke-Szenario -Name "diagnose-flag" -ConfigContent "__DELETE__" -RunIndex 1 -AppArgs @("-diagnose") -ExpectDiagnose
 
-# 6) Neue Oberflaeche: Edge-Fenster muss sich mit Wingvox verbinden
+# 6) Neue Oberflaeche: eigenes Programmfenster erscheint, Seite meldet sich, Schliessen beendet sauber
 $logPath = Join-Path $localDir "WingVox\startup.log"
 Remove-Item -LiteralPath $logPath, $configPath -ErrorAction SilentlyContinue
 $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -250,13 +250,31 @@ $psi.EnvironmentVariables["GALAXY_SPAR_SPIEL_LAEUFT"] = "0"
 $psi.EnvironmentVariables["HTTPS_PROXY"] = "http://127.0.0.1:9"
 $p = [System.Diagnostics.Process]::Start($psi)
 $verbunden = $false
-for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
+$fenster = [IntPtr]::Zero
+for ($i = 0; $i -lt 80 -and -not $p.HasExited; $i++) {
     Start-Sleep -Milliseconds 500
+    foreach ($h in [WVWin]::VisibleForPid([uint32]$p.Id)) { if ([WVWin]::Class($h) -eq "WingvoxFenster") { $fenster = $h } }
     if ((Test-Path -LiteralPath $logPath) -and ((Get-Content -LiteralPath $logPath -Raw -Encoding UTF8) -match "Neue Oberflaeche verbunden")) { $verbunden = $true; break }
 }
-$beendet = $p.HasExited
-if (-not $beendet) { & taskkill /PID $p.Id /T /F | Out-Null }
-if (-not $verbunden) { Fail "Neue Oberflaeche hat sich nicht verbunden (Prozess beendet=$beendet)" $logPath }
-Write-Host "OK: neue-oberflaeche"
+if (-not $verbunden -or $fenster -eq [IntPtr]::Zero) {
+    $beendet = $p.HasExited
+    if (-not $beendet) { & taskkill /PID $p.Id /T /F | Out-Null }
+    Fail "Neue Oberflaeche: verbunden=$verbunden, eigenes Fenster=$($fenster -ne [IntPtr]::Zero), Prozess beendet=$beendet" $logPath
+}
+Start-Sleep -Seconds 3
+if (-not [WVWin]::Responsive($fenster)) { $p.Kill(); Fail "Neue Oberflaeche antwortet nicht" $logPath }
+try {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $g = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bild = New-Object System.Drawing.Bitmap $g.Width, $g.Height
+    [System.Drawing.Graphics]::FromImage($bild).CopyFromScreen(0, 0, 0, 0, $bild.Size)
+    New-Item -ItemType Directory -Force -Path dist | Out-Null
+    $bild.Save((Join-Path (Resolve-Path dist).Path "fenster.png"))
+} catch { Write-Host "Kein Bildschirmfoto: $_" }
+[void][WVWin]::PostMessage($fenster, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+if (-not $p.WaitForExit(15000)) { $p.Kill(); Fail "Neue Oberflaeche liess sich nicht schliessen" $logPath }
+if ($p.ExitCode -ne 0) { Fail "Neue Oberflaeche: ExitCode=$($p.ExitCode) statt 0" $logPath }
+if ((Get-Content -LiteralPath $logPath -Raw -Encoding UTF8) -notmatch "Aufraeumen abgeschlossen") { Fail "Neue Oberflaeche: Aufraeumen fehlt im Protokoll" $logPath }
+Write-Host "OK: neue-oberflaeche (eigenes Fenster)"
 
 Write-Host "STARTTEST BESTANDEN: $Label ($($script:ScenarioNr) Szenarien)"

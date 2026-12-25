@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 )
 
 type attrappe struct{ letzte string }
@@ -93,41 +92,22 @@ func TestZugriffsschutz(t *testing.T) {
 	}
 }
 
-func TestStromUndFensterSchliessen(t *testing.T) {
+func TestStrom(t *testing.T) {
 	s, err := Neu(&attrappe{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Stop()
-	if s.Geschlossen(true) {
-		t.Fatal("vor der ersten Verbindung ist nichts geschlossen")
+	if s.JeOffen() {
+		t.Fatal("noch hat sich kein Fenster gemeldet")
 	}
 	resp, err := http.Get("http://" + s.adresse + "/strom?t=" + s.token)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer resp.Body.Close()
 	zeile, _ := bufio.NewReader(resp.Body).ReadString('\n')
-	if !strings.Contains(zeile, `"version":"test"`) || !s.Offen() {
+	if !strings.Contains(zeile, `"version":"test"`) || !s.JeOffen() {
 		t.Fatalf("Strom liefert keinen Stand: %q", zeile)
-	}
-	resp.Body.Close()
-	for i := 0; i < 50 && s.Offen(); i++ {
-		time.Sleep(50 * time.Millisecond)
-	}
-	if s.Geschlossen(true) {
-		t.Fatal("kurze Luecke (Neuladen) darf nicht als Schliessen zaehlen")
-	}
-	s.mu.Lock()
-	s.seitLeer = time.Now().Add(-3 * time.Second)
-	s.mu.Unlock()
-	if s.Geschlossen(false) {
-		t.Fatal("ohne Abschied und bei lebendem Prozess nicht geschlossen")
-	}
-	if !s.Geschlossen(true) {
-		t.Fatal("Prozess weg: geschlossen erwartet")
-	}
-	s.Erwarte()
-	if s.Geschlossen(true) {
-		t.Fatal("neu geoeffnetes Fenster darf nicht sofort als geschlossen gelten")
 	}
 }
