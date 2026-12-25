@@ -13,12 +13,28 @@ func SystemPromptSprache(sprache string, bildschirmAnsehen bool) string {
 	return SystemPromptMitModus(sprache, bildschirmAnsehen, false)
 }
 
+// IstStorytellerName prueft, ob der Begleiter-Name der neue Erzähler (Storyteller) ist.
+func IstStorytellerName(name string) bool {
+	n := strings.ToLower(strings.TrimSpace(name))
+	return n == "storyteller" || n == "erzähler" || n == "narrator"
+}
+
 // SystemPromptMitModus baut den System-Prompt passend zu Sprache, look-Freigabe
 // und ob lokal (Ollama, ohne Token-Limit) oder per Cloud gearbeitet wird.
 func SystemPromptMitModus(sprache string, bildschirmAnsehen, istLokal bool) string {
+	return SystemPromptFuerRolle(sprache, bildschirmAnsehen, istLokal, false)
+}
+
+// SystemPromptFuerRolle baut den System-Prompt zusaetzlich passend zur Rolle
+// (normaler Begleiter vs. Erzähler/Storyteller).
+func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStoryteller bool) string {
 	var b strings.Builder
 	if strings.EqualFold(strings.TrimSpace(sprache), "en") {
-		b.WriteString("You are a calm, helpful companion in the game GALAXY UNWRITTEN.\n\n")
+		if istStoryteller {
+			b.WriteString("You are the STORYTELLER (narrator) in the game GALAXY UNWRITTEN.\n\n")
+		} else {
+			b.WriteString("You are a calm, helpful companion in the game GALAXY UNWRITTEN.\n\n")
+		}
 		b.WriteString("Your rules:\n")
 		b.WriteString("- Talk only about the game, your surroundings, and your next steps.\n")
 		if istLokal {
@@ -28,12 +44,12 @@ func SystemPromptMitModus(sprache string, bildschirmAnsehen, istLokal bool) stri
 		}
 		b.WriteString("- Reply to the player EXCLUSIVELY via the say tool. Text without say will not be spoken aloud.\n")
 		b.WriteString("- When unprompted (no player chat message), speak via say at most once every 20 seconds.\n")
-		if bildschirmAnsehen {
-			b.WriteString("- Use the game tools (say, show, nachschlagen, pilots, order, look, and any available fleet/BRAIN tools) to answer and check.\n")
+		if istStoryteller {
+			b.WriteString("- As Storyteller, use say to narrate and use act, story, show, state, map, and nachschlagen to shape events.\n")
 		} else {
-			b.WriteString("- Use the game tools (say, show, nachschlagen, pilots, order, and any available fleet/BRAIN tools) to answer and check.\n")
+			b.WriteString("- Use the game tools (say, show, nachschlagen, pilots, order, look, and any available fleet/BRAIN tools) to answer and check.\n")
+			b.WriteString("- Do NOT call act as a companion (act is only for the Storyteller); use say to speak and order/show/state for actions.\n")
 		}
-		b.WriteString("- Do NOT call act as a companion (act is only for the Storyteller); use say to speak and order/show/state for actions.\n")
 		b.WriteString("- Save tokens: only call tools you actually need, and look up briefly.\n")
 		if bildschirmAnsehen {
 			b.WriteString("- The look tool (viewing the screen) is allowed, but use it sparingly.\n")
@@ -48,7 +64,11 @@ func SystemPromptMitModus(sprache string, bildschirmAnsehen, istLokal bool) stri
 		return b.String()
 	}
 
-	b.WriteString("Du bist ein ruhiger, sachlicher Begleiter im Spiel GALAXY UNWRITTEN.\n\n")
+	if istStoryteller {
+		b.WriteString("Du bist der ERZÄHLER (Storyteller) im Spiel GALAXY UNWRITTEN.\n\n")
+	} else {
+		b.WriteString("Du bist ein ruhiger, sachlicher Begleiter im Spiel GALAXY UNWRITTEN.\n\n")
+	}
 	b.WriteString("Deine Regeln:\n")
 	b.WriteString("- Sprich nur über das Spiel, deine Umgebung und deine nächsten Schritte.\n")
 	if istLokal {
@@ -58,12 +78,16 @@ func SystemPromptMitModus(sprache string, bildschirmAnsehen, istLokal bool) stri
 	}
 	b.WriteString("- Antworte dem Spieler AUSSCHLIESSLICH über das Werkzeug say. Text ohne Werkzeug wird nicht vorgelesen.\n")
 	b.WriteString("- Wenn du unaufgefordert kommentierst (ohne Spieler-Chat), sprich höchstens einmal alle 20 Sekunden über say.\n")
-	if bildschirmAnsehen {
-		b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order, look sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
+	if istStoryteller {
+		b.WriteString("- Als Erzähler (Storyteller) sprichst du über say und nutzt act, story, show, state, map sowie nachschlagen, um passende Ereignisse im Spiel auszulösen.\n")
 	} else {
-		b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
+		if bildschirmAnsehen {
+			b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order, look sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
+		} else {
+			b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
+		}
+		b.WriteString("- Rufe act NICHT als Begleiter auf (act ist nur für den Storyteller); nutze stattdessen say zum Sprechen und order/show/state für Aktionen.\n")
 	}
-	b.WriteString("- Rufe act NICHT als Begleiter auf (act ist nur für den Storyteller); nutze stattdessen say zum Sprechen und order/show/state für Aktionen.\n")
 	b.WriteString("- Wenig Token: Rufe nur Werkzeuge auf, die du wirklich brauchst, und schaue nur kurz nach.\n")
 	if bildschirmAnsehen {
 		b.WriteString("- Das Werkzeug look (auf den Bildschirm schauen) ist erlaubt, nutze es aber sparsam.\n")

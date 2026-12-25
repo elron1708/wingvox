@@ -43,7 +43,7 @@ func NewOllamaClient(baseURL, model string, leise bool, hc *http.Client) *Ollama
 		baseURL = OllamaBasisURL
 	}
 	if hc == nil {
-		hc = defaultHTTPClient()
+		hc = &http.Client{Timeout: 300 * time.Second}
 	}
 	return &OllamaClient{
 		baseURL: baseURL,

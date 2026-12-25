@@ -51,6 +51,7 @@ type Config struct {
 	SparModus               bool      `json:"sparModus,omitempty"`         // Extra sparsam: kuerzerer Verlauf (6 Nachrichten, 280 Zeichen)
 	FallbackLokal           bool      `json:"fallbackLokal,omitempty"`     // Bei Tageslimit automatisch auf lokale KI wechseln
 	DunkelModus             bool      `json:"dunkelModus,omitempty"`       // Dunkles Design (Dark Mode)
+	StorytellerAktiv        bool      `json:"storytellerAktiv,omitempty"`  // Erzähler (Storyteller) ebenfalls mit KI verbinden
 	OnboardingAbgeschlossen bool      `json:"onboardingAbgeschlossen"`
 	OnboardingSchritt       int       `json:"onboardingSchritt"`
 	SpracheGewaehlt         bool      `json:"spracheGewaehlt"`
@@ -298,6 +299,18 @@ func (c Config) Crew() ([]string, error) {
 	}
 	if strings.TrimSpace(c.BegleiterName) == "" {
 		return nil, errors.New("Bitte den ersten Begleiter unter Einrichtung benennen.")
+	}
+	if c.StorytellerAktiv {
+		hatStory := false
+		for _, old := range names {
+			if strings.EqualFold(old, "Storyteller") || strings.EqualFold(old, "Erzähler") {
+				hatStory = true
+				break
+			}
+		}
+		if !hatStory {
+			names = append(names, "Storyteller")
+		}
 	}
 	return names, nil
 }

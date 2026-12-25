@@ -692,7 +692,8 @@ func modellVerwaltetQuota(m provider.ChatModel) bool {
 func (c *Controller) modellTurn(ctx context.Context, history []provider.Message, modellTools []provider.ToolDef, mcpTools []mcp.Tool) ([]provider.Message, error) {
 	// System-Prompt und Werkzeugliste bleiben waehrend der Sitzung stabil.
 	istLokal := strings.EqualFold(strings.TrimSpace(c.cfg.Anbieter), "ollama")
-	systemPrompt := SystemPromptMitModus(c.spracheJetzt(), c.cfg.BildschirmAnsehen, istLokal)
+	istStory := IstStorytellerName(c.cfg.BegleiterName)
+	systemPrompt := SystemPromptFuerRolle(c.spracheJetzt(), c.cfg.BildschirmAnsehen, istLokal, istStory)
 	var image *provider.Message
 	nachschlagenStichwort := map[string]string{}
 	for runde := 0; runde < MaxModellRunden; runde++ {
@@ -1006,11 +1007,12 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	jsonErrText, hatJSONErr := mcpFehlerAusText(text)
 	if (res.IsError || hatJSONErr) && !strings.EqualFold(tool.Name, "take_pilot") {
 		pruefText := strings.ToLower(text + " " + jsonErrText)
-		if strings.EqualFold(tool.Name, "act") && (strings.Contains(pruefText, "storyteller") || strings.Contains(pruefText, "take a pilot first")) {
+		istStory := IstStorytellerName(c.cfg.BegleiterName)
+		if !istStory && strings.EqualFold(tool.Name, "act") && (strings.Contains(pruefText, "storyteller") || strings.Contains(pruefText, "take a pilot first")) {
 			c.protokoll("info", c.t("Werkzeug act ist nur für den Storyteller verfügbar – Hinweis an das Modell gegeben."))
 			return c.t("Das Werkzeug act ist nur für den Storyteller und nicht für deinen Begleiter verfügbar. Antworte stattdessen mit say oder nutze order/show/state.")
 		}
-		if strings.Contains(pruefText, "take a pilot first") && !strings.Contains(pruefText, "storyteller") {
+		if strings.Contains(pruefText, "take a pilot first") && (istStory || !strings.Contains(pruefText, "storyteller")) {
 			c.protokoll("info", c.t("Verbindung zum Begleiter %q wird erneuert …", c.cfg.BegleiterName))
 			if uErr := c.uebernehme(ctx, mcpTools); uErr == nil {
 				if retryRes, rErr := c.host.CallTool(ctx, tool.Name, args); rErr == nil && retryRes != nil {

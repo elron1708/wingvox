@@ -36,6 +36,9 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	for i, e := range a.crew {
 		cfg.Weitere[i] = strings.TrimSpace(e.Text())
 	}
+	if a.storytellerCheck != nil {
+		cfg.StorytellerAktiv = a.storytellerCheck.Checked()
+	}
 	if strict {
 		if _, err := cfg.Crew(); err != nil {
 			return cfg, err

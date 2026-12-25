@@ -521,4 +521,5 @@ var englisch = map[string]string{
 	"Ausgewähltes Modell laden & einrichten (%s)":             "Download & set up selected model (%s)",
 	"Werkzeug act ist nur für den Storyteller verfügbar – Hinweis an das Modell gegeben.":                                                              "Tool act is only available to the Storyteller – guided the model.",
 	"Das Werkzeug act ist nur für den Storyteller und nicht für deinen Begleiter verfügbar. Antworte stattdessen mit say oder nutze order/show/state.": "The act tool is only available to the Storyteller, not to your companion. Reply with say or use order/show/state instead.",
+	"Erzähler (Storyteller) ebenfalls mit KI verbinden":                                                                                                "Also connect Storyteller (narrator) with AI",
 }

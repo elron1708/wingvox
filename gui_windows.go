@@ -175,6 +175,7 @@ type app struct {
 	sparModusCheck           *walk.CheckBox
 	fallbackLokalCheck       *walk.CheckBox
 	dunkelModusCheck         *walk.CheckBox
+	storytellerCheck         *walk.CheckBox
 
 	lokalStatusLabel *walk.TextLabel
 	lokalWechselBtn  *walk.PushButton
@@ -655,6 +656,19 @@ func (a *app) baueBesatzung(parent walk.Container) {
 		})
 		target.addRow(a, fmt.Sprintf("%02d", i+2), e)
 	}
+
+	a.storytellerCheck = pruefeWert(walk.NewCheckBox(gb))
+	a.storytellerCheck.SetFont(a.schriftNormal)
+	a.merkeText(a.storytellerCheck, "Erzähler (Storyteller) ebenfalls mit KI verbinden")
+	a.storytellerCheck.SetChecked(a.cfg.StorytellerAktiv)
+	a.storytellerCheck.CheckedChanged().Attach(func() {
+		if a.loading {
+			return
+		}
+		a.cfg.StorytellerAktiv = a.storytellerCheck.Checked()
+		a.aktualisiereLogPilotFilter()
+		a.speichereStill()
+	})
 
 	pasteBtn := pruefeWert(walk.NewPushButton(gb))
 	pasteBtn.SetFont(a.schriftButton)
@@ -1400,6 +1414,9 @@ func (a *app) ladeConfigInFelder() {
 	}
 	if a.dunkelModusCheck != nil {
 		a.dunkelModusCheck.SetChecked(c.DunkelModus)
+	}
+	if a.storytellerCheck != nil {
+		a.storytellerCheck.SetChecked(c.StorytellerAktiv)
 	}
 	a.ladeSpracheInCombo()
 	if c.GrakaSchonen == "leise" {
