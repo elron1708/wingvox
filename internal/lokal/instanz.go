@@ -505,6 +505,7 @@ func (i *Instanz) ChatTest(ctx context.Context, modell string, leise bool) error
 		"presence_penalty": 0,
 	}
 	if leise {
+		options["num_ctx"] = 4096
 		options["num_gpu"] = 0
 	}
 	payload := map[string]any{

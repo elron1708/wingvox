@@ -280,7 +280,7 @@ func runB3(basis string, ok func(string)) error {
 		return err
 	}
 	opts, _ := letzterChat["options"].(map[string]any)
-	if opts["num_ctx"].(float64) != 16384 || opts["temperature"].(float64) != 0 ||
+	if opts["num_ctx"].(float64) != 4096 || opts["temperature"].(float64) != 0 ||
 		opts["presence_penalty"].(float64) != 0 || opts["num_predict"].(float64) != 300 ||
 		opts["num_gpu"].(float64) != 0 {
 		return fmt.Errorf("Anfragewerte leise falsch: %v", opts)
@@ -316,7 +316,7 @@ func runB3(basis string, ok func(string)) error {
 		return err
 	}
 	_ = fabrik
-	ok("Anfragewerte: num_ctx 16384, Temperatur 0, Presence 0, think aus, num_predict 300, keep_alive 30m, num_gpu 0 bei leise, format-Schema, Entladen")
+	ok("Anfragewerte: num_ctx 6144 (4096 CPU), Temperatur 0, Presence 0, think aus, num_predict 300, keep_alive 30m, num_gpu 0 bei leise, format-Schema, Entladen")
 
 	return nil
 }

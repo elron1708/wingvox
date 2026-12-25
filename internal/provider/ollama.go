@@ -14,7 +14,8 @@ import (
 // Feste Anfrage-Werte des Lokal-Modus (Ollama).
 const (
 	OllamaBasisURL    = "http://127.0.0.1:11435"
-	OllamaNumCtx      = 16384
+	OllamaNumCtx      = 6144
+	OllamaNumCtxCPU   = 4096
 	OllamaNumPredict  = 300
 	OllamaKeepAlive   = "30m"
 	OllamaTemperatur  = 0.0
@@ -180,8 +181,12 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 	if numPredict <= 0 || numPredict > OllamaNumPredict {
 		numPredict = OllamaNumPredict
 	}
+	numCtx := OllamaNumCtx
+	if c.leise {
+		numCtx = OllamaNumCtxCPU
+	}
 	options := map[string]any{
-		"num_ctx":          OllamaNumCtx,
+		"num_ctx":          numCtx,
 		"num_predict":      numPredict,
 		"temperature":      OllamaTemperatur,
 		"presence_penalty": OllamaPresencePen,

@@ -212,7 +212,7 @@ func TestPullFortschrittUndEinrichten(t *testing.T) {
 		t.Fatalf("Pull-Aufrufe: %d", pullAufrufe)
 	}
 	opts, _ := letzterChat["options"].(map[string]any)
-	if opts["num_ctx"].(float64) != 16384 || opts["temperature"].(float64) != 0 || opts["presence_penalty"].(float64) != 0 {
+	if opts["num_ctx"].(float64) != 4096 || opts["temperature"].(float64) != 0 || opts["presence_penalty"].(float64) != 0 {
 		t.Fatalf("Anfragewerte falsch: %v", opts)
 	}
 	if opts["num_gpu"].(float64) != 0 {
