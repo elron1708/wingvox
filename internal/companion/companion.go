@@ -19,6 +19,7 @@ import (
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/game"
 	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/mitschnitt"
 	"galaxyspar/internal/protokoll"
 	"galaxyspar/internal/provider"
 	"galaxyspar/internal/texte"
@@ -395,6 +396,9 @@ func (c *Controller) protokoll(art, text string) {
 		text = string(r[:maxProtokollText]) + " …"
 	}
 	entry := LogEntry{Zeit: time.Now(), Art: art, Text: text}
+	if art != "ereignis" { // Ereignisse stehen schon ungekuerzt drin
+		c.notiere("wingvox", map[string]any{"was": art, "text": text})
+	}
 	c.mu.Lock()
 	konfig := c.configPfad
 	c.logs = append(c.logs, entry)
@@ -407,6 +411,15 @@ func (c *Controller) protokoll(art, text string) {
 	if strings.TrimSpace(konfig) != "" {
 		_ = protokoll.Neu(protokoll.Pfad(filepath.Dir(konfig))).Schreibe(text)
 	}
+}
+
+// notiere ergaenzt den Mitschnitt der Testversion, aber nur am echten Spiel.
+func (c *Controller) notiere(art string, felder map[string]any) {
+	if _, echt := c.host.(*mcp.Client); !echt {
+		return
+	}
+	felder["begleiter"] = c.cfg.BegleiterName
+	mitschnitt.Notiz(art, felder)
 }
 
 func (c *Controller) schluessel() string {
@@ -925,6 +938,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			image = nil
 		}
 		c.protokoll("info", c.t("Anfrage an Anbieter %s geschickt (Modell %s).", c.cfg.Anbieter, c.aktuellesModell()))
+		gefragt := time.Now()
 		antwort, err := c.model.Chat(ctx, provider.Request{
 			System:      systemPrompt,
 			Messages:    messages,
@@ -963,6 +977,12 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		c.anzeigeGespart = c.gespartZeichen / 4
 		c.stand++
 		c.mu.Unlock()
+		gelesen := ""
+		if runde == 0 && len(messages) > 0 {
+			gelesen = messages[len(messages)-1].Content
+		}
+		c.notiere("ki", map[string]any{"modell": c.aktuellesModell(), "ms": time.Since(gefragt).Milliseconds(), "runde": runde + 1, "gelesen": gelesen,
+			"text": provider.Redact(antwort.Text, c.schluessel()), "aufrufe": antwort.ToolCalls, "token": []int{antwort.Usage.InputTokens, antwort.Usage.OutputTokens}})
 		sparHinweis := ""
 		if c.gespartZeichen >= 400 {
 			sparHinweis = c.t(" · Sitzung: %d Token (~%d Token gespart)", c.sitzungToken, c.gespartZeichen/4)

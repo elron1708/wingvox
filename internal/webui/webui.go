@@ -121,8 +121,9 @@ type Stand struct {
 	Gleich        int           `json:"gleich,omitempty"` // Sekunden bis zum Verbinden von selbst
 	KiTest        string        `json:"kiTest,omitempty"` // Fortschritt des Modellvergleichs
 	Update        string        `json:"update,omitempty"`
-	Warte         string        `json:"warte,omitempty"`  // Dienst, auf dessen Anmeldung gewartet wird
-	Erfolg        string        `json:"erfolg,omitempty"` // gute Nachricht nach der Einrichtung
+	Mitschnitt    bool          `json:"mitschnitt,omitempty"` // Testversion schreibt mit
+	Warte         string        `json:"warte,omitempty"`      // Dienst, auf dessen Anmeldung gewartet wird
+	Erfolg        string        `json:"erfolg,omitempty"`     // gute Nachricht nach der Einrichtung
 	Beendet       bool          `json:"beendet,omitempty"`
 }
 

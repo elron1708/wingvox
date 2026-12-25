@@ -35,6 +35,10 @@ var VerantwortungsSaetze = []string{
 // version wird beim Windows-Build gesetzt (kann leer bleiben).
 var version = "1.5.2"
 
+// mitschneiden ist nur in Testversionen gesetzt: -ldflags "-X main.mitschneiden=1".
+// Dann schreibt Wingvox mit, was es vom Spiel bekommt (internal/mitschnitt).
+var mitschneiden = ""
+
 func main() {
 	selftestFlag := flag.Bool("selftest", false, "Linux-Selbsttest mit Fake-Spielordner und Test-MCP-Server ausfuehren")
 	leerlaufFlag := flag.Bool("leerlauf", false, "Messmodus: begleiter wartet blockierend am Fake-MCP-Server (fuer Leerlauf-Messung)")

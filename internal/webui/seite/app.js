@@ -193,6 +193,8 @@ function bruecke() {
   if (S.token) b.push(L(`${S.token.toLocaleString("de")} Token in dieser Sitzung.`, `${S.token.toLocaleString("en")} tokens this session.`));
   setze("bilanz", b.join(" "));
   $("bilanz").hidden = !b.length || !$("alles").checked;
+  setze("mitschnitt", L("Mitschnitt zeigen", "Show recording"));
+  $("mitschnitt").hidden = !S.mitschnitt;
   setze("hilfeKnopf", L("Etwas klappt nicht?", "Something not working?"));
   funk();
 }
@@ -460,6 +462,7 @@ function zeichne() {
 }
 
 $("hilfeKnopf").addEventListener("click", hilfeZeigen);
+$("mitschnitt").addEventListener("click", () => aktion("mitschnitt"));
 $("funkNeu").addEventListener("click", nachUnten);
 $("funk").addEventListener("scroll", () => { const o = $("funk"); if (o.scrollHeight - o.scrollTop - o.clientHeight < 60) $("funkNeu").hidden = true; }, { passive: true });
 const ruhe = () => document.body.classList.toggle("ruht", document.hidden || !document.hasFocus());

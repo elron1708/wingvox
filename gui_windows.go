@@ -21,6 +21,7 @@ import (
 	"galaxyspar/internal/game"
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/mitschnitt"
 	"galaxyspar/internal/protokoll"
 	"galaxyspar/internal/provider"
 	"galaxyspar/internal/spielwache"
@@ -290,6 +291,12 @@ func runGUIIntern(version string) int {
 	nachUpdate := false
 	if exe, exeErr := os.Executable(); exeErr == nil {
 		nachUpdate = updater.RaeumeAlteSicherungAuf(exe, startuplog.Log)
+	}
+	if mitschneiden != "" {
+		if err := mitschnitt.Beginne(filepath.Join(filepath.Dir(pfad), mitschnitt.DateiName), version); err != nil {
+			startuplog.Errorf("Mitschnitt nicht moeglich: %v", err)
+		}
+		defer mitschnitt.Ende()
 	}
 	a := &app{
 		version:    version,

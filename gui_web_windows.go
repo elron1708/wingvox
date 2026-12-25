@@ -25,6 +25,7 @@ import (
 	"galaxyspar/internal/hilfe"
 	"galaxyspar/internal/kitest"
 	"galaxyspar/internal/lokal"
+	"galaxyspar/internal/mitschnitt"
 	"galaxyspar/internal/provider"
 	"galaxyspar/internal/startuplog"
 	"galaxyspar/internal/texte"
@@ -447,7 +448,7 @@ func (a *app) webStand() webui.Stand {
 		Anbieter:    a.webAnbieterListe(emp),
 		Empfehlung:  emp.Text(func(s string) string { return texte.T(a.aktuSprache(), s) }),
 		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testStatusLabel.Text(),
-		AktivesModell: a.cfg.Modell,
+		AktivesModell: a.cfg.Modell, Mitschnitt: mitschnitt.Pfad() != "",
 	}
 	if !a.grakaIstFertig() {
 		s.Empfehlung = a.t("Dein PC wird gerade geprüft …")
@@ -671,6 +672,14 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		return w.hilfe()
 	case "kitest":
 		return w.vergleicheModelle()
+	case "mitschnitt":
+		pfad := mitschnitt.Pfad()
+		if pfad == "" {
+			return nil, errors.New(a.t("Diese Version schreibt keinen Mitschnitt."))
+		}
+		cmd := exec.Command("explorer.exe")
+		cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe /select,"` + pfad + `"`}
+		return true, cmd.Start()
 	case "protokollDatei":
 		return einfach(a.oeffneProtokollDatei)
 	case "einfuegen":

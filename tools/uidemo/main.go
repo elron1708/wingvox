@@ -72,6 +72,7 @@ func main() {
 	en := flag.Bool("en", false, "englisch")
 	getrennt := flag.Bool("getrennt", false, "eingerichtet, aber nicht verbunden")
 	voll := flag.Bool("voll", false, "acht Begleiter")
+	mitschnitt := flag.Bool("mitschnitt", false, "Testversion mit Mitschnitt")
 	schrift := flag.Int("schrift", 0, "Schriftstufe 0 bis 2")
 	flag.Parse()
 	d := &demo{s: webui.Stand{Version: "Vorschau", Status: "getrennt", StatusText: "Drücke „Crew verbinden“, wenn dein Spielstand geladen ist.", Empfehlung: lokal.EmpfehlungFuer(16, true).Text(func(s string) string { return s })}}
@@ -95,7 +96,7 @@ func main() {
 	if *en {
 		e.Sprache = "en"
 	}
-	d.s.Spiel, e.Schriftstufe = "aus", *schrift
+	d.s.Spiel, e.Schriftstufe, d.s.Mitschnitt = "aus", *schrift, *mitschnitt
 	namen := []string{"Nova", "Sam", "Anna", "Kestrel"}
 	if *voll {
 		namen = append(namen, "Bartholomäus", "Mira", "Tolga", "Juniper")

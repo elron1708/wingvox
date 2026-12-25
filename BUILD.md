@@ -43,6 +43,8 @@ go run ./tools/checkpe -exe dist/Wingvox.exe
 sha256sum dist/Wingvox.exe
 ```
 
+Eine **Testversion** schreibt zusätzlich mit, was zwischen Spiel und Wingvox hin und her geht (`spielmitschnitt.txt` neben `config.json`, höchstens zweimal 20 MB). Dafür kommt `-X main.mitschneiden=1` in die `-ldflags`. Die Datei bleibt auf dem PC, verschickt wird nichts. Veröffentlichte Versionen werden ohne diese Angabe gebaut und schreiben keinen Mitschnitt.
+
 Für die Diagnose kann zuerst ein Konsolen-Build ohne `-H=windowsgui` gebaut werden:
 
 ```bash
