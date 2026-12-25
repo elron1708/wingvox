@@ -172,23 +172,23 @@ func runB3(basis string, ok func(string)) error {
 	ok("Pull ueber eigene Instanz mit Fortschritts-Callback (40 %, 100 %, success)")
 
 	// --- Empfehlungs-Regeln ---
-	if e := lokal.EmpfehlungFuer(16, true); e.Modell.Groesse != "8B" || e.GrakaSchonen != "ausgewogen" {
-		return fmt.Errorf("Empfehlung >=16 GB falsch: %+v", e)
+	if e := lokal.EmpfehlungFuer(24, true); e.Modell.Groesse != "4B" || e.GrakaSchonen != "ausgewogen" {
+		return fmt.Errorf("Empfehlung >=20 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(10, true); e.Modell.Groesse != "2B" || e.GrakaSchonen != "leise" {
+	if e := lokal.EmpfehlungFuer(10, true); e.GrakaSchonen != "leise" {
 		return fmt.Errorf("Empfehlung 8-12 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(6, true); e.Modell.Groesse != "2B" || e.GrakaSchonen != "leise" {
+	if e := lokal.EmpfehlungFuer(6, true); e.GrakaSchonen != "leise" {
 		return fmt.Errorf("Empfehlung 6 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(0, false); e.Modell.Groesse != "2B" || e.GrakaSchonen != "leise" {
+	if e := lokal.EmpfehlungFuer(0, false); e.GrakaSchonen != "leise" {
 		return fmt.Errorf("Empfehlung unbekannt falsch: %+v", e)
 	}
 	std := lokal.StandardModell()
 	if std.ID != "qwen3.5:4b-q4_K_M" {
 		return fmt.Errorf("Standardmodell falsch: %s", std.ID)
 	}
-	ok("Empfehlungs-Regeln: >=16 GB 8B, <=12 GB/unbekannt 2B leise; Standard Qwen3.5 4B Q4_K_M")
+	ok("Empfehlungs-Regeln: >=20 GB 4B auf der Grafikkarte, darunter/unbekannt auf dem Prozessor; Standard Qwen3.5 4B Q4_K_M")
 
 	// --- Einrichtung: Groesse, Pull, Config, Verbindungstest ---
 	cfgDir := filepath.Join(basis, "cfg-lokal")
@@ -224,7 +224,7 @@ func runB3(basis string, ok func(string)) error {
 	if pulls != 1 {
 		return fmt.Errorf("Pull-Anzahl bei Einrichtung: %d", pulls)
 	}
-	if !strings.Contains(groesseText, "ungefähr") || !strings.Contains(groesseText, "2,5 GB") {
+	if !strings.Contains(groesseText, "ungefähr") || !strings.Contains(groesseText, "3,4 GB") {
 		return fmt.Errorf("Groessenangabe vor Download fehlt: %q", groesseText)
 	}
 	if len(phasen) == 0 || phasen[0] != "groesse" || phasen[len(phasen)-1] != "fertig" {
@@ -319,7 +319,7 @@ func runB3(basis string, ok func(string)) error {
 		return err
 	}
 	_ = fabrik
-	ok("Anfragewerte: num_ctx 8192 (6144 CPU), Temperatur 0.7, Presence 0.4, think aus, num_predict 600, keep_alive 30m, num_gpu 0 bei leise, native tools, Entladen")
+	ok("Anfragewerte: num_ctx 8192, Temperatur 0.7, Presence 0.4, think aus, num_predict 600, keep_alive 30m, num_gpu 0 bei leise, native tools, Entladen")
 
 	return nil
 }

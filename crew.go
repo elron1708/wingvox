@@ -24,7 +24,7 @@ func (m sharedModel) Chat(ctx context.Context, r provider.Request) (*provider.Re
 	// Lokale Ollama-Anfragen bleiben nacheinander (ein Modell im Speicher);
 	// Cloud-Anbieter duerfen dagegen parallel bedient werden.
 	_, lokal := m.ChatModel.(*provider.OllamaClient)
-	if fb, ok := m.ChatModel.(*fallbackModel); ok && fb.istLokalAktiv() {
+	if k, ok := m.ChatModel.(*kettenModell); ok && k.LokalAktiv() {
 		lokal = true
 	}
 	if lokal && m.gate != nil {
@@ -41,6 +41,30 @@ func (m sharedModel) Chat(ctx context.Context, r provider.Request) (*provider.Re
 	return m.ChatModel.Chat(ctx, r)
 }
 
+// LokalAktiv meldet, ob gerade das Modell auf dem eigenen PC antwortet.
+func (m sharedModel) LokalAktiv() bool {
+	if _, ok := m.ChatModel.(*provider.OllamaClient); ok {
+		return true
+	}
+	k, ok := m.ChatModel.(*kettenModell)
+	return ok && k.LokalAktiv()
+}
+
+// Vorwaermen gibt es nur fuer das eigene lokale Modell.
+func (m sharedModel) Vorwaermen(ctx context.Context, r provider.Request) error {
+	o, ok := m.ChatModel.(*provider.OllamaClient)
+	if !ok {
+		return errors.New("kein lokales Modell")
+	}
+	select {
+	case m.gate <- struct{}{}:
+		defer func() { <-m.gate }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	return o.Vorwaermen(ctx, r)
+}
+
 // VerwaltetQuota meldet nur dann true, wenn der eingewickelte Anbieter die
 // Anfrage selbst zaehlt (OpenRouter-Router); sonst zaehlt die Begleiter-Schleife.
 func (m sharedModel) VerwaltetQuota() bool {
@@ -49,115 +73,6 @@ func (m sharedModel) VerwaltetQuota() bool {
 	}
 	_, ok := m.ChatModel.(interface{ ManagedQuota() })
 	return ok
-}
-
-type fallbackModel struct {
-	mu         sync.Mutex
-	primary    provider.ChatModel
-	fallback   provider.ChatModel
-	buildLokal func(context.Context) (provider.ChatModel, error)
-	onSwitch   func(string)
-	aktivLokal bool
-}
-
-func (f *fallbackModel) istLokalAktiv() bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.aktivLokal
-}
-
-func (f *fallbackModel) ActiveModel() string {
-	f.mu.Lock()
-	m := f.primary
-	if f.aktivLokal && f.fallback != nil {
-		m = f.fallback
-	}
-	f.mu.Unlock()
-	return m.ActiveModel()
-}
-
-func (f *fallbackModel) Models() []provider.ModelInfo {
-	f.mu.Lock()
-	m := f.primary
-	if f.aktivLokal && f.fallback != nil {
-		m = f.fallback
-	}
-	f.mu.Unlock()
-	return m.Models()
-}
-
-func (f *fallbackModel) VerwaltetQuota() bool {
-	f.mu.Lock()
-	if f.aktivLokal {
-		f.mu.Unlock()
-		return false
-	}
-	p := f.primary
-	f.mu.Unlock()
-	if v, ok := p.(interface{ VerwaltetQuota() bool }); ok {
-		return v.VerwaltetQuota()
-	}
-	_, ok := p.(interface{ ManagedQuota() })
-	return ok
-}
-
-func (f *fallbackModel) Entlade(ctx context.Context) error {
-	f.mu.Lock()
-	fb := f.fallback
-	f.mu.Unlock()
-	if fb != nil {
-		if e, ok := fb.(interface{ Entlade(context.Context) error }); ok {
-			return e.Entlade(ctx)
-		}
-	}
-	return nil
-}
-
-func istLimitFehler(err error) bool {
-	if err == nil {
-		return false
-	}
-	var ae *provider.APIError
-	if errors.As(err, &ae) && ae.Art == "rate_limit" {
-		return true
-	}
-	low := strings.ToLower(err.Error())
-	return strings.Contains(low, "tageslimit") || strings.Contains(low, "daily limit") || strings.Contains(low, "429")
-}
-
-func (f *fallbackModel) Chat(ctx context.Context, req provider.Request) (*provider.Response, error) {
-	f.mu.Lock()
-	if f.aktivLokal && f.fallback != nil {
-		fb := f.fallback
-		f.mu.Unlock()
-		return fb.Chat(ctx, req)
-	}
-	p := f.primary
-	f.mu.Unlock()
-
-	resp, err := p.Chat(ctx, req)
-	if err == nil || !istLimitFehler(err) || f.buildLokal == nil {
-		return resp, err
-	}
-
-	var switchedTo string
-	f.mu.Lock()
-	if !f.aktivLokal {
-		fb, fbErr := f.buildLokal(ctx)
-		if fbErr != nil || fb == nil {
-			f.mu.Unlock()
-			return resp, err
-		}
-		f.fallback = fb
-		f.aktivLokal = true
-		switchedTo = fb.ActiveModel()
-	}
-	fb := f.fallback
-	f.mu.Unlock()
-	if switchedTo != "" && f.onSwitch != nil {
-		f.onSwitch(switchedTo)
-	}
-	return fb.Chat(ctx, req)
 }
 
 type crewGroup struct {
@@ -252,12 +167,20 @@ func (g *crewGroup) SetzeSprache(s string) {
 	}
 }
 
+func (g *crewGroup) SetzeRedseligkeit(stufe string) {
+	for _, p := range g.pilots {
+		p.SetzeRedseligkeit(stufe)
+	}
+}
+
 // PilotStatus beschreibt den aktuellen Zustand eines einzelnen Begleiters.
 type PilotStatus struct {
 	Name   string
 	Status string
 	Fehler string
 	Laeuft bool
+	Spruch string
+	Wann   time.Time
 }
 
 // StatusListe liefert den Zustand jedes Begleiters in der konfigurierten Reihenfolge.
@@ -270,6 +193,8 @@ func (g *crewGroup) StatusListe() []PilotStatus {
 			Status: s.Status,
 			Fehler: s.Fehler,
 			Laeuft: s.Laeuft,
+			Spruch: s.LetzterSpruch,
+			Wann:   s.LetzterSpruchAm,
 		})
 	}
 	return out
@@ -279,7 +204,7 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 	var out companion.Snapshot
 	var logs []companion.LogEntry
 	var version uint64
-	active := 0
+	active, token, gespart, still := 0, 0, 0, 0
 	var failed companion.Snapshot
 	for i, p := range g.pilots {
 		s := p.Snapshot()
@@ -293,6 +218,9 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 			failed = s
 		}
 		version += s.LogVersion
+		token += s.SitzungToken
+		gespart += s.GespartToken
+		still += s.Geschwiegen
 		for _, l := range s.Protokoll {
 			l.Text = "[" + s.BegleiterName + "] " + l.Text
 			logs = append(logs, l)
@@ -301,6 +229,7 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 	sort.SliceStable(logs, func(i, j int) bool { return logs[i].Zeit.Before(logs[j].Zeit) })
 	out.Protokoll = logs
 	out.LogVersion = version
+	out.SitzungToken, out.GespartToken, out.Geschwiegen = token, gespart, still
 	if len(g.pilots) > 1 {
 		out.StatusText = fmt.Sprintf("%d/%d  ·  %s  ·  %s", active, len(g.pilots), out.BegleiterName, out.StatusText)
 	}

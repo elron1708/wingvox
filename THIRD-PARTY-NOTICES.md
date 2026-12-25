@@ -12,6 +12,7 @@ Wingvox selbst ist freie/Open-Source-Software unter der GNU GPLv3 (siehe [LICENS
 | github.com/akavel/rsrc | Einbetten von Icon und Manifest als `.syso` (nur beim Bauen) | MIT |
 | gopkg.in/Knetic/govaluate.v3 | Ausdrucks-Auswertung (Abhängigkeit von walk) | MIT |
 | golang.org/x/sys | Systemaufrufe (Abhängigkeit von walk) | BSD-3-Clause |
+| Saira Semi Condensed (The Saira Project Authors) | Schrift der neuen Oberfläche, eingebettet; Lizenztext in `internal/webui/seite/SAIRA-OFL.txt` | SIL OFL 1.1 |
 
 ## Laufzeit-Programm (nur wenn der Nutzer es installiert)
 
@@ -26,4 +27,4 @@ Wingvox selbst ist freie/Open-Source-Software unter der GNU GPLv3 (siehe [LICENS
 | Qwen (Qwen3.5 4B, Qwen3 8B) | Wird bei Bedarf von Ollama heruntergeladen; nicht mit Wingvox gebündelt | Apache-2.0 |
 | Phi-4-mini | Alternative für den Lokal-Modus, wird bei Bedarf von Ollama heruntergeladen; nicht mit Wingvox gebündelt | MIT |
 
-Alle im Projekt verwendeten Lizenzen sind freizügige Lizenzen (MIT, BSD, Apache-2.0). Die Lizenz des Programms selbst ist davon unberührt.
+Alle im Projekt verwendeten Lizenzen sind freizügige Lizenzen (MIT, BSD, Apache-2.0, für die Schrift SIL OFL). Die Lizenz des Programms selbst ist davon unberührt.

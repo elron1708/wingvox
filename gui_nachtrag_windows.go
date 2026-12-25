@@ -209,9 +209,9 @@ func (a *app) starteTestChat() {
 // Test-Chat: Rolle wie im Spielbetrieb, aber ohne Werkzeuge und ohne Spiel.
 func (a *app) testChatSystemAnweisung() string {
 	if a.aktuSprache() == "en" {
-		return "You are a calm, helpful companion for the game GALAXY UNWRITTEN. Answer briefly and plainly in at most two short sentences. No game tools are available here."
+		return "You are a crew member in the game GALAXY UNWRITTEN talking to the player over ship radio. Answer the question in one to three sentences, in character, and end with your last fact. No game tools are available here."
 	}
-	return "Du bist ein ruhiger, hilfsbereiter Begleiter für das Spiel GALAXY UNWRITTEN. Antworte knapp, sachlich und in höchstens zwei kurzen Sätzen. Hier stehen keine Spielwerkzeuge zur Verfügung."
+	return "Du bist ein Crewmitglied im Spiel GALAXY UNWRITTEN und sprichst mit dem Spieler über Bordfunk. Antworte auf die Frage in ein bis drei Sätzen, in deiner Rolle, und ende mit deiner letzten Tatsache. Hier stehen keine Spielwerkzeuge zur Verfügung."
 }
 
 // testChatFrage schickt eine einzelne Anfrage an das gewaehlte Modell, ohne
@@ -245,7 +245,8 @@ func (a *app) testChatFrageMitStatus(ctx context.Context, cfg config.Config, fra
 	}
 	text := ""
 	if antwort != nil {
-		text = strings.TrimSpace(antwort.Text)
+		// Gleicher Filter wie im Spiel, damit der Test zeigt, was man spaeter hoert.
+		text = companion.Funkspruch(antwort.Text, cfg.BegleiterName)
 	}
 	if text == "" {
 		text = a.t("(leere Antwort)")

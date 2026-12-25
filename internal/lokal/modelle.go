@@ -23,8 +23,8 @@ var Katalog = []Modell{
 		ID:           "qwen3.5:4b-q4_K_M",
 		Anzeige:      "Qwen3.5 4B (Standard)",
 		Groesse:      "4B",
-		GroesseGB:    2.5,
-		GroesseText:  "ca. 2,5 GB (ungefähr)",
+		GroesseGB:    3.4,
+		GroesseText:  "ca. 3,4 GB (ungefähr)",
 		Rolle:        "standard",
 		Lizenz:       "Apache-2.0",
 		Beschreibung: "Standardmodell: schnell, Werkzeug-Unterstützung (tools) und Bilderkennung (vision), Q4_K_M.",
@@ -57,8 +57,19 @@ var Katalog = []Modell{
 		GroesseText:  "ca. 5,2 GB (ungefähr)",
 		Rolle:        "staerker",
 		Lizenz:       "Apache-2.0",
-		Warntext:     "Stärker, aber langsamer und belastet die Grafikkarte deutlich mehr. Braucht mindestens 16 GB Grafikspeicher; sonst besser bei 4B bleiben.",
+		Warntext:     "Stärker, aber langsamer und belastet die Grafikkarte deutlich mehr. Braucht neben dem Spiel mindestens 20 GB Grafikspeicher; sonst besser bei 4B bleiben.",
 		Beschreibung: "Stärkeres Qwen3-8B-Modell, Q4_K_M. Nur bei genug Grafikspeicher empfehlenswert.",
+	},
+	{
+		ID:           "qwen4:35b-a3b-q4_K_M",
+		Anzeige:      "Qwen4 35B (am klügsten, ab 64 GB Arbeitsspeicher)",
+		Groesse:      "35B",
+		GroesseGB:    37,
+		GroesseText:  "ca. 37 GB (ungefähr)",
+		Rolle:        "gross",
+		Lizenz:       "Apache-2.0",
+		Warntext:     "Kommt einem Cloud-Modell am nächsten. Braucht 64 GB Arbeitsspeicher, 40 GB freien Platz auf einer SSD und Ollama ab Version 0.40.21. Antwortet auf dem Prozessor langsamer als das 4B-Modell.",
+		Beschreibung: "Qwen4 35B-A3B, Q4_K_M: großes Modell, bei dem pro Wort nur ein kleiner Teil rechnet. Läuft deshalb auch auf dem Prozessor.",
 	},
 	{
 		ID:           "phi4-mini:3.8b-q4_K_M",
@@ -105,39 +116,47 @@ type Empfehlung struct {
 	Text         string
 }
 
+// Das Spiel belegt im Flug selbst rund 12 GB Grafikspeicher. Ein Modell auf
+// der Grafikkarte passt deshalb erst ab grakaFuerModellGB daneben.
+const grakaFuerModellGB = 20
+
+// ramFuerStandardGB: ab so viel Arbeitsspeicher passt das 4B-Modell neben das Spiel.
+const ramFuerStandardGB = 24
+
+// ramFuerGrossGB: ab hier passt Qwen4 35B (rund 21 GB geladen) neben das Spiel.
+const ramFuerGrossGB = 60
+
+// arbeitsspeicherGB ist fuer Tests austauschbar (0 = unbekannt).
+var arbeitsspeicherGB = ArbeitsspeicherGB
+
 // EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB):
-//   - >= 16 GB: 8B anbieten (ausgewogen, GPU)
-//   - <= 12 GB oder unbekannt: Qwen3.5 2B (Vision + Tools) auf CPU ("leise", 0 MB VRAM),
-//     da das Spiel selbst im Flug bereits fast 12 GB VRAM belegt.
+//   - >= 20 GB: Qwen3.5 4B auf der Grafikkarte (ausgewogen)
+//   - sonst CPU ("leise", 0 MB VRAM): Qwen3.5 4B, wenn genug Arbeitsspeicher
+//     da ist, sonst das leichte 2B-Modell.
 func EmpfehlungFuer(vramGB int, bekannt bool) Empfehlung {
-	leicht := LeichtModell()
-	var staerker Modell
-	for _, m := range Katalog {
-		if m.Rolle == "staerker" {
-			staerker = m
-			break
-		}
-	}
-	if !bekannt {
+	standard, leicht := StandardModell(), LeichtModell()
+	if bekannt && vramGB >= grakaFuerModellGB {
 		return Empfehlung{
-			Modell:       leicht,
-			GrakaSchonen: "leise",
-			Text:         "Grafikspeicher unbekannt: " + leicht.Anzeige + " auf der CPU (leise, 0 MB VRAM).",
-		}
-	}
-	switch {
-	case vramGB >= 16:
-		return Empfehlung{
-			Modell:       staerker,
+			Modell:       standard,
 			GrakaSchonen: "ausgewogen",
-			Text:         "Grafikspeicher ca. " + itoa(vramGB) + " GB: " + staerker.Anzeige + " wird angeboten (ausgewogen, GPU). " + staerker.Warntext,
+			Text:         "Grafikspeicher ca. " + itoa(vramGB) + " GB: " + standard.Anzeige + " läuft neben dem Spiel auf der Grafikkarte (schnellste Antworten).",
 		}
-	default:
-		return Empfehlung{
-			Modell:       leicht,
-			GrakaSchonen: "leise",
-			Text:         "Grafikspeicher ca. " + itoa(vramGB) + " GB: " + leicht.Anzeige + " auf der CPU (leise, 0 MB VRAM – lässt der Grafikkarte vollen Platz fürs Spiel).",
+	}
+	graka := "Grafikspeicher unbekannt: "
+	if bekannt {
+		graka = "Grafikspeicher ca. " + itoa(vramGB) + " GB, den braucht das Spiel selbst: "
+	}
+	if ram := arbeitsspeicherGB(); ram >= ramFuerStandardGB {
+		text := graka + standard.Anzeige + " auf dem Prozessor (0 MB VRAM, ca. 4 GB Arbeitsspeicher)."
+		if ram >= ramFuerGrossGB {
+			text += " Mit deinen " + itoa(ram) + " GB Arbeitsspeicher geht auch Qwen4 35B: deutlich klüger, aber 37 GB Download und langsamer."
 		}
+		return Empfehlung{Modell: standard, GrakaSchonen: "leise", Text: text}
+	}
+	return Empfehlung{
+		Modell:       leicht,
+		GrakaSchonen: "leise",
+		Text:         graka + leicht.Anzeige + " auf dem Prozessor (0 MB VRAM).",
 	}
 }
 

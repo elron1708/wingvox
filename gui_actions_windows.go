@@ -54,6 +54,11 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	cfg.SparModus = a.cfg.SparModus
 	cfg.FallbackLokal = a.cfg.FallbackLokal
 	cfg.DunkelModus = a.cfg.DunkelModus
+	cfg.Redselig = a.cfg.Redselig
+	cfg.KlassischeOberflaeche = a.cfg.KlassischeOberflaeche
+	cfg.SchluesselAblage = a.cfg.SchluesselAblage
+	cfg.GrosseSchrift = a.cfg.GrosseSchrift
+	cfg.OnboardingAbgeschlossen = a.cfg.OnboardingAbgeschlossen
 	cfg.LokalEingerichtet = a.cfg.LokalEingerichtet
 	if a.grakaCombo.CurrentIndex() == 1 {
 		cfg.GrakaSchonen = "leise"
@@ -472,6 +477,7 @@ func (a *app) zeigeTestStatus(text string) {
 
 func (a *app) meldeFehler(text string) {
 	a.protokolliere(a.t("%s"), text)
+	a.webFehler = text
 	a.zeigeTestStatus("⚠ " + text)
 	weich(a.statusDetail.SetText(text))
 }
@@ -581,6 +587,9 @@ func (a *app) starteLokalEinrichtungMit(modell lokal.Modell, wechsel bool) {
 
 // bestaetigeLokalDownload zeigt vor dem Download Modell und Groesse an.
 func (a *app) bestaetigeLokalDownload(modell lokal.Modell, wechsel bool) bool {
+	if a.lokalOhneRueckfrage {
+		return true
+	}
 	text := a.t("Lokale KI einrichten: %s\n\nDownload-Groesse: %s\nDer Download braucht Internet, dauert je nach Leitung einige Minuten und belegt dauerhaft Speicherplatz auf deinem PC.", modell.Anzeige, modell.GroesseText)
 	if wechsel {
 		text = a.t("Stärkeres lokales Modell einrichten: %s\n\nDownload-Groesse: %s\nACHTUNG: Das 8B-Modell braucht mindestens 16 GB Grafikspeicher, ist langsamer und belastet die Grafikkarte deutlich mehr. Auf schwächeren PCs besser beim 4B-Modell bleiben.", modell.Anzeige, modell.GroesseText)
@@ -660,48 +669,69 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 		return nil, fmt.Errorf(a.t("%s"), msg)
 	}
 	if router, ok := m.(*provider.OpenRouterClient); ok {
-		router.BeforeAttempt = func() error {
-			p, _ := provider.Preset("openrouter")
-			n, err := config.Reserve(a.cfgPath, time.Now().Format("2006-01-02"), p.TagesGrenze)
-			if err == nil {
-				a.ui(func() { a.uebernehmeAnfrageStand(n, router.ActiveModel()) })
+		a.zaehleOpenRouter(router)
+	}
+	if cfg.Anbieter == "ollama" {
+		return m, nil
+	}
+	name := cfg.Anbieter
+	if p, ok := provider.Preset(name); ok {
+		name = p.Name
+	}
+	kette := neueKette(m, a.t(name), a.reserven(cfg))
+	kette.onWechsel = func(dienst string) {
+		a.ui(func() { a.protokolliere("%s", a.t("Der KI-Dienst macht Pause. Weiter geht es mit: %s", dienst)) })
+	}
+	return kette, nil
+}
+
+// reserven sind die weiteren kostenlosen Dienste mit hinterlegtem Schluessel
+// und zuletzt, falls gewuenscht, das lokale Modell.
+func (a *app) reserven(cfg config.Config) []*kettenGlied {
+	var out []*kettenGlied
+	for _, id := range reserveDienste(cfg) {
+		p, _ := provider.Preset(id)
+		rc := cfg
+		rc.Anbieter, rc.Schluessel, rc.Modell = id, cfg.SchluesselAblage[id], ""
+		out = append(out, &kettenGlied{name: a.t(p.Name), bauen: func(context.Context) (provider.ChatModel, error) {
+			m, err := provider.New(provider.Settings{Preset: rc.Anbieter, APIKey: rc.Schluessel})
+			if router, ok := m.(*provider.OpenRouterClient); ok {
+				a.zaehleOpenRouter(router)
 			}
-			return err
-		}
+			return m, err
+		}})
 	}
-	if cfg.Anbieter != "ollama" && cfg.FallbackLokal {
+	if cfg.FallbackLokal {
 		graka := cfg.GrakaSchonen
-		m = &fallbackModel{
-			primary: m,
-			buildLokal: func(bctx context.Context) (provider.ChatModel, error) {
-				if _, _, err := a.lokalInst.StartetOderPrueft(bctx); err != nil {
-					return nil, err
+		out = append(out, &kettenGlied{name: a.t("Lokale KI"), bauen: func(bctx context.Context) (provider.ChatModel, error) {
+			if _, _, err := a.lokalInst.StartetOderPrueft(bctx); err != nil {
+				return nil, err
+			}
+			modelle, err := a.lokalInst.Modelle(bctx)
+			if err != nil || len(modelle) == 0 {
+				return nil, fmt.Errorf("kein lokales Modell verfuegbar")
+			}
+			ziel := modelle[0]
+			for _, wunsch := range []string{lokal.LeichtModell().ID, lokal.StandardModell().ID} {
+				if lokal.ModellVorhanden(modelle, wunsch) {
+					ziel = wunsch
 				}
-				modelle, err := a.lokalInst.Modelle(bctx)
-				if err != nil || len(modelle) == 0 {
-					return nil, fmt.Errorf("kein lokales Modell verfuegbar")
-				}
-				ziel := modelle[0]
-				for _, id := range modelle {
-					if id == "qwen3.5:2b-q4_K_M" || id == lokal.StandardModell().ID {
-						ziel = id
-						break
-					}
-				}
-				return provider.New(provider.Settings{
-					Preset:       "ollama",
-					Model:        ziel,
-					GrakaSchonen: graka,
-				})
-			},
-			onSwitch: func(modell string) {
-				a.ui(func() {
-					a.protokolliere(a.t("Tageslimit erreicht – wechsle automatisch auf lokale KI (%s).", modell))
-				})
-			},
-		}
+			}
+			return provider.New(provider.Settings{Preset: "ollama", Model: ziel, GrakaSchonen: graka})
+		}})
 	}
-	return m, nil
+	return out
+}
+
+func (a *app) zaehleOpenRouter(router *provider.OpenRouterClient) {
+	router.BeforeAttempt = func() error {
+		p, _ := provider.Preset("openrouter")
+		n, err := config.Reserve(a.cfgPath, time.Now().Format("2006-01-02"), p.TagesGrenze)
+		if err == nil {
+			a.ui(func() { a.uebernehmeAnfrageStand(n, router.ActiveModel()) })
+		}
+		return err
+	}
 }
 
 func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, error) {
@@ -1120,6 +1150,9 @@ func (a *app) schliessen() {
 		}
 		if a.lokalInst != nil {
 			a.lokalInst.Stop()
+		}
+		if a.web != nil {
+			a.web.stop()
 		}
 		startuplog.Log("GUI: Aufraeumen abgeschlossen")
 		a.mw.Synchronize(func() {

@@ -484,6 +484,10 @@ func (a *app) zeigeFenster() {
 		return
 	}
 	a.ui(func() {
+		if a.web != nil {
+			a.web.zeige()
+			return
+		}
 		a.mw.Show()
 		weich(a.mw.Activate())
 		weich(a.mw.SetFocus())

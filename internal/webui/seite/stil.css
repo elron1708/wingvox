@@ -1,0 +1,132 @@
+@font-face{font-family:Saira;font-weight:400;src:url(saira-400.woff2)}
+@font-face{font-family:Saira;font-weight:500;src:url(saira-500.woff2)}
+@font-face{font-family:Saira;font-weight:600;src:url(saira-600.woff2)}
+:root{--nacht:#0B1A40;--tief:#081433;--rumpf:#142858;--kante:#2B4486;--planet:#FF9330;--ring:#F6D29A;--text:#EDF1FC;--leise:#A3B3DC;--gut:#7FDDB8;--rot:#FF8A80}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--nacht);color:var(--text);font:400 17px/1.5 Saira,"Segoe UI",sans-serif;overflow:hidden}
+h1,h2,p,ol{margin:0;padding:0}
+h1{font-size:30px;line-height:1.15;font-weight:600}
+h2{font-size:18px;font-weight:600}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--tief)}
+.marke{font-size:22px;font-weight:600;margin-right:20px}
+nav{display:flex;gap:4px;flex:1}
+nav button{padding:8px 14px;color:var(--leise);font-weight:500;border-bottom:3px solid transparent}
+nav button:hover{color:var(--text)}
+nav button[aria-current=page]{color:var(--text);border-color:var(--planet)}
+.haupt{background:var(--planet);color:#2A1200;font-weight:600;font-size:17px;padding:9px 26px;border-radius:22px;min-width:150px}
+.haupt:hover:not(:disabled){background:#FFA856}
+.haupt.stopp{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--kante)}
+.haupt.stopp:hover{box-shadow:inset 0 0 0 2px var(--leise)}
+.neben{padding:8px 18px;border-radius:20px;font-weight:500;box-shadow:inset 0 0 0 2px var(--kante);white-space:nowrap}
+.neben:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--leise)}
+.hinweis{padding:10px 24px;background:#4A1F2B;display:flex;gap:16px;align-items:center;justify-content:space-between}
+.hinweis.info{background:var(--rumpf)}
+main{flex:1;min-height:0}
+main>section{height:100%}
+
+.bruecke{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,40%)}
+.links{padding:8px 32px 20px;display:flex;flex-direction:column;overflow-y:auto}
+.orbit{position:relative;width:100%;max-width:660px;margin:0 auto;aspect-ratio:640/380;flex:none}
+.orbit svg{width:100%;height:100%;display:block}
+.ring{fill:none;stroke:var(--ring);stroke-width:7}
+.mond{position:absolute;transform:translate(-50%,-22px);width:112px;text-align:center;padding:0;line-height:1.2}
+.mond i{display:block;width:34px;height:34px;margin:5px auto;border-radius:50%;background:var(--nacht);border:3px solid var(--leise);position:relative}
+.mond span{display:inline-block;font-weight:500;font-size:15px;padding:1px 8px;border-radius:9px;background:var(--nacht);max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mond.oben{transform:translate(-50%,calc(-100% + 22px));display:flex;flex-direction:column-reverse;align-items:center}
+.mond.wartet i{background:var(--ring);border-color:var(--ring)}
+.mond.arbeitet i{background:var(--planet);border-color:var(--ring)}
+.mond.verbinde i{border-color:var(--ring);border-top-color:transparent;animation:dreh 1s linear infinite}
+.mond.fehler i{background:var(--rot);border-color:var(--rot)}
+.mond.leer i{width:16px;height:16px;margin:14px auto;border:2px dashed var(--leise)}
+.mond.gewaehlt span{background:var(--ring);color:#2A1A00}
+.mond.spricht i::before,.mond.spricht i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--planet);animation:welle 1.8s ease-out infinite}
+.mond.spricht i::after{animation-delay:.9s}
+@keyframes welle{to{transform:scale(2.6);opacity:0}}
+@keyframes dreh{to{transform:rotate(1turn)}}
+.lage{text-align:center;margin-bottom:22px}
+.lage p{color:var(--leise);max-width:56ch;margin:4px auto 0}
+.reden{margin-top:auto}
+.reden p{color:var(--leise);margin-top:8px;min-height:3em}
+.stufen{display:grid;grid-template-columns:repeat(3,1fr);background:var(--tief);border-radius:24px;padding:4px;margin-top:8px}
+.stufen button{padding:8px;border-radius:20px;font-weight:500;color:var(--leise)}
+.stufen button:hover{color:var(--text)}
+.stufen button[aria-checked=true]{background:var(--ring);color:#2A1A00}
+.bilanz{border-top:1px solid var(--kante);padding-top:12px;margin-top:10px}
+
+.rechts{background:var(--rumpf);display:flex;flex-direction:column;min-height:0;padding:20px 24px}
+.funkkopf{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.funk{list-style:none;flex:1;overflow-y:auto;min-height:0;padding-right:6px}
+.funk li{padding:5px 0;color:var(--leise);font-size:15px;overflow-wrap:anywhere}
+.funk li.antwort{color:var(--text);font-size:18px;line-height:1.4;padding:10px 0}
+.funk li.antwort b{color:var(--planet);font-weight:600}
+.funk li b{font-weight:500}
+.funk li.fehler{color:var(--rot)}
+.funk time{float:right;margin-left:12px;font-size:13px;color:var(--leise);font-variant-numeric:tabular-nums}
+.funk .leer{font-size:17px;max-width:36ch;padding-top:12px}
+.probe{display:flex;gap:8px;padding-top:14px}
+.probe input{flex:1;min-width:0}
+.start3{margin-bottom:16px}
+.start3 ol{list-style:none}
+.start3 button{display:grid;grid-template-columns:34px 1fr;gap:12px;text-align:left;width:100%;padding:12px 0;border-bottom:1px solid var(--kante);align-items:center}
+.start3 button:hover strong{text-decoration:underline;text-underline-offset:3px}
+.start3 em{font-style:normal;font-weight:600;width:34px;height:34px;border-radius:50%;border:2px solid var(--ring);display:grid;place-items:center}
+.start3 .fertig em{background:var(--gut);border-color:var(--gut);color:#06281B}
+.start3 strong{display:block;font-weight:600;font-size:17px}
+.start3 span span{color:var(--leise)}
+
+input:not([type=checkbox]),select{background:var(--tief);border:2px solid var(--kante);border-radius:8px;padding:8px 12px;width:100%}
+input:not([type=checkbox]):focus,select:focus{border-color:var(--ring);outline:0}
+::placeholder{color:#8798C6}
+.blatt{overflow-y:auto;padding:28px 32px 60px}
+.blatt>div>.ergebnis:not([id]){margin:0 0 18px}
+#s-ki>div{max-width:1040px}
+.blatt>div{max-width:900px;margin:0 auto}
+.blatt h1+p{color:var(--leise);margin:6px 0 24px;max-width:70ch}
+.blatt h2{margin:32px 0 6px}
+.zeile{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px 24px;padding:14px 0;border-top:1px solid var(--kante);align-items:center}
+.zeile>span:first-child{font-weight:500}
+.zeile small{grid-column:2;color:var(--leise);font-size:15px}
+.reihe{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.reihe input{flex:1;min-width:200px}
+.schalter{display:flex;gap:12px;align-items:flex-start;padding:12px 0;cursor:pointer}
+.schalter input{appearance:none;flex:none;width:44px;height:24px;border-radius:12px;background:var(--tief);border:2px solid var(--kante);margin:1px 0 0;position:relative;cursor:pointer}
+.schalter input::after{content:"";position:absolute;width:14px;height:14px;left:3px;top:3px;border-radius:50%;background:var(--leise);transition:left .15s}
+.schalter input:checked{background:var(--planet);border-color:var(--planet)}
+.schalter input:checked::after{left:23px;background:#2A1200}
+.schalter small{display:block;color:var(--leise);font-size:15px}
+.schalter.klein{padding:0;color:var(--leise);align-items:center;font-size:15px}
+.gruppen{border-top:1px solid var(--kante)}
+html.gross body{zoom:1.2;height:calc(100vh / 1.2)}
+.weg{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:8px 32px;align-items:center;padding:20px 0;border-top:1px solid var(--kante)}
+.weg h2{margin:0 0 4px;font-size:22px}
+.weg p{color:var(--leise);max-width:64ch}
+.weg .tat{text-align:right}
+.weg .tat .haupt{width:100%}
+.weg .tat .neben{white-space:normal}
+.aktiv{color:var(--gut);font-size:18px}
+.aktiv::before{content:"✓ "}
+.reserve{padding:16px 0;border-top:1px solid var(--kante)}
+.ergebnis.gut{border-left:4px solid var(--gut)}
+details summary{cursor:pointer;font-weight:600;padding:14px 0;border-top:1px solid var(--kante)}
+.kiraster{display:grid;grid-template-columns:300px minmax(0,1fr);gap:0 48px;align-items:start}
+.kiraster h2:first-child{margin-top:8px}
+.kiraster .zeile{grid-template-columns:120px minmax(0,1fr)}
+.dienste{display:grid;gap:6px;margin:8px 0 0}
+.dienste button{text-align:left;line-height:1.3;padding:8px 12px;border-radius:8px;border:2px solid var(--kante);font-weight:500}
+.dienste button:hover{border-color:var(--leise)}
+.dienste button[aria-checked=true]{background:var(--ring);border-color:var(--ring);color:#2A1A00}
+.plaetze{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin:18px 0}
+.plaetze label{display:flex;align-items:center;gap:12px}
+.plaetze label span{width:58px;color:var(--leise);flex:none}
+.balken{height:8px;border-radius:4px;background:var(--tief);overflow:hidden;margin:10px 0}
+.balken i{display:block;height:100%;background:var(--planet)}
+.ergebnis{white-space:pre-wrap;margin-top:14px;padding:12px 16px;background:var(--rumpf);border-radius:8px}
+@media(max-width:860px){body{overflow:auto}.bruecke{grid-template-columns:1fr;height:auto}.rechts{min-height:60vh}.weg,.kiraster,.zeile,.kiraster .zeile{grid-template-columns:1fr}.zeile small{grid-column:1}header{flex-wrap:wrap}}
+@media(max-height:760px){.orbit{max-width:520px}.lage{margin-bottom:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.mond.spricht i{box-shadow:0 0 0 5px var(--planet)}}

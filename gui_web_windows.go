@@ -1,0 +1,813 @@
+//go:build windows
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"galaxyspar/internal/companion"
+	"galaxyspar/internal/config"
+	"galaxyspar/internal/game"
+	"galaxyspar/internal/hilfe"
+	"galaxyspar/internal/lokal"
+	"galaxyspar/internal/provider"
+	"galaxyspar/internal/startuplog"
+	"galaxyspar/internal/updatecheck"
+	"galaxyspar/internal/webui"
+
+	"github.com/lxn/walk"
+	"github.com/lxn/win"
+)
+
+// Die neue Oberflaeche laeuft vor dem unsichtbaren klassischen Fenster. Dessen
+// erprobte Ablaeufe (Start, Stopp, Einrichtung, Update, Infobereich) bleiben
+// die einzige Quelle der Wahrheit; hier wird nur gelesen und ausgeloest.
+
+const webFensterTitel = "Wingvox Bordfunk"
+
+type webFenster struct {
+	a       *app
+	srv     *webui.Server
+	browser string
+
+	mu        sync.Mutex
+	letzter   webui.Stand
+	cmd       *exec.Cmd
+	gestartet time.Time
+	prozess   bool // Browser-Prozess lebt
+	zu        bool // Schliessen wurde schon behandelt
+	hingewies bool
+
+	anmeldung *provider.Anmeldung // laufende Browser-Anmeldung
+	warte     string              // Dienst, auf den gewartet wird
+	warteBis  time.Time
+	erfolg    string
+}
+
+// browserPfad sucht Edge (auf Windows 10/11 vorhanden), ersatzweise Chrome.
+func browserPfad() string {
+	for _, rel := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
+		for _, basis := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LocalAppData")} {
+			if basis == "" {
+				continue
+			}
+			p := filepath.Join(basis, rel)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				return p
+			}
+		}
+	}
+	return ""
+}
+
+// neueOberflaecheMoeglich entscheidet beim Start zwischen neu und klassisch.
+func neueOberflaecheMoeglich(cfg config.Config) bool {
+	return !cfg.KlassischeOberflaeche && os.Getenv("WINGVOX_KLASSISCH") != "1" && browserPfad() != ""
+}
+
+func (a *app) starteWebOberflaeche() error {
+	w := &webFenster{a: a, browser: browserPfad()}
+	if w.browser == "" {
+		return errors.New("kein Edge oder Chrome gefunden")
+	}
+	srv, err := webui.Neu(w)
+	if err != nil {
+		return err
+	}
+	w.srv = srv
+	srv.Rueckruf = w.anmeldungZurueck
+	if err := w.oeffne(); err != nil {
+		srv.Stop()
+		return err
+	}
+	a.web = w
+	startuplog.SafeGo("Oberflaeche-Wache", w.wache)
+	return nil
+}
+
+func (w *webFenster) oeffne() error {
+	basis, err := os.UserCacheDir()
+	if err != nil {
+		basis = os.TempDir()
+	}
+	cmd := exec.Command(w.browser,
+		"--app="+w.srv.Adresse(),
+		"--user-data-dir="+filepath.Join(basis, "WingVox", "oberflaeche"),
+		"--window-size=1180,820",
+		"--disable-gpu", // der Grafikspeicher gehoert dem Spiel
+		"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-background-mode",
+		"--edge-skip-compat-layer-relaunch",
+	)
+	w.srv.Erwarte()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	w.mu.Lock()
+	w.cmd, w.prozess, w.zu, w.gestartet = cmd, true, false, time.Now()
+	w.mu.Unlock()
+	startuplog.SafeGo("Oberflaeche-Prozess", func() {
+		_ = cmd.Wait()
+		w.mu.Lock()
+		if w.cmd == cmd {
+			w.prozess = false
+		}
+		w.mu.Unlock()
+	})
+	return nil
+}
+
+// wache bemerkt das Schliessen des Fensters und den Fall, dass es nie erscheint.
+func (w *webFenster) wache() {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	gemeldet := false
+	for range t.C {
+		if w.a.beendet.Load() {
+			return
+		}
+		if !gemeldet && w.srv.JeOffen() {
+			gemeldet = true
+			startuplog.Log("GUI: Neue Oberflaeche verbunden")
+		}
+		w.mu.Lock()
+		prozess, zu, start := w.prozess, w.zu, w.gestartet
+		w.mu.Unlock()
+		if zu {
+			continue
+		}
+		if !w.srv.JeOffen() && time.Since(start) > 25*time.Second {
+			startuplog.Log("GUI: Neue Oberflaeche hat sich nicht gemeldet; zeige klassisches Fenster")
+			w.a.ui(func() { w.a.zeigeKlassisch(false) })
+			return
+		}
+		if w.srv.Geschlossen(!prozess) {
+			w.mu.Lock()
+			w.zu = true
+			w.mu.Unlock()
+			w.a.ui(w.fensterGeschlossen)
+		}
+	}
+}
+
+// fensterGeschlossen: Mit laufender Crew bleibt Wingvox im Infobereich, sonst
+// ist mit dem Fenster auch das Programm zu Ende.
+func (w *webFenster) fensterGeschlossen() {
+	a := w.a
+	if a.closing || a.web != w {
+		return
+	}
+	bleibt := a.istAktiv() || a.starting || a.busyLokal || a.cfg.AutostartSpiel || (a.cfg.NichtMehrFragen && a.cfg.MinimierenTray)
+	if a.trayIcon == nil || !bleibt {
+		a.schliessen()
+		return
+	}
+	if !w.hingewies {
+		w.hingewies = true
+		weich(a.trayIcon.ShowInfo(AppName, a.t("Wingvox läuft im Infobereich weiter. Klicke auf das Symbol, um es wieder zu öffnen.")))
+	}
+}
+
+// zeige holt das Fenster nach vorn oder oeffnet es neu.
+func (w *webFenster) zeige() {
+	if w.srv.Offen() {
+		titel, err := syscall.UTF16PtrFromString(webFensterTitel)
+		if err == nil {
+			if h := win.FindWindow(nil, titel); h != 0 {
+				if win.IsIconic(h) {
+					win.ShowWindow(h, win.SW_RESTORE)
+				}
+				win.SetForegroundWindow(h)
+				return
+			}
+		}
+	}
+	if err := w.oeffne(); err != nil {
+		startuplog.Errorf("GUI: Neue Oberflaeche konnte nicht geoeffnet werden: %v", err)
+		w.a.zeigeKlassisch(false)
+	}
+}
+
+func (w *webFenster) stop() {
+	w.srv.Stop()
+	w.mu.Lock()
+	cmd := w.cmd
+	w.mu.Unlock()
+	for i := 0; i < 10; i++ {
+		w.mu.Lock()
+		lebt := w.prozess
+		w.mu.Unlock()
+		if !lebt {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if cmd != nil && cmd.Process != nil {
+		_ = cmd.Process.Kill()
+	}
+}
+
+// zeigeKlassisch wechselt auf das alte Fenster; merken = auch beim naechsten Start.
+func (a *app) zeigeKlassisch(merken bool) {
+	if w := a.web; w != nil {
+		a.web = nil
+		startuplog.SafeGo("Oberflaeche-Ende", w.stop)
+	}
+	if merken {
+		a.cfg.KlassischeOberflaeche = true
+		a.speichereStill()
+	}
+	a.mw.Show()
+	weich(a.mw.Activate())
+}
+
+// zurNeuenOberflaeche ist der Rueckweg aus dem klassischen Fenster.
+func (a *app) zurNeuenOberflaeche() {
+	if a.web != nil {
+		a.web.zeige()
+		a.mw.Hide()
+		return
+	}
+	if err := a.starteWebOberflaeche(); err != nil {
+		a.meldeFehler(a.t("Die neue Oberfläche konnte nicht geöffnet werden: %s", err.Error()))
+		return
+	}
+	a.cfg.KlassischeOberflaeche = false
+	a.speichereStill()
+	a.mw.Hide()
+}
+
+// imFenster fuehrt f im GUI-Thread aus und wartet darauf.
+func (w *webFenster) imFenster(f func()) error {
+	fertig := make(chan struct{})
+	w.a.ui(func() { defer close(fertig); f() })
+	select {
+	case <-fertig:
+		return nil
+	case <-time.After(8 * time.Second):
+		return errors.New(w.a.t("Wingvox ist gerade beschäftigt. Versuche es gleich noch einmal."))
+	}
+}
+
+// Stand liefert den Zustand; ist der GUI-Thread beschaeftigt, den letzten.
+func (w *webFenster) Stand() webui.Stand {
+	ch := make(chan webui.Stand, 1)
+	w.a.ui(func() { ch <- w.a.webStand() })
+	select {
+	case s := <-ch:
+		w.mu.Lock()
+		if w.warte != "" && time.Now().After(w.warteBis) {
+			w.warte, w.anmeldung = "", nil
+		}
+		s.Warte, s.Erfolg = w.warte, w.erfolg
+		w.letzter = s
+		w.mu.Unlock()
+		return s
+	case <-time.After(1500 * time.Millisecond):
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return w.letzter
+	}
+}
+
+func (a *app) webStand() webui.Stand {
+	gb, bekannt := a.grakaDaten()
+	emp := lokal.EmpfehlungFuer(gb, bekannt)
+	s := webui.Stand{
+		Version: a.version, Status: companion.StatusGetrennt,
+		StatusText: a.t("Lade deinen Spielstand und verbinde dann die Crew."),
+		Laeuft:     a.istAktiv(), Startet: a.starting, Stoppt: a.stopping, WartetSpiel: a.warteAufSpiel,
+		Fehler: a.webFehler, Einstellungen: webEinstellungen(a.cfg),
+		Anbieter:    webAnbieter(a.aktuSprache(), emp, a.lokalModellInstalliert),
+		Empfehlung:  a.t("Empfehlung für deinen PC: %s", emp.Text),
+		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testStatusLabel.Text(),
+		AktivesModell: a.cfg.Modell,
+	}
+	if !a.grakaIstFertig() {
+		s.Empfehlung = a.t("Dein PC wird gerade geprüft …")
+	}
+	if a.starting {
+		s.Status = companion.StatusVerbinde
+	}
+	if s.Startet || s.WartetSpiel {
+		s.StatusText = a.statusDetail.Text()
+	}
+	if a.busyLokal {
+		s.LokalProzent, s.LokalText = a.lokalFortschritt.Value(), a.lokalStatusLabel.Text()
+	}
+	if p, ok := provider.Preset(a.cfg.Anbieter); ok && p.TagesGrenze > 0 {
+		s.Grenze = p.TagesGrenze
+		s.Heute = anfragenHeute(a.cfg, a.cfg.Anbieter, time.Now())
+	}
+	if a.updateInfo.Version != "" {
+		s.Update = a.t("Wingvox %s ist da.", a.updateInfo.Version)
+	}
+	a.mu.Lock()
+	ctrl := a.ctrl
+	a.mu.Unlock()
+	if ctrl != nil {
+		for _, p := range ctrl.StatusListe() {
+			w := webui.Pilot{Name: p.Name, Status: p.Status, Fehler: p.Fehler, Spruch: p.Spruch}
+			if !p.Wann.IsZero() {
+				w.SpruchAm = p.Wann.UnixMilli()
+			}
+			s.Piloten = append(s.Piloten, w)
+		}
+	}
+	if a.hatSnap {
+		n := a.aktSnap
+		s.Token, s.Gespart, s.Geschwiegen = n.SitzungToken, n.GespartToken, n.Geschwiegen
+		if !a.starting {
+			s.Status, s.StatusText = n.Status, n.StatusText
+		}
+		if n.Modell != "" {
+			s.AktivesModell = n.Modell
+		}
+		if s.Grenze > 0 && n.AnfragenHeute > s.Heute {
+			s.Heute = n.AnfragenHeute
+		}
+		if n.Fehler != "" {
+			s.Fehler = strings.TrimSpace(n.Fehler + " " + n.WasTun)
+		}
+	}
+	type mitZeit struct {
+		am time.Time
+		z  webui.Zeile
+	}
+	var alle []mitZeit
+	for _, g := range a.guiLogs {
+		art := g.Art
+		if art == "" {
+			art = "info"
+		}
+		alle = append(alle, mitZeit{g.Am, webui.Zeile{Zeit: g.Zeit, Art: art, Pilot: g.Pilot, Text: g.Text}})
+	}
+	logs := append([]companion.LogEntry(nil), a.letzteLogs...)
+	if a.hatSnap {
+		logs = append(logs, a.aktSnap.Protokoll...)
+	}
+	for _, l := range logs {
+		pilot, text := zerlegeLogText(l.Text)
+		alle = append(alle, mitZeit{l.Zeit, webui.Zeile{Zeit: l.Zeit.Local().Format("15:04:05"), Art: l.Art, Pilot: pilot, Text: text}})
+	}
+	sort.SliceStable(alle, func(i, j int) bool { return alle[i].am.Before(alle[j].am) })
+	// Gesprochenes bleibt laenger stehen als technische Zeilen.
+	technik := 0
+	for i := len(alle) - 1; i >= 0 && len(s.Protokoll) < 300; i-- {
+		z := alle[i].z
+		if z.Art != "antwort" && z.Art != "probe" && z.Art != "fehler" {
+			if technik++; technik > 150 {
+				continue
+			}
+		}
+		s.Protokoll = append(s.Protokoll, z)
+	}
+	for i, j := 0, len(s.Protokoll)-1; i < j; i, j = i+1, j-1 {
+		s.Protokoll[i], s.Protokoll[j] = s.Protokoll[j], s.Protokoll[i]
+	}
+	return s
+}
+
+func (a *app) uebernehmeWebConfig(neu config.Config) error {
+	alteSprache := a.aktuSprache()
+	if neu.SpielOrdner == "" && a.cfg.SpielOrdner != "" {
+		weich(os.Unsetenv(game.EnvGameDir))
+	}
+	a.cfg = neu
+	a.loading = true
+	a.ladeConfigInFelder()
+	a.wendeAnbieterAn(true)
+	a.autostartCheck.SetChecked(neu.AutostartSpiel)
+	a.aktualisiereBildschirmSchalter()
+	a.loading = false
+	if neu.Sprache != alteSprache {
+		a.setzeSprache(neu.Sprache)
+		a.wendeSpracheAn()
+	}
+	a.cfg = neu
+	_, err := a.sammleConfig(false)
+	return err
+}
+
+func (w *webFenster) speichere(daten json.RawMessage) error {
+	a := w.a
+	var err error
+	uiErr := w.imFenster(func() {
+		gb, bekannt := a.grakaDaten()
+		var neu config.Config
+		neu, err = wendePatchAn(a.cfg, daten, a.istAktiv() || a.starting || a.busyLokal, lokal.EmpfehlungFuer(gb, bekannt))
+		if err != nil {
+			return
+		}
+		wache := neu.AutostartSpiel != a.cfg.AutostartSpiel
+		reden := neu.Redselig != a.cfg.Redselig
+		if err = a.uebernehmeWebConfig(neu); err != nil {
+			return
+		}
+		a.webFehler = ""
+		if wache {
+			if !neu.AutostartSpiel {
+				a.warteAufSpiel = false
+			}
+			a.starteSpielWache()
+		}
+		if reden {
+			a.mu.Lock()
+			ctrl := a.ctrl
+			a.mu.Unlock()
+			if ctrl != nil {
+				ctrl.SetzeRedseligkeit(neu.Redselig)
+			}
+		}
+	})
+	if uiErr != nil {
+		return uiErr
+	}
+	return err
+}
+
+func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
+	a := w.a
+	var ein struct {
+		Text   string `json:"text"`
+		Frage  string `json:"frage"`
+		Modell string `json:"modell"`
+		Dienst string `json:"dienst"`
+	}
+	_ = json.Unmarshal(daten, &ein)
+	einfach := func(f func()) (any, error) { return true, w.imFenster(f) }
+	switch name {
+	case "speichern":
+		return true, w.speichere(daten)
+	case "start", "testen":
+		var name1 string
+		if err := w.imFenster(func() { name1 = a.cfg.BegleiterName }); err != nil {
+			return nil, err
+		}
+		if name1 == "" {
+			// Niemand muss Namen abtippen: Wingvox fragt das Spiel selbst.
+			if _, err := w.sucheCrew(); err != nil {
+				return nil, err
+			}
+		}
+		var fehlt string
+		if err := w.imFenster(func() {
+			a.webFehler = ""
+			if fehlt = fehltZumStart(a.cfg); fehlt != "" {
+				return
+			}
+			if name == "start" {
+				a.starteBegleiter()
+			} else {
+				a.starteVerbindungstest()
+			}
+		}); err != nil {
+			return nil, err
+		}
+		if fehlt != "" {
+			return nil, errors.New(fehlt)
+		}
+		return true, nil
+	case "anmelden":
+		return w.anmelden()
+	case "schluesselHolen":
+		return w.schluesselHolen(ein.Dienst)
+	case "schluessel":
+		return true, w.nimmSchluessel(strings.TrimSpace(ein.Text), ein.Dienst)
+	case "abbrechen":
+		w.mu.Lock()
+		w.warte, w.anmeldung = "", nil
+		w.mu.Unlock()
+		return true, nil
+	case "stopp":
+		return einfach(a.stoppeBegleiter)
+	case "lokal":
+		m, ok := lokal.ModellNachID(ein.Modell)
+		if !ok {
+			return nil, errors.New(a.t("Dieses Modell kennt Wingvox nicht."))
+		}
+		return einfach(func() {
+			a.webFehler = ""
+			a.lokalOhneRueckfrage = true // die Seite nennt Modell und Groesse selbst
+			a.starteLokalEinrichtungMit(m, false)
+			a.lokalOhneRueckfrage = false
+		})
+	case "einladung":
+		return w.einladung(ein.Text)
+	case "suchen":
+		return w.sucheCrew()
+	case "probefunk":
+		return w.probefunk(ein.Frage)
+	case "hilfe":
+		return w.hilfe()
+	case "protokollDatei":
+		return einfach(a.oeffneProtokollDatei)
+	case "kontoSeite":
+		var link string
+		err := w.imFenster(func() {
+			if p, ok := provider.Preset(a.cfg.Anbieter); ok {
+				link = p.KontoLink
+			}
+		})
+		oeffneLink(link)
+		return true, err
+	case "updateSeite":
+		return einfach(func() {
+			link := a.updateInfo.HTMLURL
+			if link == "" {
+				link = "https://github.com/elron1708/wingvox/releases/latest"
+			}
+			oeffneLink(link)
+		})
+	case "updateSuchen":
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		h, err := updatecheck.Pruefe(ctx, a.version, nil)
+		if err != nil {
+			return nil, errors.New(a.t("Update-Prüfung fehlgeschlagen: %v", err))
+		}
+		if !h.NeuerAls {
+			return a.t("Wingvox ist bereits auf dem neuesten Stand (Version %s).", a.version), nil
+		}
+		startuplog.SafeGo("Update-Einspielen", a.pruefeUpdateManuell)
+		return a.t("Neue Version %s gefunden – wird geladen und installiert …", h.Version), nil
+	case "klassisch":
+		// Nicht warten: der Wechsel beendet diesen Server.
+		a.ui(func() { a.zeigeKlassisch(true) })
+		return true, nil
+	case "beenden":
+		a.ui(a.beenden)
+		return true, nil
+	}
+	return nil, fmt.Errorf("unbekannte Aktion %q", name)
+}
+
+// anmelden oeffnet die Anmeldeseite von OpenRouter im gewohnten Browser.
+func (w *webFenster) anmelden() (any, error) {
+	an, err := provider.NeueAnmeldung()
+	if err != nil {
+		return nil, err
+	}
+	w.mu.Lock()
+	w.anmeldung, w.warte, w.warteBis, w.erfolg = an, "openrouter", time.Now().Add(15*time.Minute), ""
+	w.mu.Unlock()
+	oeffneLink(an.URL(w.srv.RueckrufAdresse()))
+	return true, nil
+}
+
+func (w *webFenster) anmeldungZurueck(q url.Values) error {
+	a := w.a
+	w.mu.Lock()
+	an := w.anmeldung
+	if an != nil && an.Passt(q.Get("state")) {
+		w.anmeldung = nil // jeder Code gilt nur einmal
+	} else {
+		an = nil
+	}
+	w.mu.Unlock()
+	if an == nil || q.Get("code") == "" {
+		return errors.New(a.t("Diese Anmeldung ist abgelaufen. Drücke in Wingvox noch einmal auf „Kostenlos anmelden“."))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	key, err := an.Einloesen(ctx, q.Get("code"))
+	if err != nil {
+		return errors.New(companion.AnbieterFehlerFuer(err, a.aktuSprache()).Error())
+	}
+	return w.nimmSchluessel(key, "openrouter")
+}
+
+// schluesselHolen oeffnet die Seite des Dienstes und achtet danach auf die
+// Zwischenablage: Sobald dort ein Schluessel genau dieses Dienstes liegt,
+// uebernimmt Wingvox ihn. Alles andere in der Zwischenablage wird ignoriert.
+func (w *webFenster) schluesselHolen(dienst string) (any, error) {
+	p, ok := provider.Preset(dienst)
+	if !ok || p.KontoLink == "" {
+		return nil, errors.New(w.a.t("Diesen KI-Dienst kennt Wingvox nicht."))
+	}
+	bis := time.Now().Add(20 * time.Minute)
+	w.mu.Lock()
+	w.warte, w.warteBis, w.erfolg, w.anmeldung = dienst, bis, "", nil
+	w.mu.Unlock()
+	alt := w.zwischenablage()
+	oeffneLink(p.KontoLink)
+	startuplog.SafeGo("Schluessel-Zwischenablage", func() {
+		for !w.a.beendet.Load() {
+			time.Sleep(time.Second)
+			w.mu.Lock()
+			weiter := w.warte == dienst && w.warteBis.Equal(bis) && time.Now().Before(bis)
+			w.mu.Unlock()
+			if !weiter {
+				return
+			}
+			if neu := w.zwischenablage(); neu != alt && provider.ErkenneDienst(neu) == dienst {
+				if err := w.nimmSchluessel(neu, dienst); err != nil {
+					w.a.ui(func() { w.a.webFehler = err.Error() })
+				}
+				return
+			}
+		}
+	})
+	return true, nil
+}
+
+func (w *webFenster) zwischenablage() string {
+	var text string
+	if err := w.imFenster(func() {
+		if t, err := walk.Clipboard().Text(); err == nil && len(t) < 400 {
+			text = strings.TrimSpace(t)
+		}
+	}); err != nil {
+		return ""
+	}
+	return text
+}
+
+// nimmSchluessel speichert einen Schluessel beim richtigen Dienst und prueft
+// ihn gleich mit einer kurzen Anfrage.
+func (w *webFenster) nimmSchluessel(key, dienst string) error {
+	a := w.a
+	if erkannt := provider.ErkenneDienst(key); erkannt != "" {
+		dienst = erkannt
+	}
+	if key == "" || dienst == "" {
+		return errors.New(a.t("Diesen Schlüssel kann Wingvox keinem Dienst zuordnen. Wähle unten unter „Alle Dienste“ den passenden aus und füge ihn dort ein."))
+	}
+	b, err := json.Marshal(map[string]string{"anbieter": dienst, "schluessel": key})
+	if err != nil {
+		return err
+	}
+	if err := w.speichere(b); err != nil {
+		return err
+	}
+	name := dienst
+	if p, ok := provider.Preset(dienst); ok {
+		name = p.Name
+	}
+	w.mu.Lock()
+	w.warte = ""
+	w.erfolg = a.t("%s ist verbunden und wird kurz geprüft …", a.t(name))
+	w.mu.Unlock()
+	startuplog.SafeGo("Schluessel-Pruefung", func() {
+		var cfg config.Config
+		if w.imFenster(func() { cfg = a.cfg }) != nil {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		_, err := a.anbieterTesten(ctx, cfg)
+		w.mu.Lock()
+		w.erfolg = a.t("%s funktioniert. Deine Crew kann denken.", a.t(name))
+		if err != nil {
+			w.erfolg = ""
+		}
+		w.mu.Unlock()
+		if err != nil {
+			a.ui(func() {
+				a.webFehler = a.fehlerMitSchritt(err, "Hole dir einen neuen Schlüssel oder versuche es in ein paar Minuten noch einmal.")
+			})
+		}
+	})
+	return nil
+}
+
+func (w *webFenster) crewPatch(namen []string, storyteller bool) error {
+	p := map[string]any{"crew": namen}
+	if storyteller {
+		p["storyteller"] = true
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	return w.speichere(b)
+}
+
+func (w *webFenster) einladung(text string) (any, error) {
+	name := ExtrahiereBegleiterName(text)
+	if name == "" {
+		return nil, errors.New(w.a.t("Darin steckt kein Begleiter-Name. Kopiere die ganze Einladung aus dem Spiel."))
+	}
+	var crew []string
+	if err := w.imFenster(func() { crew = webEinstellungen(w.a.cfg).Crew }); err != nil {
+		return nil, err
+	}
+	if companion.IstStorytellerName(name) {
+		return name, w.crewPatch(crew, true)
+	}
+	for i, n := range crew {
+		if strings.EqualFold(strings.TrimSpace(n), name) {
+			return name, nil
+		}
+		if strings.TrimSpace(n) == "" {
+			crew[i] = name
+			return name, w.crewPatch(crew, false)
+		}
+	}
+	return nil, errors.New(w.a.t("Alle acht Plätze sind belegt."))
+}
+
+func (w *webFenster) sucheCrew() (any, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	client, _, err := w.a.spielVerbinden(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	res, err := client.CallTool(ctx, "pilots", map[string]any{})
+	weich(client.Close())
+	if err != nil || res == nil {
+		return nil, errors.New(w.a.t("Das Spiel antwortet nicht. Lade deinen Spielstand und suche noch einmal."))
+	}
+	namen, story := ParsePilotsAntwort(res.Text())
+	if len(namen) == 0 && !story {
+		return nil, errors.New(w.a.t("Im Spiel sind noch keine Begleiter eingeladen. Lade deinen Spielstand und lade sie unter „AI companions“ ein."))
+	}
+	if len(namen) == 0 {
+		if err := w.imFenster(func() { namen = webEinstellungen(w.a.cfg).Crew }); err != nil {
+			return nil, err
+		}
+		return "Storyteller", w.crewPatch(namen, true)
+	}
+	if err := w.crewPatch(namen, story); err != nil {
+		return nil, err
+	}
+	if story {
+		namen = append(namen, "Storyteller")
+	}
+	return strings.Join(namen, ", "), nil
+}
+
+func (w *webFenster) probefunk(frage string) (any, error) {
+	a := w.a
+	frage = strings.TrimSpace(frage)
+	if frage == "" {
+		return nil, errors.New(a.t("Bitte gib zuerst eine Frage ein."))
+	}
+	var cfg config.Config
+	if err := w.imFenster(func() { cfg = a.cfg }); err != nil {
+		return nil, err
+	}
+	if cfg.BegleiterName == "" {
+		cfg.BegleiterName = "Nova" // Probefunk geht auch ohne Crew
+	}
+	if fehlt := fehltZumStart(cfg); fehlt != "" {
+		return nil, errors.New(fehlt)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	antwort, _, _, err := a.testChatFrage(ctx, cfg, frage, false)
+	if err != nil {
+		msg := companion.AnbieterFehlerFuer(err, a.aktuSprache()).Error()
+		return nil, errors.New(provider.Redact(msg, cfg.Schluessel))
+	}
+	a.ui(func() {
+		a.funkZeile(a.t("Du"), frage)
+		a.funkZeile(cfg.BegleiterName, antwort)
+	})
+	return true, nil
+}
+
+func (a *app) funkZeile(pilot, text string) {
+	jetzt := time.Now()
+	a.guiLogs = append(a.guiLogs, logZeile{Zeit: jetzt.Format("15:04:05"), Text: text, Am: jetzt, Art: "probe", Pilot: pilot})
+}
+
+func (w *webFenster) hilfe() (any, error) {
+	a := w.a
+	var pruefung hilfe.Pruefung
+	if err := w.imFenster(func() {
+		cfg := a.cfg
+		var err error
+		if fehlt := fehltZumStart(cfg); fehlt != "" {
+			err = errors.New(fehlt)
+		}
+		pruefung = a.baueHilfePruefung(cfg, err)
+	}); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	e := hilfe.FuehreAus(ctx, pruefung, func(int, hilfe.Schritt) {})
+	var zeilen []string
+	for _, s := range e.Schritte {
+		zeilen = append(zeilen, s.Zeile())
+	}
+	if e.AllesBereit {
+		zeilen = append(zeilen, a.t("Alles bereit."))
+	} else {
+		zeilen = append(zeilen, a.t("Es fehlt noch: %s", e.FehlenderSchritt))
+	}
+	return strings.Join(zeilen, "\n"), nil
+}

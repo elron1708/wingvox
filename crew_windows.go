@@ -8,6 +8,7 @@ import (
 	"galaxyspar/internal/game"
 
 	"galaxyspar/internal/provider"
+	"time"
 )
 
 func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatModel) (*crewGroup, error) {
@@ -24,6 +25,14 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 		return nil, err
 	}
 	g := &crewGroup{model: m}
+	var haushalt *companion.Haushalt
+	if cfg.Anbieter != "ollama" {
+		stand, lerr := config.Load(a.cfgPath)
+		if lerr != nil {
+			stand = cfg
+		}
+		haushalt = companion.NeuerHaushalt(freieAnfragen(cfg, stand, time.Now()), time.Now())
+	}
 	shared := sharedModel{m, make(chan struct{}, 1)}
 	for _, n := range names {
 		cfg.BegleiterName = n
@@ -39,6 +48,8 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 			return nil, err
 		}
 		p.SetzeKonfigurationspfad(a.cfgPath)
+		p.SetzeKollegen(names)
+		p.SetzeHaushalt(haushalt)
 		g.pilots = append(g.pilots, p)
 	}
 	return g, nil
