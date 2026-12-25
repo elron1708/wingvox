@@ -3,21 +3,21 @@
 package lokal
 
 import (
+	"archive/zip"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
-
-	"galaxyspar/internal/winproc"
 )
 
-const ollamaWindowsInstallerURL = "https://ollama.com/download/OllamaSetup.exe"
+const ollamaWindowsZipURL = "https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip"
 
 // InstalliereOllamaFallsNoetig prueft, ob Ollama installiert ist, und laedt
-// und installiert es unter Windows bei Bedarf vollautomatisch.
+// und entpackt es unter Windows bei Bedarf vollautomatisch (headless ZIP, ohne GUI-Fenster).
 func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschritt)) error {
 	if _, err := FindeOllamaProgramm(); err == nil {
 		return nil
@@ -30,13 +30,13 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 			fortschritt(Fortschritt{Phase: phase, Prozent: pct, Text: text})
 		}
 	}
-	melde("ollama_download", 0, "Schritt 1/3 – Ollama wird heruntergeladen …")
+	melde("ollama_download", 0, "Schritt 1/3 – Ollama (headless) wird heruntergeladen …")
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ollamaWindowsInstallerURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ollamaWindowsZipURL, nil)
 	if err != nil {
 		return fehlerfFormat("Ollama-Download konnte nicht vorbereitet werden: %v", err)
 	}
-	client := &http.Client{Timeout: 15 * time.Minute}
+	client := &http.Client{Timeout: 20 * time.Minute}
 	resp, err := client.Do(req)
 	if err != nil {
 		return fehlerf("Ollama konnte nicht heruntergeladen werden: "+err.Error(),
@@ -48,7 +48,7 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 			"Versuche es später erneut oder installiere Ollama von https://ollama.com/download.")
 	}
 
-	tmp, err := os.CreateTemp("", "OllamaSetup-*.exe")
+	tmp, err := os.CreateTemp("", "ollama-windows-*.zip")
 	if err != nil {
 		return fehlerfFormat("Temporäre Datei für Ollama konnte nicht erstellt werden: %v", err)
 	}
@@ -74,7 +74,7 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 				if pct > 100 {
 					pct = 100
 				}
-				melde("ollama_download", pct, fmt.Sprintf("Schritt 1/3 – Ollama wird heruntergeladen: %.0f %% (%s / %s)", pct, formatBytesDE(geladen), formatBytesDE(total)))
+				melde("ollama_download", pct, fmt.Sprintf("Schritt 1/3 – Ollama (headless) wird heruntergeladen: %.0f %% (%s / %s)", pct, formatBytesDE(geladen), formatBytesDE(total)))
 				letzteMeldung = time.Now()
 			}
 		}
@@ -87,54 +87,78 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 		}
 	}
 	if err := tmp.Close(); err != nil {
-		return fehlerfFormat("Ollama-Setup-Datei konnte nicht geschlossen werden: %v", err)
+		return fehlerfFormat("Ollama-ZIP-Datei konnte nicht geschlossen werden: %v", err)
 	}
-	if geladen < 1<<20 {
+	if geladen < 10<<20 {
 		return fehlerf("Die heruntergeladene Ollama-Datei ist zu klein oder beschädigt.",
 			"Versuche es erneut oder installiere Ollama von https://ollama.com/download.")
 	}
-	// Pruefen, ob die Datei mit MZ (Windows-EXE) beginnt.
-	f, err := os.Open(tmpPfad)
-	if err == nil {
-		var hdr [2]byte
-		_, _ = io.ReadFull(f, hdr[:])
-		_ = f.Close()
-		if hdr[0] != 'M' || hdr[1] != 'Z' {
-			return fehlerf("Die heruntergeladene Ollama-Datei ist keine gültige Windows-Anwendung.",
-				"Versuche es erneut oder installiere Ollama von https://ollama.com/download.")
-		}
-	}
 
-	melde("ollama_install", 0, "Schritt 2/3 – Ollama wird installiert (dauert ca. 20–30 Sek., bitte warten) …")
-	cmd := exec.CommandContext(ctx, tmpPfad, "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES")
-	winproc.Hide(cmd)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	la := strings.TrimSpace(os.Getenv("LOCALAPPDATA"))
+	if la == "" {
+		return fehlerf("LOCALAPPDATA ist nicht gesetzt.", "Installiere Ollama manuell von https://ollama.com/download.")
+	}
+	zielDir := filepath.Join(la, "Programs", "Ollama")
+	melde("ollama_install", 0, "Schritt 2/3 – Ollama wird entpackt (ohne Zusatz-Fenster, bitte kurz warten) …")
+
+	if err := entpackeOllamaZip(tmpPfad, zielDir); err != nil {
 		return fehlerf(
-			fmt.Sprintf("Ollama-Installation fehlgeschlagen: %v (%s)", err, stringsTrim(string(out), 200)),
-			"Installiere Ollama einmalig manuell von https://ollama.com/download und drücke danach erneut auf „Lokale KI einrichten“.",
+			fmt.Sprintf("Ollama konnte nicht entpackt werden: %v", err),
+			"Prüfe den freien Speicherplatz oder installiere Ollama manuell von https://ollama.com/download.",
 		)
 	}
 
-	for i := 0; i < 10; i++ {
-		if _, err := FindeOllamaProgramm(); err == nil {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(500 * time.Millisecond):
-		}
+	if _, err := FindeOllamaProgramm(); err != nil {
+		return fehlerf(
+			"Ollama wurde entpackt, aber ollama.exe wurde noch nicht gefunden.",
+			"Starte Wingvox einmal neu und drücke erneut auf „Lokale KI einrichten“.",
+		)
 	}
-	return fehlerf(
-		"Ollama wurde installiert, aber ollama.exe wurde noch nicht gefunden.",
-		"Starte Wingvox einmal neu und drücke erneut auf „Lokale KI einrichten“.",
-	)
+	return nil
 }
 
-func stringsTrim(s string, max int) string {
-	b := []rune(s)
-	if len(b) > max {
-		return string(b[:max]) + "..."
+func entpackeOllamaZip(zipPfad, zielDir string) error {
+	r, err := zip.OpenReader(zipPfad)
+	if err != nil {
+		return err
 	}
-	return s
+	defer r.Close()
+	if err := os.MkdirAll(zielDir, 0o755); err != nil {
+		return err
+	}
+	sauberZiel := filepath.Clean(zielDir) + string(os.PathSeparator)
+	for _, f := range r.File {
+		zielPfad := filepath.Join(zielDir, f.Name)
+		if !strings.HasPrefix(filepath.Clean(zielPfad)+string(os.PathSeparator), sauberZiel) && filepath.Clean(zielPfad) != filepath.Clean(zielDir) {
+			return fmt.Errorf("ungueltiger ZIP-Pfad: %s", f.Name)
+		}
+		if f.FileInfo().IsDir() {
+			if err := os.MkdirAll(zielPfad, 0o755); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(zielPfad), 0o755); err != nil {
+			return err
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		out, err := os.OpenFile(zielPfad, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, f.Mode())
+		if err != nil {
+			_ = rc.Close()
+			return err
+		}
+		_, copyErr := io.Copy(out, rc)
+		closeOutErr := out.Close()
+		_ = rc.Close()
+		if copyErr != nil {
+			return copyErr
+		}
+		if closeOutErr != nil {
+			return closeOutErr
+		}
+	}
+	return nil
 }

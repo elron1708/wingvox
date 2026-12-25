@@ -523,7 +523,11 @@ func (i *Instanz) ChatTest(ctx context.Context, modell string, leise bool) error
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := i.client().Do(req)
+	testClient := *i.client()
+	if testClient.Timeout < 2*time.Minute {
+		testClient.Timeout = 2 * time.Minute
+	}
+	resp, err := testClient.Do(req)
 	if err != nil {
 		return fehlerf(
 			"Der Verbindungs-Test mit "+modell+" hat nicht geklappt: "+err.Error(),

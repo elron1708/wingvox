@@ -854,6 +854,9 @@ func (o *onboardingFenster) starteLokal() {
 	if o.weiterBtn != nil {
 		o.weiterBtn.SetEnabled(false)
 	}
+	if o.zurueckBtn != nil {
+		o.zurueckBtn.SetEnabled(false)
+	}
 	o.lokalFortschritt.SetVisible(true)
 	o.lokalFortschritt.SetValue(0)
 	weich(o.lokalStatus.SetText(o.t("Lokale KI wird vorbereitet …")))
@@ -898,6 +901,9 @@ func (o *onboardingFenster) starteLokal() {
 			}
 			if o.lokalCPUCheck != nil {
 				o.lokalCPUCheck.SetEnabled(true)
+			}
+			if o.zurueckBtn != nil {
+				o.zurueckBtn.SetEnabled(o.schritt > o.ersterSchritt())
 			}
 			o.aktualisiereWeiterKnopf()
 			if err != nil {
