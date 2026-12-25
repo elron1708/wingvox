@@ -121,6 +121,7 @@ type Controller struct {
 	handbuchPfad   string
 	takePilotInfo  string
 	uebernommen    bool
+	nurAufAnfrage  bool
 	letzteSchiffe  map[string]string
 }
 
@@ -541,7 +542,16 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.setzeLetztesEreignis(time.Now())
 		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
+		// Wenn im laufenden Spiel "Nur auf Anfrage" umgestellt wird:
+		if strings.Contains(strings.ToLower(ereignis), "only when spoken to") {
+			c.nurAufAnfrage = true
+		} else if strings.Contains(strings.ToLower(ereignis), `"how_to_talk"`) {
+			c.nurAufAnfrage = false
+		}
 		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), c.komprimiereEreignisDelta(ereignis))
+		if c.nurAufAnfrage && !istSpielerChatEreignis(ereignis) {
+			nachricht += "\n(Hinweis: Der Spieler hat 'Nur auf Anfrage' eingestellt – rufe say NICHT auf, solange er dich nicht anspricht.)"
+		}
 
 		c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
 		history = append(history, provider.Message{Role: "user", Content: nachricht})
@@ -588,14 +598,14 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 			fehlerText = jsonErr
 		}
 		if fehlerText != "" || res.IsError {
-			if strings.Contains(strings.ToLower(fehlerText), "wants an ai now") {
+			lowErr := strings.ToLower(fehlerText)
+			if strings.Contains(lowErr, "wants an ai now") || strings.Contains(lowErr, "no game is open now") {
 				return &Fehler{
 					Titel:   c.t("Im Spiel ist noch kein Spielstand geladen."),
 					WasTun:  c.t("Lade im Spiel deinen Spielstand. Sobald das Spiel bereit ist, verbindet sich Wingvox automatisch."),
 					Sprache: sprache,
 				}
 			}
-			lowErr := strings.ToLower(fehlerText)
 			if strings.Contains(lowErr, "another ai is") || strings.Contains(lowErr, "another ai tells") {
 				return &Fehler{
 					Titel:   c.t("Begleiter %q ist im Spiel noch mit einer anderen Sitzung verbunden.", name),
@@ -800,7 +810,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				} else {
 					c.protokoll("info", c.t("Storyteller-Runde beendet."))
 				}
-			} else if istLokal && text != "" && !strings.HasPrefix(text, "{") {
+			} else if istLokal && !c.nurAufAnfrage && text != "" && !strings.HasPrefix(text, "{") {
 				if _, hatSay := FindeTool(mcpTools, "say"); hatSay {
 					argJSON, _ := json.Marshal(map[string]string{"text": KuerzeText(text, 600)})
 					_ = c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-say", Name: "say", Arguments: string(argJSON)}, mcpTools, &image)
@@ -1112,6 +1122,11 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		if istSay && strings.Contains(strings.ToLower(text), "spoke on your own") {
 			c.protokoll("info", c.t("say wegen 20-Sekunden-Pause übersprungen: %s", kurzText(text, 160)))
 			return c.t("say wurde wegen der 20-Sekunden-Pause abgelehnt. Wiederhole say jetzt nicht; führe nur falls nötig Befehle aus oder beende die Runde.")
+		}
+		if istSay && strings.Contains(strings.ToLower(text), "only when spoken to") {
+			c.nurAufAnfrage = true
+			c.protokoll("info", c.t("say übersprungen (Nur auf Anfrage aktiv): %s", kurzText(text, 160)))
+			return c.t("Der Spieler hat 'Nur auf Anfrage' gewählt. Rufe say nicht auf, solange er dich nicht anspricht.")
 		}
 		if istSay && strings.Contains(strings.ToLower(text), "on the radio") {
 			c.protokoll("info", c.t("say übersprungen (Spieler im Funkgespräch): %s", kurzText(text, 160)))
@@ -1472,4 +1487,9 @@ func (c *Controller) komprimiereEreignisDelta(raw string) string {
 		return kompaktesJSON(raw)
 	}
 	return string(b)
+}
+
+func istSpielerChatEreignis(ereignis string) bool {
+	low := strings.ToLower(ereignis)
+	return strings.Contains(low, `"event":"chat"`) || strings.Contains(low, `"event": "chat"`) || strings.Contains(low, `"from": "the player"`) || strings.Contains(low, `"from":"the player"`)
 }
