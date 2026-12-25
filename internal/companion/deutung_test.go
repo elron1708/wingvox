@@ -16,8 +16,8 @@ import (
 
 type satzProbe struct{ satz, soll string }
 
-// Saetze, wie Spieler wirklich reden. „bekannt“ diente zum Abstimmen, „frei“ und
-// „andere“ sind nur zum Messen da: nicht darauf hin verbessern.
+// Saetze, wie Spieler wirklich reden. „bekannt“, „frei“ und „frisch“ dienten zum
+// Abstimmen, „andere“ und „zuletzt“ sind nur zum Messen da: nicht darauf hin verbessern.
 var satzProben = map[string][]satzProbe{
 	"bekannt": {
 		{"Lasst die Magpies wieder handeln, die sollen ihre eigentliche Handelsaufgabe wieder aufnehmen.", "m=auto_trade"},
@@ -90,6 +90,58 @@ var satzProben = map[string][]satzProbe{
 		{"Alles gut, lass die mal machen", "plausch"},
 		{"Der Magpie ist ein tolles Schiff", "plausch"},
 		{"Haltet euch bloß von den Piraten fern", "plausch"},
+	},
+	"frisch": {
+		{"Magpie, zisch ab, die ballern gleich auf dich", "m=retreat"},
+		{"Du da mit den zwei Händlern, lass die mal wieder Umsatz machen", "a=arbeit b=arbeit"},
+		{"Kann mal jemand auf mich aufpassen, am besten Autohändler 1", "a=protect"},
+		{"Macht mal Pause, Leute", "a=hold b=hold m=hold"},
+		{"Autohändler 2 kommt mit mir, Magpie buddelt weiter", "b=follow m=auto_mine"},
+		{"Ich brauch dich hier, Magpie", "m=herkommen"},
+		{"Dem Einser Händler fehlen Raketen, kümmer dich drum", "a=rearm"},
+		{"Autohändler 1 klappert ganz schön, der gehört in die Werft", "a=repair"},
+		{"Die ganze Truppe abmarsch hinter mir", "a=follow b=follow m=follow"},
+		{"Magpie soll den Außenposten Zeneven anfliegen und da anlegen", "m=dock"},
+		{"Verscherbel mal was Autohändler 2 so geladen hat", "b=sell"},
+		{"Lasst euch nicht stören, Autohändler 1 kann ruhig wieder an seinen Job", "a=arbeit"},
+		{"Bring them all to me", "a=herkommen b=herkommen m=herkommen"},
+		{"Magpie go mining again and trader one hold still", "a=hold m=auto_mine"},
+		{"Hey, wie siehts denn aus bei euch?", "frage"},
+		{"Bin ich eigentlich reich?", "frage"},
+		{"Hat der Zweier schon was verkauft?", "frage"},
+		{"Kommt da gerade jemand auf uns zu?", "frage"},
+		{"Was würdest du an meiner Stelle machen?", "frage"},
+		{"Ist noch weit bis Merialis?", "frage"},
+		{"Ha, dem hab ichs gezeigt!", "plausch"},
+		{"Ich hol mir schnell nen Kaffee", "plausch"},
+		{"Nicht schlecht, Herr Specht", "plausch"},
+		{"Ihr sollt nicht immer so viel quatschen", "plausch"},
+	},
+	"zuletzt": {
+		{"Magpie soll mal nen Zahn zulegen und wieder Eis hacken", "m=auto_mine"},
+		{"Ey Leute, sammelt euch bei mir", "a=herkommen b=herkommen m=herkommen"},
+		{"Autohändler 1 raus da, das wird zu heiß", "a=retreat"},
+		{"Lass den Zweier mal stehen, der soll sich nicht rühren", "b=hold"},
+		{"Verpasst dem Raider eine, alle zusammen", "a=attack b=attack m=attack"},
+		{"Autohändler 2 hat ne Delle, kümmert sich da wer?", "b=repair"},
+		{"Bleib an mir dran, Autohändler 1", "a=follow"},
+		{"Die Händler sollen aufhören rumzustehen", "a=arbeit b=arbeit"},
+		{"Magpie, guck mal ob hier in der Gegend was los ist, flieg ne Runde", "m=patrol"},
+		{"Räumt das Treibgut auf", "a=collect b=collect m=collect"},
+		{"Trader one, watch my back", "a=protect"},
+		{"Magpie heads home, the others keep trading", "a=auto_trade b=auto_trade m=retreat"},
+		{"Ich verlass mich auf dich Magpie, halt mir die Typen vom Leib", "m=protect"},
+		{"Autohändler 1 zurück an die Schippe", "a=arbeit"},
+		{"Wie viele Schiffe haben wir eigentlich?", "frage"},
+		{"Was macht der Einser gerade so?", "frage"},
+		{"Muss ich mir Sorgen machen?", "frage"},
+		{"Wo krieg ich billig Raketen her?", "frage"},
+		{"Na, was gibts Neues?", "frage"},
+		{"Ohne euch wär ich aufgeschmissen", "plausch"},
+		{"Mann ist das wieder ein Verkehr hier", "plausch"},
+		{"Stör mich jetzt nicht", "plausch"},
+		{"Jawoll, Volltreffer!", "plausch"},
+		{"Was hältst du von Pizza?", "plausch"},
 	},
 	"andere": {
 		{"Schrotti, ab in die Mine mit dir", "s=auto_mine"},
@@ -178,7 +230,11 @@ func TestVerstehtFreieSaetze(t *testing.T) {
 		c.buch = bordbuch{}
 		c.buch.lerne(flotte)
 		c.frage, c.deut = p.satz, nil
-		ist := c.deute(context.Background(), []mcp.Tool{spielOrderGanz, {Name: "say"}}).kurz()
+		d := c.deute(context.Background(), []mcp.Tool{spielOrderGanz, {Name: "say"}})
+		if d == nil {
+			d = &deutung{}
+		}
+		ist := d.kurz()
 		redet := func(s string) bool { return s == "frage" || s == "plausch" }
 		if gleich.Replace(ist) == gleich.Replace(p.soll) || redet(ist) && redet(p.soll) {
 			richtig++
@@ -187,7 +243,7 @@ func TestVerstehtFreieSaetze(t *testing.T) {
 			}
 			continue
 		}
-		t.Logf("FALSCH %s: soll %s, ist %s", p.satz, p.soll, ist)
+		t.Logf("FALSCH %s: soll %s, ist %s (%s) %v", p.satz, p.soll, ist, d.sinn, d.umgedeutet)
 	}
 	t.Logf("%s, %s: %d von %d richtig, davon %d mit Frage und Plaudern vertauscht, %.1f s je Satz", modell, probe, richtig, len(satzProben[probe]), still, time.Since(beginn).Seconds()/float64(len(satzProben[probe])))
 }

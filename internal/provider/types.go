@@ -43,6 +43,7 @@ type Request struct {
 	Tools       []ToolDef
 	Format      json.RawMessage // JSON-Schema der Antwort, nur Ollama
 	Temperature float64         // 0 = Standard (Companion setzt 0.2)
+	Eindeutig   bool            // ohne Zufall antworten, nur Ollama
 	MaxTokens   int             // 0 = Standard (800)
 }
 

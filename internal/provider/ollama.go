@@ -194,6 +194,9 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		// Die Strafe fuer Wiederholungen kostet diese Modelle die Satzzeichen.
 		options["presence_penalty"], options["top_p"], options["top_k"] = 0, 0.95, 64
 	}
+	if req.Eindeutig {
+		options["temperature"] = 0
+	}
 	// Auch mit Grafikkarte: Passt nicht alles hinein, rechnet der Prozessor mit.
 	options["num_thread"] = cpuKerneNebenDemSpiel(runtime.NumCPU())
 	if c.leise {

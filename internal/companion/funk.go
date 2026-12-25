@@ -430,6 +430,9 @@ func (c *Controller) pruefeFunkspruch(roh string, jetzt time.Time) (text, grund 
 		roh = ""
 	}
 	text = saubererFunkspruch(roh, c.cfg.BegleiterName, 600)
+	if c.istLokal() {
+		text = ohneSatzUeberIhn(text)
+	}
 	antwortAufSpieler := c.aktuelleAnfrageChat
 	if text == "" {
 		if !antwortAufSpieler {
@@ -467,6 +470,20 @@ func (c *Controller) pruefeFunkspruch(roh string, jetzt time.Time) (text, grund 
 		}
 	}
 	return text, ""
+}
+
+// ohneSatzUeberIhn laesst Saetze weg, die ueber statt mit dem Spieler reden.
+func ohneSatzUeberIhn(text string) string {
+	if !reUeberIhn.MatchString(text) {
+		return text
+	}
+	var gut []string
+	for _, satz := range inSaetze(text) {
+		if !reUeberIhn.MatchString(satz) {
+			gut = append(gut, satz)
+		}
+	}
+	return strings.Join(gut, " ")
 }
 
 func (c *Controller) merkeSpruch(text string, jetzt time.Time) {

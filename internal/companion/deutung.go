@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,8 +31,9 @@ type auftrag struct {
 }
 
 type deutung struct {
-	art, thema string
-	auftraege  []auftrag
+	sinn, art, thema string
+	umgedeutet       bool
+	auftraege        []auftrag
 }
 
 type befehlsart struct{ wort, sinn string }
@@ -39,20 +41,20 @@ type befehlsart struct{ wort, sinn string }
 // befehlsSinn beschreibt die Befehle in einfachen Worten. Kennt Wingvox einen
 // nicht, weil ein Update ihn gebracht hat, gilt die Beschreibung des Spiels.
 var befehlsSinn = []struct{ wort, de, en string }{
-	{anDieArbeit, "wieder arbeiten, Geld verdienen, weitermachen wie vorher", "back to work, earn money, go on as before"},
-	{"auto_trade", "selbstständig handeln", "trade on its own"},
+	{anDieArbeit, "an die Arbeit gehen, loslegen, Geld verdienen, weitermachen wie vorher", "get to work, get going, earn money, go on as before"},
+	{"auto_trade", "selbstständig handeln, zurück in den Handel", "trade on its own, back to trading"},
 	{"auto_mine", "selbstständig Erz oder Eis abbauen", "mine ore or ice on its own"},
 	{"auto_salvage", "Wracks abschleppen", "tow wrecks"},
 	{kommHer, "zum Spieler herkommen", "come here to the player"},
-	{"follow", "hinter dem Spieler oder einem Schiff herfliegen", "fly behind the player or a ship"},
+	{"follow", "mitfliegen, dranbleiben, hinter dem Spieler oder einem Schiff herfliegen", "fly along, stay with the player or a ship"},
 	{"protect", "den Spieler oder ein Schiff beschützen, Deckung geben", "protect or cover the player or a ship"},
-	{"attack", "ein feindliches Schiff angreifen", "attack a hostile ship"},
+	{"attack", "ein feindliches Schiff angreifen, nur wenn ein Gegner gemeint ist", "attack a hostile ship, only if an enemy is meant"},
 	{"hold", "anhalten, warten, stehen bleiben", "stop, wait, stay"},
-	{"retreat", "nach Hause, zur Basis oder in Sicherheit fliegen", "fly home, to base or to safety"},
-	{"fly_to", "in einen genannten Sektor fliegen", "fly to a named sector"},
-	{"dock", "an einer genannten Station andocken", "dock at a named station"},
+	{"retreat", "sich zurückziehen, abhauen, in Sicherheit, nach Hause oder zur Basis fliegen", "withdraw, get away, fly to safety, home or to base"},
+	{"fly_to", "in einen Sektor fliegen, nur wenn ein Ortsname genannt ist", "fly to a sector, only if a place is named"},
+	{"dock", "an einer Station andocken, nur wenn eine Station genannt ist", "dock at a station, only if a station is named"},
 	{"patrol", "Streife fliegen", "fly a patrol"},
-	{"repair", "das Schiff reparieren lassen", "have the ship repaired"},
+	{"repair", "das Schiff reparieren lassen, in die Werft oder Werkstatt bringen", "have the ship repaired, take it to a yard"},
 	{"repair_modules", "einzelne Module reparieren: Triebwerk, Schild, Waffe", "repair single modules: engine, shield, weapon"},
 	{"rearm", "Raketen und Munition nachladen", "reload missiles and ammunition"},
 	{"collect", "herumtreibende Container und Schrott einsammeln", "collect floating containers and scrap"},
@@ -127,12 +129,14 @@ func (c *Controller) befehlsarten(tools []mcp.Tool) []befehlsart {
 
 const deutungDe = `Du bist die Funkzentrale im Weltraumspiel Galaxy Unwritten. Der Spieler spricht frei, oft umgangssprachlich, in jeder Sprache, und manchmal hat die Spracherkennung Wörter verhört. Entscheide, was er will.
 
+sinn: Gib zuerst in höchstens zwölf einfachen Worten wieder, was er meint: welches Schiff soll was tun, oder dass er nur fragt oder plaudert.
+
+orders: Soll laut sinn ein Schiff etwas tun, steht hier jedes gemeinte Schiff mit seinem Befehl, sonst bleibt es leer. what ist das Ziel, der Ort oder die Ware, wenn er sie nennt. Nennt er kein Schiff, meint er alle, außer das Gespräch davor zeigt, wen er meint.
+
 art:
 - order: Er will, dass Schiffe etwas tun, auch wenn er es als Bitte, Wunsch, Frage oder Hinweis sagt.
 - question: Er will etwas wissen oder einen Rat.
 - talk: Plaudern, Gruß, Dank, Lob, Gefühl, Witz, Verbot. Kein Schiff soll etwas Neues tun.
-
-Bei order nennt orders jedes gemeinte Schiff mit seinem Befehl. what ist das Ziel, der Ort oder die Ware, wenn er sie nennt. Nennt er kein Schiff, meint er alle, außer das Gespräch davor zeigt, wen er meint. Bei question und talk bleibt orders leer.
 
 thema bei question:
 - ships: was eigene Schiffe tun, geladen haben, wo sie sind, wie es ihnen geht, Statusbericht
@@ -147,12 +151,14 @@ Befehle:
 
 const deutungEn = `You are the radio desk in the space game Galaxy Unwritten. The player speaks freely, often in slang, in any language, and speech recognition sometimes mishears words. Decide what they want.
 
+sinn: First say in at most twelve simple words what they mean: which ship shall do what, or that they only ask or chat.
+
+orders: If by sinn a ship shall do something, list every ship meant with its order, otherwise leave it empty. what is the target, place or ware if they name one. If they name no ship, they mean all, unless the talk before shows whom they mean.
+
 art:
 - order: They want ships to do something, even if said as a request, wish, question or hint.
 - question: They want to know something or want advice.
 - talk: chatting, greeting, thanks, praise, feeling, joke, prohibition. No ship shall do anything new.
-
-For order, orders names every ship meant with its order. what is the target, place or ware if they name one. If they name no ship, they mean all, unless the talk before shows whom they mean. For question and talk, orders stays empty.
 
 thema for question:
 - ships: what own ships do, carry, where they are, how they are, status report
@@ -200,21 +206,15 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	if len(auswahl) == 0 {
 		return nil
 	}
-	schema, _ := json.Marshal(map[string]any{
-		"type": "object", "required": []string{"art", "thema", "orders"},
-		"properties": map[string]any{
-			"art":   map[string]any{"type": "string", "enum": []string{artBefehl, artFrage, artPlausch}},
-			"thema": map[string]any{"type": "string", "enum": []string{"ships", "money", "missions", "enemies", "game", "other"}},
-			"orders": map[string]any{"type": "array", "maxItems": 10, "items": map[string]any{
-				"type": "object", "required": []string{"ship", "order"},
-				"properties": map[string]any{
-					"ship":  map[string]any{"type": "string", "enum": append(append([]string{}, auswahl...), alleSchiff)},
-					"order": map[string]any{"type": "string", "enum": worte},
-					"what":  map[string]any{"type": "string"},
-				},
-			}},
-		},
-	})
+	// Von Hand geschrieben, weil die Reihenfolge zaehlt: Das Modell fuellt die
+	// Felder von oben nach unten aus und soll erst verstehen, dann entscheiden.
+	liste1, _ := json.Marshal(append(append([]string{}, auswahl...), alleSchiff))
+	liste2, _ := json.Marshal(worte)
+	schema := json.RawMessage(`{"type":"object","properties":{"sinn":{"type":"string"},` +
+		`"orders":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"ship":{"type":"string","enum":` + string(liste1) + `},` +
+		`"order":{"type":"string","enum":` + string(liste2) + `},"what":{"type":"string"}},"required":["ship","order"]}},` +
+		`"art":{"type":"string","enum":["` + artBefehl + `","` + artFrage + `","` + artPlausch + `"]},` +
+		`"thema":{"type":"string","enum":["ships","money","missions","enemies","game","other"]}},"required":["sinn","orders","art","thema"]}`)
 	text := c.t("Du heißt %s.", c.cfg.BegleiterName) + " " + c.t("Schiffe:") + "\n" + liste
 	if c.zuvor != "" {
 		text += c.t("Davor:") + " " + c.zuvor + "\n"
@@ -222,6 +222,7 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	text += "\n" + c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400))
 	antwort := c.kurzeAnfrage(ctx, system, text, schema, 300)
 	var roh struct {
+		Sinn   string `json:"sinn"`
 		Art    string `json:"art"`
 		Thema  string `json:"thema"`
 		Orders []struct {
@@ -233,12 +234,24 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	if json.Unmarshal([]byte(antwort), &roh) != nil || roh.Art == "" {
 		return nil
 	}
-	d := &deutung{art: roh.Art, thema: roh.Thema}
+	d := &deutung{sinn: roh.Sinn, art: roh.Art, thema: roh.Thema}
+	if len(roh.Orders) > 0 && d.art == artPlausch {
+		d.art, d.umgedeutet = artBefehl, true // „Macht mal Pause“: Befehl erkannt, nur falsch einsortiert
+	}
+	if len(roh.Orders) == 0 && d.art == artBefehl {
+		return nil // das Modell mit Werkzeugen sieht es sich genauer an
+	}
 	if d.art != artBefehl {
 		return d
 	}
 	bedacht := map[string]bool{}
 	dazu := func(s map[string]any, wort, was string) {
+		if (wort == "dock" || wort == "fly_to") && reHierher.MatchString(was) {
+			wort, was = kommHer, "" // „hier andocken“ heisst: beim Spieler
+		}
+		if wort == "dock" && reWerft.MatchString(was) {
+			wort, was = "repair", ""
+		}
 		if id := fmt.Sprint(s["id"]); !bedacht[id+wort] {
 			bedacht[id+wort] = true
 			d.auftraege = append(d.auftraege, auftrag{s, wort, strings.TrimSpace(was)})
@@ -255,12 +268,20 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 			dazu(namen[n], o.Order, o.What)
 		}
 	}
+	d.ohneAnflug()
 	c.schiffeAbgleichen(d)
+	if d.umgedeutet && !slices.ContainsFunc(d.auftraege, func(a auftrag) bool { return a.befehl != "other" }) {
+		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}
+	}
 	if len(d.auftraege) == 0 {
 		return nil
 	}
 	return d
 }
+
+var reWerft = regexp.MustCompile(`(?i)^\W*(?:(?:der|die|in|zur|a|the) )*(?:werft|werkstatt|reparatur\w*|repair\w*|shipyard|yard)\W*$`)
+
+var reHierher = regexp.MustCompile(`(?i)^\W*(?:(?:direkt |gleich )?hier(?:her)?|her|(?:zu |bei )?mir|here|(?:to )?me|(?:the )?player|(?:zum |beim )?spieler)\W*$`)
 
 var reUebrige = regexp.MustCompile(`(?i)\brest|ander|übrig|\bbeide|other|\bboth\b`)
 
@@ -293,6 +314,17 @@ func (c *Controller) schiffeAbgleichen(d *deutung) {
 	d.auftraege = gut
 }
 
+// ohneAnflug: Wer andocken soll, fliegt von selbst hin.
+func (d *deutung) ohneAnflug() {
+	dockt := map[string]bool{}
+	for _, a := range d.auftraege {
+		if a.befehl == "dock" {
+			dockt[fmt.Sprint(a.schiff["id"])] = true
+		}
+	}
+	d.auftraege = slices.DeleteFunc(d.auftraege, func(a auftrag) bool { return a.befehl == "fly_to" && dockt[fmt.Sprint(a.schiff["id"])] })
+}
+
 func (d *deutung) einBefehl() bool {
 	for _, a := range d.auftraege {
 		if a.befehl != d.auftraege[0].befehl {
@@ -307,7 +339,7 @@ func (c *Controller) kurzeAnfrage(ctx context.Context, system, text string, form
 	gefragt := time.Now()
 	antwort, err := c.model.Chat(ctx, provider.Request{
 		System: system, Messages: []provider.Message{{Role: "user", Content: text}},
-		Format: format, Temperature: provider.StandardTemperatur, MaxTokens: maxToken,
+		Format: format, Eindeutig: format != nil, Temperature: provider.StandardTemperatur, MaxTokens: maxToken,
 	})
 	if err != nil || antwort == nil {
 		return "" // der alte Weg meldet die Stoerung

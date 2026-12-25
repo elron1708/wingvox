@@ -733,7 +733,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 			}
 		}
 		if c.frage != "" && (c.kompakt() || c.istLokal() || c.knapp()) && c.handbuch != nil && len(c.ziele()) == 0 {
-			if istFrage(c.frage) {
+			if istFrage(c.frage) && (c.deut == nil || c.deut.thema == "game") {
 				if treffer := c.handbuchFuer(ctx, c.frage, tools); treffer != "" {
 					nachricht += "\n" + c.t("Aus dem Handbuch. Steht die Antwort hier, gib sie genau so in einfachen Worten wieder, ohne Scherz. Sonst sag, dass du es nicht weißt:") + "\n" + KuerzeText(treffer, 900)
 				}
