@@ -580,3 +580,95 @@ func TestAlsProviderToolsKuerztBeschreibungMitSchemaErhalt(t *testing.T) {
 		t.Fatalf("Beschreibung nicht deterministisch: %q != %q", out[0].Description, out2[0].Description)
 	}
 }
+
+func TestMCPFehlerAusText(t *testing.T) {
+	if msg, ok := mcpFehlerAusText(`{"ok":false,"error":"No game on this computer wants an AI now."}`); !ok || msg != "No game on this computer wants an AI now." {
+		t.Fatalf("unerwartet: ok=%v msg=%q", ok, msg)
+	}
+	if _, ok := mcpFehlerAusText(`{"ok":true}`); ok {
+		t.Fatalf("ok:true darf kein Fehler sein")
+	}
+	if _, ok := mcpFehlerAusText(`normaler text`); ok {
+		t.Fatalf("normaler Text darf kein JSON-Fehler sein")
+	}
+}
+
+type customCallHost struct {
+	callFn func(name string, args map[string]any) (*mcp.ToolResult, error)
+}
+
+func (h *customCallHost) ListTools(ctx context.Context) ([]mcp.Tool, error) {
+	return nil, nil
+}
+
+func (h *customCallHost) CallTool(ctx context.Context, name string, args map[string]any) (*mcp.ToolResult, error) {
+	return h.callFn(name, args)
+}
+
+func TestUebernehmeErkenntJSONFehlerOhneSpielstand(t *testing.T) {
+	h := &customCallHost{
+		callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+			return &mcp.ToolResult{
+				IsError: false,
+				Content: []mcp.Content{{
+					Type: "text",
+					Text: `{ "ok": false, "error": "No game on this computer wants an AI now. The player loads a game..." }`,
+				}},
+			}, nil
+		},
+	}
+	c, _ := New(config.Config{BegleiterName: "Nova", Sprache: "de"}, h, &fakeModel{})
+	err := c.uebernehme(context.Background(), []mcp.Tool{{Name: "take_pilot"}})
+	if err == nil {
+		t.Fatalf("erwartete Fehler bei ok:false")
+	}
+	var f *Fehler
+	if !errors.As(err, &f) {
+		t.Fatalf("erwartete *Fehler, bekam %T: %v", err, err)
+	}
+	if !strings.Contains(f.Titel, "noch kein Spielstand geladen") {
+		t.Fatalf("unerwarteter Titel: %q", f.Titel)
+	}
+	if f.Technik != "" {
+		t.Fatalf("Technik-JSON soll nicht angezeigt werden, bekam %q", f.Technik)
+	}
+}
+
+func TestFuehreToolAusErneuertPilotBeiTakePilotFirst(t *testing.T) {
+	actCalls := 0
+	takeCalls := 0
+	h := &customCallHost{
+		callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+			switch name {
+			case "take_pilot":
+				takeCalls++
+				return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: `{"ok":true}`}}}, nil
+			case "act":
+				actCalls++
+				if actCalls == 1 {
+					return &mcp.ToolResult{
+						IsError: false,
+						Content: []mcp.Content{{
+							Type: "text",
+							Text: `{ "ok": false, "error": "You are not Begleiter now. Take a pilot first: pilots, then take_pilot" }`,
+						}},
+					}, nil
+				}
+				return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: `{"ok":true,"done":true}`}}}, nil
+			}
+			return &mcp.ToolResult{}, nil
+		},
+	}
+	c, _ := New(config.Config{BegleiterName: "Nova", Sprache: "de"}, h, &fakeModel{})
+	tools := []mcp.Tool{{Name: "take_pilot"}, {Name: "act"}}
+	res := c.fuehreToolAus(context.Background(), provider.ToolCall{Name: "act", Arguments: `{}`}, tools, nil)
+	if takeCalls != 1 {
+		t.Fatalf("erwartete 1 automatisches take_pilot, bekam %d", takeCalls)
+	}
+	if actCalls != 2 {
+		t.Fatalf("erwartete 2 act-Aufrufe (Fehler + Retry), bekam %d", actCalls)
+	}
+	if !strings.Contains(res, `"done":true`) {
+		t.Fatalf("unerwartetes Ergebnis nach Retry: %q", res)
+	}
+}

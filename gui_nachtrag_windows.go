@@ -90,6 +90,15 @@ func (a *app) pruefeSpielWache() {
 			a.protokolliere(a.t("Spielstart erkannt. Begleiter wird automatisch verbunden."))
 			a.starteBegleiterMit(true)
 		})
+	default:
+		if a.warteAufSpiel && !a.istAktiv() && !a.starting && !a.stopping && lokal.SpielLaeuft() {
+			a.ui(func() {
+				if a.beendet.Load() || !a.warteAufSpiel || a.istAktiv() || a.starting || a.stopping {
+					return
+				}
+				a.starteBegleiterMit(true)
+			})
+		}
 	case spielwache.BegleiterStoppen:
 		a.ui(func() {
 			if a.beendet.Load() {

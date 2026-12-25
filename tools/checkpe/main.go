@@ -84,13 +84,13 @@ func pruefen(pfad string) error {
 	if !bytes.Contains(ver, utf16le("VS_VERSION_INFO")) {
 		return fmt.Errorf("Versionsressource ohne VS_VERSION_INFO")
 	}
-	if !bytes.Contains(ver, utf16le("FileVersion")) || !bytes.Contains(ver, utf16le("1.3.10.0")) {
-		return fmt.Errorf("Versionsressource ohne FileVersion 1.3.10.0")
+	if !bytes.Contains(ver, utf16le("FileVersion")) || !bytes.Contains(ver, utf16le("1.3.11.0")) {
+		return fmt.Errorf("Versionsressource ohne FileVersion 1.3.11.0")
 	}
 	if !bytes.Contains(ver, utf16le("Wingvox")) {
 		return fmt.Errorf("Versionsressource ohne Produktname Wingvox")
 	}
-	fmt.Printf("Subsystem: WINDOWS_GUI; Manifest: Common Controls 6, asInvoker, DPI; Icon-Gruppe 2; Version: 1.3.10.0\n")
+	fmt.Printf("Subsystem: WINDOWS_GUI; Manifest: Common Controls 6, asInvoker, DPI; Icon-Gruppe 2; Version: 1.3.11.0\n")
 	return nil
 }
 

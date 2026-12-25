@@ -6,6 +6,7 @@ package companion
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"galaxyspar/internal/startuplog"
@@ -564,15 +565,57 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 			Sprache: sprache,
 		}
 	}
-	if res != nil && res.IsError {
-		return &Fehler{
-			Titel:   c.t("Begleiter %q konnte nicht übernommen werden.", name),
-			WasTun:  c.t("Prüfe, ob der Name genau so im Spiel angelegt ist. Tippe im Spiel „continue“ und drücke dann Stopp und wieder Start."),
-			Technik: kurzText(res.Text(), 300),
-			Sprache: sprache,
+	if res != nil {
+		fehlerText := ""
+		if res.IsError {
+			fehlerText = strings.TrimSpace(res.Text())
+		} else if jsonErr, ok := mcpFehlerAusText(res.Text()); ok {
+			fehlerText = jsonErr
+		}
+		if fehlerText != "" || res.IsError {
+			if strings.Contains(strings.ToLower(fehlerText), "wants an ai now") {
+				return &Fehler{
+					Titel:   c.t("Im Spiel ist noch kein Spielstand geladen."),
+					WasTun:  c.t("Lade im Spiel deinen Spielstand. Sobald das Spiel bereit ist, verbindet sich Wingvox automatisch."),
+					Sprache: sprache,
+				}
+			}
+			if fehlerText == "" {
+				fehlerText = res.Text()
+			}
+			return &Fehler{
+				Titel:   c.t("Begleiter %q konnte nicht übernommen werden.", name),
+				WasTun:  c.t("Prüfe, ob der Name genau so im Spiel angelegt ist. Tippe im Spiel „continue“ und drücke dann Stopp und wieder Start."),
+				Technik: kurzText(fehlerText, 300),
+				Sprache: sprache,
+			}
 		}
 	}
 	return nil
+}
+
+// mcpFehlerAusText erkennt JSON-Antworten wie {"ok":false,"error":"..."},
+// auch wenn der MCP-Server IsError nicht gesetzt hat.
+func mcpFehlerAusText(text string) (string, bool) {
+	t := strings.TrimSpace(text)
+	if !strings.HasPrefix(t, "{") {
+		return "", false
+	}
+	var payload struct {
+		OK    *bool  `json:"ok"`
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(t), &payload); err != nil {
+		return "", false
+	}
+	if payload.OK != nil && !*payload.OK {
+		msg := strings.TrimSpace(payload.Error)
+		if msg == "" {
+			msg = t
+		}
+		return msg, true
+	}
+	return "", false
 }
 
 // warten nutzt wait mit continuous=true. Lehnt der Server das ab oder gibt es
@@ -952,7 +995,24 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		}
 	}
 	text := strings.TrimSpace(res.Text())
-	if res.IsError {
+	jsonErrText, hatJSONErr := mcpFehlerAusText(text)
+	if (res.IsError || hatJSONErr) && !strings.EqualFold(tool.Name, "take_pilot") {
+		pruefText := strings.ToLower(text + " " + jsonErrText)
+		if strings.Contains(pruefText, "take a pilot first") {
+			c.protokoll("info", c.t("Verbindung zum Begleiter %q wird erneuert …", c.cfg.BegleiterName))
+			if uErr := c.uebernehme(ctx, mcpTools); uErr == nil {
+				if retryRes, rErr := c.host.CallTool(ctx, tool.Name, args); rErr == nil && retryRes != nil {
+					res = retryRes
+					text = strings.TrimSpace(res.Text())
+					jsonErrText, hatJSONErr = mcpFehlerAusText(text)
+				}
+			}
+		}
+	}
+	if res.IsError || hatJSONErr {
+		if hatJSONErr && jsonErrText != "" {
+			text = jsonErrText
+		}
 		if text == "" {
 			text = c.t("unbekannter Fehler")
 		}

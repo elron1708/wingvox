@@ -1785,6 +1785,21 @@ func (a *app) statusSymbol(status string) (string, string) {
 }
 
 func (a *app) zeigeSnapshot(snap companion.Snapshot) {
+	if snap.Status == companion.StatusGetrennt && a.autoVerbunden && a.cfg.AutostartSpiel &&
+		(strings.Contains(snap.Fehler, "noch kein Spielstand geladen") ||
+			strings.Contains(snap.Fehler, "no savegame is loaded") ||
+			strings.Contains(strings.ToLower(snap.Technik), "wants an ai now")) {
+		a.warteAufSpiel = true
+		a.autoVerbunden = false
+		a.setzeStatus(companion.StatusGetrennt, a.t("Spiel läuft – warte auf geladenen Spielstand …"))
+		if a.technikLabel != nil {
+			weich(a.technikLabel.SetText(""))
+		}
+		if !a.runStatusErlaubt() {
+			a.aktualisiereVerbindungsKnopf()
+		}
+		return
+	}
 	a.setzeStatus(snap.Status, snap.StatusText)
 	if snap.Fehler != "" {
 		txt := strings.TrimSpace(snap.Fehler)
