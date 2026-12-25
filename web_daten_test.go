@@ -35,7 +35,7 @@ func TestWebPatch(t *testing.T) {
 		t.Fatalf("nach dem Laden: %+v %v", geladen, err)
 	}
 	lok, _ := mach(c, `{"anbieter":"ollama"}`, false)
-	if lok.Modell != emp.Modell.ID || lok.GrakaSchonen != "leise" || lok.Schluessel != "" {
+	if lok.Modell != emp.Modell.ID || lok.GrakaSchonen != emp.GrakaSchonen || lok.Schluessel != "" {
 		t.Fatalf("lokal: %+v", lok)
 	}
 	crew, err := mach(c, `{"crew":["","Nova"," Sam ","","","","",""]}`, false)

@@ -191,6 +191,16 @@ function start3() {
     el("ol", { class: "weganzeige" }, ...namen.map((n, i) => el("li", { class: i + 1 < nr ? "fertig" : i + 1 === nr ? "jetzt" : "", "aria-current": i + 1 === nr ? "step" : null }, el("em", {}, i + 1 < nr ? "✓" : String(i + 1)), n))),
     el("div", { "aria-live": "polite" }, el("h2", {}, titel), ...teile.filter(Boolean)));
 }
+async function modelleVergleichen() {
+  const d = $("hilfe"), text = el("p", { class: "ergebnis", id: "kitest" }, L("Der Test startet …", "The test is starting …"));
+  const zu = el("button", { class: "haupt", onclick: () => d.close() }, L("Schließen", "Close"));
+  d.replaceChildren(el("h2", {}, L("Welches Modell passt am besten?", "Which model fits best?")),
+    el("p", {}, L("Jedes geladene Modell bekommt dieselben zehn Funkaufgaben. Das dauert ein paar Minuten.", "Every downloaded model gets the same ten radio tasks. This takes a few minutes.")), text, el("div", { class: "reihe" }, zu));
+  d.showModal();
+  const r = await aktion("kitest");
+  text.id = "";
+  text.textContent = r || (meldung ? meldung.text : L("Der Test wurde abgebrochen.", "The test was stopped."));
+}
 async function hilfeZeigen() {
   const d = $("hilfe"), text = el("p", { class: "ergebnis" }, L("Wingvox prüft KI und Spiel. Das dauert bis zu einer Minute …", "Wingvox is checking the AI and the game. This takes up to a minute …"));
   d.replaceChildren(el("h2", {}, L("Prüfung", "Check")), text, el("div", { class: "reihe" }, el("button", { class: "haupt", onclick: () => d.close() }, L("Schließen", "Close")),
@@ -232,7 +242,7 @@ function crewSeite() {
 
 function kiSeite() {
   const e = S.einstellungen, d = dienst();
-  form("ki", [S.warte, S.erfolg, e.verbunden, e.anbieter, e.schluesselGesetzt, e.modell, e.basisUrl, e.leise, e.sparModus, e.fallbackLokal, e.bildschirm, S.empfehlung, S.grakaReicht, d.modelle, S.lokalLaeuft && [S.lokalProzent, S.lokalText], S.testLaeuft, S.testText], () => {
+  form("ki", [S.warte, S.erfolg, e.verbunden, e.anbieter, e.schluesselGesetzt, e.modell, e.basisUrl, e.leise, e.sparModus, e.fallbackLokal, e.bildschirm, S.empfehlung, d.modelle, S.lokalLaeuft && [S.lokalProzent, S.lokalText], S.testLaeuft, S.testText], () => {
     const zu = gesperrt() || S.lokalLaeuft, lokal = e.anbieter === "ollama";
     const wahl = a => el("button", { role: "radio", "aria-checked": String(a.id === e.anbieter), disabled: zu, onclick: () => speichere({ anbieter: a.id }) }, a.name);
     const ist = (a, art) => art === "lokal" ? a.id === "ollama" : art === "frei" ? a.kostenlos && a.id !== "ollama" : !a.kostenlos && a.id !== "ollama";
@@ -253,7 +263,7 @@ function kiSeite() {
         wartet === "openrouter" ? el("button", { class: "neben", onclick: () => aktion("abbrechen") }, L("Wartet auf dich, abbrechen", "Waiting for you, cancel")) : aktivOder("openrouter", el("button", { class: "haupt", disabled: zu, onclick: () => { melde(null); aktion("anmelden"); } }, L("Jetzt anmelden", "Sign in now")))),
       weg(geht("nvidia"), L("Für lange Abende", "For long evenings"), L("NVIDIA erlaubt etwa 40 Anfragen pro Minute. Registriere dich auf der Webseite kostenlos, bestätige deine Handynummer, klicke auf „Get API Key“ und dann auf Kopieren. Wingvox bemerkt den Schlüssel von selbst.", "NVIDIA allows about 40 requests per minute. Register on the web page for free, confirm your mobile number, click “Get API Key” and then copy. Wingvox notices the key by itself."),
         wartet === "nvidia" ? el("button", { class: "neben", onclick: () => aktion("abbrechen") }, L("Wartet auf den Schlüssel, abbrechen", "Waiting for the key, cancel")) : aktivOder("nvidia", el("button", { class: "haupt", disabled: zu, onclick: () => { melde(null); aktion("schluesselHolen", { dienst: "nvidia" }); } }, L("Webseite öffnen", "Open web page")))),
-      weg(lokalDa, L("Auf deinem eigenen PC", "On your own PC"), L("Kein Konto, keine Kosten, kein Limit. Die Antworten brauchen je nach PC etwas länger. ", "No account, no costs, no limit. Depending on your PC, answers take a little longer. ") + S.empfehlung,
+      weg(lokalDa, L("Auf deinem eigenen PC", "On your own PC"), L("Kein Konto, keine Kosten, kein Limit. Am besten mit einer Grafikkarte ab 16 GB. ", "No account, no costs, no limit. Best with a graphics card with 16 GB or more. ") + S.empfehlung,
         S.lokalLaeuft ? el("div", {}, el("div", { class: "balken" }, el("i", { style: `width:${S.lokalProzent}%` })), el("p", {}, S.lokalText)) : lokal && lokalDa ? el("strong", { class: "aktiv" }, L("In Benutzung", "In use"))
           : el("button", { class: "haupt", disabled: zu, onclick: async () => { melde(null); if (await speichere({ anbieter: "ollama", fallbackLokal: true }) && !lokalDa) aktion("lokal", { modell: lm.id }); } }, lokalDa ? L("Benutzen", "Use") : L("Herunterladen", "Download")))];
     const reserve = e.verbunden.length > 1 || (e.verbunden.length && e.fallbackLokal && lokalDa);
@@ -263,7 +273,8 @@ function kiSeite() {
     const teile = [el("h2", {}, d.name), el("p", {}, d.kosten)];
     if (lokal) {
       teile.push(el("p", { style: "margin:8px 0 14px;color:var(--ring)" }, S.empfehlung), zeile(L("Modell", "Model"), liste, m && m.hinweis),
-        !S.grakaReicht && e.leise ? zeile(L("Läuft auf", "Runs on"), el("strong", {}, L("Prozessor", "Processor")), L("Die Grafikkarte bleibt ganz dem Spiel.", "The graphics card is left entirely to the game.")) : zeile(L("Läuft auf", "Runs on"), el("select", { disabled: zu, onchange: ev => speichere({ leise: ev.target.value === "1" }) }, el("option", { value: "1", selected: e.leise }, L("Prozessor, Grafikkarte bleibt frei", "Processor, graphics card stays free")), el("option", { value: "0", selected: !e.leise }, L("Grafikkarte, schneller", "Graphics card, faster"))), L("Das Spiel braucht selbst rund 12 GB Grafikspeicher. Die Grafikkarte lohnt sich erst ab etwa 20 GB.", "The game itself needs about 12 GB of video memory. The graphics card is only worth it from about 20 GB.")));
+        zeile(L("Läuft auf", "Runs on"), el("select", { disabled: zu, onchange: ev => speichere({ leise: ev.target.value === "1" }) }, el("option", { value: "1", selected: e.leise }, L("Prozessor, sehr langsam", "Processor, very slow")), el("option", { value: "0", selected: !e.leise }, L("Grafikkarte (empfohlen)", "Graphics card (recommended)"))), L("Auf dem Prozessor kann eine Antwort Minuten dauern.", "On the processor an answer can take minutes.")));
+      if (d.modelle.some(x => x.installiert)) teile.push(zeile(L("Vergleichen", "Compare"), el("button", { class: "neben", style: "justify-self:start", disabled: zu, onclick: modelleVergleichen }, L("Bestes Modell finden", "Find the best model")), L("Testet die geladenen Modelle mit zehn Funkbefehlen. Starte vorher das Spiel, dann siehst du auch das Tempo daneben.", "Tests the downloaded models with ten radio orders. Start the game first to see the speed next to it.")));
       if (S.lokalLaeuft) teile.push(el("div", { class: "balken", role: "progressbar", "aria-valuenow": S.lokalProzent }, el("i", { style: `width:${S.lokalProzent}%` })), el("p", {}, S.lokalText));
       else teile.push(zeile(L("Einrichten", "Set up"), el("div", { class: "reihe" }, el("button", { class: "haupt", disabled: zu, onclick: () => aktion("lokal", { modell: m.id }) }, m.installiert ? L("Prüfen und reparieren", "Check and repair") : L("Herunterladen und einrichten", "Download and set up"))), m.installiert ? null : L("Lädt Ollama und das Modell. Beende vorher das Spiel.", "Downloads Ollama and the model. Close the game first.")));
     } else {
@@ -339,5 +350,5 @@ $("probe").addEventListener("submit", async ev => {
   for (let i = 0; i < 46; i++) { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("cx", r() * 640); c.setAttribute("cy", r() * 380); c.setAttribute("r", .5 + r()); c.setAttribute("fill", "#A3B3DC"); $("sterne").append(c); }
 })();
 const strom = new EventSource("/strom?t=" + T);
-strom.onmessage = ev => { S = JSON.parse(ev.data); for (const a of S.anbieter ||= []) a.modelle ||= []; S.piloten ||= []; S.protokoll ||= []; if (erstesMal) { erstesMal = false; wechsle("bruecke"); } else zeichne(); };
+strom.onmessage = ev => { S = JSON.parse(ev.data); for (const a of S.anbieter ||= []) a.modelle ||= []; S.piloten ||= []; S.protokoll ||= []; if (S.kiTest && $("kitest")) $("kitest").textContent = S.kiTest; if (erstesMal) { erstesMal = false; wechsle("bruecke"); } else zeichne(); };
 setInterval(() => { if (S && ansicht === "bruecke") monde(); }, 1000);

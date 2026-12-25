@@ -23,20 +23,8 @@ func TestUeberholteModelleNurWennInstalliert(t *testing.T) {
 	}
 }
 
-// Der Normalfall: 12 bis 16 GB Grafikspeicher. Die Karte gehoert dem Spiel.
-func TestUeblicheGrafikkarten(t *testing.T) {
-	alt := arbeitsspeicherGB
-	defer func() { arbeitsspeicherGB = alt }()
-	for _, vram := range []int{8, 12, 16} {
-		for ram, soll := range map[int]string{16: LeichtModell().ID, 32: StandardModell().ID} {
-			arbeitsspeicherGB = func() int { return ram }
-			e := EmpfehlungFuer(vram, true)
-			if e.Modell.ID != soll || e.GrakaSchonen != "leise" || GrakaReicht(vram, true) {
-				t.Errorf("%d GB VRAM, %d GB RAM: %s/%s", vram, ram, e.Modell.ID, e.GrakaSchonen)
-			}
-			if n := len(Auswahl(func(string) bool { return false })); n != 2 {
-				t.Errorf("%d GB RAM: %d Modelle zur Auswahl, erwartet 2", ram, n)
-			}
-		}
+func TestAuswahlBleibtUebersichtlich(t *testing.T) {
+	if n := len(Auswahl(func(string) bool { return false })); n != 3 {
+		t.Errorf("%d Modelle zur Auswahl, erwartet 3", n)
 	}
 }

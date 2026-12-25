@@ -110,7 +110,6 @@ type Stand struct {
 	Einstellungen Einstellungen `json:"einstellungen"`
 	Anbieter      []Anbieter    `json:"anbieter"`
 	Empfehlung    string        `json:"empfehlung"`
-	GrakaReicht   bool          `json:"grakaReicht"` // Modell passt neben das Spiel auf die Grafikkarte
 	LokalLaeuft   bool          `json:"lokalLaeuft"`
 	LokalProzent  int           `json:"lokalProzent"`
 	LokalText     string        `json:"lokalText,omitempty"`
@@ -118,6 +117,7 @@ type Stand struct {
 	TestText      string        `json:"testText,omitempty"`
 	Spiel         string        `json:"spiel"`            // aus, offen (laeuft), bereit (Spielstand antwortet)
 	Gleich        int           `json:"gleich,omitempty"` // Sekunden bis zum Verbinden von selbst
+	KiTest        string        `json:"kiTest,omitempty"` // Fortschritt des Modellvergleichs
 	Update        string        `json:"update,omitempty"`
 	Warte         string        `json:"warte,omitempty"`  // Dienst, auf dessen Anmeldung gewartet wird
 	Erfolg        string        `json:"erfolg,omitempty"` // gute Nachricht nach der Einrichtung

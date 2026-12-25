@@ -123,18 +123,18 @@ So einfach geht's:
 2. Klicke auf den großen Knopf „Lokale KI einrichten (kostenlos, ohne Konto)“ (im Assistenten und in den Einstellungen).
 3. Bestätige den Download mit der angezeigten Größe. Wingvox prüft bzw. startet die eigene Ollama-Instanz, lädt das empfohlene Modell herunter (Fortschrittsbalken im Fenster) und macht einen kurzen Verbindungstest.
 4. Danach zeigt Wingvox „Lokale KI ist eingerichtet“. Du kannst wie gewohnt „Verbindung testen“ und „Jetzt starten“ klicken.
-5. Mit üblichen Grafikkarten (12 bis 16 GB) läuft die KI auf dem Prozessor. Die Karte gehört dem Spiel. Wingvox stellt das von selbst ein.
+5. Spiel und KI teilen sich die Grafikkarte. Gut läuft das ab 16 GB Grafikspeicher.
 Wichtig: Der erste Download ist je nach Modell ca. 1,9 GB (Qwen3.5 2B) oder ca. 3,4 GB (Qwen3.5 4B) groß. Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
 
 Modell-Empfehlung nach Grafikspeicher:
-• 20 GB Grafikspeicher oder mehr: Qwen3.5 4B, ausgewogen (GPU).
-• weniger Grafikspeicher, aber mindestens 24 GB Arbeitsspeicher: Qwen3.5 4B, leise (CPU, 0 MB VRAM).
-• sonst oder unbekannt: Qwen3.5 2B (ca. 1,9 GB, Vision + Tools), leise (CPU, 0 MB VRAM).
-Warum? Galaxy Unwritten belegt beim Fliegen selbst schon fast 12 GB Grafikspeicher. Auf der CPU („leise“) verbraucht die KI 0 MB VRAM – die Grafikkarte bleibt komplett fürs Spiel frei, und Vision (auf den Bildschirm schauen) sowie Tools funktionieren trotzdem.
+• ab 16 GB: Qwen3.5 4B auf der Grafikkarte.
+• 8 bis 12 GB: Qwen3.5 2B auf der Grafikkarte, besser ist die kostenlose Anmeldung.
+• weniger: kostenlos anmelden.
+Auf dem Prozessor kann eine Antwort mehrere Minuten dauern. Deshalb ist er nur noch der Notbehelf.
 
 Grafikkarte schonen (unter „Mehr Einstellungen“):
-• ausgewogen: Modell nutzt die Grafikkarte mit, Antworten kommen schneller (ab 20 GB VRAM).
-• leise (CPU): Modell läuft nur auf dem Prozessor (0 MB VRAM), die Grafikkarte bleibt komplett für das Spiel frei (empfohlen unter 20 GB VRAM).
+• ausgewogen: Modell nutzt die Grafikkarte mit, Antworten kommen schneller (empfohlen).
+• leise (CPU): Modell läuft nur auf dem Prozessor. Sehr langsam, nur als Notbehelf.
 
 Automatische Optimierungen: Wingvox stellt das lokale Modell automatisch feinabgestimmt für das Spiel ein (kurze Antworten, wenig Speicherbedarf, entlädt es nach 30 Minuten Pause und beim Stoppen sofort).
 
@@ -203,18 +203,18 @@ This is how easy it is:
 2. Click the large button “Set up local AI (free, no account)” (in the assistant and in the settings).
 3. Confirm the download with the displayed size. Wingvox checks or starts its own Ollama instance, downloads the recommended model (progress bar in the window) and runs a quick connection test.
 4. Wingvox then shows “Local AI is set up”. You can click “Test connection” and “Start now” as usual.
-5. With common graphics cards (12 to 16 GB) the AI runs on the processor. The card belongs to the game. Wingvox sets this up by itself.
+5. The game and the AI share the graphics card. This works well with 16 GB of video memory or more.
 Important: The first download is about 1.9 GB (Qwen3.5 2B) or 3.4 GB (Qwen3.5 4B). You need internet and free disk space. After that everything runs offline.
 
 Model recommendation by video memory:
-• 20 GB of video memory or more: Qwen3.5 4B, balanced mode (GPU).
-• less video memory but at least 24 GB of RAM: Qwen3.5 4B, quiet mode (CPU, 0 MB VRAM).
-• otherwise or unknown: Qwen3.5 2B (about 1.9 GB, Vision + Tools), quiet mode (CPU, 0 MB VRAM).
-Why? Galaxy Unwritten already uses nearly 12 GB of VRAM while flying. Running Qwen3.5 2B on CPU (“quiet”) uses 0 MB VRAM – keeping 100% of your graphics card for the game while Vision (looking at the screen) and Tools still work.
+• 16 GB or more: Qwen3.5 4B on the graphics card.
+• 8 to 12 GB: Qwen3.5 2B on the graphics card, signing in for free is better.
+• less: sign in for free.
+On the processor an answer can take several minutes, so it is only a last resort.
 
 Spare the graphics card (under “More settings”):
-• balanced: the model also uses the graphics card, answers are faster (20 GB+ VRAM).
-• quiet (CPU): the model runs only on the processor (0 MB VRAM), leaving the graphics card completely free for the game (recommended up to 12 GB VRAM).
+• balanced: the model also uses the graphics card, answers are faster (recommended).
+• quiet (CPU): the model runs only on the processor. Very slow, only a last resort.
 
 Automatic optimisations: Wingvox tunes the local model automatically, fine-tuned for the game (short answers, low memory use, unloads the model after 30 minutes of inactivity and immediately when you press Stop).
 

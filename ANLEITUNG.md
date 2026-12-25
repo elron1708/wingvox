@@ -96,26 +96,26 @@ Beim Lokal-Modus läuft die KI komplett auf deinem eigenen PC – ohne Konto, oh
 2. Klicke auf den großen Knopf **„Lokale KI einrichten (kostenlos, ohne Konto)“** (im Assistenten und in den Einstellungen).
 3. Bestätige den Download mit der angezeigten Größe. Wingvox prüft bzw. startet die eigene Ollama-Instanz, lädt das empfohlene Modell herunter (Fortschrittsbalken im Fenster) und macht einen kurzen Verbindungstest.
 4. Danach zeigt Wingvox **„Lokale KI ist eingerichtet“**. Du kannst wie gewohnt „Verbindung testen“ und „Jetzt starten“ klicken.
-5. Mit üblichen Grafikkarten (12 bis 16 GB) läuft die KI auf dem Prozessor. Die Karte gehört dem Spiel. Wingvox stellt das von selbst ein.
+5. Spiel und KI teilen sich die Grafikkarte. Gut läuft das ab 16 GB Grafikspeicher.
 
-> **Wichtig:** Der erste Download ist einige Gigabyte groß (ca. 2,5 GB für das 4B-Modell, ca. 5,2 GB für das 8B-Modell). Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
+> **Wichtig:** Der erste Download ist einige Gigabyte groß (ca. 3,4 GB für das 4B-Modell, ca. 1,9 GB für das 2B-Modell). Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
 
 ### Modell-Empfehlung nach Grafikspeicher
 
-| Grafikspeicher | Empfehlung | Modus |
+| Grafikspeicher | Empfehlung | Läuft auf |
 | --- | --- | --- |
-| 20 GB oder mehr | **Qwen3.5 4B** (ca. 3,4 GB) | ausgewogen (GPU) |
-| weniger, aber ab 24 GB Arbeitsspeicher | **Qwen3.5 4B** (ca. 3,4 GB) | leise (CPU, 0 MB VRAM) |
-| sonst oder unbekannt | **Qwen3.5 2B** (ca. 1,9 GB, **Vision + Tools**) | leise (CPU, 0 MB VRAM) |
+| ab 16 GB | **Qwen3.5 4B** (ca. 3,4 GB) | Grafikkarte |
+| 8 bis 12 GB | **Qwen3.5 2B** (ca. 1,9 GB), besser: kostenlos anmelden | Grafikkarte |
+| weniger | kostenlos anmelden | |
 
-**Warum bis 12 GB Grafikspeicher auf CPU („leise“)?** *Galaxy Unwritten* belegt beim Fliegen selbst schon fast 12 GB Grafikspeicher. Mit **Qwen3.5 2B** im Modus **leise (CPU)** verbraucht die KI **0 MB VRAM** – deine Grafikkarte gehört zu 100 % dem Spiel, es ruckelt nichts, und sowohl **Vision** (auf den Bildschirm schauen) als auch **Tools** laufen trotzdem zuverlässig.
+Auf dem Prozessor kann eine Antwort mehrere Minuten dauern. Deshalb ist er nur noch der Notbehelf.
 
 ### Grafikkarte schonen
 
 Unter **„Mehr Einstellungen“** gibt es die Stufen:
 
-- **ausgewogen:** Modell nutzt die Grafikkarte mit, Antworten kommen schneller (empfohlen ab 20 GB VRAM).
-- **leise (CPU):** Modell läuft nur auf dem Prozessor (**0 MB VRAM**), die Grafikkarte bleibt komplett für das Spiel frei (empfohlen unter 20 GB VRAM). Langsamer, aber ruckelfrei und sparsam.
+- **ausgewogen:** Modell nutzt die Grafikkarte mit, Antworten kommen schneller (empfohlen).
+- **leise (CPU):** Modell läuft nur auf dem Prozessor. Sehr langsam, nur als Notbehelf.
 
 ### Automatische Optimierungen
 

@@ -172,16 +172,16 @@ func runB3(basis string, ok func(string)) error {
 	ok("Pull ueber eigene Instanz mit Fortschritts-Callback (40 %, 100 %, success)")
 
 	// --- Empfehlungs-Regeln ---
-	if e := lokal.EmpfehlungFuer(24, true); e.Modell.Groesse != "4B" || e.GrakaSchonen != "ausgewogen" {
-		return fmt.Errorf("Empfehlung >=20 GB falsch: %+v", e)
+	if e := lokal.EmpfehlungFuer(16, true); e.Modell.Groesse != "4B" || e.GrakaSchonen != "ausgewogen" {
+		return fmt.Errorf("Empfehlung ab 15 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(10, true); e.GrakaSchonen != "leise" {
+	if e := lokal.EmpfehlungFuer(12, true); e.Modell.Groesse != "2B" || e.GrakaSchonen != "ausgewogen" {
 		return fmt.Errorf("Empfehlung 8-12 GB falsch: %+v", e)
 	}
 	if e := lokal.EmpfehlungFuer(6, true); e.GrakaSchonen != "leise" {
 		return fmt.Errorf("Empfehlung 6 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(0, false); e.GrakaSchonen != "leise" {
+	if e := lokal.EmpfehlungFuer(0, false); e.GrakaSchonen != "ausgewogen" {
 		return fmt.Errorf("Empfehlung unbekannt falsch: %+v", e)
 	}
 	std := lokal.StandardModell()
@@ -207,7 +207,7 @@ func runB3(basis string, ok func(string)) error {
 	ein := &lokal.Einrichter{
 		Instanz:     instLaufend,
 		SpielLaeuft: func() bool { return false },
-		GPU:         func() (int, bool) { return 0, false },
+		GPU:         func() (int, bool) { return 4, true },
 	}
 	neu, err := lokal.Einrichten(context.Background(), ein, cfgPfad, std.ID, func(f lokal.Fortschritt) {
 		phasen = append(phasen, f.Phase)

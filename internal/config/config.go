@@ -59,6 +59,7 @@ type Config struct {
 	Redselig                string            `json:"redselig,omitempty"`              // "anfrage", "selten" (Standard) oder "normal"
 	KlassischeOberflaeche   bool              `json:"klassischeOberflaeche,omitempty"` // altes Windows-Fenster statt der neuen Oberflaeche
 	AnfragenJe              map[string]int    `json:"anfragenJe,omitempty"`            // Anfragen am AnfragenDatum je Dienst (ausser OpenRouter)
+	GrakaUmgestellt         bool              `json:"grakaUmgestellt,omitempty"`       // einmalig vom Prozessor zurueck auf die Grafikkarte
 	GrosseSchrift           bool              `json:"grosseSchrift,omitempty"`
 	SchluesselAblage        map[string]string `json:"schluesselAblage,omitempty"` // Schluessel der anderen Anbieter (geschuetzt wie Schluessel)
 	FallbackLokal           bool              `json:"fallbackLokal,omitempty"`    // Bei Tageslimit automatisch auf lokale KI wechseln

@@ -14,6 +14,7 @@ import (
 	"galaxyspar/internal/companion"
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/game"
+	"galaxyspar/internal/kitest"
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
@@ -58,6 +59,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	cfg.KlassischeOberflaeche = a.cfg.KlassischeOberflaeche
 	cfg.SchluesselAblage = a.cfg.SchluesselAblage
 	cfg.GrosseSchrift = a.cfg.GrosseSchrift
+	cfg.GrakaUmgestellt = a.cfg.GrakaUmgestellt
 	cfg.OnboardingAbgeschlossen = a.cfg.OnboardingAbgeschlossen
 	cfg.LokalEingerichtet = a.cfg.LokalEingerichtet
 	if a.grakaCombo.CurrentIndex() == 1 {
@@ -672,7 +674,10 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 		a.zaehleOpenRouter(router)
 	}
 	if cfg.Anbieter == "ollama" {
-		return m, nil
+		cfg.FallbackLokal = false
+		if len(reserveDienste(cfg)) == 0 {
+			return m, nil
+		}
 	}
 	name := cfg.Anbieter
 	if p, ok := provider.Preset(name); ok {
@@ -819,6 +824,7 @@ func (a *app) verbindePilot(ctx context.Context, launch game.Launch, begleiter s
 		weich(client.Close())
 		return nil, nil, fmt.Errorf(a.t("Die Werkzeugliste des Spiels konnte nicht gelesen werden. Was du jetzt tust: Prüfe den Spielordner und versuche es noch einmal."))
 	}
+	weich(kitest.Merke(a.cfgPath, tools)) // damit der KI-Test die echten Befehle kennt
 	return client, tools, nil
 }
 

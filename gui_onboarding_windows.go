@@ -687,7 +687,7 @@ func (o *onboardingFenster) aktualisiereLokalInfo() {
 		return
 	}
 	emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
-	hinweis := o.t("Empfehlung für deinen PC: %s", strings.TrimSpace(emp.Text))
+	hinweis := o.t("Empfehlung für deinen PC: %s", strings.TrimSpace(emp.Text(func(s string) string { return o.t(s) })))
 	if gewaehlt.ID != emp.Modell.ID {
 		hinweis += "\n" + o.t("Aktuell gewählt: %s (%s).", gewaehlt.Anzeige, gewaehlt.GroesseText)
 	} else {

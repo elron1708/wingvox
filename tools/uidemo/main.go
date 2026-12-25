@@ -43,6 +43,8 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 		}
 	case "schluessel", "einfuegen":
 		d.s.Warte, d.s.Einstellungen.SchluesselGesetzt = "", true
+	case "kitest":
+		return "Qwen3.5 4B: 9 von 10 richtig (erfundenes Beispiel)", nil
 	case "hilfe":
 		return "✅ Spiel gefunden?\n✅ KI antwortet\nAlles bereit.", nil
 	case "start", "losfliegen":
@@ -69,12 +71,12 @@ func main() {
 	leer := flag.Bool("leer", false, "erster Start ohne Einrichtung")
 	en := flag.Bool("en", false, "englisch")
 	flag.Parse()
-	d := &demo{s: webui.Stand{Version: "Vorschau", Status: "getrennt", StatusText: "Drücke „Crew verbinden“, wenn dein Spielstand geladen ist.", Empfehlung: lokal.EmpfehlungFuer(12, true).Text}}
+	d := &demo{s: webui.Stand{Version: "Vorschau", Status: "getrennt", StatusText: "Drücke „Crew verbinden“, wenn dein Spielstand geladen ist.", Empfehlung: lokal.EmpfehlungFuer(16, true).Text(func(s string) string { return s })}}
 	for _, p := range provider.Presets() {
 		a := webui.Anbieter{ID: p.ID, Name: p.Name, Kostenlos: p.Kostenlos, Kosten: p.KostenSatz, Anleitung: p.KontoHinweis, HatLink: p.KontoLink != ""}
 		if p.ID == "ollama" {
 			for i, m := range lokal.Auswahl(func(string) bool { return false }) {
-				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Hinweis: m.Beschreibung, Empfohlen: i == 0})
+				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Hinweis: m.Beschreibung, Empfohlen: i == 0, Installiert: i == 0 && !*leer})
 			}
 		}
 		for _, m := range append([]string{p.StandardModell}, p.Alternativen...) {

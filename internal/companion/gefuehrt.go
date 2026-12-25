@@ -37,31 +37,48 @@ type bordbuch struct {
 	befehle []string                  // zuletzt gegebene Befehle
 }
 
-func (b *bordbuch) ereignis(raw string) {
-	var doc struct {
-		Events []map[string]any `json:"events"`
+// lerne merkt sich die eigenen Schiffe aus jeder Antwort des Spiels, egal an
+// welcher Stelle led_ships steht (Uebernahme, Lagebericht oder Ereignis).
+func (b *bordbuch) lerne(raw string) {
+	var doc any
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) == nil {
+		b.suche(doc)
 	}
-	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
-		return
-	}
-	for _, ev := range doc.Events {
-		ships, _ := ev["led_ships"].([]any)
-		for _, s := range ships {
-			m, ok := s.(map[string]any)
-			if !ok {
+}
+
+func (b *bordbuch) suche(v any) {
+	switch x := v.(type) {
+	case []any:
+		for _, e := range x {
+			b.suche(e)
+		}
+	case map[string]any:
+		for k, e := range x {
+			if liste, ok := e.([]any); ok && k == "led_ships" {
+				b.schiffeMerken(liste)
 				continue
 			}
-			if b.schiffe == nil {
-				b.schiffe = map[string]map[string]any{}
-			}
-			kurz := map[string]any{}
-			for _, k := range []string{"id", "name", "class", "sector_name", "doing", "order", "hull", "shield", "cargo"} {
-				if v, ok := m[k]; ok && feldGesetzt(v) {
-					kurz[k] = v
-				}
-			}
-			b.schiffe[fmt.Sprint(m["id"], "|", m["name"])] = kurz
+			b.suche(e)
 		}
+	}
+}
+
+func (b *bordbuch) schiffeMerken(ships []any) {
+	for _, s := range ships {
+		m, ok := s.(map[string]any)
+		if !ok {
+			continue
+		}
+		if b.schiffe == nil {
+			b.schiffe = map[string]map[string]any{}
+		}
+		kurz := map[string]any{}
+		for _, k := range []string{"id", "name", "class", "sector_name", "doing", "order", "hull", "shield", "cargo"} {
+			if v, ok := m[k]; ok && feldGesetzt(v) {
+				kurz[k] = v
+			}
+		}
+		b.schiffe[fmt.Sprint(m["id"], "|", m["name"])] = kurz
 	}
 }
 
@@ -158,6 +175,7 @@ func (c *Controller) vorabblick(ctx context.Context, tools []mcp.Tool, frage str
 			c.vorabAus[v.werkzeug] = true
 			continue
 		}
+		c.buch.lerne(text)
 		teile = append(teile, v.werkzeug+": "+SaubereToolErgebnis(kompaktesJSON(text), 700))
 	}
 	if len(teile) == 0 {

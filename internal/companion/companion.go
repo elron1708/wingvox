@@ -605,7 +605,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		} else if strings.Contains(strings.ToLower(ereignis), `"how_to_talk"`) {
 			c.nurAufAnfrage = false
 		}
-		c.buch.ereignis(ereignis)
+		c.buch.lerne(ereignis)
 		c.klasse = c.klassifiziere(ereignis)
 		c.frage, c.gehandelt, c.gemahnt = "", false, false
 		c.aktuelleAnfrageChat = c.klasse == klasseSpieler || c.klasse == klasseUnbekannt && istSpielerChatEreignis(ereignis)
@@ -731,6 +731,7 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		// Charakter, BRAIN (how_to_think), Sprechstil (how_to_talk), Helfer-
 		// bzw. Storyteller-Anweisungen aus take_pilot fuer das Modell merken.
 		c.uebernommen = true
+		c.buch.lerne(res.Text())
 		maxBriefing := 2800
 		if c.kompakt() {
 			maxBriefing = 1600
@@ -1305,7 +1306,11 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		if sayRaw != "" {
 			jetzt := time.Now()
 			normSay := NormalisiereText(sayRaw)
-			if normSay == c.letztesSayNorm && jetzt.Sub(c.letztesSayZeit) < 30*time.Second {
+			// Auf einen neuen Befehl darf wieder „Verstanden“ kommen.
+			c.mu.Lock()
+			neueFrage := c.aktuelleAnfrageChat && c.lastEvent.After(c.letztesSayZeit)
+			c.mu.Unlock()
+			if normSay == c.letztesSayNorm && !neueFrage && jetzt.Sub(c.letztesSayZeit) < 30*time.Second {
 				c.protokoll("info", c.t("Gleiche Aussage wie vor wenigen Sekunden – nicht doppelt gesprochen."))
 				return c.t("Bereits gesagt.")
 			}

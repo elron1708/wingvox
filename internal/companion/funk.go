@@ -502,11 +502,12 @@ func (c *Controller) spielerText(raw string) string {
 }
 
 // kompakt meldet, ob mit kurzem Prompt und kleiner Werkzeugliste gearbeitet
-// wird (Sparmodus). Lokale Modelle behalten alle Werkzeuge, siehe gefuehrt.go.
+// wird: im Sparmodus und wenn die lokale KI nur den Prozessor hat, denn der
+// liest langen Text minutenlang ein. Auf der Grafikkarte bleiben alle Werkzeuge.
 func (c *Controller) kompakt() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.cfg.SparModus
+	return c.cfg.SparModus || (strings.EqualFold(c.cfg.Anbieter, "ollama") && c.cfg.GrakaSchonen == "leise")
 }
 
 // istStillWort erkennt das vereinbarte Schweige-Wort des kompakten Prompts.

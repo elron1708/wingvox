@@ -1,6 +1,7 @@
 package lokal
 
 import (
+	"fmt"
 	"strings"
 )
 
@@ -42,14 +43,13 @@ var Katalog = []Modell{
 	},
 	{
 		ID:           "qwen3:4b-instruct-2507-q4_K_M",
-		Anzeige:      "Qwen3 4B Instruct 2507 (Alternative)",
+		Anzeige:      "Qwen3 4B (sparsamer)",
 		Groesse:      "4B",
 		GroesseGB:    2.5,
 		GroesseText:  "ca. 2,5 GB (ungefähr)",
 		Rolle:        "standard-alt",
 		Lizenz:       "Apache-2.0",
-		Beschreibung: "Bewaehrte Qwen3-4B-Instruct-2507-Variante mit Werkzeug-Unterstützung, Q4_K_M.",
-		Veraltet:     true,
+		Beschreibung: "Braucht etwas weniger Grafikspeicher als Qwen3.5 4B. Nimm es, wenn das Spiel ruckelt.",
 	},
 	{
 		ID:           "qwen3:8b-q4_K_M",
@@ -73,6 +73,7 @@ var Katalog = []Modell{
 		Lizenz:       "Apache-2.0",
 		Warntext:     "Kommt einem Cloud-Modell am nächsten. Braucht 64 GB Arbeitsspeicher, 40 GB freien Platz auf einer SSD und Ollama ab Version 0.40.21. Antwortet auf dem Prozessor langsamer als das 4B-Modell.",
 		Beschreibung: "Qwen4 35B-A3B, Q4_K_M: großes Modell, bei dem pro Wort nur ein kleiner Teil rechnet. Läuft deshalb auch auf dem Prozessor.",
+		Veraltet:     true, // auf dem Prozessor neben dem Spiel zu langsam
 	},
 	{
 		ID:           "phi4-mini:3.8b-q4_K_M",
@@ -88,12 +89,11 @@ var Katalog = []Modell{
 }
 
 // Auswahl liefert die Modelle fuer die Anzeige. Ueberholte erscheinen nur noch
-// bei Leuten, die sie schon geladen haben, das grosse nur mit genug Arbeitsspeicher.
+// bei Leuten, die sie schon geladen haben.
 func Auswahl(installiert func(id string) bool) []Modell {
 	var out []Modell
 	for _, m := range Katalog {
-		passt := !m.Veraltet && (m.Rolle != "gross" || arbeitsspeicherGB() >= ramFuerGrossGB)
-		if passt || installiert(m.ID) {
+		if !m.Veraltet || installiert(m.ID) {
 			out = append(out, m)
 		}
 	}
@@ -130,55 +130,47 @@ func ModellNachID(id string) (Modell, bool) {
 type Empfehlung struct {
 	Modell       Modell
 	GrakaSchonen string // "ausgewogen" oder "leise"
-	Text         string
+	Muster       string // Begruendung, bei bekannter Karte mit %d fuer GB
+	GB           int
 }
 
-// Das Spiel belegt im Flug selbst rund 12 GB Grafikspeicher. Ein Modell auf
-// der Grafikkarte passt deshalb erst ab grakaFuerModellGB daneben.
-const grakaFuerModellGB = 20
+// Text liefert die Begruendung in der Sprache von t.
+func (e Empfehlung) Text(t func(string) string) string {
+	if e.GB > 0 {
+		return fmt.Sprintf(t(e.Muster), e.GB)
+	}
+	return t(e.Muster)
+}
 
-// ramFuerStandardGB: ab so viel Arbeitsspeicher passt das 4B-Modell neben das Spiel.
-const ramFuerStandardGB = 24
+// Ab grakaFuerStandardGB laufen Spiel und 4B-Modell nebeneinander auf der
+// Grafikkarte (bestaetigt auf einem PC mit 16 GB). Karten mit 16 GB melden sich
+// je nach Treiber mit 15 oder 16.
+const grakaFuerStandardGB = 15
 
-// ramFuerGrossGB: ab hier passt Qwen4 35B (rund 21 GB geladen) neben das Spiel.
-const ramFuerGrossGB = 60
-
-// arbeitsspeicherGB ist fuer Tests austauschbar (0 = unbekannt).
-var arbeitsspeicherGB = ArbeitsspeicherGB
+// grakaFuerLeichtGB: Darunter bleibt neben dem Spiel nichts fuer ein Modell.
+const grakaFuerLeichtGB = 8
 
 // GrakaReicht sagt, ob ein Modell neben dem Spiel auf die Grafikkarte passt.
-// Bei den ueblichen 12 bis 16 GB tut es das nicht; dann rechnet der Prozessor.
-func GrakaReicht(vramGB int, bekannt bool) bool { return bekannt && vramGB >= grakaFuerModellGB }
+func GrakaReicht(vramGB int, bekannt bool) bool { return bekannt && vramGB >= grakaFuerLeichtGB }
 
-// EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB):
-//   - >= 20 GB: Qwen3.5 4B auf der Grafikkarte (ausgewogen)
-//   - sonst CPU ("leise", 0 MB VRAM): Qwen3.5 4B, wenn genug Arbeitsspeicher
-//     da ist, sonst das leichte 2B-Modell.
+// EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB). Der
+// Prozessor ist nur der Notbehelf: Dort dauern Antworten schnell Minuten.
+// Passt auf der Karte nicht alles, teilt Ollama selbst zwischen beiden auf.
 func EmpfehlungFuer(vramGB int, bekannt bool) Empfehlung {
 	standard, leicht := StandardModell(), LeichtModell()
-	if GrakaReicht(vramGB, bekannt) {
-		return Empfehlung{
-			Modell:       standard,
-			GrakaSchonen: "ausgewogen",
-			Text:         "Grafikspeicher ca. " + itoa(vramGB) + " GB: " + standard.Anzeige + " läuft neben dem Spiel auf der Grafikkarte (schnellste Antworten).",
-		}
+	switch {
+	case bekannt && vramGB >= grakaFuerStandardGB:
+		return Empfehlung{Modell: standard, GrakaSchonen: "ausgewogen",
+			GB: vramGB, Muster: "Deine Grafikkarte hat %d GB. Damit laufen Spiel und KI nebeneinander."}
+	case GrakaReicht(vramGB, bekannt):
+		return Empfehlung{Modell: leicht, GrakaSchonen: "ausgewogen",
+			GB: vramGB, Muster: "Deine Grafikkarte hat %d GB. Das reicht neben dem Spiel nur für das kleine Modell. Klüger und schneller antwortet die kostenlose Anmeldung."}
+	case !bekannt:
+		return Empfehlung{Modell: leicht, GrakaSchonen: "ausgewogen",
+			Muster: "Wingvox konnte deine Grafikkarte nicht erkennen. Nimm am besten die kostenlose Anmeldung."}
 	}
-	graka := "Grafikspeicher unbekannt: "
-	if bekannt {
-		graka = "Grafikspeicher ca. " + itoa(vramGB) + " GB, den braucht das Spiel selbst: "
-	}
-	if ram := arbeitsspeicherGB(); ram >= ramFuerStandardGB {
-		text := graka + standard.Anzeige + " auf dem Prozessor (0 MB VRAM, ca. 4 GB Arbeitsspeicher)."
-		if ram >= ramFuerGrossGB {
-			text += " Mit deinen " + itoa(ram) + " GB Arbeitsspeicher geht auch Qwen4 35B: deutlich klüger, aber 37 GB Download und langsamer."
-		}
-		return Empfehlung{Modell: standard, GrakaSchonen: "leise", Text: text}
-	}
-	return Empfehlung{
-		Modell:       leicht,
-		GrakaSchonen: "leise",
-		Text:         graka + leicht.Anzeige + " auf dem Prozessor (0 MB VRAM).",
-	}
+	return Empfehlung{Modell: leicht, GrakaSchonen: "leise",
+		GB: vramGB, Muster: "Deine Grafikkarte hat nur %d GB. Hier wären Antworten sehr langsam. Nimm lieber die kostenlose Anmeldung."}
 }
 
 func itoa(n int) string {

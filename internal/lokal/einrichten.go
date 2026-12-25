@@ -142,7 +142,7 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 	cfg.Modell = modell.ID
 	cfg.Schluessel = ""
 	cfg.BasisURL = BasisURL
-	if modell.Groesse == "8B" {
+	if modell.Groesse == "8B" || modell.Groesse == "35B" {
 		cfg.GrakaSchonen = "ausgewogen"
 	} else {
 		cfg.GrakaSchonen = emp.GrakaSchonen

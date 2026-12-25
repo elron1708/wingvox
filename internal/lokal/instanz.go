@@ -556,6 +556,30 @@ func (i *Instanz) ChatTest(ctx context.Context, modell string, leise bool) error
 	return nil
 }
 
+// GrakaAnteil sagt, wie viel Prozent des geladenen Modells auf der Grafikkarte
+// liegen. ok ist false, wenn gerade nichts geladen ist.
+func (i *Instanz) GrakaAnteil(ctx context.Context) (prozent int, ok bool) {
+	req, err := http.NewRequestWithContext(gueltigerKontext(ctx), http.MethodGet, i.basis()+"/api/ps", nil)
+	if err != nil {
+		return 0, false
+	}
+	resp, err := i.client().Do(req)
+	if err != nil {
+		return 0, false
+	}
+	defer resp.Body.Close()
+	var a struct {
+		Models []struct {
+			Size     int64 `json:"size"`
+			SizeVRAM int64 `json:"size_vram"`
+		} `json:"models"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&a) != nil || len(a.Models) == 0 || a.Models[0].Size <= 0 {
+		return 0, false
+	}
+	return int(a.Models[0].SizeVRAM * 100 / a.Models[0].Size), true
+}
+
 // Entlade entlaedt ein Modell aktiv aus dem Speicher (keep_alive 0).
 func (i *Instanz) Entlade(ctx context.Context, modell string) error {
 	ctx = gueltigerKontext(ctx)

@@ -52,7 +52,11 @@ func (m sharedModel) LokalAktiv() bool {
 
 // Vorwaermen gibt es nur fuer das eigene lokale Modell.
 func (m sharedModel) Vorwaermen(ctx context.Context, r provider.Request) error {
-	o, ok := m.ChatModel.(*provider.OllamaClient)
+	innen := m.ChatModel
+	if k, ok := innen.(*kettenModell); ok {
+		innen = k.aktives()
+	}
+	o, ok := innen.(*provider.OllamaClient)
 	if !ok {
 		return errors.New("kein lokales Modell")
 	}
