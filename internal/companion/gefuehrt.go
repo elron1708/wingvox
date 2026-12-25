@@ -85,7 +85,7 @@ func (b *bordbuch) schiffeMerken(ships []any) {
 		}
 		// Aus „hull 41“ allein schliessen kleine Modelle nicht auf einen Schaden.
 		if h, ok := m["hull"].(float64); ok && h > 1 && h < 100 {
-			kurz["zustand"] = fmt.Sprintf("beschädigt/damaged, %.0f %%", h)
+			kurz["zustand"] = fmt.Sprintf("beschädigt, nur noch %.0f %% Hülle", h)
 		}
 		b.schiffe[fmt.Sprint(m["id"], "|", m["name"])] = kurz
 	}
@@ -101,6 +101,8 @@ func (b *bordbuch) befehl(args map[string]any, jetzt time.Time) {
 		b.befehle = b.befehle[len(b.befehle)-5:]
 	}
 }
+
+var reZustand = regexp.MustCompile(`"zustand":"beschädigt, nur noch (\d+) % Hülle"`)
 
 func (b *bordbuch) text(sprache string) string {
 	if len(b.schiffe) == 0 && len(b.befehle) == 0 && len(b.notizen) == 0 {
@@ -122,7 +124,11 @@ func (b *bordbuch) text(sprache string) string {
 			liste = append(liste, b.schiffe[k])
 		}
 		if daten, err := json.Marshal(liste); err == nil {
-			teile = append(teile, titelS+KuerzeText(string(daten), 900))
+			liste := string(daten)
+			if sprache == "en" {
+				liste = reZustand.ReplaceAllString(liste, `"zustand":"damaged, only $1 % hull"`)
+			}
+			teile = append(teile, titelS+KuerzeText(liste, 900))
 		}
 	}
 	if len(b.befehle) > 0 {
@@ -341,7 +347,7 @@ func (c *Controller) zusageOhneTat(text string, tools []mcp.Tool) bool {
 	if c.gehandelt {
 		return !c.gemahntSchiff && len(c.offeneSchiffe()) > 0
 	}
-	return !c.gemahnt && (reZusage.MatchString(text) || c.istBefehl())
+	return !c.gemahnt && (reZusage.MatchString(text) || c.istBefehl() || c.wennSonst())
 }
 
 // ---------- Aufbau der Anfrage ----------

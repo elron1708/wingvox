@@ -25,6 +25,8 @@ var (
 	reVerbot     = regexp.MustCompile(`(?i)\b(?:nicht|nie|niemals|auf keinen fall|don't|do not|never|must not)\b`)
 	reKeinVerbot = regexp.MustCompile(`(?i)vergiss nicht|zöger|sondern|stattdessen|lieber|nicht nur|don't forget|hesitate|instead|\bbut\b|\baber\b`)
 	reBedingung  = regexp.MustCompile(`(?i)(?:^|[,.;!]\s*)\W*(?:und )?(?:wenn|falls|sobald|if|when|as soon as|once)\b|\b(?:sofern|falls|sobald)\b`)
+	reSchaden    = regexp.MustCompile(`(?i)beschädig|kaputt|schaden|hülle|heil|damage|broken|hull|intact`)
+	reSonst      = regexp.MustCompile(`(?i)\b(?:sonst|ansonsten|andernfalls|otherwise|or else|if not)\b`)
 	reAnhalten   = regexp.MustCompile(`(?i)stop|hold|halt|idle|wait|stay|cancel|cease|retreat|break`)
 	reMerken     = regexp.MustCompile(`(?i)\bmerk(?:e|t)? (?:dir|euch)\b|\bvergiss nicht\b|\bdenk(?:t)? daran\b|\bremember\b|\bdon't forget\b|\bkeep in mind\b`)
 	reGeldfrage  = regexp.MustCompile(`(?i)reicht|leisten|kostet|kosten|genug|geld|credits|afford|enough|cost|money`)
@@ -201,6 +203,11 @@ func nurVerbot(frage string) bool {
 	return reVerbot.MatchString(frage) && reBefehlswort.MatchString(frage) && !reKeinVerbot.MatchString(frage) && !reBedingung.MatchString(frage) && !istFrage(frage)
 }
 
+// wennSonst: „Wenn sie beschädigt ist, …, sonst …“ verlangt immer einen Befehl.
+func (c *Controller) wennSonst() bool {
+	return reBedingung.MatchString(c.frage) && reSonst.MatchString(c.frage) && reBefehlswort.MatchString(c.frage) && !istFrage(c.frage) && len(c.ziele()) > 0
+}
+
 // betrag liest „60000“, „60.000“, „60k“ oder „1,5 Millionen“.
 func betrag(text string) (float64, bool) {
 	groesste := 0.0
@@ -235,4 +242,22 @@ func (c *Controller) rechnung() string {
 	} else {
 		return "\n" + c.t("Ausgerechnet: Ihr habt %.0f Credits, der Preis ist %.0f. Das reicht, danach bleiben %.0f.", c.buch.geld, preis, rest)
 	}
+}
+
+// schadensstand beantwortet „Wenn Kestrel beschädigt ist, …“ aus den Daten.
+func (c *Controller) schadensstand() string {
+	if !reSchaden.MatchString(c.frage) {
+		return ""
+	}
+	text := ""
+	for _, s := range c.ziele() {
+		h, ok := s["hull"].(float64)
+		switch {
+		case ok && s["zustand"] != nil:
+			text += "\n" + c.t("Stand jetzt: %v ist beschädigt, nur noch %.0f Prozent Hülle.", s["name"], h)
+		case ok:
+			text += "\n" + c.t("Stand jetzt: %v ist unbeschädigt.", s["name"])
+		}
+	}
+	return text
 }

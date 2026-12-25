@@ -78,13 +78,15 @@ func (c *Controller) absicht() string {
 		return c.rechnung() + "\n" + c.t("Das ist nur eine Frage: Antworte mit say, kein order. Steht die Antwort nirgends hier, sag, dass du es nicht weißt.")
 	case c.istBefehl():
 		if len(c.ziele()) > 1 {
-			return "\n" + c.t("Das ist ein Befehl für mehrere Schiffe: Rufe order für jedes einzeln auf (%s), danach say mit einem kurzen Satz.", c.zielText())
+			return "\n" + c.t("Das ist ein Befehl für mehrere Schiffe: Rufe in einer Antwort order für jedes einzeln auf (%s) und dann say mit einem kurzen Satz.", c.zielText())
 		}
-		return "\n" + c.t("Das ist ein Befehl: Rufe jetzt das Werkzeug order auf (%s), danach say mit einem kurzen Satz.", c.zielText())
+		return "\n" + c.t("Das ist ein Befehl: Rufe in einer Antwort erst order auf (%s) und dann say mit einem kurzen Satz.", c.zielText())
 	case nurVerbot(c.frage):
 		return "\n" + c.t("Der Spieler verbietet etwas: Tu genau das nicht. Kein order, außer zum Anhalten. Bestätige mit einem kurzen say.")
+	case c.wennSonst():
+		return c.schadensstand() + "\n" + c.t("Prüfe die Bedingung an den Daten hier und entscheide dich für einen der beiden Befehle. Rufe in einer Antwort erst order auf (%s) und dann say mit einem kurzen Satz.", c.zielText())
 	case reBedingung.MatchString(c.frage) && !istFrage(c.frage) && len(c.ziele()) > 0:
-		return "\n" + c.t("Der Befehl hat eine Bedingung (%s). Prüfe sie an den Daten hier. Trifft sie jetzt zu, rufe order auf. Trifft sie nicht zu, tu nur, was für diesen Fall gesagt ist. Danach ein kurzes say.", c.zielText())
+		return "\n" + c.t("Der Befehl hat eine Bedingung (%s). Prüfe sie an den Daten hier. Trifft sie jetzt zu, rufe order auf. Trifft sie nicht zu, tu nur, was für diesen Fall gesagt ist. Danach ein kurzes say.", c.zielText()) + c.schadensstand()
 	}
 	return c.rechnung()
 }
@@ -101,7 +103,7 @@ func (c *Controller) zielText() string {
 // kennt das Modell auch Befehle, die erst ein Spiel-Update gebracht hat. Bietet
 // das Spiel die Auskunft nicht oder anders an, entfaellt sie still.
 func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) string {
-	if c.vorabAus["options"] || !c.istBefehl() {
+	if c.vorabAus["options"] || !c.istBefehl() && !c.wennSonst() {
 		return ""
 	}
 	tool, ok := FindeTool(tools, "options")
@@ -246,6 +248,7 @@ func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
 		return c.t("Nicht ausgeführt.") + " " + c.t("Der Spieler hat das verboten. Bestätige mit einem kurzen say.")
 	}
 	if name := c.ausgenommen(args); name != "" {
+		c.uebergangen = true
 		c.protokoll("info", c.t("Befehl aufgehalten: %s ist ausgenommen.", name))
 		return c.t("Nicht ausgeführt.") + " " + c.t("%s ist ausgenommen. Gemeint sind nur: %s.", name, c.zielText())
 	}
@@ -278,7 +281,7 @@ func (c *Controller) ausgenommen(args map[string]any) string {
 // knappeAntwort kuerzt Bestaetigungen: Nach einem Befehl oder einem Dank reicht
 // ein Satz, ein kurzes „Verstanden.“ davor zaehlt nicht. Fragen bleiben ganz.
 func (c *Controller) knappeAntwort(text string) string {
-	if !c.aktuelleAnfrageChat || istFrage(c.frage) || !(c.gehandelt || nurDank(c.frage)) {
+	if !c.aktuelleAnfrageChat || istFrage(c.frage) || !(c.gehandelt || nurDank(c.frage) || reMerken.MatchString(c.frage)) {
 		return text
 	}
 	saetze := inSaetze(text)

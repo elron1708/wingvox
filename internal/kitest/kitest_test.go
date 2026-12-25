@@ -48,7 +48,7 @@ func (m musterschueler) Chat(_ context.Context, r provider.Request) (*provider.R
 		{"Dann schick sie", allein("12", "repair")}, {"komm mit mir", allein("12", "follow_player")},
 		{"Der Jäger soll", tu(`{"ship":12,"action":"attack","target":31}`)}, {"sofort anhalten", zwei(allein("7", "stop"), allein("12", "stop"))},
 		{"Alle außer", allein("7", "follow_player")}, {"abbauen und Kestrel", zwei(allein("7", "mine"), allein("12", "escort_player"))},
-		{"auf keinen Fall", sag("Verstanden, kein Angriff.")}, {"Wenn Kestrel", allein("12", "repair")},
+		{"auf keinen Fall", sag("Verstanden, kein Angriff.")}, {"Wenn Kestrel", allein("12", "repair")}, {"Wenn Magpie", allein("7", "mine")},
 		{"60000 Credits kostet", sag("Nein, es fehlen 11.750 Credits.")}, {"Wo war nochmal", sag("Port Ossian.")},
 		{"folge mir", allein("7", "follow_player")}, {"mich beschützen", tu(`{"ship":"Kestrel","action":"escort_player"}`)},
 		{"Nummer 31", tu(`{"ship":12,"action":"attack","target":31}`)}, {"zur Reparatur", allein("12", "repair")},

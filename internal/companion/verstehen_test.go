@@ -145,3 +145,18 @@ func TestGemerktesBleibt(t *testing.T) {
 		t.Fatalf("hoechstens sechs Notizen: %d", len(c.buch.notizen))
 	}
 }
+
+func TestSchadensstandUndSprache(t *testing.T) {
+	c := Controller{frage: "Wenn Kestrel beschädigt ist, schick sie zur Reparatur", buch: flottenbuch()}
+	c.cfg.Sprache = "de"
+	if ist := c.absicht(); !strings.Contains(ist, "Bedingung") || !strings.Contains(ist, "nur noch 41 Prozent") {
+		t.Error(ist)
+	}
+	c.frage = "Wenn Magpie beschädigt ist, soll sie warten"
+	if ist := c.absicht(); !strings.Contains(ist, "Magpie ist unbeschädigt") {
+		t.Error(ist)
+	}
+	if en := c.buch.text("en"); !strings.Contains(en, "damaged, only 41 % hull") || strings.Contains(en, "beschädigt") {
+		t.Error(en)
+	}
+}

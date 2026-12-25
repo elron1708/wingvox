@@ -44,7 +44,7 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 	case "schluessel", "einfuegen":
 		d.s.Warte, d.s.Einstellungen.SchluesselGesetzt = "", true
 	case "kitest":
-		return "Qwen3 4B: 28 von 30 richtig (erfundenes Beispiel)", nil
+		return "Qwen3 4B: 29 von 31 richtig (erfundenes Beispiel)", nil
 	case "hilfe":
 		return "✅ Spiel gefunden?\n✅ KI antwortet\nAlles bereit.", nil
 	case "start", "losfliegen":

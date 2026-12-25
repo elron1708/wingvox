@@ -154,6 +154,7 @@ type Controller struct {
 	gehandelt     bool
 	gemahnt       bool
 	besprochen    string          // Kennung des Schiffs, um das es zuletzt ging
+	uebergangen   bool            // Befehl fuer ein ausgenommenes Schiff ausgelassen
 	gemahntSchiff bool            // schon an ein vergessenes Schiff erinnert
 	befohlen      map[string]bool // Schiffe mit Befehl in dieser Runde
 	vorabAus      map[string]bool
@@ -769,6 +770,11 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 	return nil
 }
 
+func istAbsage(ergebnis string) bool {
+	_, absage := mcpFehlerAusText(ergebnis)
+	return absage
+}
+
 // mcpFehlerAusText erkennt JSON-Antworten wie {"ok":false,"error":"..."},
 // auch wenn der MCP-Server IsError nicht gesetzt hat.
 func mcpFehlerAusText(text string) (string, bool) {
@@ -1012,7 +1018,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 
 		nurSay := true
 		// Befehl und Bestaetigung in einer Antwort: fertig, keine weitere Anfrage.
-		hatSay, sonstiges := false, false
+		hatSay, sonstiges, gescheitert := false, false, false
 		nurAct := istStory && len(antwort.ToolCalls) > 0
 		assistent := len(history) - 1
 		for tcIdx, tc := range antwort.ToolCalls {
@@ -1020,6 +1026,11 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			tName := strings.TrimSpace(tc.Name)
 			if !strings.EqualFold(tName, "say") {
 				nurSay = false
+			} else if gefuehrt && gescheitert {
+				// Die Bestaetigung waere falsch, der Befehl davor kam nicht an.
+				history = append(history, provider.Message{Role: "tool", ToolCallID: tc.ID, Name: tc.Name,
+					Content: c.t("Noch nicht gesprochen: Der Befehl davor ging nicht. Versuche es noch einmal oder sag ehrlich, warum es nicht geht.")})
+				continue
 			} else if gefuehrt {
 				if gesagt := sayRohtext(tc.Arguments); c.zusageOhneTat(gesagt, mcpTools) {
 					c.gemahnt, c.gemahntSchiff = true, c.gehandelt
@@ -1052,8 +1063,10 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			case "say":
 				hatSay = true
 			case "order":
-				if strings.HasPrefix(ergebnis, "Fehler") || strings.HasPrefix(ergebnis, "Error") || strings.HasPrefix(ergebnis, c.t("Nicht ausgeführt.")) {
-					sonstiges = true
+				if c.uebergangen {
+					c.uebergangen = false // ausgenommenes Schiff, der Rest zaehlt
+				} else if strings.HasPrefix(ergebnis, "Fehler") || strings.HasPrefix(ergebnis, "Error") || strings.HasPrefix(ergebnis, c.t("Nicht ausgeführt.")) || istAbsage(ergebnis) {
+					sonstiges, gescheitert = true, true
 				}
 			default:
 				sonstiges = true

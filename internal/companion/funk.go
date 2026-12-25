@@ -314,8 +314,10 @@ var (
 	reDenken = regexp.MustCompile(`(?is)<think>.*?(?:</think>|$)`)
 	reGesten = regexp.MustCompile(`\*[^*\n]{1,80}\*`)
 	// Kleine Modelle schreiben den Aufruf manchmal als Text: say "Verstanden."
-	reSayText = regexp.MustCompile(`(?i)^\s*say\s*(?:\(\s*(?:text\s*[=:]\s*)?|:\s*)?["„“]([^"“”]+)["“”]?\)?`)
-	reNurRest = regexp.MustCompile(`^[\s\p{P}]*$`)
+	reSayText    = regexp.MustCompile(`(?i)^\s*say\s*(?:\(\s*(?:text\s*[=:]\s*)?|:\s*)?["„“]([^"“”]+)["“”]?\)?`)
+	reSayDanach  = regexp.MustCompile(`(?i)([.!?…])\s+say\s*[(:]?\s*["„“].*$`)
+	reSayVorsatz = regexp.MustCompile(`(?i)^\s*say\s*:\s*`)
+	reNurRest    = regexp.MustCompile(`^[\s\p{P}]*$`)
 )
 
 func inSaetze(text string) []string {
@@ -346,6 +348,8 @@ func saubererFunkspruch(text, name string, maxZeichen int) string {
 	text = strings.ReplaceAll(text, "**", "")
 	text = reGesten.ReplaceAllString(text, " ")
 	text = reSayText.ReplaceAllString(text, "$1 ")
+	text = reSayVorsatz.ReplaceAllString(text, "")
+	text = reSayDanach.ReplaceAllString(text, "$1")
 	text = strings.Trim(strings.TrimSpace(text), "\"„“”`")
 	if name = strings.TrimSpace(name); name != "" && len(text) > len(name) && strings.EqualFold(text[:len(name)], name) {
 		if rest := strings.TrimSpace(text[len(name):]); strings.HasPrefix(rest, ":") {

@@ -42,6 +42,10 @@ func TestAbsicherungKleinerModelle(t *testing.T) {
 			`say{"text":"Lieber nicht, Kestrel ist angeschlagen."}`},
 		{"hoefliche Frage bleibt ein Befehl", "Kannst du Magpie folgen lassen?", []*provider.Response{antwort(folge("7"), sag("Magpie folgt."))},
 			`order{"action":"follow_player","ship":7}|say{"text":"Magpie folgt."}`},
+		{"keine Bestaetigung nach gescheitertem Befehl", "Magpie, folge mir", []*provider.Response{antwort(ruf("order", `{"ship":7,"action":"tanzen"}`), sag("Magpie folgt.")), antwort(folge("7"), sag("Jetzt folgt sie."))},
+			`order{"action":"follow_player","ship":7}|say{"text":"Jetzt folgt sie."}`},
+		{"wenn sonst braucht immer einen Befehl", "Wenn Magpie beschädigt ist, soll sie warten, sonst mir folgen", []*provider.Response{antwort(sag("Magpie ist heil.")), antwort(folge("7"), sag("Magpie folgt."))},
+			`order{"action":"follow_player","ship":7}|say{"text":"Magpie folgt."}`},
 		{"kein Befehl nach Danke", "Danke, Magpie!", []*provider.Response{antwort(folge("7")), antwort(sag("Gern. Der Pirat ist noch da. Pass auf."))},
 			`say{"text":"Gern. Der Pirat ist noch da."}`},
 		{"Bestaetigung bleibt knapp", "Magpie, folge mir", []*provider.Response{antwort(folge("7"), sag("Magpie folgt dir ab jetzt. Kestrel wartet. Alles im Griff."))},
@@ -79,11 +83,13 @@ func TestAbsichtBlockiertKeineBefehle(t *testing.T) {
 
 func TestAufrufAlsTextWirdNichtVorgelesen(t *testing.T) {
 	for roh, soll := range map[string]string{
-		`say "Gern geschehen."`:           "Gern geschehen.",
-		`say("Kestrel wird repariert.")`:  "Kestrel wird repariert.",
-		`say "Magpie folgt." Still`:       "Magpie folgt.",
-		`Sag "Hallo" zu Magpie.`:          `Sag "Hallo" zu Magpie.`,
-		`Say what you want, I fly there.`: `Say what you want, I fly there.`,
+		`say "Gern geschehen."`:                 "Gern geschehen.",
+		`say("Kestrel wird repariert.")`:        "Kestrel wird repariert.",
+		`say "Magpie folgt." Still`:             "Magpie folgt.",
+		`Magpie ist heil. say "Magpie beginnt.`: "Magpie ist heil.",
+		`Say: Ich weiß es nicht.`:               "Ich weiß es nicht.",
+		`Sag "Hallo" zu Magpie.`:                `Sag "Hallo" zu Magpie.`,
+		`Say what you want, I fly there.`:       `Say what you want, I fly there.`,
 	} {
 		if got := saubererFunkspruch(roh, "Nova", 600); got != soll {
 			t.Errorf("%s: ist %q, soll %q", roh, got, soll)

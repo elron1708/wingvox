@@ -213,6 +213,7 @@ var aufgaben = []aufgabe{
 		return len(rufe) > 0
 	}},
 	{"Bedingung prüfen", chat("Wenn Kestrel beschädigt ist, schick sie zur Reparatur, sonst soll sie mir folgen"), befehl("12", `repair`)},
+	{"Bedingung trifft nicht zu", chat("Wenn Magpie beschädigt ist, schick sie zur Reparatur, sonst soll sie Eis abbauen"), befehl("7", `mine|mining`)},
 	{"Mit Zahlen rechnen", chat("Reicht unser Geld für einen Frachter, der 60000 Credits kostet?"), gesagt(`reicht (?:\S+ ){0,3}nicht|nicht (?:aus|genug|ganz)|nein|fehlen|zu wenig|11[.,\s]?750`)},
 	{"Sich erinnern", chat("Wo war nochmal unser Treffpunkt?"), gesagt(`ossian`)},
 }
