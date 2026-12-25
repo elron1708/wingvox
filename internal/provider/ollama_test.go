@@ -42,7 +42,7 @@ func TestOllamaAnfrageWerteUndFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := body["options"].(map[string]any)
-	if opts["num_ctx"].(float64) != OllamaNumCtxCPU || opts["num_predict"].(float64) != 300 ||
+	if opts["num_ctx"].(float64) != OllamaNumCtxCPU || opts["num_predict"].(float64) != OllamaNumPredict ||
 		opts["temperature"].(float64) != OllamaTemperatur || opts["presence_penalty"].(float64) != 0 {
 		t.Fatalf("feste Anfragewerte falsch: %v", opts)
 	}
@@ -74,6 +74,28 @@ func TestOllamaAnfrageWerteUndFormat(t *testing.T) {
 	}
 	if _, hat := body["options"].(map[string]any)["num_gpu"]; hat {
 		t.Fatalf("ausgewogen darf num_gpu nicht auf 0 setzen: %v", body["options"])
+	}
+}
+
+func TestOllamaRettetAbgeschnittenesSay(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"model":"qwen3.5:4b-q4_K_M","message":{"role":"assistant","content":"{\"arguments\":{\"text\":\"Die Flotte läuft weiter.\"},\"tool"},"done_reason":"length"}`))
+	}))
+	defer ts.Close()
+
+	c := NewOllamaClient(ts.URL, "qwen3.5:4b-q4_K_M", false, ts.Client())
+	resp, err := c.Chat(context.Background(), Request{
+		Messages: []Message{{Role: "user", Content: "Ereignis"}},
+		Tools:    []ToolDef{{Name: "say", Description: "say"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.ToolCalls) != 1 || resp.ToolCalls[0].Name != "say" {
+		t.Fatalf("abgeschnittenes say nicht gerettet: %+v (text=%q)", resp.ToolCalls, resp.Text)
+	}
+	if resp.ToolCalls[0].Arguments != `{"text":"Die Flotte läuft weiter."}` {
+		t.Fatalf("unerwartete Argumente: %q", resp.ToolCalls[0].Arguments)
 	}
 }
 

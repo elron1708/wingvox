@@ -21,11 +21,20 @@ func SpielLaeuft() bool {
 		return false
 	}
 	for _, zeile := range strings.Split(string(out), "\n") {
-		zeile = strings.ToLower(zeile)
-		// Galaxy Unwritten bzw. dessen Prozessnamen.
-		if strings.Contains(zeile, "galaxy") && strings.Contains(zeile, "unwritten") {
+		if istSpielProzessZeile(zeile) {
 			return true
 		}
 	}
 	return false
+}
+
+// istSpielProzessZeile erkennt Galaxy Unwritten sowohl am Launcher-Namen
+// ("Galaxy Unwritten.exe") als auch an der Unreal-Engine-Hauptdatei
+// ("SpaceFreelancer-Win64-Shipping.exe").
+func istSpielProzessZeile(zeile string) bool {
+	z := strings.ToLower(zeile)
+	if strings.Contains(z, "galaxy") && strings.Contains(z, "unwritten") {
+		return true
+	}
+	return strings.Contains(z, "spacefreelancer")
 }

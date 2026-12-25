@@ -160,22 +160,42 @@ func LokalesNachschlagenTool() mcp.Tool {
 	}
 }
 
-// ErlaubteTools filtert die Werkzeugliste fuer das Modell, entfernt das
-// Spiel-Werkzeug handbook und haengt das lokale Werkzeug nachschlagen an.
-// Die Ausgabe ist alphabetisch nach Werkzeugname sortiert und damit stabil.
+// ErlaubteTools filtert die Werkzeugliste fuer normale Begleiter, entfernt
+// das Spiel-Werkzeug handbook sowie Storyteller-Werkzeuge und haengt das lokale
+// Werkzeug nachschlagen an.
 func ErlaubteTools(tools []mcp.Tool, lookErlaubt bool) []mcp.Tool {
+	return ErlaubteToolsFuerRolle(tools, lookErlaubt, false)
+}
+
+// ErlaubteToolsFuerRolle filtert die Werkzeugliste passend zur Rolle
+// (normaler Begleiter vs. Storyteller). Fuer normale Begleiter werden neben
+// wait, take_pilot und handbook auch die reinen Storyteller-Werkzeuge
+// (story, see, act) entfernt. Fuer den Storyteller bleiben ausschliesslich
+// story, see und act erlaubt (kein say, kein order, kein nachschlagen).
+func ErlaubteToolsFuerRolle(tools []mcp.Tool, lookErlaubt, istStoryteller bool) []mcp.Tool {
 	out := make([]mcp.Tool, 0, len(tools)+1)
 	for _, t := range tools {
 		name := strings.ToLower(strings.TrimSpace(t.Name))
+		if istStoryteller {
+			if name == "story" || name == "see" || name == "act" {
+				out = append(out, t)
+			}
+			continue
+		}
 		if !lookErlaubt && name == "look" {
 			continue
 		}
 		if name == "wait" || name == "take_pilot" || name == "handbook" || name == "nachschlagen" {
 			continue
 		}
+		if name == "story" || name == "see" || name == "act" {
+			continue
+		}
 		out = append(out, t)
 	}
-	out = append(out, LokalesNachschlagenTool())
+	if !istStoryteller {
+		out = append(out, LokalesNachschlagenTool())
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].Name < out[j].Name
 	})

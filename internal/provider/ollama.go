@@ -14,9 +14,9 @@ import (
 // Feste Anfrage-Werte des Lokal-Modus (Ollama).
 const (
 	OllamaBasisURL    = "http://127.0.0.1:11435"
-	OllamaNumCtx      = 6144
+	OllamaNumCtx      = 8192
 	OllamaNumCtxCPU   = 4096
-	OllamaNumPredict  = 300
+	OllamaNumPredict  = 400
 	OllamaKeepAlive   = "30m"
 	OllamaTemperatur  = 0.6
 	OllamaPresencePen = 0.0
@@ -297,9 +297,53 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 				Arguments: args,
 			})
 			out.Text = ""
+		} else if hatTool(req.Tools, "say") {
+			if sayArgs, ok := extrahiereAbgeschnittenesSay(out.Text); ok {
+				out.ToolCalls = append(out.ToolCalls, ToolCall{
+					ID:        "ollama-0",
+					Name:      "say",
+					Arguments: sayArgs,
+				})
+				out.Text = ""
+			}
 		}
 	}
 	return out, nil
+}
+
+func hatTool(tools []ToolDef, name string) bool {
+	for _, t := range tools {
+		if strings.EqualFold(strings.TrimSpace(t.Name), name) {
+			return true
+		}
+	}
+	return false
+}
+
+// extrahiereAbgeschnittenesSay rettet eine Antwort, bei der Ollama wegen
+// Token-Grenze nach {"arguments":{"text":"..."}} vor dem Feld "tool":"say"
+// abgeschnitten hat. Nur vollstaendig geschlossene Strings werden uebernommen.
+func extrahiereAbgeschnittenesSay(raw string) (string, bool) {
+	idx := strings.Index(raw, `"arguments"`)
+	if idx < 0 {
+		return "", false
+	}
+	rest := raw[idx+len(`"arguments"`):]
+	objStart := strings.IndexByte(rest, '{')
+	if objStart < 0 {
+		return "", false
+	}
+	rest = rest[objStart:]
+	// Versuche zuerst das arguments-Objekt sauber zu dekodieren (falls nur der
+	// aeussere Wrapper abgeschnitten wurde).
+	var argsMap map[string]any
+	if err := json.NewDecoder(strings.NewReader(rest)).Decode(&argsMap); err == nil {
+		if txt, ok := argsMap["text"].(string); ok && strings.TrimSpace(txt) != "" {
+			b, _ := json.Marshal(map[string]string{"text": strings.TrimSpace(txt)})
+			return string(b), true
+		}
+	}
+	return "", false
 }
 
 // Entlade ladt das Modell aktiv aus dem Speicher (keep_alive 0, Sitzungsende).

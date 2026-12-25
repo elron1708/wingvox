@@ -116,9 +116,13 @@ type Controller struct {
 	configPfad string
 
 	// nur im Schleifen-Goroutine benutzt
-	dauerWartenAus bool
-	handbuch       *wissen.Index
-	handbuchPfad   string
+	dauerWartenAus        bool
+	handbuch              *wissen.Index
+	handbuchPfad          string
+	takePilotInfo         string
+	briefingUpdate        string
+	letztesUngefragtesSay time.Time
+	aktuelleAnfrageChat   bool
 }
 
 // New baut einen Controller. cfg wird kopiert und normalisiert. Der Schluessel
@@ -479,7 +483,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 
 	// Werkzeugliste einmal beim Verbinden einfrieren: feste alphabetische
 	// Reihenfolge, handbook entfernt, lokales nachschlagen ergaenzt.
-	sichtbar := ErlaubteTools(tools, c.cfg.BildschirmAnsehen)
+	sichtbar := ErlaubteToolsFuerRolle(tools, c.cfg.BildschirmAnsehen, IstStorytellerName(c.cfg.BegleiterName))
 	modellTools := AlsProviderTools(sichtbar)
 	if c.cfg.BildschirmAnsehen {
 		c.protokoll("info", c.t("Bildschirm ansehen ist erlaubt: das Werkzeug look ist für das Modell verfügbar."))
@@ -497,6 +501,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 	}
 
+	istStory := IstStorytellerName(c.cfg.BegleiterName)
 	var history []provider.Message
 	letztesEreignisNorm := ""
 	for {
@@ -519,6 +524,17 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
+		// Wenn im laufenden Spiel BRAIN, Charakter oder Sprechhaeufigkeit
+		// umgestellt werden (Trust-Ereignis), aktualisieren wir das Briefing.
+		c.aktualisiereBriefingAusEreignis(ereignis)
+
+		// Reine Sektorwechsel-Meldungen anderer Schiffe ohne Chat/BRAIN-Lage
+		// loesen keinen KI-Zug aus (verhindert monotone Wiederholungen).
+		if !istStory && istReinesRoutineSektorEreignis(ereignis) {
+			c.protokoll("info", c.t("Routine-Sektorwechsel – keine KI-Antwort nötig."))
+			continue
+		}
+
 		// Gleiche Status-Meldung des Spiels hintereinander nur einmal uebernehmen
 		// (auch wenn sich nur der Spiel-Zeitstempel "time" geaendert hat).
 		norm := ereignisNormOhneZeit(ereignis)
@@ -530,8 +546,14 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.setzeLetztesEreignis(time.Now())
 		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
+		c.aktuelleAnfrageChat = hatSpielerChat(ereignis)
+		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), ereignis)
+		if !istStory && !c.aktuelleAnfrageChat && !c.letztesUngefragtesSay.IsZero() && time.Since(c.letztesUngefragtesSay) < 20*time.Second {
+			nachricht += "\n(Hinweis: Dein letztes unaufgefordertes say war vor weniger als 20 Sekunden. Antworte jetzt nicht mit say; gib nur falls nötig einen Befehl oder schweige.)"
+		}
+
 		c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
-		history = append(history, provider.Message{Role: "user", Content: EreignisNachrichtSprache(c.spracheJetzt(), ereignis)})
+		history = append(history, provider.Message{Role: "user", Content: nachricht})
 		history, err = c.modellTurn(ctx, history, modellTools, tools)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -598,6 +620,15 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 				Technik: kurzText(fehlerText, 300),
 				Sprache: sprache,
 			}
+		}
+		// Charakter, BRAIN (how_to_think), Sprechstil (how_to_talk), Helfer-
+		// bzw. Storyteller-Anweisungen aus take_pilot fuer das Modell merken.
+		maxBriefing := 2400
+		if IstStorytellerName(name) {
+			maxBriefing = 3500
+		}
+		if briefing := extrahiereTakePilotBriefing(res.Text(), maxBriefing); briefing != "" {
+			c.takePilotInfo = briefing
 		}
 	}
 	return nil
@@ -696,6 +727,12 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 	istLokal := strings.EqualFold(strings.TrimSpace(c.cfg.Anbieter), "ollama")
 	istStory := IstStorytellerName(c.cfg.BegleiterName)
 	systemPrompt := SystemPromptFuerRolle(c.spracheJetzt(), c.cfg.BildschirmAnsehen, istLokal, istStory)
+	if strings.TrimSpace(c.takePilotInfo) != "" {
+		systemPrompt += "\n\nSpiel-Briefing (aus take_pilot – Charakter, BRAIN & Regeln):\n" + c.takePilotInfo
+	}
+	if strings.TrimSpace(c.briefingUpdate) != "" {
+		systemPrompt += "\n\nAktuelle Spiel-Einstellung (BRAIN / Charakter):\n" + c.briefingUpdate
+	}
 	var image *provider.Message
 	nachschlagenStichwort := map[string]string{}
 	for runde := 0; runde < MaxModellRunden; runde++ {
@@ -756,7 +793,9 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 
 		if len(antwort.ToolCalls) == 0 {
 			ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
-			if strings.TrimSpace(antwort.Text) != "" {
+			if istStory {
+				c.protokoll("info", c.t("Storyteller-Runde beendet."))
+			} else if strings.TrimSpace(antwort.Text) != "" {
 				c.protokoll("gedanke", c.t("Text des Modells ohne say (wird nicht gesagt, nur protokolliert): %s", kurzText(antwort.Text, 600)))
 			} else {
 				c.protokoll("info", c.t("Das Modell hat nichts gesagt und kein Werkzeug aufgerufen."))
@@ -957,7 +996,12 @@ func tokenHinweis(u provider.Usage, sprache string) string {
 // "Begleiter sagt:" protokolliert; Modelltext ohne say nur als Gedanke.
 func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mcpTools []mcp.Tool, image **provider.Message) string {
 	name := strings.TrimSpace(tc.Name)
-	erlaubt := ErlaubteTools(mcpTools, c.cfg.BildschirmAnsehen)
+	istStory := IstStorytellerName(c.cfg.BegleiterName)
+	if !istStory && (strings.EqualFold(name, "story") || strings.EqualFold(name, "see") || strings.EqualFold(name, "act")) {
+		c.protokoll("info", c.t("Werkzeug %s gehört zu einer anderen Rolle – Hinweis an das Modell gegeben.", name))
+		return c.t("Das Werkzeug %s gehört zu einer anderen Rolle und ist für %s nicht verfügbar. Nutze stattdessen say, show, state, missions, order oder nachschlagen.", name, c.cfg.BegleiterName)
+	}
+	erlaubt := ErlaubteToolsFuerRolle(mcpTools, c.cfg.BildschirmAnsehen, istStory)
 	tool, ok := FindeTool(erlaubt, name)
 	if !ok {
 		c.protokoll("info", c.t("Werkzeug %q ist gesperrt oder unbekannt und wird nicht ausgeführt.", name))
@@ -1036,11 +1080,19 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		if text == "" {
 			text = c.t("unbekannter Fehler")
 		}
+		if istSay && strings.Contains(strings.ToLower(text), "spoke on your own") {
+			c.letztesUngefragtesSay = time.Now()
+			c.protokoll("info", c.t("say wegen 20-Sekunden-Pause übersprungen: %s", kurzText(text, 160)))
+			return c.t("say wurde wegen der 20-Sekunden-Pause abgelehnt. Wiederhole say jetzt nicht; führe nur falls nötig Befehle aus oder beende die Runde.")
+		}
 		c.protokoll("fehler", c.t("Werkzeug %s hat einen Fehler gemeldet: %s Was du jetzt tust: Prüfe die Eingabe des Modells oder drücke Stopp und Start.", tool.Name, kurzText(text, 200)))
 		return c.t("Fehler: %s", SaubereToolErgebnis(text, ToolErgebnisMaxZeichen))
 	}
 
 	if istSay {
+		if !c.aktuelleAnfrageChat {
+			c.letztesUngefragtesSay = time.Now()
+		}
 		gesagt := sayText(tool, args)
 		if gesagt == "" {
 			gesagt = text
@@ -1183,4 +1235,106 @@ var reSpielZeitstempel = regexp.MustCompile(`"time"\s*:\s*\d+\s*,?`)
 func ereignisNormOhneZeit(ereignis string) string {
 	ohne := reSpielZeitstempel.ReplaceAllString(ereignis, "")
 	return NormalisiereText(ohne)
+}
+
+// extrahiereTakePilotBriefing verdichtet die Antwort von take_pilot auf die
+// fuer Charakter, BRAIN, Helfer und Storyteller relevanten Felder.
+func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	var doc map[string]any
+	if json.Unmarshal([]byte(raw), &doc) == nil && doc != nil {
+		// Unnoetige Status-Huelle entfernen, aber alle Anweisungen/Charakterfelder behalten.
+		delete(doc, "ok")
+		delete(doc, "then")
+		if compacted, err := json.Marshal(doc); err == nil {
+			return KuerzeText(string(compacted), maxZeichen)
+		}
+	}
+	return SaubereToolErgebnis(raw, maxZeichen)
+}
+
+// aktualisiereBriefingAusEreignis uebernimmt spaetere Trust-/BRAIN-Aenderungen
+// (z. B. wenn BRAIN oder Charakter im laufenden Spiel eingeschaltet werden).
+func (c *Controller) aktualisiereBriefingAusEreignis(ereignis string) {
+	t := strings.TrimSpace(ereignis)
+	if !strings.HasPrefix(t, "{") {
+		return
+	}
+	var doc map[string]any
+	if json.Unmarshal([]byte(t), &doc) != nil || doc == nil {
+		return
+	}
+	relevante := []string{"personality", "how_to_talk", "how_to_think", "how_to_help", "how_to_tell"}
+	extra := map[string]any{}
+	for _, k := range relevante {
+		if v, ok := doc[k]; ok && v != nil {
+			extra[k] = v
+		}
+	}
+	if len(extra) == 0 {
+		return
+	}
+	if b, err := json.Marshal(extra); err == nil {
+		c.briefingUpdate = KuerzeText(string(b), 1600)
+	}
+}
+
+// istReinesRoutineSektorEreignis erkennt reine Sektorwechsel-Meldungen
+// ohne Chat, BRAIN-Situation, Kampf oder Missions-Neuigkeiten.
+func istReinesRoutineSektorEreignis(ereignis string) bool {
+	t := strings.TrimSpace(ereignis)
+	if !strings.HasPrefix(t, "{") {
+		return false
+	}
+	var doc map[string]any
+	if json.Unmarshal([]byte(t), &doc) != nil || doc == nil {
+		return false
+	}
+	for _, wichtig := range []string{"chat", "overheard", "situation", "how_to_think", "how_to_help", "personality", "how_to_talk", "question", "players_screen", "trust", "missions"} {
+		if v, ok := doc[wichtig]; ok && v != nil {
+			switch x := v.(type) {
+			case string:
+				if strings.TrimSpace(x) != "" {
+					return false
+				}
+			case []any:
+				if len(x) > 0 {
+					return false
+				}
+			case map[string]any:
+				if len(x) > 0 {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+	}
+	if logList, ok := doc["log"].([]any); ok && len(logList) > 0 {
+		return false
+	}
+	evList, ok := doc["events"].([]any)
+	if !ok || len(evList) == 0 {
+		return false
+	}
+	for _, item := range evList {
+		m, ok := item.(map[string]any)
+		if !ok {
+			return false
+		}
+		ev, _ := m["event"].(string)
+		if !strings.EqualFold(strings.TrimSpace(ev), "sector") {
+			return false
+		}
+	}
+	return true
+}
+
+// hatSpielerChat prueft grob, ob im Ereignis eine direkte Spieler-Nachricht steckt.
+func hatSpielerChat(ereignis string) bool {
+	low := strings.ToLower(ereignis)
+	return strings.Contains(low, `"chat"`) || strings.Contains(low, `"question"`) || strings.Contains(low, `"to": "you"`) || strings.Contains(low, `"to":"you"`) || strings.Contains(low, `"to": "open"`) || strings.Contains(low, `"to":"open"`)
 }

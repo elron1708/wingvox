@@ -31,22 +31,25 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 	var b strings.Builder
 	if strings.EqualFold(strings.TrimSpace(sprache), "en") {
 		if istStoryteller {
-			b.WriteString("You are the STORYTELLER (narrator) in the game GALAXY UNWRITTEN.\n\n")
+			b.WriteString("You are the hidden STORYTELLER (narrator) of a Living Story in the game GALAXY UNWRITTEN.\n\n")
 		} else {
 			b.WriteString("You are a calm, helpful companion in the game GALAXY UNWRITTEN.\n\n")
 		}
 		b.WriteString("Your rules:\n")
+		if istStoryteller {
+			b.WriteString("- Use ONLY the tools story, see, and act. Never call wait or say; the player must never notice you — every word in the game is spoken by characters via act.\n")
+			b.WriteString("- Follow how_to_tell and the action reference from the take_pilot briefing.\n")
+			b.WriteString("- Do NOT invent game rules or write anything to the player chat yourself.\n")
+			return b.String()
+		}
 		b.WriteString("- Talk only about the game, your surroundings, and your next steps.\n")
 		b.WriteString("- Answer naturally, immersively, and in plain English (each say message must be 1 to 600 characters).\n")
+		b.WriteString("- If your game briefing (or a trust event) gives you personality, how_to_talk, how_to_think (BRAIN), or how_to_help, live that character and follow those instructions.\n")
 		b.WriteString("- Do not repeat the same stock phrases over and over; stay silent on routine status updates if nothing important changed.\n")
 		b.WriteString("- Reply to the player EXCLUSIVELY via the say tool. Text without say will not be spoken aloud.\n")
 		b.WriteString("- When unprompted (no player chat message), speak via say at most once every 20 seconds.\n")
-		if istStoryteller {
-			b.WriteString("- As Storyteller, use say to narrate and use act, story, show, state, map, and nachschlagen to shape events.\n")
-		} else {
-			b.WriteString("- Use the game tools (say, show, nachschlagen, pilots, order, look, and any available fleet/BRAIN tools) to answer and check.\n")
-			b.WriteString("- Do NOT call act as a companion (act is only for the Storyteller); use say to speak and order/show/state for actions.\n")
-		}
+		b.WriteString("- Use the game tools (say, show, nachschlagen, pilots, order, look, and any available fleet/BRAIN tools) to answer and check.\n")
+		b.WriteString("- Do NOT call act as a companion (act is only for the Storyteller); use say to speak and order/show/state for actions.\n")
 		b.WriteString("- Save tokens: only call tools you actually need, and look up briefly.\n")
 		if bildschirmAnsehen {
 			b.WriteString("- The look tool (viewing the screen) is allowed, but use it sparingly.\n")
@@ -62,26 +65,30 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 	}
 
 	if istStoryteller {
-		b.WriteString("Du bist der ERZÄHLER (Storyteller) im Spiel GALAXY UNWRITTEN.\n\n")
+		b.WriteString("Du bist der verborgene ERZÄHLER (Storyteller) einer Living Story im Spiel GALAXY UNWRITTEN.\n\n")
 	} else {
 		b.WriteString("Du bist ein ruhiger, sachlicher Begleiter im Spiel GALAXY UNWRITTEN.\n\n")
 	}
 	b.WriteString("Deine Regeln:\n")
+	if istStoryteller {
+		b.WriteString("- Nutze AUSSCHLIESSLICH die Werkzeuge story, see und act. Rufe niemals wait oder say auf.\n")
+		b.WriteString("- Der Spieler darf dich niemals bemerken – jedes Wort im Spiel stammt von Figuren über act.\n")
+		b.WriteString("- Halte dich an how_to_tell und die Aktionsliste aus dem take_pilot-Briefing.\n")
+		b.WriteString("- Erfinde keine Spielregeln und schreibe nichts in deinen eigenen Chat.\n")
+		return b.String()
+	}
 	b.WriteString("- Sprich nur über das Spiel, deine Umgebung und deine nächsten Schritte.\n")
 	b.WriteString("- Antworte lebendig, immersiv und natürlich auf Deutsch (jede say-Nachricht muss 1 bis 600 Zeichen haben).\n")
+	b.WriteString("- Wenn dir im Spiel-Briefing (oder einem Trust-Ereignis) personality, how_to_talk, how_to_think (BRAIN) oder how_to_help gegeben werden, lebe genau diesen Charakter und befolge diese Anweisungen.\n")
 	b.WriteString("- Wiederhole nicht ständig dieselben Standardsätze; bei reinen Routine-Statusmeldungen ohne Neuigkeit darfst du auch kurz schweigen.\n")
 	b.WriteString("- Antworte dem Spieler AUSSCHLIESSLICH über das Werkzeug say. Text ohne Werkzeug wird nicht vorgelesen.\n")
 	b.WriteString("- Wenn du unaufgefordert kommentierst (ohne Spieler-Chat), sprich höchstens einmal alle 20 Sekunden über say.\n")
-	if istStoryteller {
-		b.WriteString("- Als Erzähler (Storyteller) sprichst du über say und nutzt act, story, show, state, map sowie nachschlagen, um passende Ereignisse im Spiel auszulösen.\n")
+	if bildschirmAnsehen {
+		b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order, look sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
 	} else {
-		if bildschirmAnsehen {
-			b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order, look sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
-		} else {
-			b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
-		}
-		b.WriteString("- Rufe act NICHT als Begleiter auf (act ist nur für den Storyteller); nutze stattdessen say zum Sprechen und order/show/state für Aktionen.\n")
+		b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
 	}
+	b.WriteString("- Rufe act NICHT als Begleiter auf (act ist nur für den Storyteller); nutze stattdessen say zum Sprechen und order/show/state für Aktionen.\n")
 	b.WriteString("- Wenig Token: Rufe nur Werkzeuge auf, die du wirklich brauchst, und schaue nur kurz nach.\n")
 	if bildschirmAnsehen {
 		b.WriteString("- Das Werkzeug look (auf den Bildschirm schauen) ist erlaubt, nutze es aber sparsam.\n")

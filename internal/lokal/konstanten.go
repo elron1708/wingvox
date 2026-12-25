@@ -14,7 +14,7 @@ const (
 	BasisURL = "http://127.0.0.1:11435"
 
 	// Feste Anfrage-Werte fuer den Lokal-Modus.
-	NumCtx           = 6144
+	NumCtx           = 8192
 	KeepAliveSitzung = "30m"
 )
 

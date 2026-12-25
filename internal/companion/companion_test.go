@@ -230,6 +230,33 @@ func TestSchemasUndLookSchalter(t *testing.T) {
 			t.Fatalf("look darf nicht an den Anbieter gehen")
 		}
 	}
+
+	mitStoryTools := append(append([]mcp.Tool{}, tools...),
+		mcp.Tool{Name: "story"},
+		mcp.Tool{Name: "see"},
+		mcp.Tool{Name: "act"},
+	)
+	begleiterTools := ErlaubteToolsFuerRolle(mitStoryTools, false, false)
+	for _, banned := range []string{"story", "see", "act"} {
+		if _, ok := FindeTool(begleiterTools, banned); ok {
+			t.Fatalf("%s darf fuer normale Begleiter nicht angeboten werden", banned)
+		}
+	}
+	storytellerTools := ErlaubteToolsFuerRolle(mitStoryTools, false, true)
+	for _, needed := range []string{"story", "see", "act"} {
+		if _, ok := FindeTool(storytellerTools, needed); !ok {
+			t.Fatalf("%s muss fuer Storyteller angeboten werden", needed)
+		}
+	}
+	if _, ok := FindeTool(storytellerTools, "say"); ok {
+		t.Fatalf("say darf fuer Storyteller nicht angeboten werden")
+	}
+	if !istReinesRoutineSektorEreignis(`{"ok":true,"events":[{"ship":3433,"event":"sector"}],"log":[],"time":16172}`) {
+		t.Fatalf("Routine-Sektorwechsel nicht erkannt")
+	}
+	if istReinesRoutineSektorEreignis(`{"ok":true,"events":[{"ship":3433,"event":"sector"}],"chat":[{"to":"you","text":"hi"}]}`) {
+		t.Fatalf("Ereignis mit Chat darf nicht als Routine-Sektorwechsel gelten")
+	}
 }
 
 func TestVerlaufKuerzen(t *testing.T) {
