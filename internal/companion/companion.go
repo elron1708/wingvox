@@ -116,13 +116,14 @@ type Controller struct {
 	configPfad string
 
 	// nur im Schleifen-Goroutine benutzt
-	dauerWartenAus bool
-	handbuch       *wissen.Index
-	handbuchPfad   string
-	takePilotInfo  string
-	uebernommen    bool
-	nurAufAnfrage  bool
-	letzteSchiffe  map[string]string
+	dauerWartenAus      bool
+	handbuch            *wissen.Index
+	handbuchPfad        string
+	takePilotInfo       string
+	uebernommen         bool
+	nurAufAnfrage       bool
+	aktuelleAnfrageChat bool
+	letzteSchiffe       map[string]string
 }
 
 // New baut einen Controller. cfg wird kopiert und normalisiert. Der Schluessel
@@ -548,8 +549,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		} else if strings.Contains(strings.ToLower(ereignis), `"how_to_talk"`) {
 			c.nurAufAnfrage = false
 		}
+		c.aktuelleAnfrageChat = istSpielerChatEreignis(ereignis)
 		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), c.komprimiereEreignisDelta(ereignis))
-		if c.nurAufAnfrage && !istSpielerChatEreignis(ereignis) {
+		if c.nurAufAnfrage && !c.aktuelleAnfrageChat {
 			nachricht += "\n(Hinweis: Der Spieler hat 'Nur auf Anfrage' eingestellt – rufe say NICHT auf, solange er dich nicht anspricht.)"
 		}
 
@@ -627,12 +629,24 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		// bzw. Storyteller-Anweisungen aus take_pilot fuer das Modell merken.
 		c.uebernommen = true
 		maxBriefing := 2800
-		if IstStorytellerName(name) {
+		istStory := IstStorytellerName(name)
+		if istStory {
 			maxBriefing = 5000
 		}
 		if c.takePilotInfo == "" {
 			if briefing := extrahiereTakePilotBriefing(res.Text(), maxBriefing); briefing != "" {
 				c.takePilotInfo = briefing
+			}
+			// Fuer den Storyteller zusaetzlich story(part="actions") laden,
+			// falls die Aktionsliste nicht schon im take_pilot-Briefing stand.
+			if istStory && !strings.Contains(c.takePilotInfo, "ERLAUBTE AKTIONEN") {
+				if storyTool, hatStory := FindeTool(tools, "story"); hatStory {
+					if aRes, aErr := c.host.CallTool(ctx, storyTool.Name, map[string]any{"part": "actions"}); aErr == nil && aRes != nil && !aRes.IsError {
+						if actTxt := strings.TrimSpace(kompaktesJSON(aRes.Text())); actTxt != "" {
+							c.takePilotInfo += "\nERLAUBTE AKTIONEN (act – nutze NUR diese exakten do-Namen):\n" + KuerzeText(actTxt, 2800)
+						}
+					}
+				}
 			}
 		}
 	}
@@ -810,7 +824,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				} else {
 					c.protokoll("info", c.t("Storyteller-Runde beendet."))
 				}
-			} else if istLokal && !c.nurAufAnfrage && text != "" && !strings.HasPrefix(text, "{") {
+			} else if istLokal && c.aktuelleAnfrageChat && !c.nurAufAnfrage && text != "" && !strings.HasPrefix(text, "{") {
 				if _, hatSay := FindeTool(mcpTools, "say"); hatSay {
 					argJSON, _ := json.Marshal(map[string]string{"text": KuerzeText(text, 600)})
 					_ = c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-say", Name: "say", Arguments: string(argJSON)}, mcpTools, &image)
@@ -1387,28 +1401,39 @@ func kompaktesJSON(raw string) string {
 	return string(b)
 }
 
-var reSayEndFloskel = regexp.MustCompile(`(?i)\s*(?:wenn du (?:mal )?(?:etwas|was|hilfe|mich)[^.!?]*[.!?]|sag (?:mir )?(?:einfach |kurz |ruhig )?bescheid[^.!?]*[.!?]|meld(?:e)? dich[^.!?]*[.!?]|lass (?:es )?mich wissen[^.!?]*[.!?]|ich (?:warte|bleibe hier)[^.!?]*(?:befehl|anweisung|brauchst)[^.!?]*[.!?]|willst du (?:etwas|was)[^.!?]*[?]|kann ich (?:dir |ihnen )?(?:sonst noch )?helfen[^.!?]*[?]|let me know if you need[^.!?]*[.!?]|just ask if you need[^.!?]*[.!?]|awaiting your orders[^.!?]*[.!?])\s*$`)
+var reSayFloskelSatz = regexp.MustCompile(`(?i)(?:sag (?:mir )?(?:einfach |kurz |ruhig )?bescheid|meld(?:e)? dich|lass (?:es )?mich wissen|wenn du (?:mal )?(?:etwas|was|hilfe|mich) (?:brauchst|willst)|ich (?:warte|bleibe hier|bin (?:hier|bereit))[^.!?]*(?:befehl|anweisung|brauchst|willst)|willst du (?:etwas|was)|kann ich (?:dir |ihnen )?(?:sonst noch )?helfen|ich habe nichts, was ich jetzt sagen muss|ich kann nichts bestimmtes sagen|let me know if you need|just ask if you need|awaiting your orders)`)
 
-// bereinigeSayFloskel entfernt angehaengte KI-Assistenten-Schlussfloskeln
-// ("Sag einfach Bescheid, wenn du was brauchst."), sofern davor bereits
-// mindestens ein vollstaendiger Satz steht.
+// bereinigeSayFloskel entfernt einen angehaengten KI-Assistenten-Schlusssatz
+// (immer satzweise ab dem letzten .!? – niemals mitten nach einem Komma),
+// sofern davor mindestens ein vollstaendiger Satz steht.
 func bereinigeSayFloskel(text string) string {
 	sauber := strings.TrimSpace(text)
 	if sauber == "" {
 		return sauber
 	}
 	for i := 0; i < 2; i++ {
-		gekuerzt := strings.TrimSpace(reSayEndFloskel.ReplaceAllString(sauber, ""))
-		if gekuerzt == "" || gekuerzt == sauber || len([]rune(gekuerzt)) < 8 {
+		// Letzten Satz ab dem vorletzten Satzende (.!?) finden.
+		ende := len(sauber)
+		if ende > 0 && (sauber[ende-1] == '.' || sauber[ende-1] == '!' || sauber[ende-1] == '?') {
+			ende--
+		}
+		trenner := strings.LastIndexAny(sauber[:ende], ".!?")
+		if trenner < 0 {
 			break
 		}
-		sauber = gekuerzt
+		vorher := strings.TrimSpace(sauber[:trenner+1])
+		letzterSatz := strings.TrimSpace(sauber[trenner+1:])
+		if len([]rune(vorher)) < 8 || !reSayFloskelSatz.MatchString(letzterSatz) {
+			break
+		}
+		sauber = vorher
 	}
 	return sauber
 }
 
 // komprimiereEreignisDelta verkleinert wiederkehrende "situation"-Events:
-// entfernt ueberfluessige Koordinaten/Standardwerte (100 % Huelle/Schild)
+// entfernt ueberfluessige Koordinaten/Standardwerte (100 % Huelle/Schild),
+// streicht bei reinen Nicht-Chat-Ticks das verwirrende "then" ("say your line first")
 // und meldet bei wiederholten Ticks nur noch geaenderte Schiffe als Delta.
 func (c *Controller) komprimiereEreignisDelta(raw string) string {
 	t := strings.TrimSpace(raw)
@@ -1419,11 +1444,22 @@ func (c *Controller) komprimiereEreignisDelta(raw string) string {
 	if json.Unmarshal([]byte(t), &doc) != nil || doc == nil {
 		return raw
 	}
+	geaendert := false
+	if !istSpielerChatEreignis(raw) {
+		if _, hatThen := doc["then"]; hatThen {
+			delete(doc, "then")
+			geaendert = true
+		}
+	}
 	events, ok := doc["events"].([]any)
 	if !ok || len(events) == 0 {
+		if geaendert {
+			if b, err := json.Marshal(doc); err == nil {
+				return string(b)
+			}
+		}
 		return kompaktesJSON(raw)
 	}
-	geaendert := false
 	for _, evRaw := range events {
 		ev, ok := evRaw.(map[string]any)
 		if !ok {
