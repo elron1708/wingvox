@@ -142,15 +142,29 @@ func (a *app) starteTestChat() {
 	}
 	a.testChatLaeuft = true
 	a.testChatBtn.SetEnabled(false)
-	weich(a.testChatStatus.SetText(a.t("Modell antwortet …")))
+	if cfg.Anbieter == "ollama" {
+		weich(a.testChatStatus.SetText(a.t("Ollama wird gestartet …")))
+	} else {
+		weich(a.testChatStatus.SetText(a.t("Anfrage wird gesendet …")))
+	}
 	weich(a.testChatAntwort.SetText(""))
 
 	go func() {
 		defer startuplog.Recover("nachtrag_windows-go-1", true)
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		timeout := 45 * time.Second
+		if cfg.Anbieter == "ollama" {
+			timeout = 2 * time.Minute
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		beginn := time.Now()
-		antwort, ein, aus, e := a.testChatFrage(ctx, cfg, frage, false)
+		antwort, ein, aus, e := a.testChatFrageMitStatus(ctx, cfg, frage, false, func(s string) {
+			a.ui(func() {
+				if !a.beendet.Load() && a.testChatLaeuft {
+					weich(a.testChatStatus.SetText(s))
+				}
+			})
+		})
 		dauer := time.Since(beginn)
 		a.ui(func() {
 			a.testChatLaeuft = false
@@ -183,9 +197,23 @@ func (a *app) testChatSystemAnweisung() string {
 // testChatFrage schickt eine einzelne Anfrage an das gewaehlte Modell, ohne
 // Spiel, ohne Werkzeuge und mit kurzer fester System-Anweisung.
 func (a *app) testChatFrage(ctx context.Context, cfg config.Config, frage string, zaehlen bool) (string, int, int, error) {
+	return a.testChatFrageMitStatus(ctx, cfg, frage, zaehlen, nil)
+}
+
+func (a *app) testChatFrageMitStatus(ctx context.Context, cfg config.Config, frage string, zaehlen bool, statusFn func(string)) (string, int, int, error) {
+	if statusFn != nil && cfg.Anbieter == "ollama" {
+		statusFn(a.t("Ollama wird gestartet …"))
+	}
 	model, err := a.modellBauen(ctx, cfg)
 	if err != nil {
 		return "", 0, 0, err
+	}
+	if statusFn != nil {
+		if cfg.Anbieter == "ollama" {
+			statusFn(a.t("Modell %s wird in den Speicher geladen und antwortet (erster Start dauert etwas) …", cfg.Modell))
+		} else {
+			statusFn(a.t("Modell antwortet …"))
+		}
 	}
 	antwort, err := model.Chat(ctx, provider.Request{
 		System:    a.testChatSystemAnweisung(),

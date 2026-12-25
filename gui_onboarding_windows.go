@@ -1003,13 +1003,27 @@ func (o *onboardingFenster) sendeTestChat() {
 	}
 	o.chatLaeuft = true
 	o.chatBtn.SetEnabled(false)
-	weich(o.chatStatus.SetText(o.t("Modell antwortet …")))
+	if cfg.Anbieter == "ollama" {
+		weich(o.chatStatus.SetText(o.t("Ollama wird gestartet …")))
+	} else {
+		weich(o.chatStatus.SetText(o.t("Anfrage wird gesendet …")))
+	}
 	weich(o.chatAntwort.SetText(""))
 	go func() {
 		defer startuplog.Recover("onboarding-chat", true)
-		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		timeout := 90 * time.Second
+		if cfg.Anbieter == "ollama" {
+			timeout = 2 * time.Minute
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		antwort, _, _, err := o.a.testChatFrage(ctx, cfg, frage, false)
+		antwort, _, _, err := o.a.testChatFrageMitStatus(ctx, cfg, frage, false, func(s string) {
+			o.ui(func() {
+				if o.mw != nil && !o.mw.IsDisposed() && o.chatLaeuft {
+					weich(o.chatStatus.SetText(s))
+				}
+			})
+		})
 		o.ui(func() {
 			o.chatLaeuft = false
 			o.chatBtn.SetEnabled(true)
