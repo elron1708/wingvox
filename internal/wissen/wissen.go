@@ -305,7 +305,7 @@ func (idx *Index) besterAbschnitt(stichwort string) (Abschnitt, bool) {
 			if strings.Contains(a.titel, w) {
 				note += 4
 			}
-			note += 2 * strings.Count(a.text, w)
+			note += 2 * min(strings.Count(a.text, w), 3) // lange Abschnitte nicht bevorzugen
 		}
 		if note > besteNote {
 			besteNote = note
@@ -318,6 +318,29 @@ func (idx *Index) besterAbschnitt(stichwort string) (Abschnitt, bool) {
 	return idx.Abschnitte[bester], true
 }
 
+// fuellwoerter tragen nichts zur Suche bei. Einige davon ("die", "was") sind
+// zugleich englische Woerter und fuehrten im englischen Handbuch in die Irre.
+var fuellwoerter = map[string]bool{}
+
+// spielBegriffe uebersetzt deutsche Spielbegriffe in die des englischen Handbuchs.
+var spielBegriffe = []struct{ de, en string }{
+	{"handel", "trade"}, {"verkauf", "sell"}, {"kauf", "buy"}, {"markt", "market"}, {"preis", "price"}, {"geld", "credits"}, {"gewinn", "profit"},
+	{"abbau", "mining"}, {"bergbau", "mining"}, {"schürf", "mining"}, {"erz", "ore"}, {"asteroid", "asteroid"}, {"berg", "salvage"}, {"wrack", "wreck"},
+	{"andock", "dock"}, {"station", "station"}, {"fabrik", "factory"}, {"produktion", "production"}, {"bau", "build"}, {"lager", "storage"},
+	{"schild", "shield"}, {"hülle", "hull"}, {"panzer", "armor"}, {"repar", "repair"}, {"waffe", "weapon"}, {"rakete", "missile"}, {"geschütz", "turret"},
+	{"angriff", "attack"}, {"angreif", "attack"}, {"kampf", "combat"}, {"pirat", "pirate"}, {"enter", "boarding"}, {"flucht", "escape"},
+	{"flotte", "fleet"}, {"schiff", "ship"}, {"kapitän", "captain"}, {"besatzung", "crew"}, {"mannschaft", "crew"}, {"begleiter", "companion"},
+	{"sprung", "jump"}, {"tor", "gate"}, {"sektor", "sector"}, {"karte", "map"}, {"reise", "travel"}, {"kurs", "autopilot"}, {"treibstoff", "fuel"}, {"fracht", "cargo"},
+	{"auftrag", "mission"}, {"aufträge", "mission"}, {"ruf", "reputation"}, {"fraktion", "faction"}, {"krieg", "war"}, {"forsch", "research"}, {"fertigkeit", "skill"},
+	{"speicher", "save"}, {"steuer", "controls"}, {"taste", "key"}, {"funk", "radio"}, {"stimme", "voice"},
+}
+
+func init() {
+	for _, w := range strings.Fields("der die das den dem des ein eine einen einem einer und oder aber ist sind war wie was wo wer wann warum welche welcher welches womit wofür kann können ich du er sie es wir ihr mir mich dir dich uns man mein meine dein deine im in am an auf aus bei mit nach von vom zu zum zur für über unter als auch noch nur nicht kein keine wenn dann denn doch mal bitte sag geht gibt hat haben hast habe wird werden soll sollte muss müssen the a an of to is are how do does can what where when why which my your with for on at and or i you it this that") {
+		fuellwoerter[w] = true
+	}
+}
+
 func suchWoerter(s string) []string {
 	teile := strings.FieldsFunc(s, func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
@@ -325,13 +348,25 @@ func suchWoerter(s string) []string {
 	gesehen := map[string]bool{}
 	out := make([]string, 0, len(teile))
 	for _, t := range teile {
-		if len([]rune(t)) < 2 || gesehen[t] {
+		if len([]rune(t)) < 2 || gesehen[t] || fuellwoerter[t] {
 			continue
 		}
 		gesehen[t] = true
 		out = append(out, t)
+		for _, b := range spielBegriffe {
+			if len(out) < 24 && !gesehen[b.en] && (strings.HasPrefix(t, b.de) || len(b.de) > 4 && strings.Contains(t, b.de)) {
+				gesehen[b.en] = true
+				out = append(out, b.en)
+			}
+		}
 	}
 	return out
+}
+
+// Suchbegriffe liefert die wichtigen Woerter einer Frage samt den englischen
+// Begriffen des Spiels, fuer eine Anfrage an das Handbuch.
+func Suchbegriffe(frage string) string {
+	return strings.Join(suchWoerter(strings.ToLower(frage)), " ")
 }
 
 // Kuerzen kappt einen Text auf hoechstens max Zeichen (runenbasiert).

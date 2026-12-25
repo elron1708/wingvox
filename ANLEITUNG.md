@@ -9,30 +9,24 @@ Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen 
 ## 1. Start
 
 1. Doppelklicke auf **`Wingvox.exe`**.
-2. Es öffnet sich das Fenster **Wingvox** – ohne Installation und ohne Browser.
-3. Oben siehst du den geführten Start mit vier Schritten. Unten stehen Steuerung, Protokoll und die Fußzeile mit dem **Info**-Knopf (dort findest du alle rechtlichen Hinweise).
+2. Es öffnet sich das Fenster **Wingvox**, ohne Installation.
+3. Rechts steht immer genau ein Schritt mit einem großen Knopf. Ist er erledigt, geht es von selbst weiter.
 
 > **Wichtig:** Wingvox ist ein inoffizielles Hobby-Projekt und hängt nicht mit dem Spiel-Entwickler oder den KI-Anbietern zusammen. Du nutzt deinen eigenen Schlüssel und dein eigenes Konto auf eigene Verantwortung.
 
 ### Der geführte Start – Schritt für Schritt
 
-1. **Schritt 1: Anbieter wählen**
-   - Wähle in der Liste deinen KI-Anbieter. Ganz oben stehen die empfohlenen: **OpenRouter (nur kostenlose Modelle)** und **Google Gemini (AI Studio)**. Darunter findest du weitere Anbieter und ganz unten **Eigener Endpunkt**.
-   - Willst du kein Konto und keinen Schlüssel? Dann wähle den **Lokal-Modus** (siehe Abschnitt 4).
-2. **Schritt 2: Schlüssel**
-   - Füge deinen API-Schlüssel ein (das Feld zeigt ihn verdeckt an).
-   - Hast du noch keinen? Klicke auf **„Ich habe noch kein Konto“** – Wingvox zeigt dir eine Kurzanleitung und öffnet die offizielle Seite des Anbieters. Hilfe findest du auch in Abschnitt 3.
-3. **Schritt 3: Name deines Begleiters**
-   - Gib genau den Namen ein, den du im Spiel unter **„AI companions“** angelegt hast (z. B. „Nova“).
-4. **Schritt 4: Test und Start**
-   - Klicke auf **„Verbindung testen“**. Wingvox prüft deinen Schlüssel und die Verbindung zum Spiel. Steht dort „Alles bereit“, ist alles gut.
-   - Klicke dann auf **„Jetzt starten“** (oder oben auf **Start**).
+1. **KI:** Klicke auf **„Kostenlos anmelden“** und melde dich auf der Webseite mit Google oder deiner E-Mail an. Einen Schlüssel musst du nicht kopieren. Ohne Konto geht es auch: **„Lieber ohne Anmeldung auf meinem PC“** (siehe Abschnitt 4).
+2. **Spiel:** Starte Galaxy Unwritten und lade deinen Spielstand. Wingvox merkt das selbst.
+3. **Begleiter:** Lade im Spiel unter **„AI companions“** einen oder mehrere Begleiter ein. Wingvox findet die Namen selbst.
+4. **Losfliegen:** Klicke auf **„Losfliegen“** oder warte 45 Sekunden. Beim nächsten Mal verbindet sich Wingvox von selbst, sobald das Spiel läuft. Abschalten kannst du das unter **Einstellungen**.
 
-### Start und Stopp
+### Danach
 
-- **Start:** Der Begleiter nimmt im Spiel Platz und hört zu. Im Protokoll siehst du, was passiert.
-- **Stopp:** Klicke auf **Stopp**, wenn du aufhören willst. Der Begleiter wird sauber getrennt.
-- Mit **„Erste Schritte anzeigen/ausblenden“** kannst du den geführten Start später wieder öffnen bzw. einklappen.
+- **Crew trennen** oben rechts beendet die Verbindung, **Crew verbinden** startet sie wieder.
+- **Etwas klappt nicht?** auf der Brücke prüft Spiel und KI und sagt dir, was fehlt.
+- **Schrift größer** oben rechts vergrößert alles.
+- Andere KI-Dienste findest du unter **KI** bei **„Alle Dienste und Feinheiten“**: Webseite öffnen, Schlüssel kopieren, auf **„Kopierten Schlüssel einfügen“** klicken.
 
 > **Tipp:** Bei OpenRouter zeigt das Fenster, welches kostenlose Modell gerade aktiv ist und wie viele Anfragen du heute schon verbraucht hast.
 
@@ -256,7 +250,7 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 
 ## Neu: NVIDIA NIM, Qwen 3.5 2B & Komfort-Funktionen
 
-- **NVIDIA NIM (kostenlos ohne Tageslimit):** Unter **Einstellungen → KI-Anbieter** (und in der Einrichtung) steht **NVIDIA NIM** bereit (~40 Anfragen/Minute, keine Kreditkarte nötig). Schlüssel kostenlos unter `https://build.nvidia.com/` holen (`nvapi-...`). Bei `404`-Fehlern wechselt Wingvox automatisch auf das nächste Modell der Liste.
+- **NVIDIA NIM (kostenlos, für lange Abende):** Unter **Einstellungen → KI-Anbieter** (und in der Einrichtung) steht **NVIDIA NIM** bereit (~40 Anfragen/Minute, keine Kreditkarte nötig). Schlüssel kostenlos unter `https://build.nvidia.com/` holen (`nvapi-...`). Bei `404`-Fehlern wechselt Wingvox automatisch auf das nächste Modell der Liste.
 - **Qwen 3.5 2B (Lokal, extra leicht):** Im Lokal-Modus (Ollama) steht **Qwen3.5 2B** (~1,5 GB, mit Tools & Vision) bereit – läuft locker neben dem Spiel.
 - **Automatischer Lokal-Fallback:** Unter **Einstellungen → Spiel & Verhalten** kann **„Bei Tageslimit automatisch auf lokale KI wechseln“** aktiviert werden.
 - **Extra sparsam & Dark Mode:** Im selben Bereich lassen sich **Extra sparsam** (kürzerer Verlauf) und das **Dunkle Design (Dark Mode)** einschalten.

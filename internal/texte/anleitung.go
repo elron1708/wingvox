@@ -147,7 +147,7 @@ Anbieter-Vergleich (praktische Tipps, Stand 1.1.0):
 | Anbieter | Kosten / Kontingent | Stärken | Merken |
 | --- | --- | --- | --- |
 | OpenRouter (nur kostenlose Modelle) | ca. 50 Anfragen/Tag gratis; nach 10 $ Guthaben ca. 1.000/Tag | viele Modelle, einfachster Einstieg | Wingvox filtert auf kostenlose Modelle; Tagesanzeige im Fenster beachten |
-| NVIDIA NIM | kostenlos ohne Tageslimit (~40 Anfragen/Min., keine Kreditkarte) | ideal für lange Gratis-Sessions | Schlüssel unter build.nvidia.com erstellen (nvapi-); automatischer Modell-Fallback |
+| NVIDIA NIM | kostenlos, etwa 40 Anfragen/Min., keine Kreditkarte | ideal für lange Gratis-Sessions | Schlüssel unter build.nvidia.com erstellen (nvapi-); automatischer Modell-Fallback |
 | Cloudflare Workers AI | 10.000 Neurons/Tag dauerhaft kostenlos (keine Kreditkarte) | Edge-Server auch in Deutschland, gutes Tool-Calling | Im Schlüssel-Feld ACCOUNT_ID:API_TOKEN mit Doppelpunkt eintragen |
 | Google Gemini (AI Studio) | Gratis-Stufe in der EU/EWR oft nur mit Abrechnungsprojekt | schnell, gut für längere Texte | Kontingent und Preise hängen vom Google-Projekt ab; nichts dauerhaft Gratis zugesagt |
 | OpenCode Zen | Guthaben nötig; kostenlose Modelle nur in der OpenCode-App | viele Modelle über ein Konto | Schlüssel aus der OpenCode-Konsole |
@@ -163,7 +163,7 @@ Anbieter-Vergleich (praktische Tipps, Stand 1.1.0):
 | Lokal (Ollama) | 0 €, nur Strom | offline, privat, kein Konto, unbegrenzt | Tipp: Qwen3.5 2B (~1,5 GB) läuft locker neben dem Spiel; mit Tools & Vision |
 | Eigener Endpunkt | je nach eigener Schnittstelle | volle Freiheit | Basis-URL, Modell und Schlüssel selbst eintragen |
 
-Empfehlung: Am längsten spielst du mit lokaler KI (Qwen3.5 2B, unbegrenzt, 0 €) oder kostenlos in der Cloud mit NVIDIA NIM (ohne Tageslimit), Cloudflare Workers AI (10.000 Neurons/Tag) bzw. OpenRouter + automatischem Lokal-Fallback in den Einstellungen.
+Empfehlung: Am längsten spielst du mit lokaler KI (Qwen3.5 2B, unbegrenzt, 0 €) oder kostenlos in der Cloud mit NVIDIA NIM (etwa 40 Anfragen/Min.), Cloudflare Workers AI (10.000 Neurons/Tag) bzw. OpenRouter + automatischem Lokal-Fallback in den Einstellungen.
 Tipps zum Sparen: Aktiviere in den Einstellungen „Extra sparsam“ sowie „Bei Tageslimit automatisch auf lokale KI wechseln“. Dort findest du auch „Dunkles Design (Dark Mode)“ und im Protokoll Filter sowie Auto-Scroll.
 • Lass „Bildschirm ansehen“ (look) aus, wenn du es nicht brauchst – das spart Anfragen und Tokens.
 • Im Spiel unter Speaks up „Only when asked“ wählen, damit der Begleiter nicht ungefragt redet.

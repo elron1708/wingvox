@@ -107,9 +107,9 @@ func FuehreAus(ctx context.Context, p Pruefung, fortschritt func(index int, s Sc
 	if p.SpielFinden == nil {
 		setze(0, Schritt{Titel: spielTitel, Status: StatusWarnung, Text: tr("Spielordner konnte nicht geprüft werden.")})
 	} else if pfad, err := p.SpielFinden(); err != nil {
-		setze(0, Schritt{Titel: spielTitel, Status: StatusFehler, Text: tr("Nicht gefunden. Wähle unter „Mehr Einstellungen“ den Spielordner.")})
+		setze(0, Schritt{Titel: spielTitel, Status: StatusFehler, Text: tr("Nicht gefunden. Trage unter „Einstellungen“ den Spielordner ein.")})
 	} else if strings.TrimSpace(pfad) == "" {
-		setze(0, Schritt{Titel: spielTitel, Status: StatusFehler, Text: tr("Nicht gefunden. Wähle unter „Mehr Einstellungen“ den Spielordner.")})
+		setze(0, Schritt{Titel: spielTitel, Status: StatusFehler, Text: tr("Nicht gefunden. Trage unter „Einstellungen“ den Spielordner ein.")})
 	} else {
 		setze(0, Schritt{Titel: spielTitel, Status: StatusOK, Text: pfad})
 	}

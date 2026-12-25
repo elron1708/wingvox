@@ -75,7 +75,8 @@ type gmFunctionDecl struct {
 }
 
 type gmThinkingConfig struct {
-	ThinkingBudget int `json:"thinkingBudget"`
+	ThinkingBudget *int   `json:"thinkingBudget,omitempty"`
+	ThinkingLevel  string `json:"thinkingLevel,omitempty"`
 }
 
 type gmGenConfig struct {
@@ -104,6 +105,25 @@ type gmContentAntwort struct {
 	Role  string   `json:"role"`
 	Parts []gmPart `json:"parts"`
 }
+
+// denkStufe waehlt die kleinste Denkstufe, die das Modell annimmt.
+func denkStufe(modell string) *gmThinkingConfig {
+	m := strings.TrimPrefix(strings.ToLower(modell), "models/")
+	switch {
+	case strings.HasPrefix(m, "gemini-2.5-flash"):
+		null := 0
+		return &gmThinkingConfig{ThinkingBudget: &null}
+	case strings.HasPrefix(m, "gemini-2"), strings.HasPrefix(m, "gemma"):
+		return nil
+	case strings.Contains(m, "flash-lite"), strings.HasPrefix(m, "gemini-3.6-flash"), strings.HasPrefix(m, "gemini-3-flash"):
+		return &gmThinkingConfig{ThinkingLevel: "minimal"}
+	}
+	return &gmThinkingConfig{ThinkingLevel: "low"}
+}
+
+// ersatzSignatur laesst Gemini Aufrufe im Verlauf gelten, die ein anderer
+// Dienst gemacht hat (nach dem Einspringen einer Reserve).
+const ersatzSignatur = "skip_thought_signature_validator"
 
 func generateContentURL(base, modell string) string {
 	b := strings.TrimRight(strings.TrimSpace(base), "/")
@@ -146,7 +166,10 @@ func (c *geminiClient) Chat(ctx context.Context, req Request) (*Response, error)
 			if strings.TrimSpace(m.Content) != "" {
 				parts = append(parts, gmPart{Text: m.Content})
 			}
-			for _, tc := range m.ToolCalls {
+			for i, tc := range m.ToolCalls {
+				if i == 0 && tc.ThoughtSignature == "" && !strings.Contains(c.model, "gemini-2") {
+					tc.ThoughtSignature = ersatzSignatur
+				}
 				args := map[string]any{}
 				if err := json.Unmarshal([]byte(tc.Arguments), &args); err != nil || args == nil {
 					args = map[string]any{}
@@ -193,9 +216,12 @@ func (c *geminiClient) Chat(ctx context.Context, req Request) (*Response, error)
 		temp := req.Temperature
 		gen.Temperature = &temp
 	}
-	lm := strings.ToLower(c.model)
-	if strings.Contains(lm, "flash") && !strings.Contains(lm, "pro") {
-		gen.ThinkingConfig = &gmThinkingConfig{ThinkingBudget: 0}
+	merker := "gemini|" + c.model
+	if _, abgelehnt := zusatzAbgelehnt.Load(merker); !abgelehnt {
+		gen.ThinkingConfig = denkStufe(c.model)
+	}
+	if gen.ThinkingConfig == nil || gen.ThinkingConfig.ThinkingLevel != "" {
+		gen.MaxOutputTokens = max(tokens, 1600) // Denken zaehlt zur Antwortlaenge
 	}
 	anfrage.GenerationConfig = gen
 
@@ -212,6 +238,9 @@ func (c *geminiClient) Chat(ctx context.Context, req Request) (*Response, error)
 		status, respHeader, antwortBody, err = doJSON(ctx, c.hc, http.MethodPost, generateContentURL(c.baseURL, c.model), headers, anfrage, c.anbieterName)
 		if err != nil {
 			return nil, err
+		}
+		if status >= 200 && status < 300 {
+			zusatzAbgelehnt.Store(merker, true)
 		}
 	}
 	if status < 200 || status >= 300 {

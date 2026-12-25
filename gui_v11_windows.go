@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"galaxyspar/internal/companion"
-	"galaxyspar/internal/config"
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/startuplog"
 	"galaxyspar/internal/texte"
@@ -691,15 +690,4 @@ func (a *app) kontoLinkURL() string {
 		return "https://openrouter.ai/settings/credits"
 	}
 	return ""
-}
-
-func (a *app) protokolliereSprache() {
-	a.protokolliere("%s", fmt.Sprintf(a.t("Sprache: %s"), map[string]string{"de": "Deutsch", "en": "English"}[a.aktuSprache()]))
-}
-
-func (a *app) setzeTempConfigSprache() {
-	// Hilfsfunktion fuer sammleConfig: Sprache bleibt immer erhalten.
-	if strings.TrimSpace(a.cfg.Sprache) == "" {
-		a.cfg.Sprache = config.Default().Sprache
-	}
 }

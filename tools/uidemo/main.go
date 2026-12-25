@@ -31,7 +31,21 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 		d.s.Warte = "openrouter"
 	case "abbrechen":
 		d.s.Warte = ""
-	case "start":
+	case "spiel": // nur Vorschau: naechster Schritt des gefuehrten Starts
+		switch d.s.Spiel {
+		case "aus":
+			d.s.Spiel = "offen"
+		case "offen":
+			d.s.Spiel = "bereit"
+		default:
+			d.s.Einstellungen.Crew[0], d.s.Gleich = "Nova", 40
+			d.s.Piloten = []webui.Pilot{{Name: "Nova", Status: "getrennt"}}
+		}
+	case "schluessel", "einfuegen":
+		d.s.Warte, d.s.Einstellungen.SchluesselGesetzt = "", true
+	case "hilfe":
+		return "✅ Spiel gefunden?\n✅ KI antwortet\nAlles bereit.", nil
+	case "start", "losfliegen":
 		d.s.Laeuft, d.s.Status = true, "wartet"
 		for i := range d.s.Piloten {
 			d.s.Piloten[i].Status = "wartet"
@@ -76,6 +90,7 @@ func main() {
 	if *en {
 		e.Sprache = "en"
 	}
+	d.s.Spiel = "aus"
 	if !*leer {
 		copy(e.Crew, []string{"Nova", "Sam", "Anna", "Kestrel"})
 		e.SchluesselGesetzt = true

@@ -115,7 +115,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 
 	if strict {
 		if cfg.BegleiterName == "" {
-			return cfg, fmt.Errorf(a.t("Es fehlt noch der Name deines Begleiters. Was du jetzt tust: Trage in Schritt 3 den Namen ein, den dein Begleiter im Spiel unter „AI companions“ hat."))
+			return cfg, fmt.Errorf(a.t("Es ist noch kein Begleiter dabei. Was du jetzt tust: Lade im Spiel unter „AI companions“ einen Begleiter ein. Wingvox findet ihn dann selbst."))
 		}
 		switch id {
 		case "custom":
@@ -133,7 +133,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 				if !ok {
 					return cfg, fmt.Errorf("Unbekannter Anbieter %q in den Einstellungen.", id)
 				}
-				return cfg, fmt.Errorf(a.t("Es fehlt noch dein Schlüssel für %s. Was du jetzt tust: Trage ihn in Schritt 2 ein. Falls du noch kein Konto hast, drücke auf „Ich habe noch kein Konto“ – dort steht die Anleitung mit Link (%s)."), p.Name, p.KontoLink)
+				return cfg, fmt.Errorf(a.t("Es fehlt noch dein Schlüssel für %s. Was du jetzt tust: Öffne „KI“ und folge dort der Anleitung (%s)."), p.Name, p.KontoLink)
 			}
 		}
 	}
@@ -654,7 +654,7 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 			}
 		}
 		if !gefunden {
-			return nil, fmt.Errorf(a.t("Das lokale Modell %s ist auf diesem PC noch nicht eingerichtet. Was du jetzt tust: Klicke in Schritt 1 auf „Lokal einrichten“ und warte, bis der Fortschrittsbalken fertig ist."), modell)
+			return nil, fmt.Errorf(a.t("Das lokale Modell %s ist auf diesem PC noch nicht eingerichtet. Was du jetzt tust: Klicke unter KI bei „Auf deinem eigenen PC“ auf „Herunterladen“ und warte, bis der Balken voll ist."), modell)
 		}
 	}
 	m, err := provider.New(provider.Settings{
@@ -756,7 +756,7 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 			}
 		}
 		if !gefunden {
-			return "", fmt.Errorf(a.t("Das lokale Modell %s fehlt noch. Was du jetzt tust: Klicke in Schritt 1 auf „Lokal einrichten“ und warte, bis es fertig ist."), modell)
+			return "", fmt.Errorf(a.t("Das lokale Modell %s fehlt noch. Was du jetzt tust: Klicke unter KI bei „Auf deinem eigenen PC“ auf „Herunterladen“ und warte, bis es fertig ist."), modell)
 		}
 		if err := inst.ChatTest(ctx, modell, cfg.GrakaSchonen == "leise"); err != nil {
 			return "", fmt.Errorf(a.t("%s"), a.fehlerMitSchritt(err, "Klicke auf „Lokal einrichten“ oder wähle ein kleineres Modell."))
@@ -800,7 +800,7 @@ func (a *app) spielVerbinden(ctx context.Context, begleiter string) (*mcp.Client
 	}
 	launch, err := game.Detect(dir, game.StandardEntpackBasis())
 	if err != nil {
-		return nil, nil, fmt.Errorf(a.t("%s"), a.fehlerMitSchritt(err, "Klicke unter „Mehr Einstellungen“ auf „Spielordner wählen“ und wähle den richtigen Ordner."))
+		return nil, nil, fmt.Errorf(a.t("%s"), a.fehlerMitSchritt(err, "Trage unter „Einstellungen“ den richtigen Spielordner ein."))
 	}
 	return a.verbindePilot(ctx, launch, begleiter)
 }
@@ -808,7 +808,7 @@ func (a *app) verbindePilot(ctx context.Context, launch game.Launch, begleiter s
 	launch = launch.Resolve(begleiter)
 	client, err := mcp.Start(ctx, mcp.Config{Command: launch.Command, Args: launch.Args, Dir: launch.Dir, Env: launch.Env})
 	if err != nil {
-		return nil, nil, fmt.Errorf(a.t("Der MCP-Server des Spiels konnte nicht gestartet werden. Was du jetzt tust: Prüfe den Spielordner unter „Mehr Einstellungen“ und ob das Spiel vollständig installiert ist."))
+		return nil, nil, fmt.Errorf(a.t("Der MCP-Server des Spiels konnte nicht gestartet werden. Was du jetzt tust: Prüfe den Spielordner unter „Einstellungen“ und ob das Spiel vollständig installiert ist."))
 	}
 	if _, err := client.Initialize(ctx); err != nil {
 		weich(client.Close())
@@ -867,7 +867,7 @@ func (a *app) starteVerbindungstest() {
 				a.zeigeTestStatus(msg)
 				a.protokolliere(a.t("%s"), msg)
 			case anbieterErr != nil && spielErr == nil:
-				msg := "Anbieter: " + a.fehlerMitSchritt(anbieterErr, "Prüfe Schlüssel und Anbieter in Schritt 1 und 2.") +
+				msg := "Anbieter: " + a.fehlerMitSchritt(anbieterErr, "Öffne „KI“ und verbinde den Dienst dort noch einmal.") +
 					"\nSpiel: in Ordnung, " + strconv.Itoa(len(tools)) + " Werkzeuge."
 				a.zeigeTestStatus("⚠ " + msg)
 				a.protokolliere(a.t("Test nicht bestanden. %s"), msg)
@@ -876,7 +876,7 @@ func (a *app) starteVerbindungstest() {
 				a.zeigeTestStatus("⚠ " + msg)
 				a.protokolliere(a.t("Test nicht bestanden. %s"), msg)
 			default:
-				msg := "Noch nicht bereit:\n• Anbieter: " + a.fehlerMitSchritt(anbieterErr, "Prüfe Schlüssel und Anbieter in Schritt 1 und 2.") +
+				msg := "Noch nicht bereit:\n• Anbieter: " + a.fehlerMitSchritt(anbieterErr, "Öffne „KI“ und verbinde den Dienst dort noch einmal.") +
 					"\n• Spiel: " + a.fehlerMitSchritt(spielErr, "Prüfe den Spielordner und ob das Spiel installiert ist.") +
 					"\nWas du jetzt tust: Löse zuerst den Anbieter-Hinweis, danach den Spiel-Hinweis, und drücke dann erneut auf „Verbindung testen“."
 				a.zeigeTestStatus("⚠ " + msg)

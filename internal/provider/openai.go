@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"net/http"
 	"strings"
 	"sync"
@@ -63,7 +64,8 @@ func (c *openAIClient) Chat(ctx context.Context, req Request) (*Response, error)
 	c.mu.Unlock()
 	antwort, err := openAIChat(ctx, c.hc, url, headers, aktuellesModell, c.maxTokensFeld, c.anbieterName, c.presetID, req)
 	if err != nil && strings.EqualFold(strings.TrimSpace(c.presetID), "nvidia") && len(c.alternativen) > 0 {
-		if ae, ok := err.(*APIError); ok && (ae.Art == "model" || ae.Art == "server" || ae.Art == "bad_request" || ae.Status == http.StatusNotFound) {
+		if ae, ok := err.(*APIError); ok && (ae.Art == "model" || ae.Art == "server" || ae.Art == "bad_request" || ae.Art == "balance" ||
+			ae.Status == http.StatusForbidden || ae.Status == http.StatusNotFound || ae.Status == http.StatusGone) {
 			for _, alt := range c.alternativen {
 				alt = strings.TrimSpace(alt)
 				if alt == "" || alt == aktuellesModell {
@@ -89,21 +91,105 @@ func (c *openAIClient) Chat(ctx context.Context, req Request) (*Response, error)
 	return antwort, nil
 }
 
+// zusatzAbgelehnt merkt sich Dienst+Modell, die unsere Denk-Einstellungen
+// ablehnen. Sonst kostet jede Anfrage dort einen zweiten Versuch und damit
+// doppelt vom Tageskontingent.
+var zusatzAbgelehnt sync.Map
+
+// ohneDenken stellt langes Nachdenken ab oder kurz. Begleiter sollen schnell
+// antworten; Denk-Token zaehlen zur Antwortlaenge und fressen sie sonst auf.
+func (b *oaAnfrage) ohneDenken(presetID, modell string) {
+	m := strings.ToLower(modell)
+	if i := strings.LastIndex(m, "/"); i >= 0 {
+		m = m[i+1:]
+	}
+	switch strings.ToLower(strings.TrimSpace(presetID)) {
+	case "openrouter":
+		b.Reasoning = &oaReasoning{Effort: "low"}
+	case "openai", "opencode", "opencode-go":
+		// GPT-6 nimmt Werkzeuge ueber chat/completions nur mit "none" an.
+		if strings.HasPrefix(m, "gpt-6") || strings.HasPrefix(m, "gpt-5") {
+			b.ReasoningEffort = "none"
+		} else if strings.HasPrefix(m, "deepseek") {
+			b.Thinking = &oaThinking{Type: "disabled"}
+		}
+	case "deepseek":
+		// Denken ist dort Standard und verlangt sonst den Denktext zurueck.
+		b.Thinking = &oaThinking{Type: "disabled"}
+	case "nvidia":
+		if strings.HasPrefix(m, "qwen") {
+			b.ChatTemplateKwargs = map[string]any{"enable_thinking": false}
+		} else if strings.HasPrefix(m, "glm") || strings.HasPrefix(m, "gpt-oss") {
+			b.ReasoningEffort = "low"
+		}
+	case "groq", "cerebras", "huggingface":
+		b.ReasoningEffort = "low"
+		if strings.HasPrefix(m, "qwen") {
+			b.ReasoningEffort = "none"
+		}
+	}
+}
+
+func (b *oaAnfrage) hatDenkZusatz() bool {
+	return b.Reasoning != nil || b.ReasoningEffort != "" || b.Thinking != nil || b.ChatTemplateKwargs != nil
+}
+
+func (b *oaAnfrage) ohneDenkZusatz() {
+	b.Reasoning, b.ReasoningEffort, b.Thinking, b.ChatTemplateKwargs = nil, "", nil, nil
+}
+
+// fuerMistral erfuellt zwei Eigenheiten: Aufruf-Kennungen haben genau neun
+// Buchstaben oder Ziffern, und nach einem Werkzeug-Ergebnis muss erst der
+// Assistent sprechen, bevor wieder der Nutzer kommt.
+func fuerMistral(msgs []oaMsg) []oaMsg {
+	out := make([]oaMsg, 0, len(msgs)+4)
+	for _, m := range msgs {
+		if m.Role == "user" && len(out) > 0 && out[len(out)-1].Role == "tool" {
+			out = append(out, oaMsg{Role: "assistant", Content: "OK."})
+		}
+		if m.ToolCallID != "" {
+			m.ToolCallID = kurzKennung(m.ToolCallID)
+		}
+		for i := range m.ToolCalls {
+			m.ToolCalls[i].ID = kurzKennung(m.ToolCalls[i].ID)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func kurzKennung(id string) string {
+	if len(id) == 9 && strings.IndexFunc(id, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+	}) < 0 {
+		return id
+	}
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(id))
+	return fmt.Sprintf("%016x", h.Sum64())[:9]
+}
+
+type oaThinking struct {
+	Type string `json:"type"`
+}
+
 type oaReasoning struct {
 	Effort string `json:"effort,omitempty"`
 }
 
 type oaAnfrage struct {
-	Model               string       `json:"model"`
-	Messages            []oaMsg      `json:"messages"`
-	Tools               []oaTool     `json:"tools,omitempty"`
-	ToolChoice          string       `json:"tool_choice,omitempty"`
-	Temperature         *float64     `json:"temperature,omitempty"`
-	MaxTokens           int          `json:"max_tokens,omitempty"`
-	MaxCompletionTokens int          `json:"max_completion_tokens,omitempty"`
-	Reasoning           *oaReasoning `json:"reasoning,omitempty"`
-	ReasoningEffort     string       `json:"reasoning_effort,omitempty"`
-	Stream              bool         `json:"stream"`
+	Model               string         `json:"model"`
+	Messages            []oaMsg        `json:"messages"`
+	Tools               []oaTool       `json:"tools,omitempty"`
+	ToolChoice          string         `json:"tool_choice,omitempty"`
+	Temperature         *float64       `json:"temperature,omitempty"`
+	MaxTokens           int            `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int            `json:"max_completion_tokens,omitempty"`
+	Reasoning           *oaReasoning   `json:"reasoning,omitempty"`
+	ReasoningEffort     string         `json:"reasoning_effort,omitempty"`
+	Thinking            *oaThinking    `json:"thinking,omitempty"`
+	ChatTemplateKwargs  map[string]any `json:"chat_template_kwargs,omitempty"`
+	Stream              bool           `json:"stream"`
 }
 
 type oaMsg struct {
@@ -228,23 +314,26 @@ func openAIChat(ctx context.Context, hc *http.Client, url string, headers map[st
 	} else {
 		body.MaxTokens = tokens
 	}
-	switch strings.ToLower(strings.TrimSpace(presetID)) {
-	case "openrouter":
-		body.Reasoning = &oaReasoning{Effort: "low"}
-	case "groq", "cerebras":
-		body.ReasoningEffort = "low"
+	if presetID == "mistral" {
+		body.Messages = fuerMistral(body.Messages)
+	}
+	merker := url + "|" + presetID + "|" + modell
+	if _, abgelehnt := zusatzAbgelehnt.Load(merker); !abgelehnt {
+		body.ohneDenken(presetID, modell)
 	}
 
 	status, respHeader, antwortBody, err := doJSON(ctx, hc, http.MethodPost, url, headers, body, anbieter)
 	if err != nil {
 		return nil, err
 	}
-	if status == http.StatusBadRequest && (body.Reasoning != nil || body.ReasoningEffort != "") {
-		body.Reasoning = nil
-		body.ReasoningEffort = ""
+	if (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity) && body.hatDenkZusatz() {
+		body.ohneDenkZusatz()
 		status, respHeader, antwortBody, err = doJSON(ctx, hc, http.MethodPost, url, headers, body, anbieter)
 		if err != nil {
 			return nil, err
+		}
+		if status >= 200 && status < 300 {
+			zusatzAbgelehnt.Store(merker, true)
 		}
 	}
 	if status < 200 || status >= 300 {

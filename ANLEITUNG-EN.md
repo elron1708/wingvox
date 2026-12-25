@@ -1,5 +1,15 @@
 Wingvox – Step by step
 
+**Quick start**
+
+1. **AI:** click “Sign in for free” and sign in on the web page. You do not need to copy a key.
+2. **Game:** start Galaxy Unwritten and load your save. Wingvox notices by itself.
+3. **Companions:** invite one or more in the game under “AI companions”. Wingvox finds the names.
+4. **Take off:** click the button or wait 45 seconds. From then on Wingvox connects by itself whenever the game runs.
+
+If something does not work, click “Something not working?”. The details below describe the classic window and all services.
+
+
 Step 1: Download Wingvox and start it
 1. Download Wingvox and double-click Wingvox.exe.
 2. The Wingvox window opens – no installation and no browser needed.
