@@ -16,7 +16,7 @@ import (
 	"github.com/lxn/walk"
 )
 
-const onboardingSchritte = 6
+const onboardingSchritte = 5
 
 type onbText struct {
 	ziel textZiel
@@ -49,26 +49,28 @@ type onboardingFenster struct {
 	spracheCombo *walk.ComboBox
 	sprachen     []string
 
-	anbieterCombo       *walk.ComboBox
-	anbieterIDs         []string
-	keyEdit             *walk.LineEdit
-	keyLabel            *walk.Label
-	customBox           *walk.Composite
-	customURLEdit       *walk.LineEdit
-	customModellEdit    *walk.LineEdit
-	kontoLabel          *walk.TextLabel
-	openrouterHinweis   *walk.TextLabel
-	lokalBox            *walk.Composite
-	lokalModellCombo    *walk.ComboBox
-	lokalModellIDs      []string
-	lokalModellGewaehlt bool
-	lokalBtn            *walk.PushButton
-	lokalInfo           *walk.TextLabel
-	lokalFortschritt    *walk.ProgressBar
-	lokalStatus         *walk.TextLabel
-	lokalBusy           bool
-	testBtn             *walk.PushButton
-	testStatus          *walk.TextLabel
+	mehrAnbieterBtn      *walk.PushButton
+	mehrAnbieterSichtbar bool
+	anbieterCombo        *walk.ComboBox
+	anbieterIDs          []string
+	keyEdit              *walk.LineEdit
+	keyLabel             *walk.Label
+	customBox            *walk.Composite
+	customURLEdit        *walk.LineEdit
+	customModellEdit     *walk.LineEdit
+	kontoLabel           *walk.TextLabel
+	openrouterHinweis    *walk.TextLabel
+	lokalBox             *walk.Composite
+	lokalModellCombo     *walk.ComboBox
+	lokalModellIDs       []string
+	lokalModellGewaehlt  bool
+	lokalBtn             *walk.PushButton
+	lokalInfo            *walk.TextLabel
+	lokalFortschritt     *walk.ProgressBar
+	lokalStatus          *walk.TextLabel
+	lokalBusy            bool
+	testBtn              *walk.PushButton
+	testStatus           *walk.TextLabel
 
 	nameEdit    *walk.LineEdit
 	nameLabel   *walk.Label
@@ -89,7 +91,7 @@ func neuesOnboarding(a *app, cfg *config.Config, erstStart bool) *onboardingFens
 	a.mu.Lock()
 	a.onGrafikFertig = func() {
 		o.ui(func() {
-			if o.mw != nil && !o.mw.IsDisposed() && o.schritt == 2 {
+			if o.mw != nil && !o.mw.IsDisposed() && o.schritt == 1 {
 				o.zeigeAnbieterFelder()
 			}
 		})
@@ -210,8 +212,7 @@ func (o *onboardingFenster) baue() error {
 	weich(inhaltLay.SetSpacing(10))
 	weich(o.inhalt.SetLayout(inhaltLay))
 
-	o.baueSpracheSeite(fNormal, fKlein)
-	o.baueWillkommenSeite(fNormal, fSmall(fKlein))
+	o.baueWillkommenUndSpracheSeite(fNormal, fKlein)
 	o.baueZugangSeite(fNormal, fKlein)
 	o.baueAnlegenSeite(fNormal, fKlein)
 	o.baueVerbindenSeite(fNormal, fKlein)
@@ -265,12 +266,7 @@ func fSmall(f *walk.Font) *walk.Font { return f }
 
 func (o *onboardingFenster) letzterSchritt() int { return onboardingSchritte - 1 }
 
-func (o *onboardingFenster) ersterSchritt() int {
-	if !o.cfg.SpracheGewaehlt {
-		return 0
-	}
-	return 1
-}
+func (o *onboardingFenster) ersterSchritt() int { return 0 }
 
 func (o *onboardingFenster) starteSchritt() {
 	step := o.cfg.OnboardingSchritt
@@ -283,12 +279,17 @@ func (o *onboardingFenster) starteSchritt() {
 	o.schritt = step
 }
 
-func (o *onboardingFenster) baueSpracheSeite(fNormal, fKlein *walk.Font) {
+func (o *onboardingFenster) baueWillkommenUndSpracheSeite(fNormal, fKlein *walk.Font) {
 	p := o.neueSeite(walk.NewVBoxLayout())
-	o.label(p, "Sprache wählen", fNormal, farbeText)
-	o.textLabel(p, "Wähle die Sprache, in der Wingvox mit dir spricht. Du kannst sie später in den Einstellungen ändern.", farbeLeise)
-	o.spracheCombo = pruefeWert(walk.NewDropDownBox(p))
+	sRow := pruefeWert(walk.NewComposite(p))
+	sLay := walk.NewHBoxLayout()
+	weich(sLay.SetMargins(walk.Margins{}))
+	weich(sLay.SetSpacing(8))
+	weich(sRow.SetLayout(sLay))
+	o.label(sRow, "Sprache wählen:", fKlein, farbeText)
+	o.spracheCombo = pruefeWert(walk.NewDropDownBox(sRow))
 	o.spracheCombo.SetFont(fNormal)
+	weich(sLay.SetStretchFactor(o.spracheCombo, 1))
 	o.sprachen = []string{"Deutsch", "English"}
 	weich(o.spracheCombo.SetModel(o.sprachen))
 	if texteNormal(o.cfg.Sprache) == "en" {
@@ -310,10 +311,6 @@ func (o *onboardingFenster) baueSpracheSeite(fNormal, fKlein *walk.Font) {
 			o.aktualisiereTexte()
 		}
 	})
-}
-
-func (o *onboardingFenster) baueWillkommenSeite(fNormal, fKlein *walk.Font) {
-	p := o.neueSeite(walk.NewVBoxLayout())
 	o.label(p, "Was ist Wingvox?", fNormal, farbeText)
 	o.textLabel(p, "Du spielst Galaxy Unwritten. Wingvox ist dein KI-Begleiter: Es liest den Spielstand mit, denkt mit und antwortet dir im Spiel auf Deutsch oder Englisch.", farbeText)
 	o.textLabel(p, "Eine KI kann sich irren. Prüfe wichtige Entscheidungen im Spiel selbst.", farbeOrange)
@@ -357,8 +354,22 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 	btnNetz := o.button(schnell, "Über das Internet (kostenlos: NVIDIA)", fKlein)
 	btnNetz.Clicked().Attach(func() { o.waehleAnbieterID("nvidia") })
 
+	o.mehrAnbieterSichtbar = o.cfg.Anbieter != "" && o.cfg.Anbieter != "ollama" && o.cfg.Anbieter != "nvidia"
+	o.mehrAnbieterBtn = o.button(p, "Weitere Anbieter anzeigen …", fKlein)
+	o.mehrAnbieterBtn.SetVisible(!o.mehrAnbieterSichtbar)
+	o.mehrAnbieterBtn.Clicked().Attach(func() {
+		o.mehrAnbieterSichtbar = true
+		if o.anbieterCombo != nil {
+			o.anbieterCombo.SetVisible(true)
+		}
+		if o.mehrAnbieterBtn != nil {
+			o.mehrAnbieterBtn.SetVisible(false)
+		}
+	})
+
 	combo := pruefeWert(walk.NewDropDownBox(p))
 	combo.SetFont(fNormal)
+	combo.SetVisible(o.mehrAnbieterSichtbar)
 	o.anbieterCombo = combo
 	namen := []string{}
 	ids := []string{}
@@ -673,7 +684,7 @@ func (o *onboardingFenster) zeigeSchritt() {
 		p.SetVisible(i == o.schritt)
 	}
 	anzahl := o.letzterSchritt() + 1
-	titel := []string{"Sprache wählen", "Willkommen bei Wingvox", "Zugang einrichten", "Begleiter im Spiel anlegen", "Begleiter verbinden", "Fertig!"}
+	titel := []string{"Willkommen bei Wingvox", "Zugang einrichten", "Begleiter im Spiel anlegen", "Begleiter verbinden", "Fertig!"}
 	if o.schritt >= 0 && o.schritt < len(titel) {
 		weich(o.titelLabel.SetText(o.t(titel[o.schritt])))
 	}
@@ -686,7 +697,7 @@ func (o *onboardingFenster) zeigeSchritt() {
 		weich(o.weiterBtn.SetText(o.t("Weiter")))
 	}
 	o.aktualisiereWeiterKnopf()
-	if o.schritt == 2 {
+	if o.schritt == 1 {
 		o.zeigeAnbieterFelder()
 	}
 }
@@ -695,7 +706,7 @@ func (o *onboardingFenster) aktualisiereWeiterKnopf() {
 	if o.weiterBtn == nil {
 		return
 	}
-	if o.schritt == 4 && o.nameEdit != nil && strings.TrimSpace(o.nameEdit.Text()) == "" {
+	if o.schritt == 3 && o.nameEdit != nil && strings.TrimSpace(o.nameEdit.Text()) == "" {
 		o.weiterBtn.SetEnabled(false)
 		return
 	}
