@@ -13,6 +13,7 @@ const (
 	VerlaufMaxNachrichten  = 12
 	ToolErgebnisMaxZeichen = 400
 	NachschlagenMaxZeichen = 600
+	AltEreignisMaxZeichen  = 600
 )
 
 // KuerzeText kuerzt Text auf hoechstens n Zeichen (nach Zeichen, nicht Bytes).
@@ -124,9 +125,19 @@ func TrimHistory(msgs []provider.Message, maxNachrichten, maxToolZeichen int) []
 	if maxToolZeichen <= 0 {
 		maxToolZeichen = ToolErgebnisMaxZeichen
 	}
+	letzterUserIdx := -1
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role == "user" {
+			letzterUserIdx = i
+			break
+		}
+	}
 	out := make([]provider.Message, 0, len(msgs))
-	for _, m := range msgs {
+	for i, m := range msgs {
 		kopie := m
+		if m.Role == "user" && i < letzterUserIdx && len([]rune(m.Content)) > AltEreignisMaxZeichen {
+			kopie.Content = KuerzeText(m.Content, AltEreignisMaxZeichen)
+		}
 		if m.Role == "tool" {
 			grenze := maxToolZeichen
 			if strings.EqualFold(m.Name, "nachschlagen") && grenze < NachschlagenMaxZeichen {

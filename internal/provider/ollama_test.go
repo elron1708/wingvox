@@ -52,9 +52,11 @@ func TestOllamaAnfrageWerteUndFormat(t *testing.T) {
 	if body["think"] != false || body["keep_alive"] != "30m" || body["stream"] != false {
 		t.Fatalf("think/keep_alive/stream falsch: %v", body)
 	}
-	format, ok := body["format"].(map[string]any)
-	if !ok || format["type"] != "object" {
-		t.Fatalf("JSON-Schema-Zwang (format) fehlt: %v", body["format"])
+	if _, ok := body["format"]; ok {
+		t.Fatalf("format darf bei nativen Ollama-Tools nicht gesetzt sein: %v", body["format"])
+	}
+	if tools, ok := body["tools"].([]any); !ok || len(tools) != 1 {
+		t.Fatalf("native tools fehlen: %v", body["tools"])
 	}
 	if len(resp.ToolCalls) != 1 || resp.ToolCalls[0].Name != "say" || resp.ToolCalls[0].Arguments != `{"text":"Hallo"}` {
 		t.Fatalf("Tool-Aufruf nicht erkannt: %+v", resp.ToolCalls)

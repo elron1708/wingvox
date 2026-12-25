@@ -539,7 +539,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.setzeLetztesEreignis(time.Now())
 		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
-		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), ereignis)
+		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), kompaktesJSON(ereignis))
 
 		c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
 		history = append(history, provider.Message{Role: "user", Content: nachricht})
@@ -1072,6 +1072,10 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			c.protokoll("info", c.t("say wegen 20-Sekunden-Pause übersprungen: %s", kurzText(text, 160)))
 			return c.t("say wurde wegen der 20-Sekunden-Pause abgelehnt. Wiederhole say jetzt nicht; führe nur falls nötig Befehle aus oder beende die Runde.")
 		}
+		if istSay && strings.Contains(strings.ToLower(text), "on the radio") {
+			c.protokoll("info", c.t("say übersprungen (Spieler im Funkgespräch): %s", kurzText(text, 160)))
+			return c.t("Der Spieler spricht gerade im Funk. Wiederhole say jetzt nicht und beende die Runde.")
+		}
 		c.protokoll("fehler", c.t("Werkzeug %s hat einen Fehler gemeldet: %s Was du jetzt tust: Prüfe die Eingabe des Modells oder drücke Stopp und Start.", tool.Name, kurzText(text, 200)))
 		return c.t("Fehler: %s", SaubereToolErgebnis(text, ToolErgebnisMaxZeichen))
 	}
@@ -1304,4 +1308,22 @@ func istReinesRoutineSektorEreignis(ereignis string) bool {
 		}
 	}
 	return true
+}
+
+// kompaktesJSON entfernt Einrueckungen und Zeilenumbrueche aus JSON-Ereignissen,
+// um Eingabe-Tokens ohne Informationsverlust deutlich zu senken.
+func kompaktesJSON(raw string) string {
+	t := strings.TrimSpace(raw)
+	if !strings.HasPrefix(t, "{") && !strings.HasPrefix(t, "[") {
+		return raw
+	}
+	var v any
+	if json.Unmarshal([]byte(t), &v) != nil {
+		return raw
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return raw
+	}
+	return string(b)
 }

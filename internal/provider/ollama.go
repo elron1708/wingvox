@@ -16,7 +16,7 @@ const (
 	OllamaBasisURL    = "http://127.0.0.1:11435"
 	OllamaNumCtx      = 8192
 	OllamaNumCtxCPU   = 6144
-	OllamaNumPredict  = 400
+	OllamaNumPredict  = 600
 	OllamaKeepAlive   = "30m"
 	OllamaTemperatur  = 0.6
 	OllamaPresencePen = 0.0
@@ -24,8 +24,8 @@ const (
 
 // OllamaClient spricht die EIGENE Ollama-Instanz auf 127.0.0.1:11435 ueber
 // die native Chat-API (/api/chat) an. Er erzwingt die festen Anfrage-Werte,
-// ein Semaphor (nur eine Anfrage gleichzeitig), JSON-Schema-Zwang fuer
-// Werkzeug-Aufrufe und entlaedt das Modell am Sitzungsende (keep_alive 0).
+// ein Semaphor (nur eine Anfrage gleichzeitig), native Werkzeug-Aufrufe (tools)
+// und entlaedt das Modell am Sitzungsende (keep_alive 0).
 type OllamaClient struct {
 	baseURL string
 	model   string
@@ -107,28 +107,6 @@ type ollamaToolCall struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
 	} `json:"function"`
-}
-
-// Werkzeug-Schema fuer JSON-Schema-Zwang: ein Objekt mit Werkzeugname und
-// Argumenten. Ollama liefert das Ergebnis dann als JSON im Content oder als tool_calls.
-func ollamaToolFormat(tools []ToolDef) json.RawMessage {
-	namen := make([]string, 0, len(tools))
-	for _, t := range tools {
-		namen = append(namen, t.Name)
-	}
-	schema := map[string]any{
-		"type": "object",
-		"properties": map[string]any{
-			"tool": map[string]any{
-				"type": "string",
-				"enum": namen,
-			},
-			"arguments": map[string]any{"type": "object"},
-		},
-		"required": []string{"tool", "arguments"},
-	}
-	b, _ := json.Marshal(schema)
-	return b
 }
 
 // Chat stellt eine Anfrage an die eigene Ollama-Instanz.
@@ -217,8 +195,6 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 			})
 		}
 		payload["tools"] = tools
-		// JSON-Schema-Zwang fuer Werkzeug-Aufrufe (Ollama format).
-		payload["format"] = ollamaToolFormat(req.Tools)
 	}
 
 	daten, err := json.Marshal(payload)

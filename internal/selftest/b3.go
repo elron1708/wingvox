@@ -288,8 +288,11 @@ func runB3(basis string, ok func(string)) error {
 	if letzterChat["keep_alive"] != "30m" || letzterChat["think"] != false {
 		return fmt.Errorf("keep_alive/think falsch: %v", letzterChat)
 	}
-	if _, ok := letzterChat["format"].(map[string]any); !ok {
-		return fmt.Errorf("JSON-Schema-Zwang (format) fehlt: %v", letzterChat["format"])
+	if _, ok := letzterChat["format"]; ok {
+		return fmt.Errorf("format darf bei nativen Tools nicht gesetzt sein: %v", letzterChat["format"])
+	}
+	if tools, ok := letzterChat["tools"].([]any); !ok || len(tools) == 0 {
+		return fmt.Errorf("native tools fehlen: %v", letzterChat["tools"])
 	}
 	if len(antwort.ToolCalls) != 1 || antwort.ToolCalls[0].Name != "say" {
 		return fmt.Errorf("Tool-Aufruf nicht erkannt: %+v", antwort.ToolCalls)
@@ -316,7 +319,7 @@ func runB3(basis string, ok func(string)) error {
 		return err
 	}
 	_ = fabrik
-	ok("Anfragewerte: num_ctx 8192 (6144 CPU), Temperatur 0.6, Presence 0, think aus, num_predict 400, keep_alive 30m, num_gpu 0 bei leise, format-Schema, Entladen")
+	ok("Anfragewerte: num_ctx 8192 (6144 CPU), Temperatur 0.6, Presence 0, think aus, num_predict 600, keep_alive 30m, num_gpu 0 bei leise, native tools, Entladen")
 
 	return nil
 }
