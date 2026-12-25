@@ -116,12 +116,10 @@ type Controller struct {
 	configPfad string
 
 	// nur im Schleifen-Goroutine benutzt
-	dauerWartenAus        bool
-	handbuch              *wissen.Index
-	handbuchPfad          string
-	takePilotInfo         string
-	letztesUngefragtesSay time.Time
-	aktuelleAnfrageChat   bool
+	dauerWartenAus bool
+	handbuch       *wissen.Index
+	handbuchPfad   string
+	takePilotInfo  string
 }
 
 // New baut einen Controller. cfg wird kopiert und normalisiert. Der Schluessel
@@ -541,11 +539,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.setzeLetztesEreignis(time.Now())
 		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
-		c.aktuelleAnfrageChat = hatSpielerChat(ereignis)
 		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), ereignis)
-		if !istStory && !c.aktuelleAnfrageChat && !c.letztesUngefragtesSay.IsZero() && time.Since(c.letztesUngefragtesSay) < 20*time.Second {
-			nachricht += "\n(Hinweis: Dein letztes unaufgefordertes say war vor weniger als 20 Sekunden. Antworte jetzt nicht mit say; gib nur falls nötig einen Befehl oder schweige.)"
-		}
 
 		c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
 		history = append(history, provider.Message{Role: "user", Content: nachricht})
@@ -1075,7 +1069,6 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			text = c.t("unbekannter Fehler")
 		}
 		if istSay && strings.Contains(strings.ToLower(text), "spoke on your own") {
-			c.letztesUngefragtesSay = time.Now()
 			c.protokoll("info", c.t("say wegen 20-Sekunden-Pause übersprungen: %s", kurzText(text, 160)))
 			return c.t("say wurde wegen der 20-Sekunden-Pause abgelehnt. Wiederhole say jetzt nicht; führe nur falls nötig Befehle aus oder beende die Runde.")
 		}
@@ -1084,9 +1077,6 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 
 	if istSay {
-		if !c.aktuelleAnfrageChat {
-			c.letztesUngefragtesSay = time.Now()
-		}
 		gesagt := sayText(tool, args)
 		if gesagt == "" {
 			gesagt = text
@@ -1314,10 +1304,4 @@ func istReinesRoutineSektorEreignis(ereignis string) bool {
 		}
 	}
 	return true
-}
-
-// hatSpielerChat prueft grob, ob im Ereignis eine direkte Spieler-Nachricht steckt.
-func hatSpielerChat(ereignis string) bool {
-	low := strings.ToLower(ereignis)
-	return strings.Contains(low, `"chat"`) || strings.Contains(low, `"question"`) || strings.Contains(low, `"to": "you"`) || strings.Contains(low, `"to":"you"`) || strings.Contains(low, `"to": "open"`) || strings.Contains(low, `"to":"open"`)
 }
