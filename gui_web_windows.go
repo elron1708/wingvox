@@ -1065,7 +1065,7 @@ func (w *webFenster) vergleicheModelle() (any, error) {
 			weich(client.Close())
 		}
 	}
-	if _, _, err := a.lokalInst.StartetOderPrueft(ctx); err != nil {
+	if err := a.lokalInst.StarteMit(ctx, lokalesModell(cfg), a.meldeUmzug()); err != nil {
 		return nil, err
 	}
 	da, err := a.lokalInst.Modelle(ctx)

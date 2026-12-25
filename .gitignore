@@ -2,6 +2,7 @@ Wingvox.exe
 
 # Build- und Logartefakte (nicht ins Repository)
 dist/
+KI/
 *.log
 p?.txt
 p??.txt

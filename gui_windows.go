@@ -305,6 +305,9 @@ func runGUIIntern(version string) int {
 		}
 		defer mitschnitt.Ende()
 	}
+	if err := lokal.SetzeAblage(filepath.Dir(pfad)); err != nil {
+		startuplog.Errorf("Ollama und Modelle bleiben in der alten Ablage: %v", err)
+	}
 	a := &app{
 		version:    version,
 		sprache:    texte.Normalisiere(cfg.Sprache),

@@ -121,7 +121,7 @@ Vorschau der Oberfläche ohne Spiel und Windows: `go run ./tools/uidemo`
 - Hat das Spiel-Handbuch eingebaut und schlägt nur nach, wenn es nötig ist – das spart viele Tokens.
 - Hört mit `wait(continuous=true)` zu, statt dauernd neue Anfragen zu schicken.
 - Hat `look` (Bildschirm ansehen) standardmäßig **aus** – nur wenn du es einschaltest.
-- Bietet einen 1-Klick-Lokal-Modus mit eigener Ollama-Instanz (kein Konto, kein Schlüssel, keine Kosten).
+- Bietet einen 1-Klick-Lokal-Modus mit eigener Ollama-Instanz (kein Konto, kein Schlüssel, keine Kosten). Ollama und die Modelle liegen im Unterordner `KI` neben der Wingvox.exe. In einem OneDrive-Ordner oder ohne Schreibrecht bleiben sie im Windows-Benutzerordner.
 - Speichert alle Einstellungen und deinen Schlüssel nur lokal in `config.json` neben der Programmdatei.
 
 ## Verbindungen – wohin gehen Daten?

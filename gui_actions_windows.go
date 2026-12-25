@@ -184,10 +184,10 @@ func (a *app) lokalModellInstalliert(id string) bool {
 	if id == "" {
 		return false
 	}
-	if a.lokalModelleGeprueft {
-		return lokal.ModellVorhanden(a.installierteLokalModelle, id)
+	if a.lokalModelleGeprueft && lokal.ModellVorhanden(a.installierteLokalModelle, id) {
+		return true
 	}
-	// Ollama laeuft noch nicht: Auf der Platte steht, was wirklich geladen ist.
+	// Auf der Platte steht auch, was noch in der alten Ablage liegt.
 	return lokal.ModellVorhanden(lokal.ModelleAufPlatte(), id)
 }
 
@@ -635,20 +635,36 @@ func (a *app) ladeWerteNachLokal(neu config.Config) {
 
 // ---------- Anbieter- und Spielpruefung ----------
 
+func lokalesModell(cfg config.Config) string {
+	if m := strings.TrimSpace(cfg.Modell); m != "" {
+		return m
+	}
+	return lokal.StandardModell().ID
+}
+
+// meldeUmzug schreibt alle 20 Prozent ins Protokoll, wie weit das Kopieren in
+// den Wingvox-Ordner ist.
+func (a *app) meldeUmzug() func(lokal.Fortschritt) {
+	letzter := -1
+	return func(f lokal.Fortschritt) {
+		if stufe := int(f.Prozent) / 20; stufe != letzter {
+			letzter = stufe
+			a.ui(func() { a.protokolliere(a.t("%s"), f.Text) })
+		}
+	}
+}
+
 func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.ChatModel, error) {
 	if cfg.Anbieter == "ollama" {
 		inst := a.lokalInst
-		if _, _, err := inst.StartetOderPrueft(ctx); err != nil {
+		if err := inst.StarteMit(ctx, lokalesModell(cfg), a.meldeUmzug()); err != nil {
 			return nil, err
 		}
 		modelle, err := inst.Modelle(ctx)
 		if err != nil {
 			return nil, fmt.Errorf(a.t("Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Prüfe im Task-Manager, ob das Programm noch läuft, starte es notfalls neu und drücke „Verbindung testen“."))
 		}
-		modell := strings.TrimSpace(cfg.Modell)
-		if modell == "" {
-			modell = lokal.StandardModell().ID
-		}
+		modell := lokalesModell(cfg)
 		gefunden := false
 		for _, m := range modelle {
 			if m == modell {
@@ -710,7 +726,7 @@ func (a *app) reserven(cfg config.Config) []*kettenGlied {
 	if cfg.FallbackLokal {
 		graka := cfg.GrakaSchonen
 		out = append(out, &kettenGlied{name: a.t("Lokale KI"), bauen: func(bctx context.Context) (provider.ChatModel, error) {
-			if _, _, err := a.lokalInst.StartetOderPrueft(bctx); err != nil {
+			if err := a.lokalInst.StarteMit(bctx, "", a.meldeUmzug()); err != nil {
 				return nil, err
 			}
 			modelle, err := a.lokalInst.Modelle(bctx)
@@ -741,17 +757,14 @@ func (a *app) zaehleOpenRouter(router *provider.OpenRouterClient) {
 func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, error) {
 	if cfg.Anbieter == "ollama" {
 		inst := a.lokalInst
-		if _, _, err := inst.StartetOderPrueft(ctx); err != nil {
+		if err := inst.StarteMit(ctx, lokalesModell(cfg), a.meldeUmzug()); err != nil {
 			return "", err
 		}
 		modelle, err := inst.Modelle(ctx)
 		if err != nil {
 			return "", fmt.Errorf(a.t("Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke auf „Lokal einrichten“ oder starte das Programm neu."))
 		}
-		modell := strings.TrimSpace(cfg.Modell)
-		if modell == "" {
-			modell = lokal.StandardModell().ID
-		}
+		modell := lokalesModell(cfg)
 		gefunden := false
 		for _, m := range modelle {
 			if m == modell {

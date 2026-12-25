@@ -377,7 +377,7 @@ func (a *app) baueHilfePruefung(cfg config.Config, cfgErr error) hilfe.Pruefung 
 		},
 		LokalNeuStarten: func(ctx context.Context) error {
 			a.lokalInst.Stop()
-			if _, _, err := a.lokalInst.StartetOderPrueft(ctx); err != nil {
+			if err := a.lokalInst.StarteMit(ctx, lokalesModell(cfg), a.meldeUmzug()); err != nil {
 				return err
 			}
 			if !a.lokalInst.Erreichbar(ctx) {

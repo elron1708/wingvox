@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -80,6 +79,7 @@ type Instanz struct {
 	warteDone  chan struct{}
 	eigene     bool
 	gestartet  bool
+	alteAblage bool // Umzug ging nicht, siehe ablage.go
 	Programm   string
 	LetzterLog string
 }
@@ -141,7 +141,6 @@ func umgebungBauen(basis []string, extra map[string]string) []string {
 		if ersetzen[strings.ToLower(name)] {
 			continue
 		}
-		// OLLAMA_MODELS bewusst behalten, damit dieselbe Modellablage genutzt wird.
 		out = append(out, e)
 	}
 	keys := make([]string, 0, len(extra))
@@ -156,7 +155,7 @@ func umgebungBauen(basis []string, extra map[string]string) []string {
 }
 
 // FindeOllamaProgramm sucht das Ollama-Programm: erst GALAXY_SPAR_OLLAMA,
-// dann PATH, dann Windows-Standardpfade.
+// dann den Wingvox-Ordner, dann PATH und die Windows-Standardpfade.
 func FindeOllamaProgramm() (string, error) {
 	if p := strings.TrimSpace(os.Getenv(EnvOllamaProgramm)); p != "" {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
@@ -165,26 +164,22 @@ func FindeOllamaProgramm() (string, error) {
 		return "", fehlerf("Das per "+EnvOllamaProgramm+" gesetzte Ollama-Programm wurde nicht gefunden: "+p,
 			"Setze "+EnvOllamaProgramm+" auf eine vorhandene Ollama-Programmdatei oder installiere Ollama von https://ollama.com/download.")
 	}
+	if ordner := eigenesProgramm(); ordner != "" && istDatei(ollamaDatei(ordner)) {
+		return ollamaDatei(ordner), nil
+	}
 	if p, err := exec.LookPath("ollama"); err == nil {
 		return p, nil
 	}
 	if runtime.GOOS == "windows" {
-		var kandidaten []string
-		if la := os.Getenv("LOCALAPPDATA"); la != "" {
-			kandidaten = append(kandidaten, filepath.Join(la, "Programs", "Ollama", "ollama.exe"))
-		}
-		if pf := os.Getenv("ProgramFiles"); pf != "" {
-			kandidaten = append(kandidaten, filepath.Join(pf, "Ollama", "ollama.exe"))
-		}
-		for _, k := range kandidaten {
-			if st, err := os.Stat(k); err == nil && !st.IsDir() {
+		for _, ordner := range alteProgramme() {
+			if k := ollamaDatei(ordner); istDatei(k) {
 				return k, nil
 			}
 		}
 	}
 	return "", fehlerf(
 		"Ollama ist auf diesem Computer nicht installiert bzw. nicht gefunden worden.",
-		"Installiere Ollama kostenlos von https://ollama.com/download (dieses Programm lädt Ollama nicht selbst herunter). Danach das Programm neu starten und die Einrichtung noch einmal drücken.",
+		"Installiere Ollama kostenlos von https://ollama.com/download. Danach das Programm neu starten und die Einrichtung noch einmal drücken.",
 	)
 }
 
@@ -240,7 +235,11 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 	if starter == nil {
 		starter = standardStarter
 	}
-	env := umgebungBauen(os.Environ(), OllamaUmgebung())
+	umgebung := OllamaUmgebung()
+	if ordner := eigeneModelle(); ordner != "" && !i.alteAblage {
+		umgebung["OLLAMA_MODELS"] = ordner
+	}
+	env := umgebungBauen(os.Environ(), umgebung)
 	p, err := starter(programm, []string{"serve"}, env)
 	if err != nil {
 		return false, false, fehlerfFormat("Ollama konnte nicht gestartet werden: %v", err)
