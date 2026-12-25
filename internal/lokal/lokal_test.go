@@ -108,7 +108,7 @@ func TestEmpfehlung(t *testing.T) {
 		}
 	}
 	for _, m := range Katalog {
-		if strings.Contains(strings.ToLower(m.ID), "gemma") || m.Groesse == "14B" || !strings.Contains(m.ID, "q4_K_M") {
+		if m.Groesse == "14B" || !strings.Contains(strings.ToLower(m.ID+m.Quelle), "q4_k_m") || (m.Quelle == "") != (m.Vorlage == "") {
 			t.Errorf("Katalog enthaelt unerlaubtes Modell: %+v", m)
 		}
 	}
@@ -273,5 +273,39 @@ func TestSpielBlockiertEinrichten(t *testing.T) {
 	_, err := Einrichten(context.Background(), e, cfgPfad, StandardModell().ID, nil)
 	if err == nil || !strings.Contains(err.Error(), "erst nach dem Spielen") {
 		t.Fatalf("Spiel blockiert Download nicht: %v", err)
+	}
+}
+
+// Kommt ein Modell nicht aus der Ollama-Bibliothek, wird es nach dem Laden mit
+// seiner Vorlage unter dem kurzen Namen angelegt. Alte Ollama-Versionen kennen
+// die Vorlage nicht; dann braucht der Spieler einen klaren naechsten Schritt.
+func TestHoleLegtFremdesModellAn(t *testing.T) {
+	var geladen, angelegt map[string]any
+	antwort := `{"status":"success"}`
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/pull":
+			_ = json.NewDecoder(r.Body).Decode(&geladen)
+			fmt.Fprintln(w, `{"status":"success"}`)
+		case "/api/create":
+			_ = json.NewDecoder(r.Body).Decode(&angelegt)
+			fmt.Fprintln(w, antwort)
+		}
+	}))
+	defer ts.Close()
+	inst := &Instanz{BasisURL: ts.URL}
+	m, ok := ModellNachID("wingvox-nemotron-bolt:e4b")
+	if !ok {
+		t.Fatal("Nemotron fehlt im Katalog")
+	}
+	if err := inst.Hole(context.Background(), m, nil); err != nil {
+		t.Fatal(err)
+	}
+	if geladen["model"] != m.Quelle || angelegt["model"] != m.ID || angelegt["from"] != m.Quelle || angelegt["renderer"] != m.Vorlage {
+		t.Fatalf("geladen %v, angelegt %v", geladen, angelegt)
+	}
+	antwort = `{"error":"unknown renderer"}`
+	if err := inst.Hole(context.Background(), m, nil); err == nil || !strings.Contains(err.Error(), "zu alt") {
+		t.Fatalf("Fehler ohne naechsten Schritt: %v", err)
 	}
 }

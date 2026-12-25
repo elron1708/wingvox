@@ -466,6 +466,39 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 	return nil
 }
 
+// Hole laedt ein Modell aus dem Katalog. Kommt es nicht aus der Bibliothek von
+// Ollama, wird es danach unter seinem kurzen Namen mit der Vorlage angelegt.
+func (i *Instanz) Hole(ctx context.Context, m Modell, fortschritt func(Fortschritt)) error {
+	if m.Quelle == "" {
+		return i.Pull(ctx, m.ID, fortschritt)
+	}
+	if err := i.Pull(ctx, m.Quelle, fortschritt); err != nil {
+		return err
+	}
+	ctx = gueltigerKontext(ctx)
+	payload, _ := json.Marshal(map[string]any{"model": m.ID, "from": m.Quelle, "renderer": m.Vorlage, "parser": m.Vorlage, "stream": false})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, i.basis()+"/api/create", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	hc := *i.client()
+	hc.Timeout = 0
+	resp, err := hc.Do(req)
+	if err != nil {
+		return fehlerf("Das Modell "+m.Anzeige+" konnte nicht angelegt werden: "+err.Error(), "Versuche es noch einmal. Der Download beginnt dabei nicht von vorn.")
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4000))
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"success"`)) {
+		return fehlerf(
+			fmt.Sprintf("Das Modell %s konnte nicht angelegt werden (HTTP %d): %s", m.Anzeige, resp.StatusCode, strings.TrimSpace(string(body))),
+			"Vermutlich ist Ollama zu alt. Installiere die neueste Version von https://ollama.com/download und versuche es noch einmal.",
+		)
+	}
+	return nil
+}
+
 func klarschriftPullStatus(status string) string {
 	s := strings.TrimSpace(status)
 	switch {

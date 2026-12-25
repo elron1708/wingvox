@@ -184,6 +184,10 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		"top_p":            0.8,
 		"top_k":            20,
 	}
+	if gemmaArt(c.model) {
+		// Die Strafe fuer Wiederholungen kostet diese Modelle die Satzzeichen.
+		options["presence_penalty"], options["top_p"], options["top_k"] = 0, 0.95, 64
+	}
 	// Auch mit Grafikkarte: Passt nicht alles hinein, rechnet der Prozessor mit.
 	options["num_thread"] = cpuKerneNebenDemSpiel(runtime.NumCPU())
 	if c.leise {
@@ -197,6 +201,9 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		"keep_alive": OllamaKeepAlive,
 		"messages":   messages,
 		"options":    options,
+	}
+	if len(req.Format) > 0 {
+		payload["format"] = req.Format
 	}
 	if len(req.Tools) > 0 {
 		tools := make([]map[string]any, 0, len(req.Tools))
@@ -447,3 +454,9 @@ func (c *OllamaClient) Entlade(ctx context.Context) error {
 }
 
 var _ ChatModel = (*OllamaClient)(nil)
+
+// gemmaArt erkennt Gemma und die daraus entstandenen Nemotron-Bolt-Modelle.
+func gemmaArt(modell string) bool {
+	m := strings.ToLower(modell)
+	return strings.Contains(m, "gemma") || strings.Contains(m, "bolt")
+}

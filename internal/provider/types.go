@@ -41,8 +41,9 @@ type Request struct {
 	System      string
 	Messages    []Message
 	Tools       []ToolDef
-	Temperature float64 // 0 = Standard (Companion setzt 0.2)
-	MaxTokens   int     // 0 = Standard (800)
+	Format      json.RawMessage // JSON-Schema der Antwort, nur Ollama
+	Temperature float64         // 0 = Standard (Companion setzt 0.2)
+	MaxTokens   int             // 0 = Standard (800)
 }
 
 // Usage sind die gemeldeten Token-Zahlen (nur zur Anzeige, nie Pflicht).

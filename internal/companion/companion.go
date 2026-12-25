@@ -970,6 +970,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 	istLokal := c.istLokal()
 	istStory := IstStorytellerName(c.cfg.BegleiterName)
 	systemPrompt := ""
+	var format json.RawMessage
 	gefuehrt := istLokal && !istStory
 	if gefuehrt {
 		systemPrompt = SystemPromptKompakt(c.spracheJetzt(), "")
@@ -977,6 +978,11 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		systemPrompt = c.systemPromptErzaehler()
 		if c.erz.schreibtBuch {
 			systemPrompt, modellTools = c.systemPromptBuch(), nil
+		} else if c.erz.ziel != "" {
+			systemPrompt, modellTools = c.systemPromptFigur(), nil
+		} else {
+			// Festes JSON statt Werkzeugaufruf: Das kann jedes Modell.
+			format, modellTools = erzaehlWerkzeug()[0].Schema, nil
 		}
 	} else if c.kompakt() && !istStory {
 		systemPrompt = SystemPromptKompakt(c.spracheJetzt(), c.cfg.BegleiterName)
@@ -1042,6 +1048,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			System:      systemPrompt,
 			Messages:    messages,
 			Tools:       modellTools,
+			Format:      format,
 			Temperature: provider.StandardTemperatur,
 			MaxTokens:   maxToken,
 		})

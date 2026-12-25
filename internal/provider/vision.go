@@ -19,7 +19,7 @@ func ModellKannBildSehen(presetID, modell string) bool {
 		"gpt-oss", "deepseek", "glm", "inkling",
 		"qwen3.8-27b", "qwen-3.8-27b", "qwen3.8:27b",
 		"llama-3", "llama3", "mixtral", "codestral",
-		"phi-", "gemma", "gemini-1",
+		"phi-", "phi4-mini", "gemma", "nemotron", "qwen3:", "gemini-1",
 	}
 	for _, teil := range ohneBild {
 		if strings.Contains(m, teil) {

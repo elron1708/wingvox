@@ -35,9 +35,12 @@ type erzaehler struct {
 	letzterFehler                   string
 	schreibtBuch                    bool // gerade entsteht die Zusammenfassung, kein Funkspruch
 	festgefahren                    bool
-	laune                           int       // reihum durch gefechtsLaunen
-	imGefecht                       bool      // nur ein Funkspruch, sonst nichts
-	letztesGefecht                  time.Time // damit nicht jeder Treffer einen Spruch ausloest
+	laune                           int            // reihum durch gefechtsLaunen
+	zusatz                          map[string]any // Felder, die zum naechsten call gehoeren
+	schiffskurs                     map[string]any // order, der auf eine Zusage folgt
+	anlass                          int            // reihum durch meldeAnlaesse
+	imGefecht                       bool           // nur ein Funkspruch, sonst nichts
+	letztesGefecht                  time.Time      // damit nicht jeder Treffer einen Spruch ausloest
 }
 
 const (
@@ -128,7 +131,7 @@ func (e *erzaehler) merkeFigur(schluessel, name string, x map[string]any) {
 		if n, ok := x[k].(float64); ok {
 			switch {
 			case n <= -20:
-				f.haltung = "kann den Spieler nicht leiden"
+				f.haltung = magNicht
 			case n >= 20:
 				f.haltung = "mag den Spieler"
 			default:
@@ -257,6 +260,7 @@ func spielerWorte(ev map[string]any) string {
 func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw string, jetzt time.Time) string {
 	e := &c.erz
 	e.ziel, e.letzterFehler, e.festgefahren, e.schreibtBuch, e.imGefecht = "", "", false, false, false
+	e.zusatz, e.schiffskurs = nil, nil
 	var doc struct {
 		Events []map[string]any `json:"events"`
 		Moment map[string]any   `json:"moment"`
@@ -391,22 +395,64 @@ func (c *Controller) antwortAufgabe(ev map[string]any) string {
 		if worte != "" {
 			f.merke(c.erz.nameDesSpielers() + ": " + KuerzeText(worte, 160))
 		}
-		text += c.t("Aufgabe: Antworte sofort mit einem call als %s.", f.kurz(130))
+		text += c.t("Aufgabe: Schreib, was diese Figur jetzt antwortet: %s.", f.kurz(130))
 		if worte != "" {
 			text += " " + c.t("Der erste Satz geht direkt auf „%s“ ein. Höchstens zwei kurze, einfache Sätze, danach nichts Neues anfangen.", KuerzeText(worte, 120))
 		}
 	} else {
 		text = c.t("Aufgabe: Antworte sofort mit einem call als die Figur, die hier angesprochen wurde.")
 	}
-	b, _ := json.Marshal(ev)
-	if reLandeerlaubnis.Match(b) {
-		text += " " + c.t("Der Spieler bittet um Landeerlaubnis: Setze im selben call clearance auf granted, außer das Ereignis sagt, dass es unmöglich ist.")
+	willLanden := ev["asks_for_a_berth"] == true || reLandeerlaubnis.MatchString(textFeld(ev, "event"))
+	if f == nil {
+		if willLanden {
+			text += " " + c.t("Der Spieler bittet um Landeerlaubnis: Setze im selben call clearance auf granted, außer das Ereignis sagt, dass es unmöglich ist.")
+		}
+		return text
 	}
-	if ev["ship"] != nil {
-		text += " " + c.t("Sagt die Figur zu, mit ihrem Schiff etwas zu tun, gib dazu order mit ship %v.", ev["ship"])
+	// Alles Technische ergaenzt Wingvox, das Modell schreibt nur die Worte.
+	if willLanden {
+		c.erz.zusatz = map[string]any{"clearance": "granted"}
+		text += " " + c.t("Sie erteilt die Landeerlaubnis.")
+	}
+	worte := spielerWorte(ev)
+	if reBistDuKI.MatchString(worte) {
+		c.erz.zusatz = map[string]any{"out_of_story": true}
+		return c.t("Aufgabe: Der Mensch fragt ernsthaft, ob hier eine KI spricht. Sag ehrlich und freundlich in einem Satz ja.")
+	}
+	for _, k := range schiffskurse {
+		if ev["ship"] == nil || !k.re.MatchString(worte) {
+			continue
+		}
+		if f.haltung == magNicht && k.order != "leave" {
+			text += " " + c.t("Sie lehnt das ab.")
+		} else {
+			text += " " + c.t("Sie sagt das zu und tut es.")
+			c.erz.schiffskurs = map[string]any{"do": "order", "ship": ev["ship"], "order": k.order}
+			if k.order == "follow" || k.order == "guard" {
+				c.erz.schiffskurs["target"] = "player"
+			}
+		}
+		break
 	}
 	return text
 }
+
+const magNicht = "kann den Spieler nicht leiden"
+
+var (
+	reBistDuKI = regexp.MustCompile(`(?i)\b(?:bist du|sind sie|rede ich mit|spreche ich mit|are you|am i talking to)\b.{0,25}\b(?:ki|k\.i\.|ai|bot|chatbot|computer|programm|program|echte?r? mensch|real (?:person|human))\b`)
+
+	// schiffskurse: was der Spieler von einem fremden Schiff verlangen kann.
+	schiffskurse = []struct {
+		re    *regexp.Regexp
+		order string
+	}{
+		{regexp.MustCompile(`(?i)\b(?:folg\w* mir|komm\w* mit|flieg\w* mit mir|follow me|come with me)\b`), "follow"},
+		{regexp.MustCompile(`(?i)\b(?:beschütz\w* mich|begleite\w* mich|gib mir deckung|protect me|escort me|cover me)\b`), "guard"},
+		{regexp.MustCompile(`(?i)\b(?:halt\w* an|bleib\w* (?:stehen|hier)|stopp?|hold position)\b`), "hold"},
+		{regexp.MustCompile(`(?i)\b(?:verschwinde\w*|hau\w* ab|zieh\w* ab|flieg\w* weg|verzieh\w* dich|leave|go away|get lost)\b`), "leave"},
+	}
+)
 
 // gefechtsLaunen: Eine Aufzaehlung wie „Trotz, Fluch oder Handel“ liest ein
 // kleines Modell woertlich vor. Deshalb bekommt es immer genau eine Absicht.
@@ -422,7 +468,7 @@ func (c *Controller) gefechtsAufgabe(f *figur) string {
 	laune := gefechtsLaunen[e.laune%len(gefechtsLaunen)]
 	e.laune++
 	e.imGefecht = true
-	return c.t("Aufgabe: Ein einziger call als %s.", f.kurz(130)) + " " + c.t(laune, e.nameDesSpielers()) + " " +
+	return c.t("Aufgabe: Schreib, was diese Figur jetzt funkt: %s.", f.kurz(130)) + " " + c.t(laune, e.nameDesSpielers()) + " " +
 		c.t("Die Figur sagt du: ein einfacher, vollständiger Satz mit höchstens zwölf Wörtern, wie im Funk mitten im Gefecht. Nichts über Familie oder Vergangenheit.")
 }
 
@@ -432,7 +478,7 @@ func (c *Controller) ruhigeAufgabe(ctx context.Context, tools []mcp.Tool, ev, mo
 	e := &c.erz
 	if f := c.sprecher(ev); f != nil {
 		e.ziel = f.schluessel
-		return c.t("Aufgabe: Lass %s den Spieler jetzt mit einem call ansprechen, passend zu dem, was gerade passiert ist.", f.kurz(260))
+		return c.t("Aufgabe: Schreib, womit sich diese Figur jetzt meldet, passend zu dem, was gerade passiert ist: %s.", f.kurz(130))
 	}
 	e.schiffeDran = !e.schiffeDran
 	if e.schiffeDran && moment["in_flight"] == true {
@@ -441,15 +487,26 @@ func (c *Controller) ruhigeAufgabe(ctx context.Context, tools []mcp.Tool, ev, mo
 				c.t("Aufgabe: Lass eines dieser Schiffe etwas tun, das der Spieler bemerkt (order), oder lass mit spawn ein bis zwei neue Schiffe einer dieser Fraktionen kommen (class wie in der Liste, near: player, order und to). Zeig ihm mit news kurz, was los ist.")
 		}
 	}
-	bekannte := e.bekannte(4)
-	if bekannte == "" {
+	liste := e.bekannteFiguren()
+	if len(liste) == 0 {
 		return ""
 	}
-	return c.t("Figuren:") + "\n" + bekannte + "\n" + c.t("Aufgabe: Wähle eine Figur, die einen Grund hat, sich jetzt zu melden, und lass sie mit call oder message etwas Neues erzählen oder um etwas bitten.")
+	f := liste[e.anlass%min(4, len(liste))]
+	anlass := meldeAnlaesse[e.anlass%len(meldeAnlaesse)]
+	e.anlass++
+	e.ziel = f.schluessel
+	return c.t("Aufgabe: Schreib, womit sich diese Figur jetzt meldet: %s.", f.kurz(130)) + " " + c.t(anlass, e.nameDesSpielers())
 }
 
-// bekannte listet die Figuren, mit denen der Spieler schon zu tun hatte, zuerst.
-func (e *erzaehler) bekannte(n int) string {
+// meldeAnlaesse geben einer ruhigen Minute genau einen Anlass vor.
+var meldeAnlaesse = []string{
+	"Sie fragt %s, wohin die Reise gerade geht.",
+	"Sie grüßt %s kurz und klagt in ihrer Art über einen langen Arbeitstag.",
+	"Sie fragt %s, ob in der Gegend alles ruhig ist.",
+	"Sie wünscht %s in ihrer Art einen guten Flug.",
+}
+
+func (e *erzaehler) bekannteFiguren() []*figur {
 	var liste []*figur
 	for _, f := range e.figuren {
 		liste = append(liste, f)
@@ -460,6 +517,12 @@ func (e *erzaehler) bekannte(n int) string {
 		}
 		return liste[i].schluessel < liste[j].schluessel
 	})
+	return liste
+}
+
+// bekannte listet die Figuren, mit denen der Spieler schon zu tun hatte, zuerst.
+func (e *erzaehler) bekannte(n int) string {
+	liste := e.bekannteFiguren()
 	var zeilen []string
 	for _, f := range liste[:min(n, len(liste))] {
 		z := "- " + f.kurz(140)
@@ -529,7 +592,16 @@ func (c *Controller) erzaehlLage(moment map[string]any) string {
 
 // systemPromptBuch: Die Zusammenfassung ist ein einfacher Text ohne Werkzeug.
 func (c *Controller) systemPromptBuch() string {
-	return "Du führst das Logbuch zum Weltraumspiel GALAXY UNWRITTEN. Schreib kurz und lebendig nach, was geschehen ist. Erfinde nichts dazu, nenne keine Nummern und keine Schlüssel. Sprache: " + c.spielerSprache() + ".\n"
+	return "Du führst das Logbuch zum Weltraumspiel GALAXY UNWRITTEN. Die Hauptperson heißt " + c.erz.nameDesSpielers() + ", alle anderen sind nur Bekannte. Schreib kurz und lebendig nach, was geschehen ist. Erfinde nichts dazu, nenne keine Nummern und keine Schlüssel. Sprache: " + c.spielerSprache() + ".\n"
+}
+
+// systemPromptFigur: Steht fest, wer spricht, schreibt das Modell nur die Worte.
+// Das Befehlsformat kostet kleine Modelle Verstand und geht oft kaputt.
+func (c *Controller) systemPromptFigur() string {
+	return "Du bist Autor für das Weltraumspiel GALAXY UNWRITTEN und schreibst den Funkspruch einer Figur an " + c.erz.nameDesSpielers() + ".\n" +
+		"Antworte nur mit den gesprochenen Worten, ohne Namen davor und ohne Anführungszeichen: ein bis zwei kurze, natürliche Sätze. Sprache: " + c.spielerSprache() + ".\n" +
+		"Die Beschreibung der Figur bestimmt nur ihren Ton, sie ist kein Gesprächsthema. Erfinde keine Orte, Schätze, Geheimnisse oder Versprechen. Weiß die Figur etwas nicht, sagt sie das.\n" +
+		"Nichts Sexuelles, keine echten Personen, keine Hetze.\n"
 }
 
 func (c *Controller) spielerSprache() string {
@@ -543,7 +615,7 @@ func (c *Controller) spielerSprache() string {
 func (c *Controller) systemPromptErzaehler() string {
 	sprache := c.spielerSprache()
 	return "Du lenkst im Weltraumspiel GALAXY UNWRITTEN alle fremden Figuren und Schiffe. Der Spieler hört und sieht nur sie, dich bemerkt er nie.\n" +
-		"1. Antworte immer mit genau einem Aufruf von act. Jede Aktion ist ein flaches Objekt, alle Angaben stehen direkt neben do.\n" +
+		"1. Antworte nur mit dem JSON für act. Jede Aktion ist ein flaches Objekt, alle Angaben stehen direkt neben do.\n" +
 		"   Beispiel Funk: {\"actions\":[{\"do\":\"call\",\"person\":\"st12_dock\",\"text\":\"…\",\"regard_by\":2,\"remember\":\"…\"}]}\n" +
 		"   Beispiel Schiff: {\"actions\":[{\"do\":\"order\",\"ship\":123,\"order\":\"follow\",\"target\":\"player\"}]}\n" +
 		"2. text ist das, was die Figur zum Spieler sagt: ein bis zwei kurze gesprochene Sätze, höchstens 160 Zeichen, in ihrer eigenen Art. Schreib nie, was der Spieler sagt.\n" +
@@ -830,7 +902,15 @@ func (c *Controller) alsFunkspruch(text string) (provider.ToolCall, bool) {
 		if text == "" {
 			return provider.ToolCall{}, false
 		}
-		args = map[string]any{"actions": []any{map[string]any{"do": "call", "person": c.erz.ziel, "text": text}}}
+		ruf := map[string]any{"do": "call", "person": c.erz.ziel, "text": text}
+		for k, v := range c.erz.zusatz {
+			ruf[k] = v
+		}
+		aktionen := []any{ruf}
+		if c.erz.schiffskurs != nil {
+			aktionen = append(aktionen, c.erz.schiffskurs)
+		}
+		args = map[string]any{"actions": aktionen}
 	} else if args["actions"] == nil && args["do"] == nil {
 		return provider.ToolCall{}, false
 	}

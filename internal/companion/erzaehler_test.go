@@ -95,7 +95,7 @@ func TestErzaehlerAntwortetImmerWennDerSpielerSpricht(t *testing.T) {
 	if len(rufe) != 2 || !strings.Contains(rufe[0], `"person":"st2_dock"`) {
 		t.Fatalf("Aufrufe: %v", rufe)
 	}
-	if !strings.Contains(m.anfragen[0].Messages[0].Content, "clearance") {
+	if len(m.anfragen[0].Tools) != 0 || !strings.Contains(rufe[0], `"clearance":"granted"`) {
 		t.Error("Hinweis auf die Landeerlaubnis fehlt")
 	}
 	if !strings.Contains(m.anfragen[1].Messages[0].Content, "Plattform zwei ist frei") {
@@ -297,5 +297,30 @@ func TestAlleSchiffeGenauEinmal(t *testing.T) {
 	sort.Strings(befehle)
 	if fmt.Sprint(befehle) != "[follow1 99 follow2 99 follow3 99]" {
 		t.Errorf("Befehle: %q", befehle)
+	}
+}
+
+// Der Spieler lenkt fremde Schiffe im Gespraech. Den Befehl gibt Wingvox, das
+// Modell liefert nur die Worte dazu.
+func TestFremdeSchiffeFolgenEinerZusage(t *testing.T) {
+	ev := func(worte string, meinung int) string {
+		return fmt.Sprintf(`{"ok":true,"events":[{"event":"answered","answer":"%s","person":"st2_dock","ship":77,"they_were_asked":"Was willst du?","who":{"person":"st2_dock","name":"Bo B. Rask","regard_for_player":%d}}],"moment":{"in_flight":true,"sector":49}}`, worte, meinung)
+	}
+	for _, f := range []struct {
+		worte   string
+		meinung int
+		soll    string
+	}{
+		{"Dann folge mir!", 0, `"order":"follow","ship":77,"target":"player"`},
+		{"Hau ab!", -40, `"order":"leave","ship":77`},
+		{"Folge mir!", -40, ""},
+		{"Wie geht es dir?", 0, ""},
+		{"Bist du eigentlich eine KI?", 0, `"out_of_story":true`},
+	} {
+		m := &drehbuchModell{antworten: []*provider.Response{{Text: "Alles klar, Alex."}}}
+		rufe := erzaehle(t, m, gut, ev(f.worte, f.meinung))
+		if len(rufe) != 1 || f.soll != "" && !strings.Contains(rufe[0], f.soll) || f.soll == "" && strings.Contains(rufe[0], `"do":"order"`) {
+			t.Errorf("%s: %v", f.worte, rufe)
+		}
 	}
 }

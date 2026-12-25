@@ -115,7 +115,7 @@ func (c *Controller) schickeHilfe(ctx context.Context, tools []mcp.Tool, spieler
 	if _, da := FindeTool(tools, "order"); !da || spieler == nil || c.buch.spieler == nil || c.buch.spieler["sector"] == nil {
 		return ""
 	}
-	for _, s := range c.buch.mitKennung() {
+	for _, s := range nachKennung(c.buch.mitKennung()) {
 		if s["sector"] != c.buch.spieler["sector"] || s["docked_at"] != nil || fmt.Sprint(s["id"]) == fmt.Sprint(spieler) || ctx.Err() != nil {
 			continue
 		}

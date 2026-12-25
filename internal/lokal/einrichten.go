@@ -118,7 +118,7 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 			}
 		}
 	}()
-	pullFehler := inst.Pull(pullCtx, modell.ID, fortschritt)
+	pullFehler := inst.Hole(pullCtx, modell, fortschritt)
 	if spielGestartet.Load() {
 		return config.Default(), fehlerf(
 			"Das Spiel läuft gerade.",
