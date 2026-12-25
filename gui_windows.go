@@ -668,6 +668,13 @@ func (a *app) baueBesatzung(parent walk.Container) {
 		a.cfg.StorytellerAktiv = a.storytellerCheck.Checked()
 		a.aktualisiereLogPilotFilter()
 		a.speichereStill()
+		if a.istAktiv() {
+			msg := a.t("Änderung am Erzähler (Storyteller) gespeichert. Bitte drücke kurz „Stopp“ und danach „Start“, um die Verbindung zu aktualisieren.")
+			a.protokolliere(msg)
+			if a.crewStatusLabel != nil {
+				weich(a.crewStatusLabel.SetText("ℹ " + msg))
+			}
+		}
 	})
 
 	pasteBtn := pruefeWert(walk.NewPushButton(gb))
@@ -688,6 +695,17 @@ func (a *app) einladungEinfuegen() {
 	name := ExtrahiereBegleiterName(txt)
 	if name == "" {
 		walk.MsgBox(a.mw, AppName, a.t("In der Zwischenablage wurde kein Begleiter-Name erkannt. Trage den Namen bitte direkt ein."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
+		return
+	}
+	if companion.IstStorytellerName(name) && a.storytellerCheck != nil {
+		a.storytellerCheck.SetChecked(true)
+		a.cfg.StorytellerAktiv = true
+		a.aktualisiereLogPilotFilter()
+		a.speichereStill()
+		a.protokolliere(a.t("Erzähler (Storyteller) aus Einladung aktiviert."))
+		if a.istAktiv() {
+			walk.MsgBox(a.mw, AppName, a.t("Erzähler (Storyteller) wurde aktiviert. Bitte drücke kurz „Stopp“ und danach „Start“, damit er verbunden wird."), walk.MsgBoxOK|walk.MsgBoxIconInformation)
+		}
 		return
 	}
 	if a.nameEdit != nil && strings.TrimSpace(a.nameEdit.Text()) == "" {

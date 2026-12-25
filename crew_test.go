@@ -77,6 +77,9 @@ func TestExtrahiereBegleiterName(t *testing.T) {
 		{`take_pilot(pilot="Spark")`, "Spark"},
 		{`{"pilot": "Raven"}`, "Raven"},
 		{"Companion: Vega\nRole: Fighter", "Vega"},
+		{`- If you have the tools of "Galaxy Unwritten AI pilot" (take_pilot, story, see, act, wait), use them: take_pilot with pilot "Storyteller".`, "Storyteller"},
+		{`- If you have the tools of "Galaxy Unwritten AI pilot" (pilots, take_pilot, wait, order, say), use them: take_pilot with pilot "Nova".`, "Nova"},
+		{`"D:\SteamLibrary\steamapps\common\Galaxy Unwritten\gu_modder.com" pilot guide "Storyteller"`, "Storyteller"},
 		{"", ""},
 	}
 	for _, tc := range cases {

@@ -522,4 +522,7 @@ var englisch = map[string]string{
 	"Werkzeug act ist nur für den Storyteller verfügbar – Hinweis an das Modell gegeben.":                                                              "Tool act is only available to the Storyteller – guided the model.",
 	"Das Werkzeug act ist nur für den Storyteller und nicht für deinen Begleiter verfügbar. Antworte stattdessen mit say oder nutze order/show/state.": "The act tool is only available to the Storyteller, not to your companion. Reply with say or use order/show/state instead.",
 	"Erzähler (Storyteller) ebenfalls mit KI verbinden":                                                                                                "Also connect Storyteller (narrator) with AI",
+	"Änderung am Erzähler (Storyteller) gespeichert. Bitte drücke kurz „Stopp“ und danach „Start“, um die Verbindung zu aktualisieren.":                "Storyteller setting saved. Please press \"Stop\" and then \"Start\" to update the connection.",
+	"Erzähler (Storyteller) aus Einladung aktiviert.":                                                                                                  "Storyteller (narrator) activated from invitation.",
+	"Erzähler (Storyteller) wurde aktiviert. Bitte drücke kurz „Stopp“ und danach „Start“, damit er verbunden wird.":                                   "Storyteller has been activated. Please press \"Stop\" and then \"Start\" to connect it.",
 }

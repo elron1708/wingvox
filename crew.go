@@ -313,13 +313,55 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 
 // ExtrahiereBegleiterName liest den Namen eines Begleiters aus einem
 // Einladungstext aus Galaxy Unwritten (oder einem direkt kopierten Namen).
+// ExtrahiereBegleiterName liest aus einer kopierten Spiel-Einladung den
+// Begleiter-Namen heraus (z. B. `take_pilot with pilot "Nova"` oder `pilot guide "Storyteller"`).
 func ExtrahiereBegleiterName(roh string) string {
 	roh = strings.TrimSpace(roh)
 	if roh == "" {
 		return ""
 	}
+	istWortgrenze := func(s string, pos int) bool {
+		if pos <= 0 {
+			return true
+		}
+		b := s[pos-1]
+		return !((b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_')
+	}
+	liesWert := func(rest string) string {
+		rest = strings.TrimSpace(rest)
+		rest = strings.TrimLeft(rest, `"'`+"` ")
+		for _, ende := range []string{`"`, `'`, "`", ",", ")", "\n"} {
+			if e := strings.Index(rest, ende); e >= 0 {
+				rest = rest[:e]
+			}
+		}
+		rest = strings.TrimSpace(rest)
+		if rest != "" && len([]rune(rest)) <= 60 {
+			return rest
+		}
+		return ""
+	}
+
+	zeilen := strings.Split(strings.ReplaceAll(roh, "\r\n", "\n"), "\n")
+	// 1. Zuerst eindeutige Muster mit Anfuehrungszeichen suchen.
+	for _, zeile := range zeilen {
+		z := strings.TrimSpace(zeile)
+		if z == "" {
+			continue
+		}
+		low := strings.ToLower(z)
+		for _, pat := range []string{`with pilot "`, `pilot guide "`, `with companion "`, `with pilot '`, `pilot guide '`} {
+			if idx := strings.Index(low, pat); idx >= 0 {
+				if name := liesWert(z[idx+len(pat)-1:]); name != "" {
+					return name
+				}
+			}
+		}
+	}
+
+	// 2. Danach allgemeine Schluesselwoerter mit Wortgrenze.
 	schluessel := []string{"pilot", "companion", "begleiter", "name"}
-	for _, zeile := range strings.Split(strings.ReplaceAll(roh, "\r\n", "\n"), "\n") {
+	for _, zeile := range zeilen {
 		z := strings.TrimSpace(zeile)
 		if z == "" {
 			continue
@@ -327,18 +369,19 @@ func ExtrahiereBegleiterName(roh string) string {
 		low := strings.ToLower(z)
 		for _, k := range schluessel {
 			for _, sep := range []string{`"` + k + `":`, k + ":", k + "=", k + " "} {
-				if idx := strings.Index(low, sep); idx >= 0 {
-					rest := strings.TrimSpace(z[idx+len(sep):])
-					rest = strings.TrimLeft(rest, `"'`+"` ")
-					for _, ende := range []string{`"`, `'`, "`", ",", ")", "\n"} {
-						if e := strings.Index(rest, ende); e >= 0 {
-							rest = rest[:e]
+				offset := 0
+				for {
+					pos := strings.Index(low[offset:], sep)
+					if pos < 0 {
+						break
+					}
+					absPos := offset + pos
+					if sep[0] == '"' || istWortgrenze(low, absPos) {
+						if name := liesWert(z[absPos+len(sep):]); name != "" {
+							return name
 						}
 					}
-					rest = strings.TrimSpace(rest)
-					if rest != "" && len([]rune(rest)) <= 60 {
-						return rest
-					}
+					offset = absPos + len(sep)
 				}
 			}
 		}
