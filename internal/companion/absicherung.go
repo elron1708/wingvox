@@ -298,7 +298,14 @@ func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
 // Befehl ohne Schiff ab. Hier erfaehrt das Modell gleich, welche es gibt.
 func (c *Controller) welchesSchiff(tool mcp.Tool, args map[string]any) string {
 	schema, _ := leseSchema(tool)
-	if _, kennt := schema.Properties["ship"]; !kennt || args["ship"] != nil || !flottenBefehle[strings.ToLower(textFeld(args, "order"))] {
+	if _, kennt := schema.Properties["ship"]; !kennt || args["ship"] != nil {
+		return ""
+	}
+	if offen := c.offeneSchiffe(); len(offen) == 1 {
+		args["ship"] = offen[0]["id"] // die anderen genannten haben ihren Befehl schon
+		return ""
+	}
+	if wort := strings.ToLower(textFeld(args, "order")); !flottenBefehle[wort] && !strings.HasPrefix(wort, "auto_") {
 		return ""
 	}
 	schiffe := nachKennung(c.buch.mitKennung())

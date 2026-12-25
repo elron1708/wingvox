@@ -129,3 +129,14 @@ func TestZweitesSchiffWirdNichtVergessen(t *testing.T) {
 		}
 	}
 }
+
+func TestFehlendesSchiffIstDasNochOffene(t *testing.T) {
+	c, rufe := verkaufsCrew(t, "Magpie 1 soll Eis abbauen und Autohändler 1 soll mich beschützen")
+	tools := []mcp.Tool{{Name: "order", InputSchema: []byte(`{"type":"object","properties":{"ship":{"type":"integer"},"order":{"type":"string"}}}`)}}
+	for _, a := range []string{`{"order":"protect","ship":2,"target":99}`, `{"order":"auto_mine"}`} {
+		c.fuehreToolAus(context.Background(), provider.ToolCall{ID: "x", Name: "order", Arguments: a}, tools, nil)
+	}
+	if len(*rufe) != 2 || !strings.Contains((*rufe)[1], "ship:1") {
+		t.Errorf("%q", *rufe)
+	}
+}
