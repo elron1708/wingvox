@@ -1317,6 +1317,14 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	})
 	grid3.addFull(a.autoUpdateCheck)
 
+	updateJetztBtn := pruefeWert(walk.NewPushButton(grid3.parent))
+	updateJetztBtn.SetFont(a.schriftButton)
+	a.merkeText(updateJetztBtn, "Jetzt nach Updates suchen")
+	updateJetztBtn.Clicked().Attach(func() {
+		startuplog.SafeGo("Manuelle-Update-Pruefung", a.pruefeUpdateManuell)
+	})
+	grid3.addFull(updateJetztBtn)
+
 	a.dunkelModusCheck = pruefeWert(walk.NewCheckBox(grid3.parent))
 	a.dunkelModusCheck.SetFont(a.schriftNormal)
 	a.merkeText(a.dunkelModusCheck, "Dunkles Design (Dark Mode)")

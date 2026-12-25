@@ -300,6 +300,58 @@ func (a *app) pruefeUpdate() {
 	})
 }
 
+func (a *app) pruefeUpdateManuell() {
+	a.ui(func() {
+		a.protokolliere("%s", a.t("Suche nach Updates …"))
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	hinweis, err := updatecheck.Pruefe(ctx, a.version, nil)
+	if err != nil {
+		a.ui(func() {
+			msg := a.t("Update-Prüfung fehlgeschlagen: %v", err)
+			a.protokolliere("%s", msg)
+			walk.MsgBox(a.mw, a.t("Update-Prüfung"), msg, walk.MsgBoxIconWarning)
+		})
+		return
+	}
+	if !hinweis.NeuerAls {
+		a.ui(func() {
+			msg := a.t("Wingvox ist bereits auf dem neuesten Stand (Version %s).", a.version)
+			a.protokolliere("%s", msg)
+			walk.MsgBox(a.mw, a.t("Update-Prüfung"), msg, walk.MsgBoxIconInformation)
+		})
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		a.ui(func() {
+			a.zeigeUpdateFehler(hinweis, err)
+		})
+		return
+	}
+	a.ui(func() {
+		a.protokolliere("%s", a.t("Neue Version %s gefunden – wird geladen und installiert …", hinweis.Version))
+	})
+	installCtx, installCancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer installCancel()
+	if err := updater.Installiere(installCtx, exe, hinweis, nil, a.updaterLogf, updater.Starte, os.Args[1:]); err != nil {
+		a.ui(func() {
+			if !a.beendet.Load() {
+				a.zeigeUpdateFehler(hinweis, err)
+			}
+		})
+		return
+	}
+	a.ui(func() {
+		if a.beendet.Load() {
+			return
+		}
+		a.protokolliere("%s", a.t("Wingvox wurde auf Version %s aktualisiert.", hinweis.Version))
+		a.schliessen()
+	})
+}
+
 func (a *app) zeigeUpdateHinweis(h updatecheck.Release) {
 	a.updateInfo = h
 	if a.updateText == nil || a.updateBanner == nil {
