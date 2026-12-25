@@ -173,6 +173,13 @@ func ErlaubteTools(tools []mcp.Tool, lookErlaubt bool) []mcp.Tool {
 // (story, see, act) entfernt. Fuer den Storyteller bleiben ausschliesslich
 // story, see und act erlaubt (kein say, kein order, kein nachschlagen).
 func ErlaubteToolsFuerRolle(tools []mcp.Tool, lookErlaubt, istStoryteller bool) []mcp.Tool {
+	return ErlaubteToolsFuerRolleUndShow(tools, lookErlaubt, istStoryteller, true)
+}
+
+// ErlaubteToolsFuerRolleUndShow filtert zusaetzlich "show" heraus, wenn der
+// Begleiter im Spiel nicht als "Dein Assistent" (how_to_help) geschaltet ist,
+// damit Flotten-Piloten nicht ungefragt Karte oder Menues einblenden.
+func ErlaubteToolsFuerRolleUndShow(tools []mcp.Tool, lookErlaubt, istStoryteller, showErlaubt bool) []mcp.Tool {
 	out := make([]mcp.Tool, 0, len(tools)+1)
 	for _, t := range tools {
 		name := strings.ToLower(strings.TrimSpace(t.Name))
@@ -183,6 +190,9 @@ func ErlaubteToolsFuerRolle(tools []mcp.Tool, lookErlaubt, istStoryteller bool) 
 			continue
 		}
 		if !lookErlaubt && name == "look" {
+			continue
+		}
+		if !showErlaubt && name == "show" {
 			continue
 		}
 		if name == "wait" || name == "take_pilot" || name == "handbook" || name == "nachschlagen" {

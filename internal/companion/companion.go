@@ -120,6 +120,8 @@ type Controller struct {
 	handbuch            *wissen.Index
 	handbuchPfad        string
 	takePilotInfo       string
+	hatSpielBriefing    bool
+	istAssistent        bool
 	uebernommen         bool
 	nurAufAnfrage       bool
 	aktuelleAnfrageChat bool
@@ -496,7 +498,10 @@ func (c *Controller) schleife(ctx context.Context) error {
 
 	// Werkzeugliste einmal beim Verbinden einfrieren: feste alphabetische
 	// Reihenfolge, handbook entfernt, lokales nachschlagen ergaenzt.
-	sichtbar := ErlaubteToolsFuerRolle(tools, c.cfg.BildschirmAnsehen, IstStorytellerName(c.cfg.BegleiterName))
+	// "show" (Karte/UI einblenden) nur anbieten, wenn "Dein Assistent" aktiv ist
+	// (oder im Selbsttest ohne vollstaendiges Spiel-Briefing).
+	showErlaubt := !c.hatSpielBriefing || c.istAssistent
+	sichtbar := ErlaubteToolsFuerRolleUndShow(tools, c.cfg.BildschirmAnsehen, IstStorytellerName(c.cfg.BegleiterName), showErlaubt)
 	modellTools := AlsProviderTools(sichtbar)
 	if c.cfg.BildschirmAnsehen {
 		c.protokoll("info", c.t("Bildschirm ansehen ist erlaubt: das Werkzeug look ist für das Modell verfügbar."))
@@ -647,6 +652,8 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		if c.takePilotInfo == "" {
 			if briefing := extrahiereTakePilotBriefing(res.Text(), maxBriefing); briefing != "" {
 				c.takePilotInfo = briefing
+				c.hatSpielBriefing = true
+				c.istAssistent = strings.Contains(strings.ToLower(res.Text()), `"how_to_help"`)
 			}
 			// Fuer den Storyteller zusaetzlich story(part="actions") laden,
 			// falls die Aktionsliste nicht schon im take_pilot-Briefing stand.
@@ -1065,7 +1072,8 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		c.protokoll("info", c.t("Werkzeug %s gehört zu einer anderen Rolle – Hinweis an das Modell gegeben.", name))
 		return c.t("Das Werkzeug %s gehört zu einer anderen Rolle und ist für %s nicht verfügbar. Nutze stattdessen say, show, state, missions, order oder nachschlagen.", name, c.cfg.BegleiterName)
 	}
-	erlaubt := ErlaubteToolsFuerRolle(mcpTools, c.cfg.BildschirmAnsehen, istStory)
+	showErlaubt := !c.hatSpielBriefing || c.istAssistent
+	erlaubt := ErlaubteToolsFuerRolleUndShow(mcpTools, c.cfg.BildschirmAnsehen, istStory, showErlaubt)
 	tool, ok := FindeTool(erlaubt, name)
 	if !ok {
 		c.protokoll("info", c.t("Werkzeug %q ist gesperrt oder unbekannt und wird nicht ausgeführt.", name))

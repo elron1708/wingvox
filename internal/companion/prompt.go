@@ -48,7 +48,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 		b.WriteString("- Vary your wording naturally and stop immediately after your report or remark — never tack on assistant sign-offs or offers to help.\n")
 		b.WriteString("- Reply to the player EXCLUSIVELY via the say tool. Text without say will not be spoken aloud.\n")
 		b.WriteString("- When unprompted (no player chat message), speak via say at most once every 20 seconds.\n")
-		b.WriteString("- Use the game tools (say, show, nachschlagen, pilots, order, look, and any available fleet/BRAIN tools) to answer and check.\n")
+		b.WriteString("- Use only the game tools actually offered to you (e.g. say, order, state, missions, market, options, map, nachschlagen; use show only when you are the player's Assistant).\n")
 		b.WriteString("- Do NOT call act as a companion (act is only for the Storyteller); use say to speak and order/show/state for actions.\n")
 		b.WriteString("- Save tokens: only call tools you actually need, and look up briefly.\n")
 		if bildschirmAnsehen {
@@ -84,11 +84,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 	b.WriteString("- Variiere deine Formulierungen natürlich und höre sofort nach deiner Meldung oder deinem Spruch auf – hänge niemals eine Abschlussfrage oder ein Hilfsangebot an.\n")
 	b.WriteString("- Antworte dem Spieler AUSSCHLIESSLICH über das Werkzeug say. Text ohne Werkzeug wird nicht vorgelesen.\n")
 	b.WriteString("- Wenn du unaufgefordert kommentierst (ohne Spieler-Chat), sprich höchstens einmal alle 20 Sekunden über say.\n")
-	if bildschirmAnsehen {
-		b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order, look sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
-	} else {
-		b.WriteString("- Nutze die Spiel-Werkzeuge (say, show, nachschlagen, pilots, order sowie weitere verfügbare Flotten-/BRAIN-Werkzeuge), um zu antworten und nachzusehen.\n")
-	}
+	b.WriteString("- Nutze nur die dir tatsächlich angebotenen Spiel-Werkzeuge (z. B. say, order, state, missions, market, options, map, nachschlagen; nutze show nur, wenn du als „Dein Assistent“ aktiv bist).\n")
 	b.WriteString("- Rufe act NICHT als Begleiter auf (act ist nur für den Storyteller); nutze stattdessen say zum Sprechen und order/show/state für Aktionen.\n")
 	b.WriteString("- Wenig Token: Rufe nur Werkzeuge auf, die du wirklich brauchst, und schaue nur kurz nach.\n")
 	if bildschirmAnsehen {
