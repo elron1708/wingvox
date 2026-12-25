@@ -18,6 +18,24 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and a local OpenRouter cap of 50 chat attempts per day. Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.1
+
+**Deutsch**
+
+- **Lokale KI viel schneller:** Ab 8 GB Grafikspeicher läuft sie auf der Grafikkarte statt auf dem Prozessor. Bestehende Installationen stellt Wingvox einmalig um. Empfohlen ist jetzt Qwen3 4B (2,5 GB). Bei weniger als 8 GB ist die kostenlose Anmeldung besser.
+- **Kein Abbruch mehr bei langsamen Antworten:** Braucht die lokale KI zu lange, springt ein eingerichteter Dienst ein oder die Crew bleibt an Bord und versucht es gleich noch einmal.
+- **Bestes Modell finden:** Unter KI, lokale KI, stellt ein Knopf allen geladenen Modellen dieselben 15 Funkaufgaben, misst Treffer und Tempo auf deinem PC und stellt das beste ein.
+- **Befehle kommen an:** Wingvox erkennt, ob du befiehlst, fragst oder dich bedankst, und hilft der lokalen KI dabei. Leere Zusagen, falsche und vergessene Schiffe werden abgefangen, Bestätigungen bleiben kurz.
+- Zur Auswahl stehen nur noch Modelle, die zum Spiel passen. Überholte sieht nur, wer sie schon geladen hat.
+
+**English**
+
+- **Local AI is much faster:** with 8 GB of video memory or more it runs on the graphics card instead of the processor. Existing installations are switched once. Qwen3 4B (2.5 GB) is now recommended. Below 8 GB, signing in for free is better.
+- **Slow answers no longer end the session:** if the local AI takes too long, a connected service steps in, or the crew stays on board and tries again shortly.
+- **Find the best model:** one button under AI, local AI, gives every downloaded model the same 15 radio tasks, measures accuracy and speed on your PC and selects the best one.
+- **Orders get through:** Wingvox recognises whether you give an order, ask a question or say thanks, and guides the local AI. Empty promises, wrong ships and forgotten ships are caught, and confirmations stay short.
+- Only models that suit the game are offered. Outdated ones appear only if you already have them.
+
 ## Neu in v1.5.0
 
 **Deutsch**

@@ -326,7 +326,7 @@ func (o *onboardingFenster) waehleAnbieterID(id string) {
 			weich(o.anbieterCombo.SetCurrentIndex(i))
 			o.cfg.Anbieter = id
 			if id == "ollama" {
-				o.cfg.Modell = "qwen3.5:2b-q4_K_M"
+				o.cfg.Modell = lokal.StandardModell().ID
 			} else if pf, ok := provider.Preset(id); ok {
 				o.cfg.Modell = pf.StandardModell
 			} else {
@@ -478,7 +478,7 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 	o.lokalModellCombo = pruefeWert(walk.NewComboBox(modellRow))
 	o.lokalModellCombo.SetFont(fKlein)
 	weich(mrl.SetStretchFactor(o.lokalModellCombo, 1))
-	katalog := lokal.Katalog
+	katalog := lokal.Auswahl(func(string) bool { return false })
 	modellAnzeigen := make([]string, 0, len(katalog))
 	o.lokalModellIDs = make([]string, 0, len(katalog))
 	for _, m := range katalog {
@@ -687,7 +687,7 @@ func (o *onboardingFenster) aktualisiereLokalInfo() {
 		return
 	}
 	emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
-	hinweis := o.t("Empfehlung für deinen PC: %s", strings.TrimSpace(emp.Text))
+	hinweis := o.t("Empfehlung für deinen PC: %s", strings.TrimSpace(emp.Text(func(s string) string { return o.t(s) })))
 	if gewaehlt.ID != emp.Modell.ID {
 		hinweis += "\n" + o.t("Aktuell gewählt: %s (%s).", gewaehlt.Anzeige, gewaehlt.GroesseText)
 	} else {

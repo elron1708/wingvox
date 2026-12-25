@@ -14,6 +14,7 @@ import (
 	"galaxyspar/internal/companion"
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/game"
+	"galaxyspar/internal/kitest"
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
@@ -58,6 +59,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	cfg.KlassischeOberflaeche = a.cfg.KlassischeOberflaeche
 	cfg.SchluesselAblage = a.cfg.SchluesselAblage
 	cfg.GrosseSchrift = a.cfg.GrosseSchrift
+	cfg.GrakaUmgestellt = a.cfg.GrakaUmgestellt
 	cfg.OnboardingAbgeschlossen = a.cfg.OnboardingAbgeschlossen
 	cfg.LokalEingerichtet = a.cfg.LokalEingerichtet
 	if a.grakaCombo.CurrentIndex() == 1 {
@@ -233,7 +235,7 @@ func (a *app) aktualisiereModellHinweisAusAuswahl() {
 	case "ollama":
 		gb, bekannt := a.grakaDaten()
 		emp := lokal.EmpfehlungFuer(gb, bekannt)
-		hinweis := fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis := fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
 		if m, ok := lokal.ModellNachID(selID); ok && strings.TrimSpace(m.Beschreibung) != "" {
 			hinweis += "\n" + a.t(m.Beschreibung)
 		}
@@ -273,7 +275,7 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 	hinweis := ""
 	switch id {
 	case "ollama":
-		for _, m := range lokal.Katalog {
+		for _, m := range lokal.Auswahl(a.lokalModellInstalliert) {
 			ids = append(ids, m.ID)
 			if a.lokalModellInstalliert(m.ID) {
 				items = append(items, fmt.Sprintf("✓ %s — %s", a.t(m.Anzeige), a.t("installiert")))
@@ -296,7 +298,7 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 		if aktuell == "" || (!enthaelt(ids, aktuell) && !a.lokalModellInstalliert(aktuell)) {
 			aktuell = emp.Modell.ID
 		}
-		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
 		if m, ok := lokal.ModellNachID(aktuell); ok && strings.TrimSpace(m.Beschreibung) != "" {
 			hinweis += "\n" + a.t(m.Beschreibung)
 		}
@@ -672,7 +674,10 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 		a.zaehleOpenRouter(router)
 	}
 	if cfg.Anbieter == "ollama" {
-		return m, nil
+		cfg.FallbackLokal = false
+		if len(reserveDienste(cfg)) == 0 {
+			return m, nil
+		}
 	}
 	name := cfg.Anbieter
 	if p, ok := provider.Preset(name); ok {
@@ -712,10 +717,8 @@ func (a *app) reserven(cfg config.Config) []*kettenGlied {
 				return nil, fmt.Errorf("kein lokales Modell verfuegbar")
 			}
 			ziel := modelle[0]
-			for _, wunsch := range []string{lokal.LeichtModell().ID, lokal.StandardModell().ID} {
-				if lokal.ModellVorhanden(modelle, wunsch) {
-					ziel = wunsch
-				}
+			if id := lokal.StandardModell().ID; lokal.ModellVorhanden(modelle, id) {
+				ziel = id
 			}
 			return provider.New(provider.Settings{Preset: "ollama", Model: ziel, GrakaSchonen: graka})
 		}})
@@ -819,6 +822,7 @@ func (a *app) verbindePilot(ctx context.Context, launch game.Launch, begleiter s
 		weich(client.Close())
 		return nil, nil, fmt.Errorf(a.t("Die Werkzeugliste des Spiels konnte nicht gelesen werden. Was du jetzt tust: Prüfe den Spielordner und versuche es noch einmal."))
 	}
+	weich(kitest.Merke(a.cfgPath, tools)) // damit der KI-Test die echten Befehle kennt
 	return client, tools, nil
 }
 

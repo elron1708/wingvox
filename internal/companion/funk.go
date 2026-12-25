@@ -311,8 +311,10 @@ var reAngebot = regexp.MustCompile(`(?i)` + strings.Join([]string{
 }, "|"))
 
 var (
-	reDenken  = regexp.MustCompile(`(?is)<think>.*?(?:</think>|$)`)
-	reGesten  = regexp.MustCompile(`\*[^*\n]{1,80}\*`)
+	reDenken = regexp.MustCompile(`(?is)<think>.*?(?:</think>|$)`)
+	reGesten = regexp.MustCompile(`\*[^*\n]{1,80}\*`)
+	// Kleine Modelle schreiben den Aufruf manchmal als Text: say "Verstanden."
+	reSayText = regexp.MustCompile(`(?i)^\s*say\s*(?:\(\s*(?:text\s*[=:]\s*)?|:\s*)?["„“]([^"“”]+)["“”]?\)?`)
 	reNurRest = regexp.MustCompile(`^[\s\p{P}]*$`)
 )
 
@@ -343,6 +345,7 @@ func saubererFunkspruch(text, name string, maxZeichen int) string {
 	text = reDenken.ReplaceAllString(text, " ")
 	text = strings.ReplaceAll(text, "**", "")
 	text = reGesten.ReplaceAllString(text, " ")
+	text = reSayText.ReplaceAllString(text, "$1 ")
 	text = strings.Trim(strings.TrimSpace(text), "\"„“”`")
 	if name = strings.TrimSpace(name); name != "" && len(text) > len(name) && strings.EqualFold(text[:len(name)], name) {
 		if rest := strings.TrimSpace(text[len(name):]); strings.HasPrefix(rest, ":") {
@@ -354,7 +357,7 @@ func saubererFunkspruch(text, name string, maxZeichen int) string {
 	var gut []string
 	for _, satz := range inSaetze(text) {
 		norm := NormalisiereText(satz)
-		if reAngebot.MatchString(satz) || reNurRest.MatchString(satz) || gesehen[norm] {
+		if istStillWort(satz) || reAngebot.MatchString(satz) || reNurRest.MatchString(satz) || gesehen[norm] {
 			continue
 		}
 		n := len([]rune(satz))
@@ -502,11 +505,12 @@ func (c *Controller) spielerText(raw string) string {
 }
 
 // kompakt meldet, ob mit kurzem Prompt und kleiner Werkzeugliste gearbeitet
-// wird (Sparmodus). Lokale Modelle behalten alle Werkzeuge, siehe gefuehrt.go.
+// wird: im Sparmodus und wenn die lokale KI nur den Prozessor hat, denn der
+// liest langen Text minutenlang ein. Auf der Grafikkarte bleiben alle Werkzeuge.
 func (c *Controller) kompakt() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.cfg.SparModus
+	return c.cfg.SparModus || (strings.EqualFold(c.cfg.Anbieter, "ollama") && c.cfg.GrakaSchonen == "leise")
 }
 
 // istStillWort erkennt das vereinbarte Schweige-Wort des kompakten Prompts.

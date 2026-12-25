@@ -23,9 +23,11 @@ import (
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/game"
 	"galaxyspar/internal/hilfe"
+	"galaxyspar/internal/kitest"
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/provider"
 	"galaxyspar/internal/startuplog"
+	"galaxyspar/internal/texte"
 	"galaxyspar/internal/updatecheck"
 	"galaxyspar/internal/webui"
 
@@ -63,6 +65,8 @@ type webFenster struct {
 	warte     string              // Dienst, auf den gewartet wird
 	warteBis  time.Time
 	erfolg    string
+
+	kiTest string // Fortschritt des Modellvergleichs, leer = laeuft nicht
 
 	// Gefuehrter Start: Wingvox beobachtet Spiel und Einladungen selbst.
 	spiel      string
@@ -400,7 +404,7 @@ func (w *webFenster) Stand() webui.Stand {
 			w.warte, w.anmeldung = "", nil
 		}
 		s.Warte, s.Erfolg = w.warte, w.erfolg
-		s.Spiel = w.spiel
+		s.Spiel, s.KiTest = w.spiel, w.kiTest
 		if !w.verbindeAm.IsZero() {
 			s.Gleich = max(int(time.Until(w.verbindeAm).Seconds())+1, 1)
 		}
@@ -441,7 +445,7 @@ func (a *app) webStand() webui.Stand {
 		Laeuft:     a.istAktiv(), Startet: a.starting, Stoppt: a.stopping, WartetSpiel: a.warteAufSpiel,
 		Fehler: a.webFehler, Einstellungen: webEinstellungen(a.cfg),
 		Anbieter:    a.webAnbieterListe(emp),
-		Empfehlung:  a.t("Empfehlung für deinen PC: %s", emp.Text),
+		Empfehlung:  emp.Text(func(s string) string { return texte.T(a.aktuSprache(), s) }),
 		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testStatusLabel.Text(),
 		AktivesModell: a.cfg.Modell,
 	}
@@ -665,6 +669,8 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		return w.probefunk(ein.Frage)
 	case "hilfe":
 		return w.hilfe()
+	case "kitest":
+		return w.vergleicheModelle()
 	case "protokollDatei":
 		return einfach(a.oeffneProtokollDatei)
 	case "einfuegen":
@@ -1027,6 +1033,120 @@ func (w *webFenster) probefunk(frage string) (any, error) {
 func (a *app) funkZeile(pilot, text string) {
 	jetzt := time.Now()
 	a.guiLogs = append(a.guiLogs, logZeile{Zeit: jetzt.Format("15:04:05"), Text: text, Am: jetzt, Art: "probe", Pilot: pilot})
+}
+
+// vergleicheModelle laesst alle geladenen lokalen Modelle dieselben Funkaufgaben
+// loesen und stellt das beste ein. Laeuft das Spiel dabei, zeigt der Test
+// gleich, ob beides zusammen auf die Grafikkarte passt.
+func (w *webFenster) vergleicheModelle() (any, error) {
+	a := w.a
+	var cfg config.Config
+	var belegt bool
+	if err := w.imFenster(func() { cfg, belegt = a.cfg, a.istAktiv() || a.starting || a.busyLokal || a.testLaeuft }); err != nil {
+		return nil, err
+	}
+	w.mu.Lock()
+	belegt = belegt || w.kiTest != ""
+	if !belegt {
+		w.kiTest = a.t("Lokale KI wird gestartet …")
+	}
+	w.mu.Unlock()
+	if belegt {
+		return nil, errors.New(a.t("Wingvox ist gerade beschäftigt. Versuche es gleich noch einmal."))
+	}
+	melde := func(text string) { w.mu.Lock(); w.kiTest = text; w.mu.Unlock() }
+	defer melde("")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	spielAn := lokal.SpielLaeuft()
+	if spielAn {
+		// Holt nebenbei die echte Befehlsliste. Ohne Spielstand geht es mit der letzten.
+		if client, _, err := a.spielVerbinden(ctx, ""); err == nil {
+			weich(client.Close())
+		}
+	}
+	if _, _, err := a.lokalInst.StartetOderPrueft(ctx); err != nil {
+		return nil, err
+	}
+	da, err := a.lokalInst.Modelle(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tools, echt := kitest.Befehle(a.cfgPath)
+	var berichte []kitest.Bericht
+	var datei strings.Builder
+	fmt.Fprintf(&datei, "Wingvox %s, KI-Test, Spiel laeuft: %v, echte Spielbefehle: %v\n", a.version, spielAn, echt)
+	gb, _ := a.grakaDaten()
+	fmt.Fprintf(&datei, "Grafikspeicher: %d GB, Modus: %s\n\n", gb, cfg.GrakaSchonen)
+	var zeilen []string
+	for _, m := range lokal.Katalog {
+		if !lokal.ModellVorhanden(da, m.ID) || a.beendet.Load() {
+			continue
+		}
+		name := a.t(m.Anzeige)
+		modell := provider.NewOllamaClient("", m.ID, cfg.GrakaSchonen == "leise", nil)
+		ordner, err := os.MkdirTemp("", "wingvox-kitest")
+		if err != nil {
+			return nil, err
+		}
+		melde(a.t("%s wird geladen …", name))
+		anteil, bekannt := 0, false
+		b, err := kitest.Pruefe(ctx, m.ID, modell, cfg, tools, ordner, func(nr, von int) {
+			melde(a.t("%s: Aufgabe %d von %d", name, nr, von))
+			if nr == 2 {
+				anteil, bekannt = a.lokalInst.GrakaAnteil(ctx)
+			}
+		})
+		weich(os.RemoveAll(ordner))
+		weich(modell.Entlade(ctx))
+		if err != nil {
+			return nil, err
+		}
+		berichte = append(berichte, b)
+		datei.WriteString(b.Zeilen())
+		zeile := a.t("%s: %d von %d richtig, Antwort nach etwa %.0f Sekunden", name, b.Treffer(), kitest.Anzahl(), b.Mittel())
+		if b.Abbruch != "" {
+			zeile = a.t("%s: zu langsam oder gestört, abgebrochen", name)
+		}
+		if bekannt {
+			zeile += a.t(", %d %% auf der Grafikkarte", anteil)
+			fmt.Fprintf(&datei, "  auf der Grafikkarte: %d %%\n", anteil)
+		}
+		zeilen = append(zeilen, zeile)
+		datei.WriteString("\n")
+	}
+	if len(berichte) == 0 {
+		return nil, errors.New(a.t("Es ist noch kein lokales Modell geladen. Lade zuerst eines herunter."))
+	}
+	bester := berichte[0]
+	for _, b := range berichte[1:] {
+		if kitest.Besser(b, bester) {
+			bester = b
+		}
+	}
+	if bester.Abbruch == "" && bester.Mittel() <= 20 {
+		j, _ := json.Marshal(map[string]string{"modell": bester.Modell})
+		if cfg.Anbieter == "ollama" {
+			if err := w.speichere(j); err != nil {
+				return nil, err
+			}
+		}
+		m, _ := lokal.ModellNachID(bester.Modell)
+		zeilen = append(zeilen, "", a.t("Am besten passt %s. Wingvox benutzt es ab jetzt für die lokale KI.", a.t(m.Anzeige)))
+	} else {
+		zeilen = append(zeilen, "", a.t("Auf diesem PC ist die lokale KI zu langsam. Nimm unter KI die kostenlose Anmeldung."))
+	}
+	if !spielAn {
+		zeilen = append(zeilen, a.t("Tipp: Starte vorher das Spiel. Dann siehst du, ob beides zusammen flüssig läuft."))
+	}
+	pfad := filepath.Join(filepath.Dir(a.cfgPath), "ki-test.txt")
+	if tools, err := json.Marshal(tools); err == nil && echt {
+		datei.WriteString("Befehle des Spiels:\n" + string(tools) + "\n")
+	}
+	if err := os.WriteFile(pfad, []byte(datei.String()), 0o600); err == nil {
+		zeilen = append(zeilen, a.t("Alle Einzelheiten stehen in %s.", pfad))
+	}
+	return strings.Join(zeilen, "\n"), nil
 }
 
 func (w *webFenster) hilfe() (any, error) {

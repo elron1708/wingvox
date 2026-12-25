@@ -113,6 +113,17 @@ type ollamaToolCall struct {
 
 // Chat stellt eine Anfrage an die eigene Ollama-Instanz.
 func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error) {
+	return c.chat(ctx, req, ollamaGeduld)
+}
+
+// ollamaGeduld: Laenger wartet im Funk niemand auf eine Antwort.
+var ollamaGeduld = 90 * time.Second
+
+func (c *OllamaClient) stoerung(art, text string) error {
+	return &APIError{Anbieter: "Lokale KI", Art: art, Nachricht: text}
+}
+
+func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Duration) (*Response, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -173,9 +184,10 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 		"top_p":            0.8,
 		"top_k":            20,
 	}
+	// Auch mit Grafikkarte: Passt nicht alles hinein, rechnet der Prozessor mit.
+	options["num_thread"] = cpuKerneNebenDemSpiel(runtime.NumCPU())
 	if c.leise {
 		options["num_gpu"] = 0
-		options["num_thread"] = cpuKerneNebenDemSpiel(runtime.NumCPU())
 	}
 
 	payload := map[string]any{
@@ -206,6 +218,9 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 	if err != nil {
 		return nil, err
 	}
+	aussen := ctx
+	ctx, cancel := context.WithTimeout(ctx, geduld)
+	defer cancel()
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/api/chat", bytes.NewReader(daten))
 	if err != nil {
 		return nil, err
@@ -213,15 +228,19 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 	hreq.Header.Set("Content-Type", "application/json")
 	resp, err := c.hc.Do(hreq)
 	if err != nil {
-		return nil, fmt.Errorf("Die eigene Ollama-Instanz auf %s ist nicht erreichbar: %w", c.baseURL, err)
+		return nil, c.lesefehler(aussen, ctx, err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
 	if err != nil {
-		return nil, err
+		return nil, c.lesefehler(aussen, ctx, err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Ollama meldete HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		art := "bad_request"
+		if resp.StatusCode >= 500 {
+			art = "server" // zum Beispiel zu wenig Speicher
+		}
+		return nil, c.stoerung(art, fmt.Sprintf("Ollama meldete HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body))))
 	}
 	var antwort struct {
 		Model   string `json:"model"`
@@ -235,7 +254,7 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 		EvalCount     int    `json:"eval_count"`
 	}
 	if err := json.Unmarshal(body, &antwort); err != nil {
-		return nil, fmt.Errorf("Ollama lieferte keine gueltige Antwort: %w", err)
+		return nil, c.stoerung("parse", "Ollama lieferte keine gueltige Antwort: "+err.Error())
 	}
 	out := &Response{
 		Text:         strings.TrimSpace(antwort.Message.Content),
@@ -296,6 +315,16 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 		}
 	}
 	return out, nil
+}
+
+func (c *OllamaClient) lesefehler(aussen, innen context.Context, err error) error {
+	if aussen.Err() != nil {
+		return aussen.Err()
+	}
+	if innen.Err() != nil {
+		return c.stoerung("network", "Die KI auf diesem PC ist zu langsam. Öffne in Wingvox „KI“ und wähle „Kostenlos anmelden“.")
+	}
+	return c.stoerung("network", "Ollama ist auf "+c.baseURL+" nicht erreichbar: "+err.Error())
 }
 
 // cpuKerneNebenDemSpiel laesst dem Spiel mindestens die Haelfte der Kerne.
@@ -388,7 +417,7 @@ func extrahiereAbgeschnittenesSay(raw string) (string, bool) {
 // behaelt ihn im Speicher; spaetere Anfragen muessen nur noch Neues lesen.
 func (c *OllamaClient) Vorwaermen(ctx context.Context, req Request) error {
 	req.MaxTokens = 1
-	_, err := c.Chat(ctx, req)
+	_, err := c.chat(ctx, req, 5*time.Minute) // enthaelt das Laden von der Festplatte
 	return err
 }
 

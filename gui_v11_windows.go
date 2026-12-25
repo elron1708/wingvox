@@ -148,12 +148,31 @@ func (a *app) starteGrafikErkennung() {
 			cb()
 		}
 		a.ui(func() {
+			a.nutzeGrafikkarte(gb, bekannt)
 			a.aktualisiereLokalEmpfehlung()
 			if a.anbieterCombo != nil && a.gewaehlterAnbieter() == "ollama" {
 				a.aktualisiereModellVorschlaege("ollama", false)
 			}
 		})
 	})
+}
+
+// nutzeGrafikkarte nimmt einmalig die alte Automatik zurueck, die auch PCs mit
+// genug Grafikspeicher auf den langsamen Prozessor gestellt hat. Wer danach
+// selbst wieder den Prozessor waehlt, behaelt ihn.
+func (a *app) nutzeGrafikkarte(gb int, bekannt bool) {
+	if a.cfg.GrakaUmgestellt || a.istAktiv() || a.starting || a.busyLokal {
+		return
+	}
+	neu := a.cfg
+	neu.GrakaUmgestellt = true
+	if neu.GrakaSchonen == "leise" && lokal.GrakaReicht(gb, bekannt) {
+		neu.GrakaSchonen = "ausgewogen"
+		a.protokolliere(a.t("Die lokale KI nutzt jetzt deine Grafikkarte und antwortet damit viel schneller."))
+	}
+	if err := a.uebernehmeWebConfig(neu); err != nil {
+		startuplog.Log("Grafikkarte: Umstellung nicht gespeichert: %v", err)
+	}
 }
 
 func (a *app) aktualisiereLokalEmpfehlung() {
@@ -167,7 +186,7 @@ func (a *app) aktualisiereLokalEmpfehlung() {
 	gb, bekannt := a.grakaDaten()
 	emp := lokal.EmpfehlungFuer(gb, bekannt)
 	weich(a.lokalEmpfehlung.SetText(a.t("Lokal auf deinem PC: empfohlen wird %s (%s, Modell %s). %s",
-		emp.Modell.Anzeige, emp.Modell.GroesseText, emp.Modell.ID, emp.Text)))
+		emp.Modell.Anzeige, emp.Modell.GroesseText, emp.Modell.ID, emp.Text(func(s string) string { return texte.T(a.aktuSprache(), s) }))))
 }
 
 func (a *app) wechsleSprache(index int) {

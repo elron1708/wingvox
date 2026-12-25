@@ -188,7 +188,7 @@ func webAnbieter(sprache string, emp lokal.Empfehlung, installiert func(string) 
 		a := webui.Anbieter{ID: p.ID, Name: t(p.Name), Kostenlos: p.Kostenlos, Kosten: t(p.KostenSatz),
 			Anleitung: t(p.KontoHinweis), HatLink: p.KontoLink != "", Modelle: []webui.ModellWahl{}}
 		if p.ID == "ollama" {
-			for _, m := range lokal.Katalog {
+			for _, m := range lokal.Auswahl(installiert) {
 				hinweis := t(m.Beschreibung)
 				if m.Warntext != "" {
 					hinweis = t(m.Warntext)
