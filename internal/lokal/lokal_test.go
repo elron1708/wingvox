@@ -93,8 +93,8 @@ func TestEmpfehlung(t *testing.T) {
 		modell  string
 		modus   string
 	}{
-		{16, true, "qwen3:8b-q4_K_M", "ausgewogen"},
-		{24, true, "qwen3:8b-q4_K_M", "ausgewogen"},
+		{16, true, "qwen3.5:2b-q4_K_M", "leise"}, // das Spiel braucht selbst rund 12 GB
+		{24, true, "qwen3.5:4b-q4_K_M", "ausgewogen"},
 		{12, true, "qwen3.5:2b-q4_K_M", "leise"},
 		{8, true, "qwen3.5:2b-q4_K_M", "leise"},
 		{6, true, "qwen3.5:2b-q4_K_M", "leise"},
@@ -106,6 +106,12 @@ func TestEmpfehlung(t *testing.T) {
 			t.Errorf("Empfehlung(%d,%v)=%s/%s, erwartet %s/%s", f.vram, f.bekannt, e.Modell.ID, e.GrakaSchonen, f.modell, f.modus)
 		}
 	}
+	alt := arbeitsspeicherGB
+	arbeitsspeicherGB = func() int { return 32 }
+	if e := EmpfehlungFuer(12, true); e.Modell.ID != "qwen3.5:4b-q4_K_M" || e.GrakaSchonen != "leise" {
+		t.Errorf("mit 32 GB RAM erwartet 4B auf dem Prozessor, bekam %s/%s", e.Modell.ID, e.GrakaSchonen)
+	}
+	arbeitsspeicherGB = alt
 	for _, m := range Katalog {
 		if strings.Contains(strings.ToLower(m.ID), "gemma") || m.Groesse == "14B" || !strings.Contains(m.ID, "q4_K_M") {
 			t.Errorf("Katalog enthaelt unerlaubtes Modell: %+v", m)

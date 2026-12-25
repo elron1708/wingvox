@@ -1,0 +1,563 @@
+package companion
+
+import (
+	"encoding/json"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+
+	"galaxyspar/internal/config"
+)
+
+// Funkdisziplin: Das Programm (nicht das Modell) entscheidet, wann ein
+// Ereignis ueberhaupt eine Modellanfrage wert ist und was davon gesprochen
+// wird. Kleine lokale Modelle halten sich nicht zuverlaessig an Schweige-
+// Regeln im Prompt; ausserdem kostet jede vermiedene Anfrage null Token.
+
+type ereignisKlasse int
+
+const (
+	klasseLeer      ereignisKlasse = iota // nichts passiert
+	klasseLage                            // regelmaessiger Lagebericht (situation)
+	klasseKollege                         // Funkspruch eines anderen Begleiters
+	klasseWichtig                         // einzelnes Ereignis (Mission, Ankunft ...)
+	klasseGefahr                          // Angriff, Feind, schwerer Schaden
+	klasseUnbekannt                       // Format unbekannt: immer durchlassen
+	klasseRolle                           // neue Rolle/Persoenlichkeit: immer durchlassen
+	klasseSpieler                         // der Spieler spricht: immer durchlassen
+)
+
+// nie sperrt eine Klasse vollstaendig.
+const nie = time.Duration(-1)
+
+// mindestAbstand liefert den Abstand zur letzten Modellanfrage, ab dem ein
+// Ereignis dieser Klasse wieder an das Modell gehen darf.
+func mindestAbstand(stufe string, k ereignisKlasse) time.Duration {
+	switch k {
+	case klasseSpieler, klasseRolle, klasseUnbekannt:
+		return 0
+	case klasseLeer:
+		return nie
+	}
+	switch stufe {
+	case config.RedenAnfrage:
+		return nie
+	case config.RedenNormal:
+		switch k {
+		case klasseGefahr:
+			return 10 * time.Second
+		case klasseWichtig:
+			return 15 * time.Second
+		case klasseKollege:
+			return 60 * time.Second
+		}
+		return 45 * time.Second
+	default: // selten
+		switch k {
+		case klasseGefahr:
+			return 30 * time.Second
+		case klasseWichtig:
+			return 60 * time.Second
+		case klasseKollege:
+			return nie
+		}
+		return 4 * time.Minute
+	}
+}
+
+// sprechPause ist der Mindestabstand zwischen zwei unaufgeforderten Spruechen.
+func sprechPause(stufe string, k ereignisKlasse) time.Duration {
+	if k == klasseGefahr {
+		return 20 * time.Second
+	}
+	if stufe == config.RedenNormal {
+		return 20 * time.Second
+	}
+	return 90 * time.Second
+}
+
+var (
+	reGefahrTyp = regexp.MustCompile(`attack|under_fire|destroy|hostile|enem|danger|alarm|threat|damage`)
+	reZiffern   = regexp.MustCompile(`-?\d+(?:\.\d+)?`)
+)
+
+var gefahrFelder = []string{"attackers", "attacked_by", "under_attack", "enemies", "hostiles", "threats", "enemies_near"}
+
+func feldGesetzt(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case float64:
+		return x > 0
+	case string:
+		s := strings.ToLower(strings.TrimSpace(x))
+		return s != "" && s != "none" && s != "no" && s != "0"
+	case []any:
+		return len(x) > 0
+	case map[string]any:
+		return len(x) > 0
+	}
+	return true
+}
+
+func istRollenEreignis(ev map[string]any) bool {
+	for _, k := range []string{"how_to_talk", "how_to_think", "how_to_help", "how_to_tell", "personality"} {
+		if v, ok := ev[k]; ok && v != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func istGefaehrlich(ev map[string]any) bool {
+	for _, k := range gefahrFelder {
+		if feldGesetzt(ev[k]) {
+			return true
+		}
+	}
+	ships, _ := ev["led_ships"].([]any)
+	for _, s := range ships {
+		m, ok := s.(map[string]any)
+		if !ok {
+			continue
+		}
+		if h, ok := m["hull"].(float64); ok && h < 50 {
+			return true
+		}
+		for _, k := range gefahrFelder {
+			if feldGesetzt(m[k]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// istKollege prueft, ob ein Absender ein anderer Begleiter der Crew ist.
+func (c *Controller) istKollege(von string) bool {
+	von = strings.TrimSpace(von)
+	if von == "" {
+		return false
+	}
+	for _, n := range c.kollegen {
+		if strings.EqualFold(strings.TrimSpace(n), von) {
+			return true
+		}
+	}
+	return strings.EqualFold(von, strings.TrimSpace(c.cfg.BegleiterName))
+}
+
+// SetzeKollegen teilt dem Begleiter die Namen der uebrigen Crew mit, damit
+// deren Funksprueche nicht mit dem Spieler verwechselt werden. Vor Start aufrufen.
+func (c *Controller) SetzeKollegen(namen []string) {
+	c.kollegen = append([]string(nil), namen...)
+}
+
+// klassifiziere ordnet ein wait-Ergebnis ein; die wichtigste Klasse gewinnt.
+func (c *Controller) klassifiziere(raw string) ereignisKlasse {
+	t := strings.TrimSpace(raw)
+	var doc map[string]any
+	if !strings.HasPrefix(t, "{") || json.Unmarshal([]byte(t), &doc) != nil || doc == nil {
+		return klasseUnbekannt
+	}
+	var events []any
+	if liste, ok := doc["events"].([]any); ok {
+		events = liste
+	} else if _, ok := doc["event"]; ok {
+		events = []any{doc}
+	} else {
+		if istRollenEreignis(doc) {
+			return klasseRolle
+		}
+		for k := range doc {
+			switch k {
+			case "ok", "then", "time", "events", "waited", "seconds":
+			default:
+				return klasseUnbekannt
+			}
+		}
+		return klasseLeer
+	}
+	beste := klasseLeer
+	for _, e := range events {
+		k := klasseUnbekannt
+		if ev, ok := e.(map[string]any); ok {
+			typ, _ := ev["event"].(string)
+			typ = strings.ToLower(strings.TrimSpace(typ))
+			switch {
+			case typ == "chat":
+				k = klasseSpieler
+				if von, _ := ev["from"].(string); c.istKollege(von) {
+					k = klasseKollege
+				}
+			case istRollenEreignis(ev):
+				k = klasseRolle
+			case typ == "":
+				k = klasseUnbekannt
+			case reGefahrTyp.MatchString(typ) || istGefaehrlich(ev):
+				k = klasseGefahr
+			case typ == "situation":
+				k = klasseLage
+			default:
+				k = klasseWichtig
+			}
+		}
+		if k > beste {
+			beste = k
+		}
+	}
+	return beste
+}
+
+// darfAnfragen entscheidet, ob das Ereignis an das Modell geht. Unveraenderte
+// Lagen (nur Zahlen anders) zaehlen als Routine.
+func (c *Controller) darfAnfragen(k ereignisKlasse, raw string, jetzt time.Time) bool {
+	if IstStorytellerName(c.cfg.BegleiterName) {
+		return k != klasseLeer
+	}
+	sig := reZiffern.ReplaceAllString(NormalisiereText(raw), "#")
+	gleich := sig == c.letzteSignatur
+	if k == klasseGefahr && gleich {
+		k = klasseLage
+	}
+	abstand := mindestAbstand(c.stufe(), k)
+	if abstand == nie {
+		return false
+	}
+	if abstand > 0 {
+		if k == klasseLage && gleich {
+			abstand *= 3
+		}
+		if !c.letzteAnfrage.IsZero() && jetzt.Sub(c.letzteAnfrage) < abstand {
+			return false
+		}
+	}
+	c.letzteSignatur = sig
+	return true
+}
+
+// merkeAusgelassen haelt fest, was das Modell nicht gesehen hat: die letzte
+// Lage und hoechstens drei einzelne Ereignisse.
+func (c *Controller) merkeAusgelassen(k ereignisKlasse, raw string) {
+	switch k {
+	case klasseLeer:
+		return
+	case klasseLage:
+		c.verpassteLage = raw
+	default:
+		c.verpasst = append(c.verpasst, raw)
+		if len(c.verpasst) > 3 {
+			c.verpasst = c.verpasst[len(c.verpasst)-3:]
+		}
+	}
+}
+
+// nachtrag liefert die ausgelassenen Ereignisse kompakt und leert den Speicher.
+func (c *Controller) nachtrag(maxZeichen int) string {
+	teile := append([]string(nil), c.verpasst...)
+	if c.verpassteLage != "" {
+		teile = append(teile, c.verpassteLage)
+	}
+	c.verpasst = nil
+	c.verpassteLage = ""
+	if len(teile) == 0 {
+		return ""
+	}
+	for i := range teile {
+		teile[i] = KuerzeText(c.komprimiereEreignisDelta(teile[i]), maxZeichen/len(teile))
+	}
+	titel := "\nInzwischen passiert (nur zur Kenntnis):\n"
+	if c.spracheJetzt() == "en" {
+		titel = "\nMeanwhile (for your information only):\n"
+	}
+	return titel + strings.Join(teile, "\n")
+}
+
+// ---------- Was gesprochen wird ----------
+
+// reAngebot erkennt Saetze, die nur Hilfe anbieten oder auf Befehle warten.
+var reAngebot = regexp.MustCompile(`(?i)` + strings.Join([]string{
+	// Deutsch
+	`(?:wie|womit|wobei) (?:kann|darf|könnte) ich (?:\S+ ){0,4}(?:helfen|behilflich|dienen|unterstützen)`,
+	`was (?:kann|darf|soll) ich (?:\S+ ){0,2}für (?:dich|euch|sie) tun`,
+	`(?:kann|darf|soll) ich (?:\S+ ){0,6}(?:helfen|behilflich sein|für (?:dich|euch|sie) tun)\s*\?`,
+	`brauchst du (?:\S+ ){0,3}(?:hilfe|unterstützung)[^?]*\?`,
+	`(?:brauchst|willst|möchtest) du (?:sonst )?noch (?:etwas|was)(?: von mir| wissen)?\s*\?`,
+	`gibt es (?:sonst )?noch (?:etwas|was)[^?]*\?`,
+	`(?:sonst )?noch (?:etwas|was|fragen)\s*\?`,
+	`hast du (?:noch )?(?:weitere |andere |irgendwelche )?fragen[^?]*\?`,
+	`was (?:möchtest|willst) du (?:als nächstes |jetzt |heute )*(?:tun|machen|wissen)\s*\?`,
+	`(?:sag|gib)(?: mir)? (?:einfach |kurz |ruhig |gern |gerne |nur )*bescheid`,
+	`lass(?:t)? (?:es )?mich (?:es |einfach )?wissen`,
+	`melde? dich (?:einfach|jederzeit|gern|ruhig|bei mir|wenn|falls)`,
+	`ich (?:stehe|bin) (?:\S+ ){0,3}(?:zur verfügung|für dich da|bereit,? (?:dir )?zu helfen)`,
+	`ich (?:warte auf|erwarte) (?:\S+ )?(?:befehle?|anweisung(?:en)?)`,
+	`(?:wenn|falls) du (?:\S+ ){0,2}(?:etwas|was|hilfe|mich|fragen)(?: \S+){0,2} (?:brauchst|hast)`,
+	`ich habe nichts,? was ich jetzt sagen muss`,
+	`als (?:ki|künstliche intelligenz|sprachmodell)\b`,
+	// Englisch
+	`(?:how|what) (?:can|may|could) i (?:help|assist|do for you)`,
+	`(?:can|may|shall) i (?:help|assist)\b[^?]*\?`,
+	`anything else (?:i can|you need|you want|you'd like)?[^?]*\?`,
+	`let me know (?:if|when|how|what)`,
+	`(?:feel free to|don't hesitate to|just) ask`,
+	`i(?:'m| am) (?:\S+ )?(?:here to help|here for you|here if you need|ready to (?:help|assist))`,
+	`do you (?:need|want) (?:any |some |my )?(?:help|assistance)`,
+	`(?:awaiting|waiting for) (?:your |further )?(?:orders|instructions|commands)`,
+	`as an ai\b`,
+}, "|"))
+
+var (
+	reDenken  = regexp.MustCompile(`(?is)<think>.*?(?:</think>|$)`)
+	reGesten  = regexp.MustCompile(`\*[^*\n]{1,80}\*`)
+	reNurRest = regexp.MustCompile(`^[\s\p{P}]*$`)
+)
+
+func inSaetze(text string) []string {
+	var out []string
+	runen := []rune(text)
+	start := 0
+	for i, r := range runen {
+		ende := r == '\n' || ((r == '.' || r == '!' || r == '?' || r == '…') && (i+1 == len(runen) || unicode.IsSpace(runen[i+1])))
+		if !ende {
+			continue
+		}
+		if s := strings.TrimSpace(string(runen[start : i+1])); s != "" {
+			out = append(out, s)
+		}
+		start = i + 1
+	}
+	if s := strings.TrimSpace(string(runen[start:])); s != "" {
+		out = append(out, s)
+	}
+	return out
+}
+
+// saubererFunkspruch macht aus Modelltext einen sprechbaren Funkspruch: ohne
+// Denkprotokoll, Regieanweisungen, Namensvorsatz, Hilfsangebote und direkte
+// Satzwiederholungen. Leer heisst: Es bleibt nichts Sagenswertes uebrig.
+func saubererFunkspruch(text, name string, maxZeichen int) string {
+	text = reDenken.ReplaceAllString(text, " ")
+	text = strings.ReplaceAll(text, "**", "")
+	text = reGesten.ReplaceAllString(text, " ")
+	text = strings.Trim(strings.TrimSpace(text), "\"„“”`")
+	if name = strings.TrimSpace(name); name != "" && len(text) > len(name) && strings.EqualFold(text[:len(name)], name) {
+		if rest := strings.TrimSpace(text[len(name):]); strings.HasPrefix(rest, ":") {
+			text = strings.TrimSpace(rest[1:])
+		}
+	}
+	gesehen := map[string]bool{}
+	laenge := 0
+	var gut []string
+	for _, satz := range inSaetze(text) {
+		norm := NormalisiereText(satz)
+		if reAngebot.MatchString(satz) || reNurRest.MatchString(satz) || gesehen[norm] {
+			continue
+		}
+		n := len([]rune(satz))
+		if maxZeichen > 0 && laenge+n > maxZeichen {
+			if len(gut) == 0 {
+				gut = append(gut, KuerzeText(satz, maxZeichen))
+			}
+			break
+		}
+		gesehen[norm] = true
+		laenge += n + 1
+		gut = append(gut, satz)
+	}
+	return strings.Join(gut, " ")
+}
+
+// Funkspruch wendet den Sprachfilter ausserhalb der Schleife an (Probefunk).
+func Funkspruch(text, name string) string {
+	if istStillWort(text) {
+		return ""
+	}
+	return saubererFunkspruch(text, name, 600)
+}
+
+func wortMenge(s string) map[string]bool {
+	m := map[string]bool{}
+	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if len([]rune(w)) > 2 {
+			m[w] = true
+		}
+	}
+	return m
+}
+
+// aehnlich meldet, ob zwei Sprueche im Wesentlichen dasselbe sagen.
+func aehnlich(a, b string) bool {
+	x, y := wortMenge(a), wortMenge(b)
+	if len(x) < 3 || len(y) < 3 {
+		return NormalisiereText(a) == NormalisiereText(b)
+	}
+	schnitt := 0
+	for w := range x {
+		if y[w] {
+			schnitt++
+		}
+	}
+	return float64(schnitt)/float64(len(x)+len(y)-schnitt) >= 0.6
+}
+
+type spruch struct {
+	text string
+	zeit time.Time
+}
+
+// pruefeFunkspruch entscheidet, ob und was gesprochen wird. grund ist leer,
+// wenn der Spruch raus darf; sonst steht dort die Erklaerung fuers Protokoll.
+func (c *Controller) pruefeFunkspruch(roh string, jetzt time.Time) (text, grund string) {
+	if istStillWort(roh) {
+		roh = ""
+	}
+	text = saubererFunkspruch(roh, c.cfg.BegleiterName, 600)
+	antwortAufSpieler := c.aktuelleAnfrageChat
+	if text == "" {
+		if !antwortAufSpieler {
+			return "", "nur Floskeln"
+		}
+		if c.sprueche > 0 {
+			return "", "nur Floskeln"
+		}
+		if c.spracheJetzt() == "en" {
+			return "Go ahead.", ""
+		}
+		return "Ich höre.", ""
+	}
+	grenze := 1
+	if antwortAufSpieler {
+		grenze = 2
+	}
+	if c.sprueche >= grenze {
+		return "", "in dieser Runde wurde schon gesprochen"
+	}
+	if antwortAufSpieler {
+		return text, ""
+	}
+	if c.klasse != klasseUnbekannt && c.klasse != klasseRolle {
+		if !c.letztesSayZeit.IsZero() && jetzt.Sub(c.letztesSayZeit) < sprechPause(c.stufe(), c.klasse) {
+			return "", "Sprechpause"
+		}
+	}
+	for _, alt := range c.letzteSprueche {
+		if jetzt.Sub(alt.zeit) < 10*time.Minute && aehnlich(alt.text, text) {
+			return "", "sagt dasselbe wie vorhin"
+		}
+	}
+	return text, ""
+}
+
+func (c *Controller) merkeSpruch(text string, jetzt time.Time) {
+	c.sprueche++
+	c.letztesSayNorm = NormalisiereText(text)
+	c.letztesSayZeit = jetzt
+	c.letzteSprueche = append(c.letzteSprueche, spruch{text, jetzt})
+	if len(c.letzteSprueche) > 6 {
+		c.letzteSprueche = c.letzteSprueche[len(c.letzteSprueche)-6:]
+	}
+}
+
+// istFrage erkennt Fragen, fuer die sich ein Blick ins Handbuch lohnt.
+func istFrage(text string) bool {
+	if strings.Contains(text, "?") {
+		return true
+	}
+	low := strings.ToLower(strings.TrimSpace(text))
+	for _, w := range []string{"wie ", "was ", "wo ", "warum ", "wann ", "welche", "wofür ", "how ", "what ", "where ", "why ", "when ", "which "} {
+		if strings.HasPrefix(low, w) || strings.Contains(low, ", "+w) {
+			return true
+		}
+	}
+	return false
+}
+
+// spielerText liest den Text der Spieler-Nachricht aus einem Ereignis.
+func (c *Controller) spielerText(raw string) string {
+	var doc struct {
+		Events []map[string]any `json:"events"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return ""
+	}
+	for i := len(doc.Events) - 1; i >= 0; i-- {
+		ev := doc.Events[i]
+		if typ, _ := ev["event"].(string); !strings.EqualFold(typ, "chat") {
+			continue
+		}
+		if von, _ := ev["from"].(string); c.istKollege(von) {
+			continue
+		}
+		for _, k := range []string{"text", "message", "says", "content"} {
+			if s, ok := ev[k].(string); ok && strings.TrimSpace(s) != "" {
+				return strings.TrimSpace(s)
+			}
+		}
+	}
+	return ""
+}
+
+// kompakt meldet, ob mit kurzem Prompt und kleiner Werkzeugliste gearbeitet
+// wird (Sparmodus). Lokale Modelle behalten alle Werkzeuge, siehe gefuehrt.go.
+func (c *Controller) kompakt() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cfg.SparModus
+}
+
+// istStillWort erkennt das vereinbarte Schweige-Wort des kompakten Prompts.
+func istStillWort(text string) bool {
+	t := strings.Trim(strings.ToUpper(strings.TrimSpace(text)), ".!\"' ")
+	return t == "STILL" || t == "SILENT"
+}
+
+func (c *Controller) stufe() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cfg.Redselig
+}
+
+// SetzeRedseligkeit aendert im laufenden Betrieb, wie oft sich der Begleiter
+// ungefragt melden darf.
+func (c *Controller) SetzeRedseligkeit(stufe string) {
+	c.mu.Lock()
+	c.cfg.Redselig = stufe
+	c.cfg.Normalize()
+	c.stand++
+	c.mu.Unlock()
+}
+
+// merkeRolle uebernimmt eine im Spiel geaenderte Persoenlichkeit dauerhaft in
+// den System-Prompt. Im Verlauf allein wuerde sie nach wenigen Nachrichten
+// herausfallen, und der Begleiter fiele in den alten Ton zurueck.
+func (c *Controller) merkeRolle(raw string) {
+	var doc map[string]any
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return
+	}
+	liste, _ := doc["events"].([]any)
+	if len(liste) == 0 {
+		liste = []any{doc}
+	}
+	for _, e := range liste {
+		ev, ok := e.(map[string]any)
+		if !ok || !istRollenEreignis(ev) {
+			continue
+		}
+		nur := map[string]any{}
+		for _, k := range []string{"personality", "how_to_talk", "how_to_think", "how_to_help"} {
+			if v, ok := ev[k]; ok {
+				nur[k] = v
+			}
+		}
+		if b, err := json.Marshal(nur); err == nil {
+			if info := extrahiereTakePilotBriefing(string(b), 1200); info != "" {
+				c.rollenNachtrag = info
+			}
+		}
+	}
+}

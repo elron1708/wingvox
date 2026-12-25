@@ -89,16 +89,6 @@ func TestExtrahiereBegleiterName(t *testing.T) {
 	}
 }
 
-type limitBrain struct{ err error }
-
-func (b limitBrain) ActiveModel() string { return "cloud" }
-func (b limitBrain) Models() []provider.ModelInfo {
-	return nil
-}
-func (b limitBrain) Chat(context.Context, provider.Request) (*provider.Response, error) {
-	return nil, b.err
-}
-
 type okBrain struct{}
 
 func (okBrain) ActiveModel() string { return "qwen3.5:2b-q4_K_M" }
@@ -109,20 +99,66 @@ func (okBrain) Chat(context.Context, provider.Request) (*provider.Response, erro
 	return &provider.Response{Text: "ok", Model: "qwen3.5:2b-q4_K_M"}, nil
 }
 
-func TestFallbackModel(t *testing.T) {
-	switched := ""
-	fb := &fallbackModel{
-		primary: limitBrain{err: &provider.APIError{Art: "rate_limit", Status: 429, Nachricht: "limit"}},
-		buildLokal: func(context.Context) (provider.ChatModel, error) {
-			return okBrain{}, nil
-		},
-		onSwitch: func(m string) { switched = m },
+func TestKetteWechseltUndKehrtZurueck(t *testing.T) {
+	uhr := time.Now()
+	haupt := &wechselBrain{err: &provider.APIError{Art: "rate_limit", Status: 429, Nachricht: "Rate limit exceeded: free-models-per-day"}}
+	gewechselt := []string{}
+	k := neueKette(haupt, "Dienst A", []*kettenGlied{
+		{name: "kaputt", bauen: func(context.Context) (provider.ChatModel, error) { return nil, fmt.Errorf("nicht eingerichtet") }},
+		{name: "Dienst B", bauen: func(context.Context) (provider.ChatModel, error) { return okBrain{}, nil }},
+	})
+	k.jetzt = func() time.Time { return uhr }
+	k.warte = func(context.Context, time.Duration) {}
+	k.onWechsel = func(n string) { gewechselt = append(gewechselt, n) }
+	frage := func() string {
+		r, err := k.Chat(context.Background(), provider.Request{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Text
 	}
-	resp, err := fb.Chat(context.Background(), provider.Request{})
-	if err != nil || resp == nil || resp.Text != "ok" {
-		t.Fatalf("expected fallback response, got resp=%v err=%v", resp, err)
+	if frage() != "ok" || k.ActiveModel() != "qwen3.5:2b-q4_K_M" || haupt.n != 1 {
+		t.Fatalf("kein Wechsel auf die Reserve: %v, %d Versuche", gewechselt, haupt.n)
 	}
-	if !fb.istLokalAktiv() || switched != "qwen3.5:2b-q4_K_M" || fb.ActiveModel() != "qwen3.5:2b-q4_K_M" {
-		t.Fatalf("fallback state not updated: aktiv=%v switched=%q active=%q", fb.istLokalAktiv(), switched, fb.ActiveModel())
+	frage()
+	if haupt.n != 1 {
+		t.Fatal("gesperrter Dienst darf nicht weiter gefragt werden")
 	}
+	haupt.err = nil
+	uhr = uhr.Add(4 * time.Hour)
+	if frage() != "haupt" || fmt.Sprint(gewechselt) != "[Dienst B Dienst A]" {
+		t.Fatalf("nach der Sperre muss der bevorzugte Dienst zurueckkommen: %v", gewechselt)
+	}
+}
+
+func TestKetteWartetKurzStattZuWechseln(t *testing.T) {
+	haupt := &wechselBrain{err: &provider.APIError{Art: "rate_limit", Status: 429, Nachricht: "too many requests"}, einmal: true}
+	k := neueKette(haupt, "A", []*kettenGlied{{name: "B", bauen: func(context.Context) (provider.ChatModel, error) { return okBrain{}, nil }}})
+	k.warte = func(context.Context, time.Duration) {}
+	if r, err := k.Chat(context.Background(), provider.Request{}); err != nil || r.Text != "haupt" {
+		t.Fatalf("%v %v", r, err)
+	}
+	haupt.err, haupt.einmal = &provider.APIError{Art: "bad_request", Status: 400}, false
+	if _, err := k.Chat(context.Background(), provider.Request{}); err == nil {
+		t.Fatal("fehlerhafte Anfrage darf nicht zur Reserve wandern")
+	}
+}
+
+type wechselBrain struct {
+	err    error
+	einmal bool
+	n      int
+}
+
+func (b *wechselBrain) ActiveModel() string          { return "haupt" }
+func (b *wechselBrain) Models() []provider.ModelInfo { return nil }
+func (b *wechselBrain) Chat(context.Context, provider.Request) (*provider.Response, error) {
+	b.n++
+	if err := b.err; err != nil {
+		if b.einmal {
+			b.err = nil
+		}
+		return nil, err
+	}
+	return &provider.Response{Text: "haupt"}, nil
 }

@@ -323,6 +323,7 @@ func (m *entladeModel) Entlade(context.Context) error {
 }
 
 func TestSitzungsendeEntlaedtLokalesModell(t *testing.T) {
+	t.Setenv("GALAXY_SPAR_CONFIG", t.TempDir()+"/config.json")
 	host := &fakeHost{tools: testWerkzeuge(), blockStarted: make(chan struct{})}
 	model := &entladeModel{fakeModel: &fakeModel{}}
 	cfg := config.Config{Anbieter: "ollama", Modell: "qwen3.5:4b-q4_K_M", BegleiterName: "Stern", WarteSekunden: 7}
@@ -347,6 +348,7 @@ func TestSitzungsendeEntlaedtLokalesModell(t *testing.T) {
 }
 
 func TestBegleiterSchleifeKomplett(t *testing.T) {
+	t.Setenv("GALAXY_SPAR_CONFIG", t.TempDir()+"/config.json")
 	host := &fakeHost{tools: testWerkzeuge(), blockStarted: make(chan struct{})}
 	model := &fakeModel{}
 	cfg := config.Config{

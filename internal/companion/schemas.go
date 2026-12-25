@@ -212,6 +212,20 @@ func ErlaubteToolsFuerRolleUndShow(tools []mcp.Tool, lookErlaubt, istStoryteller
 	return out
 }
 
+// KompakteTools behaelt nur die Werkzeuge, die ein Begleiter fuer Funk und
+// Befehle braucht. Jede Werkzeugbeschreibung kostet bei jeder Anfrage Token,
+// und kleine Modelle waehlen aus wenigen Werkzeugen deutlich sicherer.
+func KompakteTools(tools []mcp.Tool) []mcp.Tool {
+	out := make([]mcp.Tool, 0, len(tools))
+	for _, t := range tools {
+		switch strings.ToLower(strings.TrimSpace(t.Name)) {
+		case "say", "order", "options", "state", "missions", "show", "nachschlagen":
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // ToolNamen liefert die Namen in stabiler (sortierter) Reihenfolge.
 func ToolNamen(tools []mcp.Tool) []string {
 	namen := make([]string, 0, len(tools))
@@ -226,6 +240,11 @@ func ToolNamen(tools []mcp.Tool) []string {
 // Lange Tool-Beschreibungen werden deterministisch gekuerzt (Prefix-Caching bleibt
 // stabil), waehrend Name und Parameter-Schema vollstaendig erhalten bleiben.
 func AlsProviderTools(tools []mcp.Tool) []provider.ToolDef {
+	return AlsProviderToolsMit(tools, 180)
+}
+
+// AlsProviderToolsMit erlaubt eine andere Laenge der Beschreibungen.
+func AlsProviderToolsMit(tools []mcp.Tool, maxZeichen int) []provider.ToolDef {
 	out := make([]provider.ToolDef, 0, len(tools))
 	for _, t := range tools {
 		schema := t.InputSchema
@@ -234,16 +253,15 @@ func AlsProviderTools(tools []mcp.Tool) []provider.ToolDef {
 		}
 		out = append(out, provider.ToolDef{
 			Name:        t.Name,
-			Description: komprimiereToolBeschreibung(t.Description),
+			Description: komprimiereToolBeschreibung(t.Description, maxZeichen),
 			Schema:      schema,
 		})
 	}
 	return out
 }
 
-func komprimiereToolBeschreibung(desc string) string {
+func komprimiereToolBeschreibung(desc string, maxRunes int) string {
 	sauber := strings.Join(strings.Fields(strings.TrimSpace(desc)), " ")
-	const maxRunes = 180
 	runes := []rune(sauber)
 	if len(runes) <= maxRunes {
 		return sauber

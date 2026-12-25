@@ -15,7 +15,7 @@ const (
 
 	// Feste Anfrage-Werte fuer den Lokal-Modus.
 	NumCtx           = 8192
-	NumCtxCPU        = 6144
+	NumCtxCPU        = 8192 // Regeln, alle Werkzeuge und Verlauf muessen hineinpassen
 	KeepAliveSitzung = "30m"
 )
 

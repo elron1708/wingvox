@@ -593,6 +593,11 @@ func (c *OpenRouterClient) Chat(ctx context.Context, req Request) (*Response, er
 		if !openRouterWechselSinnvoll(err) {
 			return nil, err
 		}
+		// Das Tageslimit gilt fuer alle Gratis-Modelle zusammen, und jeder weitere
+		// Versuch wuerde nur Anfragen verbrennen. Deshalb auch hoechstens drei.
+		if ae, ok := AsAPIError(err); ok && strings.Contains(strings.ToLower(ae.Nachricht), "per-day") || i >= 2 {
+			return nil, err
+		}
 		naechstes := ""
 		for j := i + 1; j < len(kandidaten); j++ {
 			if c.vorAufrufNochmalFiltern(kandidaten[j].ID) {

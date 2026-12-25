@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wingvox Bordfunk</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="" width="34" height="34">
+  <strong class="marke">Wingvox</strong>
+  <nav id="nav"></nav>
+  <button id="schrift" class="neben"></button>
+  <button id="haupt" class="haupt"></button>
+</header>
+<div id="hinweis" class="hinweis" hidden role="alert"></div>
+<main id="main">
+  <section id="s-bruecke" class="bruecke">
+    <div class="links">
+      <div id="orbit" class="orbit">
+        <svg viewBox="0 0 640 380" aria-hidden="true">
+          <defs>
+            <linearGradient id="pl" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#FFB25E"/><stop offset="1" stop-color="#EF6A12"/></linearGradient>
+            <clipPath id="vorn"><rect x="-400" y="0" width="800" height="300"/></clipPath>
+          </defs>
+          <g id="sterne"></g>
+          <g transform="translate(320 190) rotate(-14)">
+            <ellipse class="ring" rx="262" ry="92"/>
+            <circle r="78" fill="url(#pl)"/>
+            <ellipse class="ring" rx="262" ry="92" clip-path="url(#vorn)"/>
+          </g>
+        </svg>
+        <div id="monde"></div>
+      </div>
+      <div class="lage" aria-live="polite"><h1 id="lageTitel"></h1><p id="lageText"></p></div>
+      <div class="reden">
+        <h2 id="redenTitel"></h2>
+        <div id="redenWahl" class="stufen" role="radiogroup"></div>
+        <p id="redenText"></p>
+      </div>
+      <p id="bilanz" class="bilanz"></p>
+    </div>
+    <div class="rechts">
+      <div class="funkkopf"><h2 id="funkTitel"></h2><label class="schalter klein"><input type="checkbox" id="alles"><span id="allesText"></span></label></div>
+      <div id="start3" class="start3" hidden></div>
+      <ol id="funk" class="funk"></ol>
+      <form id="probe" class="probe"><input id="probeText" autocomplete="off" maxlength="400"><button class="neben"></button></form>
+    </div>
+  </section>
+  <section id="s-crew" class="blatt" hidden></section>
+  <section id="s-ki" class="blatt" hidden></section>
+  <section id="s-optionen" class="blatt" hidden></section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

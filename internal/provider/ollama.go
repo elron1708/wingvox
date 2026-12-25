@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -15,7 +17,7 @@ import (
 const (
 	OllamaBasisURL    = "http://127.0.0.1:11435"
 	OllamaNumCtx      = 8192
-	OllamaNumCtxCPU   = 6144
+	OllamaNumCtxCPU   = 8192 // Regeln, alle Werkzeuge und Verlauf muessen hineinpassen
 	OllamaNumPredict  = 600
 	OllamaKeepAlive   = "30m"
 	OllamaTemperatur  = 0.7
@@ -171,6 +173,7 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 	}
 	if c.leise {
 		options["num_gpu"] = 0
+		options["num_thread"] = cpuKerneNebenDemSpiel(runtime.NumCPU())
 	}
 
 	payload := map[string]any{
@@ -256,6 +259,12 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 			Arguments: args,
 		})
 	}
+	// Kleine Modelle schreiben Aufrufe manchmal als Text statt als Aufruf.
+	if len(out.ToolCalls) == 0 && len(req.Tools) > 0 {
+		if rufe, rest := aufrufeAusText(out.Text, req.Tools); len(rufe) > 0 {
+			out.ToolCalls, out.Text = rufe, rest
+		}
+	}
 	// JSON-Schema-Zwang: Content kann das Werkzeug-Objekt {"tool":..,"arguments":..} sein.
 	if len(out.ToolCalls) == 0 && len(req.Tools) > 0 && strings.HasPrefix(out.Text, "{") {
 		var huelle struct {
@@ -285,6 +294,57 @@ func (c *OllamaClient) Chat(ctx context.Context, req Request) (*Response, error)
 		}
 	}
 	return out, nil
+}
+
+// cpuKerneNebenDemSpiel laesst dem Spiel mindestens die Haelfte der Kerne.
+// Ohne Begrenzung nimmt Ollama alle physischen Kerne, und das Spiel ruckelt.
+func cpuKerneNebenDemSpiel(logisch int) int {
+	n := logisch/2 - 2
+	if n < 3 {
+		n = 3
+	}
+	if n > logisch {
+		n = logisch
+	}
+	return n
+}
+
+var reAufrufText = regexp.MustCompile("(?s)<tool_call>\\s*(\\{.*?\\})\\s*(?:</tool_call>|$)|```(?:json)?\\s*(\\{.*?\\})\\s*```")
+
+// aufrufeAusText rettet Werkzeugaufrufe der Form {"name":..,"arguments":{..}},
+// die im Antworttext statt im Aufruf-Feld stehen. Nur bekannte Werkzeuge zaehlen.
+func aufrufeAusText(text string, tools []ToolDef) ([]ToolCall, string) {
+	var out []ToolCall
+	nimm := func(roh string) bool {
+		var a struct {
+			Name       string          `json:"name"`
+			Arguments  json.RawMessage `json:"arguments"`
+			Parameters json.RawMessage `json:"parameters"`
+		}
+		if json.Unmarshal([]byte(strings.TrimSpace(roh)), &a) != nil || !hatTool(tools, a.Name) {
+			return false
+		}
+		args := a.Arguments
+		if len(args) == 0 {
+			args = a.Parameters
+		}
+		if len(args) == 0 || string(args) == "null" {
+			args = json.RawMessage("{}")
+		}
+		out = append(out, ToolCall{ID: fmt.Sprintf("ollama-text-%d", len(out)), Name: a.Name, Arguments: string(args)})
+		return true
+	}
+	if nimm(text) {
+		return out, ""
+	}
+	rest := reAufrufText.ReplaceAllStringFunc(text, func(s string) string {
+		m := reAufrufText.FindStringSubmatch(s)
+		if nimm(m[1] + m[2]) {
+			return ""
+		}
+		return s
+	})
+	return out, strings.TrimSpace(rest)
 }
 
 func hatTool(tools []ToolDef, name string) bool {
@@ -320,6 +380,14 @@ func extrahiereAbgeschnittenesSay(raw string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// Vorwaermen laesst das Modell den festen Anfang der Anfrage einlesen. Ollama
+// behaelt ihn im Speicher; spaetere Anfragen muessen nur noch Neues lesen.
+func (c *OllamaClient) Vorwaermen(ctx context.Context, req Request) error {
+	req.MaxTokens = 1
+	_, err := c.Chat(ctx, req)
+	return err
 }
 
 // Entlade ladt das Modell aktiv aus dem Speicher (keep_alive 0, Sitzungsende).

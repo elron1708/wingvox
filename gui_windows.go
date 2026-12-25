@@ -60,8 +60,11 @@ func setzeFarbschema(dunkel bool) {
 }
 
 type logZeile struct {
-	Zeit string
-	Text string
+	Zeit  string
+	Text  string
+	Am    time.Time
+	Art   string // leer = Hinweis des Programms, "probe" = Probefunk
+	Pilot string
 }
 
 type app struct {
@@ -195,6 +198,11 @@ type app struct {
 	testChatLaeuft     bool
 	onGrafikFertig     func()
 
+	// Neue Oberflaeche (nil = klassisches Fenster)
+	web                 *webFenster
+	webFehler           string
+	lokalOhneRueckfrage bool
+
 	// Laufzeit
 	spracheMu sync.RWMutex
 	mu        sync.Mutex
@@ -295,11 +303,19 @@ func runGUIIntern(version string) int {
 		stopTicker: make(chan struct{}),
 	}
 	setzeFarbschema(a.cfg.DunkelModus)
+	neueOberflaeche := neueOberflaecheMoeglich(a.cfg)
 	if ladefehler == "" && a.cfg.OnboardingNoetig() {
 		if res := updater.VorStartPruefen(context.Background(), a.version, a.cfg.AutoUpdate, os.Args[1:], startuplog.Log); res.Aktualisiert {
 			startuplog.Log("GUI: Vor-Start-Update auf %s installiert; beende alte Instanz", res.Version)
 			return 0
 		}
+		if neueOberflaeche {
+			// Die neue Oberflaeche fuehrt selbst durch die ersten drei Schritte.
+			a.cfg.OnboardingAbschliessen()
+			weich(config.Save(pfad, a.cfg))
+		}
+	}
+	if ladefehler == "" && a.cfg.OnboardingNoetig() {
 		startuplog.Log("GUI: Erster Start oder Einrichtung offen; oeffne Onboarding-Fenster")
 		onb := neuesOnboarding(a, &a.cfg, true)
 		if err := onb.baue(); err != nil {
@@ -346,15 +362,27 @@ func runGUIIntern(version string) int {
 	a.aktualisiereLokalEmpfehlung()
 	a.protokolliere(a.t("Wingvox %s gestartet."), version)
 	a.leeresProtokoll()
-	a.mw.Show()
+	if neueOberflaeche {
+		if err := a.starteWebOberflaeche(); err != nil {
+			startuplog.Errorf("GUI: Neue Oberflaeche nicht verfuegbar, zeige klassisches Fenster: %v", err)
+			neueOberflaeche = false
+		} else {
+			startuplog.Log("GUI: Neue Oberflaeche gestartet")
+		}
+	}
+	if !neueOberflaeche {
+		a.mw.Show()
+	}
 	if a.nachUpdate {
 		a.zeigeAktualisiertHinweis(version)
 	}
-	weich(a.mw.SetFocus())
-	if err := a.mw.Activate(); err != nil {
-		startuplog.Log("GUI: Aktivieren lieferte: %v", err)
+	if !neueOberflaeche {
+		weich(a.mw.SetFocus())
+		if err := a.mw.Activate(); err != nil {
+			startuplog.Log("GUI: Aktivieren lieferte: %v", err)
+		}
+		startuplog.Log("GUI: Hauptfenster sichtbar; Titel=%q", a.mw.Title())
 	}
-	startuplog.Log("GUI: Hauptfenster sichtbar; Titel=%q", a.mw.Title())
 	a.starteGrafikErkennung()
 	startuplog.SafeGo("Ticker", a.ticker)
 	startuplog.Log("GUI: Nachrichtenschleife gestartet")
@@ -535,6 +563,10 @@ func (a *app) baueFenster() error {
 	lbl.SetTextColor(farbeLeise)
 	weich(lbl.SetText("Galaxy Unwritten   ·   Wingvox " + a.version))
 	weich(fussLay.SetStretchFactor(lbl, 1))
+	neuBtn := pruefeWert(walk.NewPushButton(fussZeile))
+	neuBtn.SetFont(a.schriftButton)
+	a.merkeText(neuBtn, "Neue Oberfläche")
+	neuBtn.Clicked().Attach(func() { a.zurNeuenOberflaeche() })
 	hilfeBtn := pruefeWert(walk.NewPushButton(fussZeile))
 	a.hilfeBtn = hilfeBtn
 	hilfeBtn.SetFont(a.schriftButton)
@@ -1634,7 +1666,8 @@ func (a *app) protokolliere(text string, args ...any) {
 	if text == "" {
 		return
 	}
-	z := logZeile{Zeit: time.Now().Format("15:04:05"), Text: text}
+	jetzt := time.Now()
+	z := logZeile{Zeit: jetzt.Format("15:04:05"), Text: text, Am: jetzt}
 	a.guiLogs = append(a.guiLogs, z)
 	if len(a.guiLogs) > 400 {
 		a.guiLogs = a.guiLogs[len(a.guiLogs)-400:]
@@ -1947,6 +1980,7 @@ func (a *app) zeigeSnapshot(snap companion.Snapshot) {
 			txt += " " + a.t("Was du jetzt tust:") + " " + tun
 		}
 		weich(a.statusDetail.SetText(txt))
+		a.webFehler = txt // bleibt nach dem automatischen Stopp sichtbar
 		if a.technikLabel != nil {
 			weich(a.technikLabel.SetText(snap.Technik))
 		}

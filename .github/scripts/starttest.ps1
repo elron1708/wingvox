@@ -138,6 +138,8 @@ function Invoke-Szenario {
     $psi.EnvironmentVariables["APPDATA"] = $appDataDir
     $psi.EnvironmentVariables["GALAXY_SPAR_OLLAMA"] = (Join-Path $root "gibt-es-nicht\ollama.exe")
     $psi.EnvironmentVariables["GALAXY_SPAR_SPIEL_LAEUFT"] = "0"
+    # Der Starttest prueft das klassische Fenster; die neue Oberflaeche laeuft in Edge.
+    $psi.EnvironmentVariables["WINGVOX_KLASSISCH"] = "1"
     $psi.EnvironmentVariables["HTTPS_PROXY"] = "http://127.0.0.1:9"
     $psi.EnvironmentVariables["HTTP_PROXY"] = "http://127.0.0.1:9"
     $psi.EnvironmentVariables["NO_PROXY"] = ""
@@ -182,7 +184,7 @@ function Invoke-Szenario {
     if (-not [WVWin]::Responsive($main)) { $p.Kill(); Fail "Nachrichtenschleife antwortet nicht (SendMessageTimeout)" $logPath }
     if (-not (Test-Path -LiteralPath $logPath)) { $p.Kill(); Fail "startup.log wurde nicht angelegt: $logPath" "" }
     $logText = Get-Content -LiteralPath $logPath -Raw -Encoding UTF8
-    foreach ($needle in @("=== Wingvox Start ===", "GUI: Konfigurationspfad=", "GUI: Hauptfenster sichtbar", "GUI: Nachrichtenschleife gestartet", "Version=1.4.5")) {
+    foreach ($needle in @("=== Wingvox Start ===", "GUI: Konfigurationspfad=", "GUI: Hauptfenster sichtbar", "GUI: Nachrichtenschleife gestartet", "Version=1.5.0")) {
         if ($logText -notmatch [regex]::Escape($needle)) { $p.Kill(); Fail "startup.log enthaelt nicht: $needle" $logPath }
     }
     if ($ExpectError) {
@@ -234,5 +236,27 @@ Invoke-Szenario -Name "defekte-config" -ConfigContent "{ das ist kein json" -Exp
 Invoke-Szenario -Name "wiederholter-start" -ConfigContent "__DELETE__" -RunIndex 2
 # 5) Start mit -diagnose: ausfuehrliche Startschritte im Protokoll
 Invoke-Szenario -Name "diagnose-flag" -ConfigContent "__DELETE__" -RunIndex 1 -AppArgs @("-diagnose") -ExpectDiagnose
+
+# 6) Neue Oberflaeche: Edge-Fenster muss sich mit Wingvox verbinden
+$logPath = Join-Path $localDir "WingVox\startup.log"
+Remove-Item -LiteralPath $logPath, $configPath -ErrorAction SilentlyContinue
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = $exeCopy
+$psi.WorkingDirectory = $appDir
+$psi.UseShellExecute = $false
+$psi.EnvironmentVariables["LOCALAPPDATA"] = $localDir
+$psi.EnvironmentVariables["APPDATA"] = $appDataDir
+$psi.EnvironmentVariables["GALAXY_SPAR_SPIEL_LAEUFT"] = "0"
+$psi.EnvironmentVariables["HTTPS_PROXY"] = "http://127.0.0.1:9"
+$p = [System.Diagnostics.Process]::Start($psi)
+$verbunden = $false
+for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
+    Start-Sleep -Milliseconds 500
+    if ((Test-Path -LiteralPath $logPath) -and ((Get-Content -LiteralPath $logPath -Raw -Encoding UTF8) -match "Neue Oberflaeche verbunden")) { $verbunden = $true; break }
+}
+$beendet = $p.HasExited
+if (-not $beendet) { & taskkill /PID $p.Id /T /F | Out-Null }
+if (-not $verbunden) { Fail "Neue Oberflaeche hat sich nicht verbunden (Prozess beendet=$beendet)" $logPath }
+Write-Host "OK: neue-oberflaeche"
 
 Write-Host "STARTTEST BESTANDEN: $Label ($($script:ScenarioNr) Szenarien)"
