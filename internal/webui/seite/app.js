@@ -232,7 +232,7 @@ function crewSeite() {
 
 function kiSeite() {
   const e = S.einstellungen, d = dienst();
-  form("ki", [S.warte, S.erfolg, e.verbunden, e.anbieter, e.schluesselGesetzt, e.modell, e.basisUrl, e.leise, e.sparModus, e.fallbackLokal, e.bildschirm, S.empfehlung, d.modelle, S.lokalLaeuft && [S.lokalProzent, S.lokalText], S.testLaeuft, S.testText], () => {
+  form("ki", [S.warte, S.erfolg, e.verbunden, e.anbieter, e.schluesselGesetzt, e.modell, e.basisUrl, e.leise, e.sparModus, e.fallbackLokal, e.bildschirm, S.empfehlung, S.grakaReicht, d.modelle, S.lokalLaeuft && [S.lokalProzent, S.lokalText], S.testLaeuft, S.testText], () => {
     const zu = gesperrt() || S.lokalLaeuft, lokal = e.anbieter === "ollama";
     const wahl = a => el("button", { role: "radio", "aria-checked": String(a.id === e.anbieter), disabled: zu, onclick: () => speichere({ anbieter: a.id }) }, a.name);
     const ist = (a, art) => art === "lokal" ? a.id === "ollama" : art === "frei" ? a.kostenlos && a.id !== "ollama" : !a.kostenlos && a.id !== "ollama";
@@ -263,7 +263,7 @@ function kiSeite() {
     const teile = [el("h2", {}, d.name), el("p", {}, d.kosten)];
     if (lokal) {
       teile.push(el("p", { style: "margin:8px 0 14px;color:var(--ring)" }, S.empfehlung), zeile(L("Modell", "Model"), liste, m && m.hinweis),
-        zeile(L("Läuft auf", "Runs on"), el("select", { disabled: zu, onchange: ev => speichere({ leise: ev.target.value === "1" }) }, el("option", { value: "1", selected: e.leise }, L("Prozessor, Grafikkarte bleibt frei", "Processor, graphics card stays free")), el("option", { value: "0", selected: !e.leise }, L("Grafikkarte, schneller", "Graphics card, faster"))), L("Das Spiel braucht selbst rund 12 GB Grafikspeicher. Die Grafikkarte lohnt sich erst ab etwa 20 GB.", "The game itself needs about 12 GB of video memory. The graphics card is only worth it from about 20 GB.")));
+        !S.grakaReicht && e.leise ? zeile(L("Läuft auf", "Runs on"), el("strong", {}, L("Prozessor", "Processor")), L("Die Grafikkarte bleibt ganz dem Spiel.", "The graphics card is left entirely to the game.")) : zeile(L("Läuft auf", "Runs on"), el("select", { disabled: zu, onchange: ev => speichere({ leise: ev.target.value === "1" }) }, el("option", { value: "1", selected: e.leise }, L("Prozessor, Grafikkarte bleibt frei", "Processor, graphics card stays free")), el("option", { value: "0", selected: !e.leise }, L("Grafikkarte, schneller", "Graphics card, faster"))), L("Das Spiel braucht selbst rund 12 GB Grafikspeicher. Die Grafikkarte lohnt sich erst ab etwa 20 GB.", "The game itself needs about 12 GB of video memory. The graphics card is only worth it from about 20 GB.")));
       if (S.lokalLaeuft) teile.push(el("div", { class: "balken", role: "progressbar", "aria-valuenow": S.lokalProzent }, el("i", { style: `width:${S.lokalProzent}%` })), el("p", {}, S.lokalText));
       else teile.push(zeile(L("Einrichten", "Set up"), el("div", { class: "reihe" }, el("button", { class: "haupt", disabled: zu, onclick: () => aktion("lokal", { modell: m.id }) }, m.installiert ? L("Prüfen und reparieren", "Check and repair") : L("Herunterladen und einrichten", "Download and set up"))), m.installiert ? null : L("Lädt Ollama und das Modell. Beende vorher das Spiel.", "Downloads Ollama and the model. Close the game first.")));
     } else {

@@ -110,6 +110,7 @@ type Stand struct {
 	Einstellungen Einstellungen `json:"einstellungen"`
 	Anbieter      []Anbieter    `json:"anbieter"`
 	Empfehlung    string        `json:"empfehlung"`
+	GrakaReicht   bool          `json:"grakaReicht"` // Modell passt neben das Spiel auf die Grafikkarte
 	LokalLaeuft   bool          `json:"lokalLaeuft"`
 	LokalProzent  int           `json:"lokalProzent"`
 	LokalText     string        `json:"lokalText,omitempty"`

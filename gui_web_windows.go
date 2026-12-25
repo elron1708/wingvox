@@ -442,6 +442,7 @@ func (a *app) webStand() webui.Stand {
 		Fehler: a.webFehler, Einstellungen: webEinstellungen(a.cfg),
 		Anbieter:    a.webAnbieterListe(emp),
 		Empfehlung:  a.t("Empfehlung für deinen PC: %s", emp.Text),
+		GrakaReicht: lokal.GrakaReicht(gb, bekannt),
 		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testStatusLabel.Text(),
 		AktivesModell: a.cfg.Modell,
 	}

@@ -64,17 +64,6 @@ var Katalog = []Modell{
 		Veraltet:     true,
 	},
 	{
-		ID:           "qwen3.5:9b-q4_K_M",
-		Anzeige:      "Qwen3.5 9B (für starke Grafikkarten)",
-		Groesse:      "9B",
-		GroesseGB:    6.6,
-		GroesseText:  "ca. 6,6 GB (ungefähr)",
-		Rolle:        "staerker",
-		Lizenz:       "Apache-2.0",
-		Warntext:     "Lohnt sich nur mit 24 GB Grafikspeicher oder mehr. Auf dem Prozessor antwortet es etwa halb so schnell wie das 4B-Modell.",
-		Beschreibung: "Der große Bruder des 4B-Modells.",
-	},
-	{
 		ID:           "qwen4:35b-a3b-q4_K_M",
 		Anzeige:      "Qwen4 35B (am klügsten, ab 64 GB Arbeitsspeicher)",
 		Groesse:      "35B",
@@ -99,11 +88,12 @@ var Katalog = []Modell{
 }
 
 // Auswahl liefert die Modelle fuer die Anzeige. Ueberholte erscheinen nur noch
-// bei Leuten, die sie schon geladen haben.
+// bei Leuten, die sie schon geladen haben, das grosse nur mit genug Arbeitsspeicher.
 func Auswahl(installiert func(id string) bool) []Modell {
 	var out []Modell
 	for _, m := range Katalog {
-		if !m.Veraltet || installiert(m.ID) {
+		passt := !m.Veraltet && (m.Rolle != "gross" || arbeitsspeicherGB() >= ramFuerGrossGB)
+		if passt || installiert(m.ID) {
 			out = append(out, m)
 		}
 	}
@@ -156,13 +146,17 @@ const ramFuerGrossGB = 60
 // arbeitsspeicherGB ist fuer Tests austauschbar (0 = unbekannt).
 var arbeitsspeicherGB = ArbeitsspeicherGB
 
+// GrakaReicht sagt, ob ein Modell neben dem Spiel auf die Grafikkarte passt.
+// Bei den ueblichen 12 bis 16 GB tut es das nicht; dann rechnet der Prozessor.
+func GrakaReicht(vramGB int, bekannt bool) bool { return bekannt && vramGB >= grakaFuerModellGB }
+
 // EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB):
 //   - >= 20 GB: Qwen3.5 4B auf der Grafikkarte (ausgewogen)
 //   - sonst CPU ("leise", 0 MB VRAM): Qwen3.5 4B, wenn genug Arbeitsspeicher
 //     da ist, sonst das leichte 2B-Modell.
 func EmpfehlungFuer(vramGB int, bekannt bool) Empfehlung {
 	standard, leicht := StandardModell(), LeichtModell()
-	if bekannt && vramGB >= grakaFuerModellGB {
+	if GrakaReicht(vramGB, bekannt) {
 		return Empfehlung{
 			Modell:       standard,
 			GrakaSchonen: "ausgewogen",

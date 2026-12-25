@@ -85,7 +85,7 @@ How it works (one-click setup):
 3. Confirm the download with the displayed size. Wingvox checks or starts its own Ollama instance, downloads the recommended model (progress bar in the window) and runs a quick connection test.
 4. Wingvox then shows “Local AI is set up”. You can click “Test connection” and “Start now” as usual.
 5. You can pick Qwen3 8B in the model list, but it is rarely worth it: next to the game it needs at least 20 GB of video memory and it is slower.
-Important: the first download is about 1.9 GB (Qwen3.5 2B), 3.4 GB (Qwen3.5 4B), or 6.6 GB (Qwen3.5 9B). You need internet and free disk space. After that everything runs offline.
+Important: the first download is about 1.9 GB (Qwen3.5 2B) or 3.4 GB (Qwen3.5 4B). You need internet and free disk space. After that everything runs offline.
 
 Model recommendation by video memory:
 • 20 GB of video memory or more: Qwen3.5 4B, balanced mode (GPU).
