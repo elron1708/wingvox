@@ -701,13 +701,18 @@ func TestActStorytellerOhneRetake(t *testing.T) {
 }
 
 func TestSystemPromptLokalOhneZweiSaetzeLimit(t *testing.T) {
-	deLokal := SystemPromptMitModus("de", false, true)
-	if !strings.Contains(deLokal, "ohne 2-Sätze-Begrenzung") {
-		t.Fatalf("erwartete freie Satzlaenge fuer lokale KI, bekam: %s", deLokal)
+	for _, istLokal := range []bool{true, false} {
+		de := SystemPromptMitModus("de", false, istLokal)
+		if strings.Contains(de, "zwei kurze Sätze") {
+			t.Fatalf("2-Saetze-Begrenzung darf nicht mehr vorkommen (lokal=%v): %s", istLokal, de)
+		}
+		if !strings.Contains(de, "1 bis 600 Zeichen") {
+			t.Fatalf("erwartete 1-600 Zeichen Regel (lokal=%v): %s", istLokal, de)
+		}
 	}
-	deCloud := SystemPromptMitModus("de", false, false)
-	if !strings.Contains(deCloud, "höchstens zwei kurze Sätze") {
-		t.Fatalf("erwartete 2-Saetze-Begrenzung fuer Cloud, bekam: %s", deCloud)
+	story := SystemPromptFuerRolle("de", false, false, true)
+	if !strings.Contains(story, "ERZÄHLER") || !strings.Contains(story, "act") {
+		t.Fatalf("Storyteller-Prompt fehlt: %s", story)
 	}
 }
 

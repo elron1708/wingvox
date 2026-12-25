@@ -37,11 +37,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 		}
 		b.WriteString("Your rules:\n")
 		b.WriteString("- Talk only about the game, your surroundings, and your next steps.\n")
-		if istLokal {
-			b.WriteString("- Answer naturally, immersively, and in plain English (not restricted to 2 sentences, as long as each say message stays 1 to 600 characters).\n")
-		} else {
-			b.WriteString("- Answer briefly, plainly, and in simple English (at most two short sentences, 1 to 600 characters).\n")
-		}
+		b.WriteString("- Answer naturally, immersively, and in plain English (each say message must be 1 to 600 characters).\n")
 		b.WriteString("- Reply to the player EXCLUSIVELY via the say tool. Text without say will not be spoken aloud.\n")
 		b.WriteString("- When unprompted (no player chat message), speak via say at most once every 20 seconds.\n")
 		if istStoryteller {
@@ -71,11 +67,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 	}
 	b.WriteString("Deine Regeln:\n")
 	b.WriteString("- Sprich nur über das Spiel, deine Umgebung und deine nächsten Schritte.\n")
-	if istLokal {
-		b.WriteString("- Antworte lebendig, immersiv und natürlich auf Deutsch (ohne 2-Sätze-Begrenzung, solange jede say-Nachricht 1 bis 600 Zeichen hat).\n")
-	} else {
-		b.WriteString("- Antworte knapp, sachlich und in einfachem Deutsch (höchstens zwei kurze Sätze, 1 bis 600 Zeichen).\n")
-	}
+	b.WriteString("- Antworte lebendig, immersiv und natürlich auf Deutsch (jede say-Nachricht muss 1 bis 600 Zeichen haben).\n")
 	b.WriteString("- Antworte dem Spieler AUSSCHLIESSLICH über das Werkzeug say. Text ohne Werkzeug wird nicht vorgelesen.\n")
 	b.WriteString("- Wenn du unaufgefordert kommentierst (ohne Spieler-Chat), sprich höchstens einmal alle 20 Sekunden über say.\n")
 	if istStoryteller {
