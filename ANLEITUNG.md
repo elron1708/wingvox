@@ -106,7 +106,7 @@ Beim Lokal-Modus läuft die KI komplett auf deinem eigenen PC – ohne Konto, oh
 | --- | --- | --- |
 | 20 GB oder mehr | **Qwen3.5 4B** (ca. 3,4 GB) | ausgewogen (GPU) |
 | weniger, aber ab 24 GB Arbeitsspeicher | **Qwen3.5 4B** (ca. 3,4 GB) | leise (CPU, 0 MB VRAM) |
-| sonst oder unbekannt | **Qwen3.5 2B** (ca. 1,5 GB, **Vision + Tools**) | leise (CPU, 0 MB VRAM) |
+| sonst oder unbekannt | **Qwen3.5 2B** (ca. 1,9 GB, **Vision + Tools**) | leise (CPU, 0 MB VRAM) |
 
 **Warum bis 12 GB Grafikspeicher auf CPU („leise“)?** *Galaxy Unwritten* belegt beim Fliegen selbst schon fast 12 GB Grafikspeicher. Mit **Qwen3.5 2B** im Modus **leise (CPU)** verbraucht die KI **0 MB VRAM** – deine Grafikkarte gehört zu 100 % dem Spiel, es ruckelt nichts, und sowohl **Vision** (auf den Bildschirm schauen) als auch **Tools** laufen trotzdem zuverlässig.
 
@@ -251,7 +251,7 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 ## Neu: NVIDIA NIM, Qwen 3.5 2B & Komfort-Funktionen
 
 - **NVIDIA NIM (kostenlos, für lange Abende):** Unter **Einstellungen → KI-Anbieter** (und in der Einrichtung) steht **NVIDIA NIM** bereit (~40 Anfragen/Minute, keine Kreditkarte nötig). Schlüssel kostenlos unter `https://build.nvidia.com/` holen (`nvapi-...`). Bei `404`-Fehlern wechselt Wingvox automatisch auf das nächste Modell der Liste.
-- **Qwen 3.5 2B (Lokal, extra leicht):** Im Lokal-Modus (Ollama) steht **Qwen3.5 2B** (~1,5 GB, mit Tools & Vision) bereit – läuft locker neben dem Spiel.
+- **Qwen 3.5 2B (Lokal, extra leicht):** Im Lokal-Modus (Ollama) steht **Qwen3.5 2B** (~1,9 GB, mit Tools & Vision) bereit – läuft locker neben dem Spiel.
 - **Automatischer Lokal-Fallback:** Unter **Einstellungen → Spiel & Verhalten** kann **„Bei Tageslimit automatisch auf lokale KI wechseln“** aktiviert werden.
 - **Extra sparsam & Dark Mode:** Im selben Bereich lassen sich **Extra sparsam** (kürzerer Verlauf) und das **Dunkle Design (Dark Mode)** einschalten.
 - **Protokoll-Filter & Besatzung 01–08:** Alle 8 Plätze lassen sich im Tab **Besatzung** direkt bearbeiten (inkl. **„Aus Spiel-Einladung einfügen“**); im Tab **Protokoll** gibt es Filter nach Typ/Begleiter sowie **Auto-Scroll**.

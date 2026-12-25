@@ -18,6 +18,12 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and a local OpenRouter cap of 50 chat attempts per day. Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.1
+
+Lokale KI: Zur Auswahl stehen nur noch Modelle, die zum Spiel passen. Empfohlen bleibt Qwen3.5 4B, neu ist Qwen3.5 9B für Grafikkarten ab 24 GB. Überholte Modelle sieht nur, wer sie schon geladen hat.
+
+Local AI: only models that suit the game are offered. Qwen3.5 4B stays the recommendation, Qwen3.5 9B is new for graphics cards with 24 GB or more.
+
 ## Neu in v1.5.0
 
 **Deutsch**

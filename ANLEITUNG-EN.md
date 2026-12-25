@@ -85,12 +85,12 @@ How it works (one-click setup):
 3. Confirm the download with the displayed size. Wingvox checks or starts its own Ollama instance, downloads the recommended model (progress bar in the window) and runs a quick connection test.
 4. Wingvox then shows “Local AI is set up”. You can click “Test connection” and “Start now” as usual.
 5. You can pick Qwen3 8B in the model list, but it is rarely worth it: next to the game it needs at least 20 GB of video memory and it is slower.
-Important: the first download is about 1.5 GB (Qwen3.5 2B), 3.4 GB (Qwen3.5 4B), or 5.2 GB (Qwen3 8B). You need internet and free disk space. After that everything runs offline.
+Important: the first download is about 1.9 GB (Qwen3.5 2B), 3.4 GB (Qwen3.5 4B), or 6.6 GB (Qwen3.5 9B). You need internet and free disk space. After that everything runs offline.
 
 Model recommendation by video memory:
 • 20 GB of video memory or more: Qwen3.5 4B, balanced mode (GPU).
 • less video memory but at least 24 GB of RAM: Qwen3.5 4B, quiet mode (CPU, 0 MB VRAM).
-• otherwise or unknown: Qwen3.5 2B (about 1.5 GB, Vision + Tools), quiet mode (CPU, 0 MB VRAM).
+• otherwise or unknown: Qwen3.5 2B (about 1.9 GB, Vision + Tools), quiet mode (CPU, 0 MB VRAM).
 Why? Galaxy Unwritten already uses nearly 12 GB of VRAM while flying. Running Qwen3.5 2B on CPU (“quiet”) uses 0 MB VRAM – keeping 100% of your graphics card for the game while Vision (looking at the screen) and Tools still work.
 
 Spare the graphics card (under “More settings”):
@@ -159,7 +159,7 @@ New in version 1.1.0:
 ## New: NVIDIA NIM, Qwen 3.5 2B & Comfort Features
 
 - **NVIDIA NIM (free, no daily limit):** Available right in Setup and **Settings → AI provider & key** (~40 requests/minute, no credit card required; free key from `https://build.nvidia.com/`). On `404` model errors, Wingvox automatically falls back to the next model in the list.
-- **Qwen 3.5 2B (local, extra light):** In Local mode (Ollama), **Qwen3.5 2B** (~1.5 GB, with tools & vision) runs smoothly alongside the game.
+- **Qwen 3.5 2B (local, extra light):** In Local mode (Ollama), **Qwen3.5 2B** (~1.9 GB, with tools & vision) runs smoothly alongside the game.
 - **Automatic local fallback & Extra frugal:** In **Settings → Game & behavior**, enable **Automatically switch to local AI on daily limit**, **Extra frugal**, **Connect automatically**, or **Dark theme (Dark Mode)**.
 - **Crew & Activity filters:** All 8 companion slots (`01–08`) are editable directly in **Crew** (including **Paste from game invitation**), and **Activity** supports filtering by message type/companion plus **Auto-scroll**.
 

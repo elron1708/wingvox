@@ -478,7 +478,7 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 	o.lokalModellCombo = pruefeWert(walk.NewComboBox(modellRow))
 	o.lokalModellCombo.SetFont(fKlein)
 	weich(mrl.SetStretchFactor(o.lokalModellCombo, 1))
-	katalog := lokal.Katalog
+	katalog := lokal.Auswahl(func(string) bool { return false })
 	modellAnzeigen := make([]string, 0, len(katalog))
 	o.lokalModellIDs = make([]string, 0, len(katalog))
 	for _, m := range katalog {

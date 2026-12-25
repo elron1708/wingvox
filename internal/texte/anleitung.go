@@ -124,12 +124,12 @@ So einfach geht's:
 3. Bestätige den Download mit der angezeigten Größe. Wingvox prüft bzw. startet die eigene Ollama-Instanz, lädt das empfohlene Modell herunter (Fortschrittsbalken im Fenster) und macht einen kurzen Verbindungstest.
 4. Danach zeigt Wingvox „Lokale KI ist eingerichtet“. Du kannst wie gewohnt „Verbindung testen“ und „Jetzt starten“ klicken.
 5. Qwen3 8B lässt sich in der Modellliste wählen, lohnt sich aber selten: Es braucht neben dem Spiel mindestens 20 GB Grafikspeicher und ist langsamer.
-Wichtig: Der erste Download ist je nach Modell ca. 1,5 GB (Qwen3.5 2B), ca. 3,4 GB (Qwen3.5 4B) oder ca. 5,2 GB (Qwen3 8B) groß. Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
+Wichtig: Der erste Download ist je nach Modell ca. 1,9 GB (Qwen3.5 2B), ca. 3,4 GB (Qwen3.5 4B) oder ca. 6,6 GB (Qwen3.5 9B) groß. Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
 
 Modell-Empfehlung nach Grafikspeicher:
 • 20 GB Grafikspeicher oder mehr: Qwen3.5 4B, ausgewogen (GPU).
 • weniger Grafikspeicher, aber mindestens 24 GB Arbeitsspeicher: Qwen3.5 4B, leise (CPU, 0 MB VRAM).
-• sonst oder unbekannt: Qwen3.5 2B (ca. 1,5 GB, Vision + Tools), leise (CPU, 0 MB VRAM).
+• sonst oder unbekannt: Qwen3.5 2B (ca. 1,9 GB, Vision + Tools), leise (CPU, 0 MB VRAM).
 Warum? Galaxy Unwritten belegt beim Fliegen selbst schon fast 12 GB Grafikspeicher. Auf der CPU („leise“) verbraucht die KI 0 MB VRAM – die Grafikkarte bleibt komplett fürs Spiel frei, und Vision (auf den Bildschirm schauen) sowie Tools funktionieren trotzdem.
 
 Grafikkarte schonen (unter „Mehr Einstellungen“):
@@ -160,7 +160,7 @@ Anbieter-Vergleich (praktische Tipps, Stand 1.1.0):
 | xAI Grok | kostenpflichtig nach Tokens | schnelle Antworten | Guthaben im Konto nötig |
 | Hugging Face | PRO (2 $/Monat) oder Prepaid-Guthaben | viele offene Modelle | kein Gratis-Guthaben für freie Konten |
 | DeepSeek | kostenpflichtig, sehr günstig | gutes Preis-Leistungs-Verhältnis | wiederholter Text wird automatisch billiger; Schlüssel nur einmal sichtbar |
-| Lokal (Ollama) | 0 €, nur Strom | offline, privat, kein Konto, unbegrenzt | Tipp: Qwen3.5 2B (~1,5 GB) läuft locker neben dem Spiel; mit Tools & Vision |
+| Lokal (Ollama) | 0 €, nur Strom | offline, privat, kein Konto, unbegrenzt | Tipp: Qwen3.5 2B (~1,9 GB) läuft locker neben dem Spiel; mit Tools & Vision |
 | Eigener Endpunkt | je nach eigener Schnittstelle | volle Freiheit | Basis-URL, Modell und Schlüssel selbst eintragen |
 
 Empfehlung: Am längsten spielst du mit lokaler KI (Qwen3.5 2B, unbegrenzt, 0 €) oder kostenlos in der Cloud mit NVIDIA NIM (etwa 40 Anfragen/Min.), Cloudflare Workers AI (10.000 Neurons/Tag) bzw. OpenRouter + automatischem Lokal-Fallback in den Einstellungen.
@@ -204,12 +204,12 @@ This is how easy it is:
 3. Confirm the download with the displayed size. Wingvox checks or starts its own Ollama instance, downloads the recommended model (progress bar in the window) and runs a quick connection test.
 4. Wingvox then shows “Local AI is set up”. You can click “Test connection” and “Start now” as usual.
 5. You can pick Qwen3 8B in the model list, but it is rarely worth it: next to the game it needs at least 20 GB of video memory and it is slower.
-Important: The first download is about 1.5 GB (Qwen3.5 2B), 3.4 GB (Qwen3.5 4B), or 5.2 GB (Qwen3 8B). You need internet and free disk space. After that everything runs offline.
+Important: The first download is about 1.9 GB (Qwen3.5 2B), 3.4 GB (Qwen3.5 4B), or 6.6 GB (Qwen3.5 9B). You need internet and free disk space. After that everything runs offline.
 
 Model recommendation by video memory:
 • 20 GB of video memory or more: Qwen3.5 4B, balanced mode (GPU).
 • less video memory but at least 24 GB of RAM: Qwen3.5 4B, quiet mode (CPU, 0 MB VRAM).
-• otherwise or unknown: Qwen3.5 2B (about 1.5 GB, Vision + Tools), quiet mode (CPU, 0 MB VRAM).
+• otherwise or unknown: Qwen3.5 2B (about 1.9 GB, Vision + Tools), quiet mode (CPU, 0 MB VRAM).
 Why? Galaxy Unwritten already uses nearly 12 GB of VRAM while flying. Running Qwen3.5 2B on CPU (“quiet”) uses 0 MB VRAM – keeping 100% of your graphics card for the game while Vision (looking at the screen) and Tools still work.
 
 Spare the graphics card (under “More settings”):
@@ -240,7 +240,7 @@ Provider comparison (practical tips, as of 1.1.0):
 | xAI Grok | paid per token | fast answers | credit required in your account |
 | Hugging Face | PRO ($2/month) or prepaid credit | many open models | no free credits for free accounts |
 | DeepSeek | paid, very inexpensive | good value for money | repeated text becomes cheaper automatically; key shown only once |
-| Local (Ollama) | 0 EUR, only electricity | offline, private, no account, unlimited | tip: Qwen 3.5 2B (~1.5 GB) runs smoothly alongside the game; with tools & vision |
+| Local (Ollama) | 0 EUR, only electricity | offline, private, no account, unlimited | tip: Qwen 3.5 2B (~1.9 GB) runs smoothly alongside the game; with tools & vision |
 | Custom endpoint | depends on your own endpoint | full freedom | enter base URL, model and key yourself |
 
 Recommendation: you can play longest with local AI (Qwen 3.5 2B, unlimited, 0 EUR) or free in the cloud with NVIDIA NIM (no daily limit), Cloudflare Workers AI (10,000 Neurons/day), or OpenRouter + automatic local fallback in Settings.
@@ -277,6 +277,6 @@ New in version 1.1.0:
 
 New: NVIDIA NIM, Qwen 3.5 2B & Comfort Features:
 • NVIDIA NIM (free, no daily limit): available in Setup and Settings (~40 requests/min, no credit card, key from build.nvidia.com), with automatic model fallback on 404 errors.
-• Qwen 3.5 2B (local, extra light): approx. 1.5 GB with tools & vision, runs smoothly alongside the game.
+• Qwen 3.5 2B (local, extra light): approx. 1.9 GB with tools & vision, runs smoothly alongside the game.
 • Auto local fallback, Extra frugal & Dark Mode: all available in Settings → Game & behavior; Activity tab includes filters and Auto-scroll.
 `

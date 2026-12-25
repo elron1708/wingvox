@@ -233,7 +233,7 @@ func (a *app) aktualisiereModellHinweisAusAuswahl() {
 	case "ollama":
 		gb, bekannt := a.grakaDaten()
 		emp := lokal.EmpfehlungFuer(gb, bekannt)
-		hinweis := fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis := fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,9 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
 		if m, ok := lokal.ModellNachID(selID); ok && strings.TrimSpace(m.Beschreibung) != "" {
 			hinweis += "\n" + a.t(m.Beschreibung)
 		}
@@ -273,7 +273,7 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 	hinweis := ""
 	switch id {
 	case "ollama":
-		for _, m := range lokal.Katalog {
+		for _, m := range lokal.Auswahl(a.lokalModellInstalliert) {
 			ids = append(ids, m.ID)
 			if a.lokalModellInstalliert(m.ID) {
 				items = append(items, fmt.Sprintf("✓ %s — %s", a.t(m.Anzeige), a.t("installiert")))
@@ -296,7 +296,7 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 		if aktuell == "" || (!enthaelt(ids, aktuell) && !a.lokalModellInstalliert(aktuell)) {
 			aktuell = emp.Modell.ID
 		}
-		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,5 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,9 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
 		if m, ok := lokal.ModellNachID(aktuell); ok && strings.TrimSpace(m.Beschreibung) != "" {
 			hinweis += "\n" + a.t(m.Beschreibung)
 		}

@@ -73,7 +73,7 @@ func main() {
 	for _, p := range provider.Presets() {
 		a := webui.Anbieter{ID: p.ID, Name: p.Name, Kostenlos: p.Kostenlos, Kosten: p.KostenSatz, Anleitung: p.KontoHinweis, HatLink: p.KontoLink != ""}
 		if p.ID == "ollama" {
-			for i, m := range lokal.Katalog {
+			for i, m := range lokal.Auswahl(func(string) bool { return false }) {
 				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Hinweis: m.Beschreibung, Empfohlen: i == 0})
 			}
 		}
