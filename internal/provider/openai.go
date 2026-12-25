@@ -63,7 +63,7 @@ func (c *openAIClient) Chat(ctx context.Context, req Request) (*Response, error)
 	c.mu.Unlock()
 	antwort, err := openAIChat(ctx, c.hc, url, headers, aktuellesModell, c.maxTokensFeld, c.anbieterName, c.presetID, req)
 	if err != nil && strings.EqualFold(strings.TrimSpace(c.presetID), "nvidia") && len(c.alternativen) > 0 {
-		if ae, ok := err.(*APIError); ok && (ae.Art == "model" || ae.Art == "server" || ae.Status == http.StatusNotFound) {
+		if ae, ok := err.(*APIError); ok && (ae.Art == "model" || ae.Art == "server" || ae.Art == "bad_request" || ae.Status == http.StatusNotFound) {
 			for _, alt := range c.alternativen {
 				alt = strings.TrimSpace(alt)
 				if alt == "" || alt == aktuellesModell {

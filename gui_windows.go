@@ -1031,16 +1031,21 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	a.keyShowBtn = pruefeWert(walk.NewPushButton(kb))
 	a.keyShowBtn.SetFont(a.schriftButton)
 	a.merkeText(a.keyShowBtn, "Anzeigen")
+	keyVersteckt := true
 	a.keyShowBtn.Clicked().Attach(func() {
 		if a.keyEdit == nil {
 			return
 		}
-		versteckt := !a.keyEdit.PasswordMode()
-		a.keyEdit.SetPasswordMode(versteckt)
+		keyVersteckt = !keyVersteckt
+		a.keyEdit.SetPasswordMode(keyVersteckt)
+		weich(a.keyEdit.SetText(a.keyEdit.Text()))
+		weich(a.keyEdit.Invalidate())
 		if a.customKey != nil {
-			a.customKey.SetPasswordMode(versteckt)
+			a.customKey.SetPasswordMode(keyVersteckt)
+			weich(a.customKey.SetText(a.customKey.Text()))
+			weich(a.customKey.Invalidate())
 		}
-		if versteckt {
+		if keyVersteckt {
 			a.merkeText(a.keyShowBtn, "Anzeigen")
 		} else {
 			a.merkeText(a.keyShowBtn, "Verbergen")

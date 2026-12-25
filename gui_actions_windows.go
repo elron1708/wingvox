@@ -739,10 +739,14 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 	}
 	antwort, err := m.Chat(ctx, provider.Request{
 		Messages:  []provider.Message{{Role: "user", Content: "Antworte nur mit dem Wort OK."}},
-		MaxTokens: 8,
+		MaxTokens: 16,
 	})
 	if err != nil {
-		msg := companion.AnbieterFehlerFuer(err, a.aktuSprache()).Error()
+		af := companion.AnbieterFehlerFuer(err, a.aktuSprache())
+		msg := af.Error()
+		if f, ok := af.(*companion.Fehler); ok && strings.TrimSpace(f.Technik) != "" {
+			msg += " (Technisch: " + f.Technik + ")"
+		}
 		msg = provider.Redact(msg, cfg.Schluessel)
 		return "", fmt.Errorf("%s", msg)
 	}
