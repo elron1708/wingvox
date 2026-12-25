@@ -495,7 +495,7 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 	})
 	o.lokalCPUCheck = pruefeWert(walk.NewCheckBox(o.lokalBox))
 	o.lokalCPUCheck.SetFont(fKlein)
-	const cpuText = "Auf dem Prozessor (CPU) ausführen – schont die Grafikkarte für das Spiel, ist aber langsamer"
+	const cpuText = "Auf dem Prozessor (CPU) ausführen (0 MB VRAM – empfohlen bis 12 GB Grafikkarte, damit das Spiel flüssig bleibt)"
 	o.texte = append(o.texte, onbText{o.lokalCPUCheck, cpuText})
 	weich(o.lokalCPUCheck.SetText(o.t(cpuText)))
 	o.lokalCPUCheck.SetChecked(strings.EqualFold(o.cfg.GrakaSchonen, "leise"))

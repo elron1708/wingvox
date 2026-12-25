@@ -75,17 +75,16 @@ How it works (one-click setup):
 3. Confirm the download with the displayed size. Wingvox checks or starts its own Ollama instance, downloads the recommended model (progress bar in the window) and runs a quick connection test.
 4. Wingvox then shows “Local AI is set up”. You can click “Test connection” and “Start now” as usual.
 5. On stronger PCs Wingvox then offers to switch to the stronger model Qwen3 8B. The warning names memory and speed: 8B needs at least 16 GB of video memory, is slower and puts much more load on the graphics card.
-Important: the first download is several gigabytes (about 2.5 GB for the 4B model, about 5.2 GB for the 8B model). You need internet and free disk space. After that everything runs offline.
+Important: the first download is about 1.5 GB (Qwen3.5 2B), 2.5 GB (Qwen3.5 4B), or 5.2 GB (Qwen3 8B). You need internet and free disk space. After that everything runs offline.
 
 Model recommendation by video memory:
-• 16 GB or more: Qwen3 8B (stronger, about 5.2 GB), balanced mode (GPU).
-• 8–12 GB: Qwen3.5 4B (about 2.5 GB), balanced mode (GPU).
-• about 6 GB or unknown: Qwen3.5 4B, quiet mode (CPU).
-Rule of thumb: if you play at high resolution/epic settings, use the small model or CPU mode – otherwise the model competes with the game for video memory and frame rate.
+• 16 GB or more: Qwen3 8B (stronger, about 5.2 GB) or Qwen3.5 4B (about 2.5 GB), balanced mode (GPU).
+• up to 12 GB or unknown: Qwen3.5 2B (about 1.5 GB, Vision + Tools), quiet mode (CPU, 0 MB VRAM).
+Why? Galaxy Unwritten already uses nearly 12 GB of VRAM while flying. Running Qwen3.5 2B on CPU (“quiet”) uses 0 MB VRAM – keeping 100% of your graphics card for the game while Vision (looking at the screen) and Tools still work.
 
 Spare the graphics card (under “More settings”):
-• balanced: the model also uses the graphics card, answers are faster.
-• quiet (CPU): the model runs only on the processor, leaving the graphics card free for the game. Slower, but quieter and more economical.
+• balanced: the model also uses the graphics card, answers are faster (16 GB+ VRAM).
+• quiet (CPU): the model runs only on the processor (0 MB VRAM), leaving the graphics card completely free for the game (recommended up to 12 GB VRAM).
 
 Automatic optimisations: Wingvox tunes the local model automatically, fine-tuned for the game (short answers, low memory use, unloads the model after 30 minutes of inactivity and immediately when you press Stop).
 

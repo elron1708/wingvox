@@ -1065,7 +1065,7 @@ func (a *app) baueEinstellungen(parent walk.Container) {
 	gCombo := pruefeWert(walk.NewDropDownBox(grakaGrid.parent))
 	a.grakaCombo = gCombo
 	gCombo.SetFont(a.schriftNormal)
-	weich(gCombo.SetModel([]string{a.t("Grafikkarte nutzen (schneller, Standard)"), a.t("Nur Prozessor (CPU) nutzen (schont Grafikkarte, langsamer)")}))
+	weich(gCombo.SetModel([]string{a.t("Grafikkarte nutzen (schneller, ab 16 GB VRAM)"), a.t("Nur Prozessor (CPU) nutzen (0 MB VRAM – empfohlen bis 12 GB Grafikkarte)")}))
 	weich(gCombo.SetCurrentIndex(0))
 	gCombo.CurrentIndexChanged().Attach(func() {
 		if a.loading {

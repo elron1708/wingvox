@@ -110,18 +110,17 @@ Beim Lokal-Modus läuft die KI komplett auf deinem eigenen PC – ohne Konto, oh
 
 | Grafikspeicher | Empfehlung | Modus |
 | --- | --- | --- |
-| 16 GB oder mehr | **Qwen3 8B** (stärker, ca. 5,2 GB) | ausgewogen (GPU) |
-| 8–12 GB | **Qwen3.5 4B** (ca. 2,5 GB) | ausgewogen (GPU) |
-| ca. 6 GB oder unbekannt | **Qwen3.5 4B** | leise (CPU) |
+| 16 GB oder mehr | **Qwen3 8B** (stärker, ca. 5,2 GB) oder **Qwen3.5 4B** (ca. 2,5 GB) | ausgewogen (GPU) |
+| bis 12 GB oder unbekannt | **Qwen3.5 2B** (ca. 1,5 GB, **Vision + Tools**) | leise (CPU, 0 MB VRAM) |
 
-**Faustregel:** *Spielst du in hoher Auflösung/episch, nimm das kleine Modell oder den CPU-Betrieb* – sonst konkurriert das Modell mit dem Spiel um Grafikspeicher und Bildrate.
+**Warum bis 12 GB Grafikspeicher auf CPU („leise“)?** *Galaxy Unwritten* belegt beim Fliegen selbst schon fast 12 GB Grafikspeicher. Mit **Qwen3.5 2B** im Modus **leise (CPU)** verbraucht die KI **0 MB VRAM** – deine Grafikkarte gehört zu 100 % dem Spiel, es ruckelt nichts, und sowohl **Vision** (auf den Bildschirm schauen) als auch **Tools** laufen trotzdem zuverlässig.
 
 ### Grafikkarte schonen
 
 Unter **„Mehr Einstellungen“** gibt es die Stufen:
 
-- **ausgewogen:** Modell nutzt die Grafikkarte mit, Antworten kommen schneller.
-- **leise (CPU):** Modell läuft nur auf dem Prozessor, die Grafikkarte bleibt für das Spiel frei. Langsamer, aber leiser und sparsamer.
+- **ausgewogen:** Modell nutzt die Grafikkarte mit, Antworten kommen schneller (empfohlen ab 16 GB VRAM).
+- **leise (CPU):** Modell läuft nur auf dem Prozessor (**0 MB VRAM**), die Grafikkarte bleibt komplett für das Spiel frei (empfohlen bis 12 GB VRAM). Langsamer, aber ruckelfrei und sparsam.
 
 ### Automatische Optimierungen
 
