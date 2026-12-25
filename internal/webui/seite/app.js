@@ -287,6 +287,4 @@ $("probe").addEventListener("submit", async ev => {
 })();
 const strom = new EventSource("/strom?t=" + T);
 strom.onmessage = ev => { S = JSON.parse(ev.data); for (const a of S.anbieter ||= []) a.modelle ||= []; S.piloten ||= []; S.protokoll ||= []; if (erstesMal) { erstesMal = false; wechsle("bruecke"); } else zeichne(); };
-strom.addEventListener("ende", () => { strom.close(); window.close(); document.body.replaceChildren(el("p", { style: "margin:auto" }, L("Wingvox ist beendet. Du kannst dieses Fenster schließen.", "Wingvox has quit. You can close this window."))); });
-addEventListener("pagehide", () => navigator.sendBeacon("/aktion/tschuess?t=" + T));
 setInterval(() => { if (S && ansicht === "bruecke") monde(); }, 1000);

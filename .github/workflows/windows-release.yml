@@ -137,6 +137,7 @@ jobs:
           path: |
             dist/Wingvox.exe
             dist/selbsttest-windows.log
+            dist/fenster.png
           if-no-files-found: error
 
   windows-release-starttest:

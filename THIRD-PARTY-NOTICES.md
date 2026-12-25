@@ -12,6 +12,8 @@ Wingvox selbst ist freie/Open-Source-Software unter der GNU GPLv3 (siehe [LICENS
 | github.com/akavel/rsrc | Einbetten von Icon und Manifest als `.syso` (nur beim Bauen) | MIT |
 | gopkg.in/Knetic/govaluate.v3 | Ausdrucks-Auswertung (Abhängigkeit von walk) | MIT |
 | golang.org/x/sys | Systemaufrufe (Abhängigkeit von walk) | BSD-3-Clause |
+| github.com/wailsapp/go-webview2 | Einbettung der Windows-Komponente WebView2 in das eigene Fenster | MIT |
+| github.com/jchv/go-winloader | Abhängigkeit von go-webview2 (nicht im Programm benutzt) | ISC |
 | Saira Semi Condensed (The Saira Project Authors) | Schrift der neuen Oberfläche, eingebettet; Lizenztext in `internal/webui/seite/SAIRA-OFL.txt` | SIL OFL 1.1 |
 
 ## Laufzeit-Programm (nur wenn der Nutzer es installiert)

@@ -1,6 +1,6 @@
 // Package webui ist die neue Wingvox-Oberflaeche: eine eingebettete Seite, die
-// ein kleiner Server nur auf 127.0.0.1 ausliefert. Gezeigt wird sie in einem
-// eigenen Fenster von Microsoft Edge (Bestandteil von Windows).
+// ein kleiner Server nur auf 127.0.0.1 ausliefert. Gezeigt wird sie im eigenen
+// Programmfenster ueber WebView2, die Anzeige-Komponente von Windows.
 //
 // Schutz: Jede Anfrage braucht den beim Start gewuerfelten Schluessel, und Host
 // sowie Herkunft muessen die eigene Adresse sein. So kann keine fremde Webseite
@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -139,13 +140,9 @@ type Server struct {
 	srv      *http.Server
 	takt     time.Duration
 
-	mu           sync.Mutex
-	verbunden    int
-	jeVerbunden  bool
-	seitLeer     time.Time
-	verabschiedt bool
-	ende         chan struct{}
-	endeOnce     sync.Once
+	jeVerbunden atomic.Bool
+	ende        chan struct{}
+	endeOnce    sync.Once
 }
 
 // Neu startet den Server auf einem freien Port von 127.0.0.1.
@@ -161,7 +158,7 @@ func Neu(b Backend) (*Server, error) {
 	s := &Server{
 		backend: b, token: hex.EncodeToString(roh), adresse: l.Addr().String(),
 		port: strconv.Itoa(l.Addr().(*net.TCPAddr).Port),
-		takt: 400 * time.Millisecond, ende: make(chan struct{}), seitLeer: time.Now(),
+		takt: 400 * time.Millisecond, ende: make(chan struct{}),
 	}
 	seite, err := fs.Sub(dateien, "seite")
 	if err != nil {
@@ -232,24 +229,13 @@ func (s *Server) anmeldung(w http.ResponseWriter, r *http.Request) {
 }
 
 // strom schickt den Zustand als Server-Sent Events, sobald er sich aendert.
-// Die offene Verbindung zeigt zugleich, dass das Fenster noch da ist.
 func (s *Server) strom(w http.ResponseWriter, r *http.Request) {
 	fl, ok := w.(http.Flusher)
 	if !ok || !s.erlaubt(r.URL.Query().Get("t")) {
 		http.Error(w, "Kein Zugriff", http.StatusForbidden)
 		return
 	}
-	s.mu.Lock()
-	s.verbunden++
-	s.jeVerbunden = true
-	s.verabschiedt = false
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.verbunden--
-		s.seitLeer = time.Now()
-		s.mu.Unlock()
-	}()
+	s.jeVerbunden.Store(true)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	t := time.NewTicker(s.takt)
@@ -257,11 +243,15 @@ func (s *Server) strom(w http.ResponseWriter, r *http.Request) {
 	alt := ""
 	zuletzt := time.Now()
 	for {
-		daten, err := json.Marshal(s.backend.Stand())
+		stand := s.backend.Stand()
+		daten, err := json.Marshal(stand)
 		if err != nil {
 			return
 		}
-		if string(daten) != alt || time.Since(zuletzt) > 15*time.Second {
+		// Ohne Version ist das Programm noch nicht so weit.
+		if stand.Version == "" {
+			daten = []byte(alt)
+		} else if string(daten) != alt || time.Since(zuletzt) > 15*time.Second {
 			alt, zuletzt = string(daten), time.Now()
 			if _, err := io.WriteString(w, "data: "+alt+"\n\n"); err != nil {
 				return
@@ -272,8 +262,6 @@ func (s *Server) strom(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-s.ende:
-			_, _ = io.WriteString(w, "event: ende\ndata: {}\n\n")
-			fl.Flush()
 			return
 		case <-t.C:
 		}
@@ -282,20 +270,8 @@ func (s *Server) strom(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) aktion(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Path[len("/aktion/"):]
-	// Das Abschiedssignal kommt per sendBeacon und kann keine Kopfzeile setzen.
-	t := r.Header.Get("X-Wingvox")
-	if name == "tschuess" {
-		t = r.URL.Query().Get("t")
-	}
-	if r.Method != http.MethodPost || !s.erlaubt(t) {
+	if r.Method != http.MethodPost || !s.erlaubt(r.Header.Get("X-Wingvox")) {
 		http.Error(w, "Kein Zugriff", http.StatusForbidden)
-		return
-	}
-	if name == "tschuess" {
-		s.mu.Lock()
-		s.verabschiedt = true
-		s.mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	daten, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
@@ -311,38 +287,10 @@ func (s *Server) aktion(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(antwort)
 }
 
-// Erwarte bereitet auf ein neu geoeffnetes Fenster vor: Bis es sich meldet,
-// gilt nichts als geschlossen.
-func (s *Server) Erwarte() {
-	s.mu.Lock()
-	s.jeVerbunden = s.verbunden > 0
-	s.verabschiedt = false
-	s.mu.Unlock()
-}
+// JeOffen meldet, ob sich das Fenster schon einmal gemeldet hat.
+func (s *Server) JeOffen() bool { return s.jeVerbunden.Load() }
 
-// Offen meldet, ob gerade ein Fenster verbunden ist.
-func (s *Server) Offen() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.verbunden > 0
-}
-
-// JeOffen meldet, ob sich ueberhaupt schon einmal ein Fenster verbunden hat.
-func (s *Server) JeOffen() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.jeVerbunden
-}
-
-// Geschlossen meldet, ob das Fenster zu ist. Neuladen (kurze Luecke) zaehlt
-// nicht; prozessWeg bestaetigt das Schliessen auch ohne Abschiedssignal.
-func (s *Server) Geschlossen(prozessWeg bool) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.jeVerbunden && s.verbunden == 0 && time.Since(s.seitLeer) > 2*time.Second && (s.verabschiedt || prozessWeg)
-}
-
-// Stop schliesst das Fenster (per Signal) und den Server.
+// Stop beendet den Server und offene Verbindungen.
 func (s *Server) Stop() {
 	s.endeOnce.Do(func() { close(s.ende) })
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)

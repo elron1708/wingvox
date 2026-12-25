@@ -26,7 +26,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Stundenlang spielen:** Kostenlose Tageskontingente werden über rund vier Stunden eingeteilt, Fragen des Spielers haben Vorrang. Macht ein Dienst Pause, springt der nächste eingerichtete Dienst oder das lokale Modell ein. Aussetzer beenden die Sitzung nicht mehr.
 - **Lokal arbeitet wie die Cloud:** gleiche Werkzeuge, gleiche Rolle, gleiche Ereignisse. Wingvox sieht vorher nach, merkt sich Schiffe und Befehle, prüft Eingaben und achtet darauf, dass auf eine Zusage der Befehl folgt. Neu wählbar ist Qwen4 35B für PCs mit 64 GB Arbeitsspeicher.
 - **Funkdisziplin:** keine Hilfsangebote wie „Kann ich dir helfen?“, keine Wiederholungen, kein endloses Hin und Her zwischen Begleitern. Einstellbar mit „Nur auf Anfrage“, „Selten“ (Standard) und „Gesprächig“.
-- **Neue Oberfläche** in einem eigenen Edge-Fenster, auf Wunsch mit großer Schrift. Das klassische Fenster bleibt unter Einstellungen erreichbar.
+- **Neue Oberfläche** im eigenen Programmfenster, auf Wunsch mit großer Schrift. Das klassische Fenster bleibt unter Einstellungen erreichbar.
 
 **English**
 
@@ -34,7 +34,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Play for hours:** free daily allowances are spread over about four hours, and the player's questions come first. If one service pauses, the next one you set up or the local model takes over. Outages no longer end the session.
 - **Local works like the cloud:** same tools, same role, same events. Wingvox looks things up first, remembers ships and orders, checks inputs and makes sure a promise is followed by the order. Qwen4 35B is available for PCs with 64 GB of RAM.
 - **Radio discipline:** no offers such as “Can I help you?”, no repetition, no endless chatter between companions. Choose “Only when asked”, “Rarely” (default) or “Talkative”.
-- **New interface** in its own Edge window, with larger text if you like. The classic window stays available under Settings.
+- **New interface** in its own program window, with larger text if you like. The classic window stays available under Settings.
 
 Vorschau der Oberfläche ohne Spiel und Windows: `go run ./tools/uidemo`
 
