@@ -707,7 +707,7 @@ func (a *app) begleiterImSpielSuchen() {
 		defer cancel()
 		client, _, err := a.spielVerbinden(ctx, "")
 		if err != nil {
-			a.uiSync(func() {
+			a.ui(func() {
 				if a.crewStatusLabel != nil {
 					weich(a.crewStatusLabel.SetText("⚠ " + err.Error()))
 				}
@@ -717,7 +717,7 @@ func (a *app) begleiterImSpielSuchen() {
 		res, callErr := client.CallTool(ctx, "pilots", map[string]any{})
 		weich(client.Close())
 		if callErr != nil || res == nil {
-			a.uiSync(func() {
+			a.ui(func() {
 				if a.crewStatusLabel != nil {
 					weich(a.crewStatusLabel.SetText(a.t("⚠ Konnte die Begleiter im Spiel nicht abfragen. Läuft dein Spielstand?")))
 				}
@@ -725,7 +725,7 @@ func (a *app) begleiterImSpielSuchen() {
 			return
 		}
 		namen, hatStory := ParsePilotsAntwort(res.Text())
-		a.uiSync(func() {
+		a.ui(func() {
 			if len(namen) == 0 && !hatStory {
 				if a.crewStatusLabel != nil {
 					weich(a.crewStatusLabel.SetText(a.t("Keine Begleiter im Spiel gefunden. Lade zuerst deinen Spielstand.")))
