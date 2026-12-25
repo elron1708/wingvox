@@ -1,0 +1,74 @@
+package companion
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"galaxyspar/internal/config"
+	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/provider"
+)
+
+func verkaufsCrew(t *testing.T, frage string) (*Controller, *[]string) {
+	var rufe []string
+	c, err := New(config.Config{Anbieter: "ollama", Modell: "x", BegleiterName: "Nova"}, &customCallHost{callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+		rufe = append(rufe, fmt.Sprint(name, args))
+		if name == "market" {
+			return textErgebnis(`{"ok":true,"market":{"buyers":[{"station":221,"price":90}]}}`), nil
+		}
+		return textErgebnis(`{"ok":true}`), nil
+	}}, &drehbuchModell{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.buch.lerne(`{"led_ships":[{"id":1,"name":"DU Magpie 1","order":"Auto-Bergbau"},{"id":2,"name":"Autohändler 1","cargo":{"utility_tools":154}},{"id":3,"name":"Autohändler 2"}]}`)
+	c.aktuelleAnfrageChat, c.frage = true, frage
+	return c, &rufe
+}
+
+func TestVerkaufNimmtDieLadungUndFragtNachPreisen(t *testing.T) {
+	c, rufe := verkaufsCrew(t, "Dann soll der Autohändler 1 Platz machen und seine Waren verkaufen.")
+	tools := []mcp.Tool{{Name: "say"}, {Name: "order"}, {Name: "market"}}
+	gib := func(a string) string {
+		return c.fuehreToolAus(context.Background(), provider.ToolCall{ID: "x", Name: "order", Arguments: a}, tools, nil)
+	}
+	if got := gib(`{"order":"sell","ship":2,"ware":"plasma","amount":50}`); !strings.Contains(got, "221") {
+		t.Fatalf("Preise fehlen: %s", got)
+	}
+	gib(`{"order":"sell","ship":2,"ware":"plasma","amount":50,"station":221}`)
+	if len(*rufe) != 2 || (*rufe)[1] != "ordermap[amount:154 order:sell ship:2 station:221 ware:utility_tools]" {
+		t.Errorf("%q", *rufe)
+	}
+	c.spielFehler = "No such ware"
+	gib(`{"order":"attack","ship":2,"target":99}`)
+	gib(`{"order":"patrol","ship":2,"sector":4}`)
+	if len(*rufe) != 2 {
+		t.Errorf("Ersatzbefehl ging ins Spiel: %q", *rufe)
+	}
+	c.frage = "Greif den Piraten an"
+	gib(`{"order":"attack","ship":2,"target":99}`)
+	if len(*rufe) != 3 {
+		t.Errorf("gewuenschter Angriff fehlt: %q", *rufe)
+	}
+}
+
+func TestSaetzeAusDemMitschnitt(t *testing.T) {
+	for frage, soll := range map[string]string{
+		"Also Schiffe wieder steuern und Arbeit wieder aufnehmen.": "[arbeit] 3",
+		"Schick die Händler wieder auf die Handelsroute.":          "[auto_trade] 2",
+		"Schick mal einen Händler wieder auf die Handelsroute.":    "[] 0",
+		"Magpie soll Eis abbauen und Autohändler 2 mir folgen.":    "[] 0",
+		"Du sollst Geld verdienen.":                                "[arbeit] 3",
+		"Besort einfach Geld verdienen.":                           "[arbeit] 3",
+		"Wie kann ich hier Geld verdienen?":                        "[] 0",
+		"Wann nehmen die Schiffe ihre Arbeit wieder auf?":          "[] 0",
+	} {
+		c, _ := verkaufsCrew(t, frage)
+		b, s := c.klarerBefehl()
+		if got := fmt.Sprint(b, " ", len(s)); got != soll {
+			t.Errorf("%q: %s statt %s", frage, got, soll)
+		}
+	}
+}

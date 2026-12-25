@@ -35,11 +35,15 @@ type erzaehler struct {
 	letzterFehler                   string
 	schreibtBuch                    bool // gerade entsteht die Zusammenfassung, kein Funkspruch
 	festgefahren                    bool
+	laune                           int       // reihum durch gefechtsLaunen
+	imGefecht                       bool      // nur ein Funkspruch, sonst nichts
+	letztesGefecht                  time.Time // damit nicht jeder Treffer einen Spruch ausloest
 }
 
 const (
-	storyPause = 2 * time.Minute  // Abstand zwischen zwei Szenen, nach denen niemand gefragt hat
-	buchPause  = 10 * time.Minute // Abstand zwischen zwei Zusammenfassungen
+	gefechtsPause = 45 * time.Second
+	storyPause    = 2 * time.Minute  // Abstand zwischen zwei Szenen, nach denen niemand gefragt hat
+	buchPause     = 10 * time.Minute // Abstand zwischen zwei Zusammenfassungen
 )
 
 // gefuehrterErzaehler: Storyteller auf einem lokalen Modell.
@@ -159,6 +163,19 @@ func (f *figur) merke(zeile string) {
 	}
 }
 
+// ganzeSaetze kuerzt am Satzende. Halbe Saetze spinnt ein kleines Modell weiter.
+func ganzeSaetze(text string, laenge int) string {
+	text = strings.TrimSpace(text)
+	if len([]rune(text)) <= laenge {
+		return text
+	}
+	kurz := string([]rune(text)[:laenge])
+	if i := strings.LastIndexAny(kurz, ".!?"); i > 0 {
+		return kurz[:i+1]
+	}
+	return KuerzeText(text, laenge)
+}
+
 func (f *figur) kurz(laenge int) string {
 	teile := []string{f.name}
 	if f.titel != "" {
@@ -166,7 +183,7 @@ func (f *figur) kurz(laenge int) string {
 	}
 	teile[0] += " (person: " + f.schluessel + ")"
 	if f.wesen != "" && laenge > 0 {
-		teile = append(teile, KuerzeText(f.wesen, laenge))
+		teile = append(teile, strings.TrimSuffix(ganzeSaetze(f.wesen, laenge), "."))
 	}
 	if f.haltung != "" {
 		teile = append(teile, f.haltung)
@@ -239,7 +256,7 @@ func spielerWorte(ev map[string]any) string {
 // gibt gerade nichts zu erzaehlen.
 func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw string, jetzt time.Time) string {
 	e := &c.erz
-	e.ziel, e.letzterFehler, e.festgefahren, e.schreibtBuch = "", "", false, false
+	e.ziel, e.letzterFehler, e.festgefahren, e.schreibtBuch, e.imGefecht = "", "", false, false, false
 	var doc struct {
 		Events []map[string]any `json:"events"`
 		Moment map[string]any   `json:"moment"`
@@ -259,6 +276,8 @@ func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw s
 		switch {
 		case ev["ship"] != nil && zerstoert[ev["ship"]]:
 			// Wer mit seinem Schiff untergegangen ist, funkt nicht mehr.
+		case typ == "attacked" && jetzt.Sub(e.letztesGefecht) < gefechtsPause:
+			// Im Gefecht zaehlt Ruhe im Funk mehr als ein Spruch je Treffer.
 		case reWartetAufAntwort.MatchString(typ):
 			antworten = ev
 		case typ == "keep_the_book":
@@ -272,6 +291,9 @@ func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw s
 	switch {
 	case antworten != nil:
 		ereignis = antworten
+		if textFeld(antworten, "event") == "attacked" {
+			e.letztesGefecht = jetzt
+		}
 		aufgabe = c.antwortAufgabe(antworten)
 	case buch != nil && jetzt.Sub(e.letztesBuch) > buchPause:
 		e.letztesBuch = jetzt
@@ -287,7 +309,46 @@ func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw s
 	if aufgabe == "" {
 		return ""
 	}
-	return c.t("Gerade passiert:") + "\n" + KuerzeText(schlankesEreignis(ereignis), 900) + "\n" + c.erzaehlLage(doc.Moment) + "\n" + aufgabe
+	return c.t("Gerade passiert:") + "\n" + c.ereignisText(ereignis) + "\n" + c.erzaehlLage(doc.Moment) + "\n" + aufgabe
+}
+
+// ereignisText sagt die haeufigen Ereignisse in einfachen Worten. Aus dem
+// englischen Rohtext reimt sich ein kleines Modell sonst etwas zusammen.
+func (c *Controller) ereignisText(ev map[string]any) string {
+	f, spieler := c.sprecher(ev), c.erz.nameDesSpielers()
+	text := ""
+	switch typ := textFeld(ev, "event"); {
+	case f == nil:
+	case typ == "attacked":
+		text = c.t("%s hat das Feuer auf %s eröffnet.", spieler, f.name)
+		if ev["they_were_enemies"] == true {
+			text += " " + c.t("Die beiden waren schon vorher Feinde.")
+		}
+		if h, ok := ev["hull"].(float64); ok {
+			text += " " + c.t("Die Hülle von %s steht bei %v Prozent.", f.name, h)
+		}
+		if strings.Contains(textFeld(ev, "what_they_could_offer"), "cannot yield") {
+			text += " " + c.t("Aufgeben kann diese Figur nicht, sie hat nur Worte.")
+		}
+	case typ == "answered" && spielerWorte(ev) != "":
+		if frage := textFeld(ev, "they_were_asked"); frage != "" {
+			text = c.t("%s hatte gesagt: „%s“", f.name, KuerzeText(frage, 200)) + "\n"
+		}
+		text += c.t("%s antwortet jetzt: „%s“", spieler, KuerzeText(spielerWorte(ev), 300))
+	}
+	if text == "" {
+		return KuerzeText(schlankesEreignis(ev), 900)
+	}
+	var neues []string
+	for _, z := range alsListe(ev["their_logbook_lately"]) {
+		if n, ok := strings.CutPrefix(fmt.Sprint(z), "Nachrichten: "); ok && len(neues) < 3 {
+			neues = append(neues, KuerzeText(n, 130))
+		}
+	}
+	if len(neues) > 0 {
+		text += "\n" + c.t("Darüber redet man gerade:") + " " + strings.Join(neues, " ")
+	}
+	return text
 }
 
 // schlankesEreignis laesst weg, was die Figurenbeschreibung schon sagt.
@@ -315,21 +376,27 @@ func (c *Controller) sprecher(ev map[string]any) *figur {
 func (c *Controller) antwortAufgabe(ev map[string]any) string {
 	f := c.sprecher(ev)
 	text := ""
+	if f != nil && textFeld(ev, "event") == "attacked" {
+		c.erz.ziel = f.schluessel
+		return c.gefechtsAufgabe(f)
+	}
 	if f != nil {
 		c.erz.ziel = f.schluessel
 		worte := spielerWorte(ev)
-		if len(f.gesagt) > 0 {
+		// Frage und Antwort stehen schon im Ereignis. Aeltere Saetze wuerde ein
+		// kleines Modell nur weiterspinnen.
+		if len(f.gesagt) > 0 && textFeld(ev, "they_were_asked") == "" {
 			text += c.t("Zuletzt gesagt:") + " " + strings.Join(f.gesagt, " / ") + "\n"
 		}
 		if worte != "" {
 			f.merke(c.erz.nameDesSpielers() + ": " + KuerzeText(worte, 160))
 		}
-		text += c.t("Aufgabe: Antworte sofort mit einem call als %s.", f.kurz(260))
+		text += c.t("Aufgabe: Antworte sofort mit einem call als %s.", f.kurz(130))
+		if worte != "" {
+			text += " " + c.t("Der erste Satz geht direkt auf „%s“ ein. Höchstens zwei kurze, einfache Sätze, danach nichts Neues anfangen.", KuerzeText(worte, 120))
+		}
 	} else {
 		text = c.t("Aufgabe: Antworte sofort mit einem call als die Figur, die hier angesprochen wurde.")
-	}
-	if textFeld(ev, "event") == "attacked" {
-		return text + " " + c.t("Der Spieler schießt gerade auf diese Figur: ein kurzer, atemloser Satz, so wie sie eben ist: Trotz, Fluch, Handel oder Flehen. Setze holds_fire auf true, wenn sie das Feuer einstellt und auf Antwort wartet.")
 	}
 	b, _ := json.Marshal(ev)
 	if reLandeerlaubnis.Match(b) {
@@ -339,6 +406,24 @@ func (c *Controller) antwortAufgabe(ev map[string]any) string {
 		text += " " + c.t("Sagt die Figur zu, mit ihrem Schiff etwas zu tun, gib dazu order mit ship %v.", ev["ship"])
 	}
 	return text
+}
+
+// gefechtsLaunen: Eine Aufzaehlung wie „Trotz, Fluch oder Handel“ liest ein
+// kleines Modell woertlich vor. Deshalb bekommt es immer genau eine Absicht.
+var gefechtsLaunen = []string{
+	"Sie droht %s mit Folgen für diesen Angriff.",
+	"Sie verlangt von %s, sofort das Feuer einzustellen.",
+	"Sie macht sich darüber lustig, wie schlecht %s zielt.",
+	"Sie will wütend wissen, warum %s auf sie schießt.",
+}
+
+func (c *Controller) gefechtsAufgabe(f *figur) string {
+	e := &c.erz
+	laune := gefechtsLaunen[e.laune%len(gefechtsLaunen)]
+	e.laune++
+	e.imGefecht = true
+	return c.t("Aufgabe: Ein einziger call als %s.", f.kurz(130)) + " " + c.t(laune, e.nameDesSpielers()) + " " +
+		c.t("Die Figur sagt du: ein einfacher, vollständiger Satz mit höchstens zwölf Wörtern, wie im Funk mitten im Gefecht. Nichts über Familie oder Vergangenheit.")
 }
 
 // ruhigeAufgabe fuellt eine stille Minute: Wer gerade beteiligt ist, meldet
@@ -463,7 +548,8 @@ func (c *Controller) systemPromptErzaehler() string {
 		"   Beispiel Schiff: {\"actions\":[{\"do\":\"order\",\"ship\":123,\"order\":\"follow\",\"target\":\"player\"}]}\n" +
 		"2. text ist das, was die Figur zum Spieler sagt: ein bis zwei kurze gesprochene Sätze, höchstens 160 Zeichen, in ihrer eigenen Art. Schreib nie, was der Spieler sagt.\n" +
 		"3. Alles, was der Spieler hört oder liest, ist in dieser Sprache: " + sprache + ".\n" +
-		"4. Nenne nur Orte, Schiffe und Ereignisse, die hier stehen. Geh auf das ein, was der Spieler wirklich gesagt hat, und wiederhole dich nicht.\n" +
+		"4. Nenne nur Orte, Schiffe und Ereignisse, die hier stehen. Geh auf das ein, was der Spieler wirklich gesagt hat, und wiederhole dich nicht. Die Beschreibung der Figur bestimmt nur ihren Ton, sie ist kein Gesprächsthema.\n" +
+		"   Jeder Satz muss für sich verständlich sein. Erfinde keine Geheimnisse, Konten, Schätze oder Versprechen. Weiß die Figur etwas nicht, sagt sie das in ihrer Art oder fragt zurück.\n" +
 		"5. Schreib nie „der Spieler“ oder „the player“ in text, sondern seinen Namen, Captain oder du.\n" +
 		"6. Nichts Sexuelles, keine echten Personen, keine Hetze. Fragt der Mensch ernsthaft, ob eine KI spricht, sag ehrlich ja und setze out_of_story auf true.\n"
 }
@@ -578,6 +664,19 @@ func (c *Controller) richteAktionen(args map[string]any) (problem string) {
 		if c.gefuehrterErzaehler() {
 			if do == "person" && c.erz.begleiter[strings.ToLower(textFeld(a, "name"))] {
 				continue // Begleiter spielt der Begleiter selbst
+			}
+			if c.erz.imGefecht && (do != "call" || len(gut) > 0) {
+				continue
+			}
+			if do == "honor" && a["by"] == nil {
+				if a["regard_by"] == nil {
+					continue
+				}
+				a["by"] = a["regard_by"]
+				delete(a, "regard_by")
+			}
+			if do == "order" && a["order"] == nil {
+				continue // ohne Befehl lehnt das Spiel die ganze Szene ab
 			}
 			if p := c.richteFunk(do, a); p != "" {
 				return p

@@ -106,11 +106,6 @@ function hauptknopf() {
 }
 
 /* ---------- Bruecke ---------- */
-const STUFEN = () => [
-  ["anfrage", L("Nur auf Anfrage", "Only when asked"), L("Die Crew antwortet nur, wenn du sie ansprichst. Braucht am wenigsten KI-Anfragen. Von sich aus handelt sie dann auch nicht.", "The crew only answers when you speak to them. Uses the fewest AI requests. They will not act on their own either.")],
-  ["selten", L("Selten", "Rarely"), L("Die Crew meldet Gefahr und Wichtiges und ist sonst still. Passt für lokale und kostenlose KI.", "The crew reports danger and important news and is quiet otherwise. Suits local and free AI.")],
-  ["normal", L("Gesprächig", "Talkative"), L("Die Crew kommentiert öfter und redet auch untereinander. Braucht deutlich mehr KI-Anfragen.", "The crew comments more often and talks among themselves. Uses far more AI requests.")]];
-
 // Jeder Begleiter hat eine feste Farbe, im Orbit und im Funk.
 const FARBEN = ["#FFB45E", "#7CC7FF", "#7FE0B4", "#FF9EC4", "#C9B8FF", "#D3E673", "#FFA994", "#72E0E6"];
 const farbe = name => { const i = S.einstellungen.crew.filter(Boolean).indexOf(name); return i < 0 ? null : FARBEN[i % 8]; };
@@ -184,10 +179,6 @@ function bruecke() {
   hauptknopf();
   ampel(da);
   stimme(S.laeuft && da > 0);
-  setze("redenTitel", L("Wie viel darf die Crew reden?", "How much may the crew talk?"));
-  const st = STUFEN(), wahl = S.einstellungen.redselig;
-  auswahl($("redenWahl"), L("Wie viel darf die Crew reden?", "How much may the crew talk?"), st, wahl, id => speichere({ redselig: id }));
-  setze("redenText", (st.find(s => s[0] === wahl) || st[1])[2]);
   const b = [];
   if (S.geschwiegen) b.push(L(`${S.geschwiegen} Ereignisse ohne KI-Anfrage erledigt.`, `${S.geschwiegen} events handled without an AI request.`));
   if (S.token) b.push(L(`${S.token.toLocaleString("de")} Token in dieser Sitzung.`, `${S.token.toLocaleString("en")} tokens this session.`));

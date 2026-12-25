@@ -13,7 +13,7 @@ import (
 )
 
 func neuerFunk(stufe string) *Controller {
-	c := &Controller{cfg: config.Config{BegleiterName: "Nova", Redselig: stufe, Anbieter: "ollama"}}
+	c := &Controller{cfg: config.Config{BegleiterName: "Nova", Anbieter: "ollama"}, nurAufAnfrage: stufe == redenAnfrage, spielerWill: stufe == redenOft}
 	c.SetzeKollegen([]string{"Nova", "Sam"})
 	return c
 }
@@ -54,7 +54,7 @@ const (
 )
 
 func TestKlassifizieren(t *testing.T) {
-	c := neuerFunk(config.RedenSelten)
+	c := neuerFunk(redenSelten)
 	faelle := []struct {
 		raw  string
 		soll ereignisKlasse
@@ -114,7 +114,7 @@ func TestAnfragenProStunde(t *testing.T) {
 	for _, f := range []struct {
 		stufe string
 		max   int
-	}{{config.RedenAnfrage, 6}, {config.RedenSelten, 20}, {config.RedenNormal, 70}} {
+	}{{redenAnfrage, 6}, {redenSelten, 20}, {redenOft, 70}} {
 		n, spieler, ereignisse := zaehle(f.stufe)
 		t.Logf("%s: %d Anfragen pro Stunde bei %d Ereignissen", f.stufe, n, ereignisse)
 		if spieler != 6 {
@@ -177,13 +177,13 @@ func TestPlapperndesModellImBetrieb(t *testing.T) {
 	c.SetzeKonfigurationspfad(t.TempDir() + "/config.json")
 	c.SetzeKollegen([]string{"Nova", "Sam"})
 	_ = c.schleifeFuerTest(ctx, []mcp.Tool{{Name: "wait"}, {Name: "take_pilot"}, {Name: "say"}, {Name: "market"}})
-	if got := strings.Join(gesagt, "|"); got != "Alles ruhig, Hülle bei 100 Prozent.|Ich höre." {
+	if got := strings.Join(gesagt, "|"); got != "Ich höre.|Alles ruhig, Hülle bei 100 Prozent." {
 		t.Fatalf("gesprochen: %q", got)
 	}
-	if len(m.anfragen) != 3 {
-		t.Fatalf("%d Modellanfragen fuer 7 Ereignisse, erwartet 3", len(m.anfragen))
+	if len(m.anfragen) != 2 {
+		t.Fatalf("%d Modellanfragen fuer 7 Ereignisse, erwartet 2", len(m.anfragen))
 	}
-	for _, msg := range m.anfragen[2].Messages {
+	for _, msg := range m.anfragen[1].Messages {
 		for _, tc := range msg.ToolCalls {
 			if strings.Contains(tc.Arguments, "helfen") {
 				t.Fatalf("Floskel steht noch im Verlauf: %s", tc.Arguments)
@@ -203,7 +203,7 @@ func TestPlapperndesModellImBetrieb(t *testing.T) {
 }
 
 func TestUngefragtNichtZweimalDasselbe(t *testing.T) {
-	c := neuerFunk(config.RedenNormal)
+	c := neuerFunk(redenOft)
 	c.klasse = klasseLage
 	t0 := time.Now()
 	text, grund := c.pruefeFunkspruch("Der Frachter Magpie sammelt weiter Eis im Gürtel.", t0)
@@ -221,7 +221,7 @@ func TestUngefragtNichtZweimalDasselbe(t *testing.T) {
 }
 
 func TestNeueRolleBleibtErhalten(t *testing.T) {
-	c := neuerFunk(config.RedenSelten)
+	c := neuerFunk(redenSelten)
 	c.merkeRolle(`{"events":[{"event":"trust","personality":"mürrischer Mechaniker"}]}`)
 	if !strings.Contains(c.rollenNachtrag, "mürrischer Mechaniker") {
 		t.Fatalf("Rolle nicht uebernommen: %q", c.rollenNachtrag)

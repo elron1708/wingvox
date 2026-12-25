@@ -55,7 +55,6 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	cfg.SparModus = a.cfg.SparModus
 	cfg.FallbackLokal = a.cfg.FallbackLokal
 	cfg.DunkelModus = a.cfg.DunkelModus
-	cfg.Redselig = a.cfg.Redselig
 	cfg.KlassischeOberflaeche = a.cfg.KlassischeOberflaeche
 	cfg.SchluesselAblage = a.cfg.SchluesselAblage
 	cfg.Schriftstufe = a.cfg.Schriftstufe
@@ -188,7 +187,8 @@ func (a *app) lokalModellInstalliert(id string) bool {
 	if a.lokalModelleGeprueft {
 		return lokal.ModellVorhanden(a.installierteLokalModelle, id)
 	}
-	return a.cfg.LokalEingerichtet && strings.EqualFold(strings.TrimSpace(a.cfg.Modell), id)
+	// Ollama laeuft noch nicht: Auf der Platte steht, was wirklich geladen ist.
+	return lokal.ModellVorhanden(lokal.ModelleAufPlatte(), id)
 }
 
 func (a *app) pruefeInstallierteLokalModelleAsync() {

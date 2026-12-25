@@ -79,16 +79,10 @@ main>section{height:100%}
 .ampel .gut i{color:var(--gut)}
 .ampel .warnt i,.ampel .warnt span{color:var(--ring)}
 .gefuehrt .ampel,.gefuehrt .taten{display:none}
-.reden{margin-top:auto}
 .tipp{margin:0 0 14px;padding:14px 16px;background:var(--tief);border:1px solid var(--kante);border-radius:12px}
 .tipp p{color:var(--leise);margin:6px 0 10px}
 .gefuehrt .tipp{display:none}
-.reden p{color:var(--leise);margin-top:8px;font-size:16.5px}
-.stufen{display:grid;grid-template-columns:repeat(3,1fr);background:var(--tief);border-radius:24px;padding:4px;margin-top:8px}
-.stufen button{padding:8px;min-height:44px;border-radius:20px;font-weight:500;color:var(--leise)}
-.stufen button:hover{color:var(--text)}
-.stufen button[aria-checked=true]{background:var(--ring);color:#2A1A00}
-.bilanz{border-top:1px solid var(--kante);padding-top:10px;margin-top:10px;color:var(--leise);font-size:15.5px}
+.bilanz{border-top:1px solid var(--kante);padding-top:10px;margin-top:auto;color:var(--leise);font-size:15.5px}
 
 .rechts{background:var(--rumpf);display:flex;flex-direction:column;min-height:0;padding:20px 24px}
 .funkkopf{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
@@ -104,7 +98,7 @@ main>section{height:100%}
 .neu{align-self:center;margin-top:8px}
 .probe{display:flex;gap:8px;padding-top:14px}
 .probe input{flex:1;min-width:0}
-.gefuehrt .reden,.gefuehrt .bilanz,.gefuehrt .funkkopf,.gefuehrt .funk,.gefuehrt .neu,.gefuehrt .probe{display:none}
+.gefuehrt .bilanz,.gefuehrt .funkkopf,.gefuehrt .funk,.gefuehrt .neu,.gefuehrt .probe{display:none}
 .start3{display:flex;flex-direction:column;flex:1;overflow-y:auto}
 .start3 h2{font-size:30px;line-height:1.2}
 .start3>div{margin:auto 0;padding:24px 0;display:grid;gap:18px;justify-items:start}

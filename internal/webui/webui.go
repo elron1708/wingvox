@@ -57,7 +57,6 @@ type Einstellungen struct {
 	BasisURL          string   `json:"basisUrl"`
 	Crew              []string `json:"crew"` // immer 8 Plaetze
 	Storyteller       bool     `json:"storyteller"`
-	Redselig          string   `json:"redselig"`
 	Bildschirm        bool     `json:"bildschirm"`
 	SparModus         bool     `json:"sparModus"`
 	FallbackLokal     bool     `json:"fallbackLokal"`

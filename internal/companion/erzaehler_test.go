@@ -203,7 +203,7 @@ func TestLagebildUndSchlankesEreignis(t *testing.T) {
 
 func TestSayAlsTextWirdUngefragtGesprochen(t *testing.T) {
 	m := &drehbuchModell{antworten: []*provider.Response{{Text: `say "Hier ist es ja stockfinster! 😎"`}}}
-	_, rufe := spiele(t, config.Config{Anbieter: "ollama"}, m, nil, `{"ok":true,"events":[{"event":"docked","name":"x"}]}`)
+	_, rufe := spiele(t, config.Config{Anbieter: "ollama"}, m, nil, `{"ok":true,"events":[{"event":"mission_completed","name":"x"}]}`)
 	alle := strings.Join(rufe, " ")
 	if !strings.Contains(alle, `say{"text":"Hier ist es ja stockfinster!"}`) {
 		t.Fatal(alle)

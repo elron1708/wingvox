@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"galaxyspar/internal/config"
 )
 
 // Funkdisziplin: Das Programm (nicht das Modell) entscheidet, wann ein
@@ -41,9 +39,9 @@ func mindestAbstand(stufe string, k ereignisKlasse) time.Duration {
 		return nie
 	}
 	switch stufe {
-	case config.RedenAnfrage:
+	case redenAnfrage:
 		return nie
-	case config.RedenNormal:
+	case redenOft:
 		switch k {
 		case klasseGefahr:
 			return 10 * time.Second
@@ -71,7 +69,7 @@ func sprechPause(stufe string, k ereignisKlasse) time.Duration {
 	if k == klasseGefahr {
 		return 20 * time.Second
 	}
-	if stufe == config.RedenNormal {
+	if stufe == redenOft {
 		return 20 * time.Second
 	}
 	return 90 * time.Second
@@ -445,6 +443,9 @@ func (c *Controller) pruefeFunkspruch(roh string, jetzt time.Time) (text, grund 
 		}
 		return "Ich höre.", ""
 	}
+	if c.dringend {
+		return text, ""
+	}
 	grenze := 1
 	if antwortAufSpieler {
 		grenze = 2
@@ -532,36 +533,38 @@ func istStillWort(text string) bool {
 	return t == "STILL" || t == "SILENT"
 }
 
+// Wie oft sich Begleiter ungefragt melden.
+const (
+	redenAnfrage = "anfrage" // nur antworten, wenn der Spieler spricht
+	redenSelten  = "selten"  // Gefahr und Wichtiges, sonst still
+	redenOft     = "oft"     // gespraechig, braucht mehr Anfragen
+)
+
+// stufe: Wie oft sich ein Begleiter meldet, stellt der Spieler im Spiel ein.
 func (c *Controller) stufe() string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.spielerWill && c.cfg.Redselig == config.RedenSelten {
-		return config.RedenNormal
+	switch {
+	case c.nurAufAnfrage:
+		return redenAnfrage
+	case c.spielerWill:
+		return redenOft
 	}
-	return c.cfg.Redselig
+	return redenSelten
 }
 
-// merkeRedewunsch uebernimmt „Meldet sich: Oft“ aus dem Spiel. Wer das dort
-// einstellt, soll nicht noch einmal in Wingvox danach suchen muessen.
+// merkeRedewunsch uebernimmt „Meldet sich“ aus dem Spiel.
 func (c *Controller) merkeRedewunsch(raw string) {
+	low := strings.ToLower(raw)
+	if strings.Contains(low, "only when spoken to") {
+		c.nurAufAnfrage = true
+	} else if strings.Contains(low, `"how_to_talk"`) {
+		c.nurAufAnfrage = false
+	}
 	if m := reRedewunsch.FindStringSubmatch(raw); m != nil {
-		c.mu.Lock()
 		c.spielerWill = strings.EqualFold(m[1], "talkative")
-		c.mu.Unlock()
 	}
 }
 
 var reRedewunsch = regexp.MustCompile(`"talk"\s*:\s*"([a-z_ ]+)"`)
-
-// SetzeRedseligkeit aendert im laufenden Betrieb, wie oft sich der Begleiter
-// ungefragt melden darf.
-func (c *Controller) SetzeRedseligkeit(stufe string) {
-	c.mu.Lock()
-	c.cfg.Redselig = stufe
-	c.cfg.Normalize()
-	c.stand++
-	c.mu.Unlock()
-}
 
 // merkeRolle uebernimmt eine im Spiel geaenderte Persoenlichkeit dauerhaft in
 // den System-Prompt. Im Verlauf allein wuerde sie nach wenigen Nachrichten

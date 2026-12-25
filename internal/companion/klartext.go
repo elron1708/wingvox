@@ -34,9 +34,12 @@ var klareBefehle = []struct {
 }
 
 var (
-	reHoeflich   = regexp.MustCompile(`^(?:bitte|mal|jetzt|sofort|alle|meine|unsere|schiffe|sollen|soll|ok|okay|hey|please|now|all|my|ships|everyone)$`)
-	reUnd        = regexp.MustCompile(`(?i)\b(?:und|dann|danach|anschließend|and|then)\b`)
-	reInKlammern = regexp.MustCompile(`\(([^)]*)\)`)
+	reHoeflich = regexp.MustCompile(`^(?:bitte|mal|jetzt|sofort|alle|meine|unsere|schiffe|sollen|soll|ok|okay|hey|please|now|all|my|ships|everyone)$`)
+	reSchiffe  = regexp.MustCompile(`(?i)\b(?:raum)?schiffe?n?\b|\bships\b`)
+	// „Du sollst Geld verdienen“, auch mit dem Hoerfehler „Besort“.
+	reArbeitAuftrag = regexp.MustCompile(`(?i)\b(?:du sollst|ihr sollt|besorg\w*|besort|geht?|verdien(?:e|t)?|mach\w*|earn|make|go)\b`)
+	reUnd           = regexp.MustCompile(`(?i)\b(?:und|dann|danach|anschließend|and|then)\b`)
+	reInKlammern    = regexp.MustCompile(`\(([^)]*)\)`)
 )
 
 // klarerBefehl erkennt Saetze mit genau einer Bedeutung und die Schiffe dazu.
@@ -69,22 +72,32 @@ func (c *Controller) klarerBefehl() (befehle []string, schiffe []map[string]any)
 			continue
 		}
 		if len(schiffe) == 0 {
-			for _, s := range c.buch.schiffe {
-				if s["id"] != nil {
-					schiffe = append(schiffe, s)
-				}
-			}
+			schiffe = c.buch.mitKennung()
 		}
 		return k.befehle, nachKennung(schiffe)
 	}
+	alle := reAlleSchiffe.MatchString(c.frage)
+	if len(schiffe) == 0 && (reSchiffe.MatchString(c.frage) || reArbeitAuftrag.MatchString(c.frage)) && c.vorhaben() == anDieArbeit {
+		// „Also Schiffe, Arbeit wieder aufnehmen“ meint die ganze Flotte.
+		alle, schiffe = true, nachKennung(c.buch.mitKennung())
+	}
 	// „Kannst du Magpie mal zu mir schicken“: Schiff genannt, genau ein Vorhaben.
 	// Bei „Magpie soll das und Kestrel jenes“ teilt lieber das Modell auf.
-	if len(schiffe) > 0 && c.istBefehl() && (reAlleSchiffe.MatchString(c.frage) || len(schiffe) == 1 && !reUnd.MatchString(c.frage)) {
+	if len(schiffe) > 0 && (alle || c.istBefehl() && !reUnd.MatchString(c.frage)) {
 		if b := c.vorhaben(); b != "" {
 			return []string{b}, schiffe
 		}
 	}
 	return nil, nil
+}
+
+func (b *bordbuch) mitKennung() (out []map[string]any) {
+	for _, s := range b.schiffe {
+		if s["id"] != nil {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // vorhaben nennt den Befehl, wenn der Satz genau einen enthaelt.
@@ -118,7 +131,12 @@ func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, er
 	}
 	schema, _ := leseSchema(tool)
 	zusatz := map[string]any{}
-	komm := befehle[0] == kommHer
+	wort := befehle[0]
+	komm := wort == kommHer
+	arbeit := wort == anDieArbeit
+	if arbeit {
+		befehle = []string{"continue"}
+	}
 	if komm {
 		befehle = []string{"follow"}
 		if station, ok := fuehrendeZahl(c.buch.spieler["docked_at"]); ok {
@@ -146,13 +164,19 @@ func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, er
 		zusatz["target"] = ziel
 	}
 	var gut []string
-	schlecht := ""
+	var absagen []string
 	for _, s := range schiffe {
 		if ctx.Err() != nil {
 			return "", true
 		}
+		if len(schiffe) > 1 && c.buch.spieler != nil && fmt.Sprint(s["id"]) == fmt.Sprint(c.buch.spieler["id"]) {
+			continue // darin sitzt der Spieler selbst
+		}
 		klappt := false
 		for i, b := range befehle {
+			if arbeit {
+				b = c.buch.gewohnteArbeit(s)
+			}
 			args := map[string]any{"order": b, "ship": s["id"]}
 			for k, v := range zusatz {
 				args[k] = v
@@ -161,10 +185,15 @@ func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, er
 				args["after"] = true // erst reparieren, dann nachladen
 			}
 			roh, _ := json.Marshal(args)
+			c.spielFehler = ""
 			ergebnis := c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(roh)}, tools, nil)
 			if c.befehlGescheitert(ergebnis) {
-				if schlecht == "" {
-					schlecht = c.t("%v kann das gerade nicht.", s["name"])
+				absage := c.t("%v kann das gerade nicht.", s["name"])
+				if grund := strings.TrimSpace(c.spielFehler); grund != "" {
+					absage = c.t("%v kann das gerade nicht: %s", s["name"], KuerzeText(grund, 160))
+				}
+				if i == 0 && len(absagen) < 3 {
+					absagen = append(absagen, absage)
 				}
 				continue
 			}
@@ -174,15 +203,12 @@ func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, er
 			gut = append(gut, fmt.Sprint(s["name"]))
 		}
 	}
+	schlecht := strings.Join(absagen, " ")
 	text := schlecht
 	if len(gut) > 0 {
 		wer := strings.Join(gut, c.t(" und "))
 		if len(gut) > 2 {
 			wer = c.t("Alle %d Schiffe", len(gut))
-		}
-		wort := befehle[0]
-		if komm {
-			wort = kommHer
 		}
 		text = strings.TrimSpace(c.t(klartextAntwort[wort], wer) + " " + schlecht)
 	}
@@ -201,12 +227,16 @@ var klartextAntwort = map[string]string{
 	"patrol":     "Verstanden. %s: auf Patrouille.",
 	"auto_trade": "Verstanden. %s: zurück auf die Handelsroute.",
 	"auto_mine":  "Verstanden. %s: ab zum Bergbau.",
+	anDieArbeit:  "Verstanden. %s: zurück an die Arbeit.",
 	kommHer:      "Verstanden. %s: Kurs auf dich, bin unterwegs.",
 }
 
+// eigenerSpruch kennzeichnet Saetze von Wingvox selbst, sie bleiben ungekuerzt.
+const eigenerSpruch = "auto-klar"
+
 func (c *Controller) sprich(ctx context.Context, tools []mcp.Tool, text string) string {
 	b, _ := json.Marshal(map[string]string{"text": text})
-	c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-say", Name: "say", Arguments: string(b)}, tools, nil)
+	c.fuehreToolAus(ctx, provider.ToolCall{ID: eigenerSpruch, Name: "say", Arguments: string(b)}, tools, nil)
 	return text
 }
 
@@ -326,7 +356,11 @@ func kennung(v any) any {
 // befehlswoerter: Wovon der Satz handelt. Trifft genau eines zu, muss auch der
 // Befehl des Modells dazu passen.
 // kommHer steht fuer dock an der Station des Spielers oder follow.
-const kommHer = "herkommen"
+const (
+	kommHer = "herkommen"
+	// anDieArbeit steht fuer die Arbeit, die ein Schiff zuletzt von allein tat.
+	anDieArbeit = "arbeit"
+)
 
 var befehlswoerter = []struct {
 	re     *regexp.Regexp
@@ -341,6 +375,7 @@ var befehlswoerter = []struct {
 	{regexp.MustCompile(`(?i)\b(?:zum|im|in den|wieder|weiter|auf) (?:auto-?)?bergbau\b|\bbergbau (?:mach|betreib)|schürf|auto-?mine\b`), "auto_mine"},
 	{regexp.MustCompile(`(?i)patrouill|\bpatrol\b`), "patrol"},
 	{regexp.MustCompile(`(?i)zur(?:ück)? (?:zur )?basis|rückzug|\bretreat\b|back to (?:the )?base`), "retreat"},
+	{regexp.MustCompile(`(?i)\ban die arbeit\b|wieder arbeiten|arbeit (?:wieder )?aufnehmen|geld (?:machen|verdienen|ranschaffen)|verdien(?:e|t)? (?:mir |uns |mal |bitte |etwas |ein bisschen )*geld|back to work|(?:make|earn) (?:me )?money`), anDieArbeit},
 	{reHerkommen, kommHer},
 	{regexp.MustCompile(`(?i)abbau|angreif|greif|\battack\b|\bkauf|verkauf|\bbuy\b|\bsell\b|sammel|collect|mission|andock|\bdock\b`), ""},
 }
@@ -353,7 +388,7 @@ func (c *Controller) richtigesWort(args map[string]any) bool {
 		return false
 	}
 	soll := c.vorhaben()
-	if soll == "" || soll == kommHer || soll == gewaehlt || strings.HasPrefix(gewaehlt, soll+"_") {
+	if soll == "" || soll == kommHer || soll == anDieArbeit || soll == gewaehlt || strings.HasPrefix(gewaehlt, soll+"_") {
 		return false
 	}
 	for _, k := range []string{"sector", "station", "target", "x", "y", "z"} {
@@ -394,4 +429,34 @@ func (c *Controller) nachgeplappert(antwort *provider.Response) bool {
 		}
 	}
 	return false
+}
+
+// gewohnteArbeit: womit ein Schiff zuletzt von allein Geld verdient hat. Das
+// Bordbuch merkt es sich, solange es zu sehen war, sonst verraet es der Name.
+func (b *bordbuch) gewohnteArbeit(s map[string]any) string {
+	if a := b.arbeit[fmt.Sprint(s["id"])]; a != "" {
+		return a
+	}
+	if a := arbeitAus(fmt.Sprint(s["name"])); a != "" {
+		return a
+	}
+	return "continue"
+}
+
+func arbeitAus(text string) string {
+	for _, a := range arbeiten {
+		if a.re.MatchString(text) {
+			return a.befehl
+		}
+	}
+	return ""
+}
+
+var arbeiten = []struct {
+	re     *regexp.Regexp
+	befehl string
+}{
+	{regexp.MustCompile(`(?i)auto-?h(?:a|ä)nd|auto-?trad`), "auto_trade"},
+	{regexp.MustCompile(`(?i)auto-?(?:bergbau|min(?:e|ing|er))`), "auto_mine"},
+	{regexp.MustCompile(`(?i)auto-?(?:bergung|salvag)`), "auto_salvage"},
 }

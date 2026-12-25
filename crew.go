@@ -171,12 +171,6 @@ func (g *crewGroup) SetzeSprache(s string) {
 	}
 }
 
-func (g *crewGroup) SetzeRedseligkeit(stufe string) {
-	for _, p := range g.pilots {
-		p.SetzeRedseligkeit(stufe)
-	}
-}
-
 // PilotStatus beschreibt den aktuellen Zustand eines einzelnen Begleiters.
 type PilotStatus struct {
 	Name   string

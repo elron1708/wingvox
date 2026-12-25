@@ -118,7 +118,7 @@ func TestZusammenhangUndAusnahmen(t *testing.T) {
 			`order{"action":"stop","ship":12}|say{"text":"Ich breche ab."}`},
 	} {
 		t.Run(f.name, func(t *testing.T) {
-			m := &drehbuchModell{antworten: append([]*provider.Response{{Text: "STILL"}}, f.antworten...)}
+			m := &drehbuchModell{antworten: f.antworten}
 			ereignisse := []string{evDreiSchiffe}
 			for _, frage := range f.fragen {
 				ereignisse = append(ereignisse, evSpieler(frage))

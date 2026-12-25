@@ -26,13 +26,6 @@ const DateiName = "config.json"
 // wenn wait continuous=true nicht geht). In den Mehr-Einstellungen aenderbar.
 const StandardWarteSekunden = 300
 
-// Redseligkeit: wie oft sich Begleiter ungefragt melden duerfen.
-const (
-	RedenAnfrage = "anfrage" // nur antworten, wenn der Spieler spricht
-	RedenSelten  = "selten"  // Standard: Gefahr und Wichtiges, sonst still
-	RedenNormal  = "normal"  // gespraechig, braucht mehr Anfragen
-)
-
 // Config ist die gespeicherte Einstellung. Die JSON-Namen sind deutsch und
 // stabil, damit Anleitung und Oberflaeche dieselben Begriffe nutzen.
 type Config struct {
@@ -56,7 +49,6 @@ type Config struct {
 	LokalEingerichtet       bool              `json:"lokalEingerichtet,omitempty"`     // Lokale KI wurde erfolgreich eingerichtet
 	AutoUpdate              bool              `json:"autoUpdate"`                      // Automatische Updates laden und einspielen (Standard AN)
 	SparModus               bool              `json:"sparModus,omitempty"`             // Extra sparsam: kuerzerer Verlauf (6 Nachrichten, 280 Zeichen)
-	Redselig                string            `json:"redselig,omitempty"`              // "anfrage", "selten" (Standard) oder "normal"
 	KlassischeOberflaeche   bool              `json:"klassischeOberflaeche,omitempty"` // altes Windows-Fenster statt der neuen Oberflaeche
 	AnfragenJe              map[string]int    `json:"anfragenJe,omitempty"`            // Anfragen am AnfragenDatum je Dienst (ausser OpenRouter)
 	GrakaUmgestellt         bool              `json:"grakaUmgestellt,omitempty"`       // einmalig vom Prozessor zurueck auf die Grafikkarte
@@ -117,10 +109,6 @@ func (c *Config) Normalize() {
 	c.Sprache = strings.ToLower(strings.TrimSpace(c.Sprache))
 	if c.Sprache != "en" {
 		c.Sprache = "de"
-	}
-	c.Redselig = strings.ToLower(strings.TrimSpace(c.Redselig))
-	if c.Redselig != RedenAnfrage && c.Redselig != RedenNormal {
-		c.Redselig = RedenSelten
 	}
 	if c.AnfragenHeute < 0 {
 		c.AnfragenHeute = 0

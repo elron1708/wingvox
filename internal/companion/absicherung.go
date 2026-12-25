@@ -280,7 +280,35 @@ func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
 	if c.richtigesSchiff(args) {
 		c.protokoll("info", c.t("Falsches Schiff gewählt, Wingvox nimmt das vom Spieler genannte."))
 	}
-	return ""
+	if halt := c.keinErsatz(args); halt != "" {
+		return halt
+	}
+	return c.welchesSchiff(tool, args)
+}
+
+// welchesSchiff: Fuehrt der Begleiter mehrere Schiffe, lehnt das Spiel einen
+// Befehl ohne Schiff ab. Hier erfaehrt das Modell gleich, welche es gibt.
+func (c *Controller) welchesSchiff(tool mcp.Tool, args map[string]any) string {
+	schema, _ := leseSchema(tool)
+	if _, kennt := schema.Properties["ship"]; !kennt || args["ship"] != nil || !flottenBefehle[strings.ToLower(textFeld(args, "order"))] {
+		return ""
+	}
+	schiffe := nachKennung(c.buch.mitKennung())
+	if genannt := c.ziele(); len(genannt) > 0 {
+		schiffe = genannt
+	}
+	if len(schiffe) == 1 || len(schiffe) > 1 && len(c.ziele()) > 0 {
+		args["ship"] = schiffe[0]["id"] // die uebrigen ergaenzt ergaenzeFlotte
+		return ""
+	}
+	if len(schiffe) == 0 {
+		return ""
+	}
+	var liste []string
+	for _, s := range schiffe {
+		liste = append(liste, fmt.Sprintf("%v = %v", s["name"], s["id"]))
+	}
+	return c.t("Nicht ausgeführt.") + " " + c.t("Es fehlt ship. Diese Schiffe gibt es: %s.", strings.Join(liste, ", "))
 }
 
 // ausgenommen nennt das Schiff, das bei „alle außer Kestrel“ trotzdem dran waere.

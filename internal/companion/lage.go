@@ -345,6 +345,11 @@ func grundname(name string) string {
 	return bester
 }
 
+var (
+	reDieHaendler = regexp.MustCompile(`(?i)\b(?:die|beide|beiden|meine|unsere) (?:beiden |zwei )?händler\b`)
+	reTheTraders  = regexp.MustCompile(`(?i)\b(?:the|my|our|both) (?:two )?traders\b`)
+)
+
 // beimRufnamen findet Schiffe ohne Kuerzel und Nummer. Passen mehrere, zaehlt
 // nur die Mehrzahl („die Autohändler“, „beide Magpies“).
 func (b *bordbuch) beimRufnamen(text string) []map[string]any {
@@ -357,6 +362,12 @@ func (b *bordbuch) beimRufnamen(text string) []map[string]any {
 	for _, s := range b.schiffe {
 		g := grundname(textFeld(s, "name"))
 		if g == "" || s["id"] == nil {
+			continue
+		}
+		// „die Händler“ meint die Autohändler.
+		if reDieHaendler.MatchString(text) && strings.HasSuffix(g, "händler") || reTheTraders.MatchString(text) && strings.Contains(g, "trader") {
+			mehrzahl = true
+			treffer = append(treffer, s)
 			continue
 		}
 		if worte[g+"s"] || worte[g+"n"] {

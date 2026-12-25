@@ -76,6 +76,31 @@ func TestKnoepfeImFunkfenster(t *testing.T) {
 	}
 }
 
+func TestAnDieArbeitUndEhrlicheAbsage(t *testing.T) {
+	var befehle, gesagt []string
+	c, err := New(config.Config{Anbieter: "ollama", Modell: "x", BegleiterName: "Nova"}, &customCallHost{callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+		if name == "say" {
+			gesagt = append(gesagt, fmt.Sprint(args["text"]))
+		} else {
+			befehle = append(befehle, fmt.Sprint(args["order"], args["ship"]))
+			if args["ship"] == 2.0 {
+				return textErgebnis(`{"ok":false,"error":"Der Laderaum ist voll."}`), nil
+			}
+		}
+		return textErgebnis(`{"ok":true}`), nil
+	}}, &drehbuchModell{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.buch.lerne(`{"led_ships":[{"id":1,"name":"DU Magpie 1","order":"Auto-Bergbau"},{"id":2,"name":"Autohändler 1"},{"id":3,"name":"Kestrel"}]}`)
+	c.buch.lerne(`{"led_ships":[{"id":1,"name":"DU Magpie 1","order":"Fliegen nach · Varna"}]}`)
+	c.aktuelleAnfrageChat, c.frage = true, "Du sollst alle drei Raumschiffe wieder an die Arbeit schicken, damit sie mir Geld machen."
+	_, erledigt := c.fuehreKlartextAus(context.Background(), []mcp.Tool{{Name: "say"}, {Name: "order"}}, `{"events":[{"event":"chat"}]}`)
+	if !erledigt || fmt.Sprint(befehle) != "[auto_mine1 auto_trade2 continue3]" || len(gesagt) != 1 || !strings.Contains(gesagt[0], "Laderaum ist voll") {
+		t.Errorf("%v %v %q", erledigt, befehle, gesagt)
+	}
+}
+
 func TestKlartextLaesstUnklaresDemModell(t *testing.T) {
 	for satz, zusatz := range map[string]string{
 		"Folge mir nicht":              "",

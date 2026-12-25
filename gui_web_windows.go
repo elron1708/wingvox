@@ -567,7 +567,6 @@ func (w *webFenster) speichere(daten json.RawMessage) error {
 			return
 		}
 		wache := neu.AutostartSpiel != a.cfg.AutostartSpiel
-		reden := neu.Redselig != a.cfg.Redselig
 		if err = a.uebernehmeWebConfig(neu); err != nil {
 			return
 		}
@@ -577,14 +576,6 @@ func (w *webFenster) speichere(daten json.RawMessage) error {
 				a.warteAufSpiel = false
 			}
 			a.starteSpielWache()
-		}
-		if reden {
-			a.mu.Lock()
-			ctrl := a.ctrl
-			a.mu.Unlock()
-			if ctrl != nil {
-				ctrl.SetzeRedseligkeit(neu.Redselig)
-			}
 		}
 	})
 	if uiErr != nil {

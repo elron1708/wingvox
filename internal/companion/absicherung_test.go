@@ -55,7 +55,7 @@ func TestAbsicherungKleinerModelle(t *testing.T) {
 	}
 	for _, f := range faelle {
 		t.Run(f.name, func(t *testing.T) {
-			m := &drehbuchModell{antworten: append([]*provider.Response{{Text: "STILL"}}, f.antworten...)}
+			m := &drehbuchModell{antworten: f.antworten}
 			_, rufe := spiele(t, config.Config{Anbieter: "ollama"}, m, nil, evZwei, evSpieler(f.frage))
 			if got := strings.TrimPrefix(strings.Join(rufe, "|"), "state|"); got != f.soll {
 				t.Errorf("\n ist  %s\n soll %s", got, f.soll)

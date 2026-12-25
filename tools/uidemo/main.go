@@ -91,7 +91,7 @@ func main() {
 		d.s.Anbieter = append(d.s.Anbieter, a)
 	}
 	e := &d.s.Einstellungen
-	e.Crew, e.Anbieter, e.Redselig, e.Leise, e.AutoUpdate, e.Sprache = make([]string, 8), "openrouter", "selten", true, true, "de"
+	e.Crew, e.Anbieter, e.Leise, e.AutoUpdate, e.Sprache = make([]string, 8), "openrouter", true, true, "de"
 	e.Verbunden = []string{}
 	if *en {
 		e.Sprache = "en"

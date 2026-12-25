@@ -162,10 +162,17 @@ type Controller struct {
 	befohlen        map[string]bool // Schiffe mit Befehl in dieser Runde
 	gegeben         map[string]bool // Befehle dieser Runde, damit keiner doppelt laeuft
 	neuGedacht      bool
-	laufend         map[string]string // letzter Befehl je Schiff
+	markt           bool // Preise fuer diesen Funkspruch schon nachgesehen
+	kampf           beschuss
+	erwaehnt        map[string]time.Time // Tatsachen, die der Spieler schon gehoert hat
+	beschossen      string               // Kennung des beschossenen Spielerschiffs
+	dringend        bool                 // Warnung, die keine Sprechpause abwartet
+	spielFehler     string               // Begruendung der letzten Absage des Spiels
+	laufend         map[string]string    // letzter Befehl je Schiff
 	zuletztBefohlen map[string]any
 	vorabAus        map[string]bool
-	gefragt         map[string]bool // schon im Handbuch des Spiels gesucht
+	handbuchAntwort map[string]string // Seiten, die das Spiel auf eine Frage nannte
+	gefragt         map[string]bool   // schon im Handbuch des Spiels gesucht
 
 	// Einteilung und Aussetzer des KI-Dienstes (siehe haushalt.go)
 	haushalt    *Haushalt
@@ -625,12 +632,6 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.setzeLetztesEreignis(time.Now())
 		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
-		// Wenn im laufenden Spiel "Nur auf Anfrage" umgestellt wird:
-		if strings.Contains(strings.ToLower(ereignis), "only when spoken to") {
-			c.nurAufAnfrage = true
-		} else if strings.Contains(strings.ToLower(ereignis), `"how_to_talk"`) {
-			c.nurAufAnfrage = false
-		}
 		c.buch.lerne(ereignis)
 		c.merkeRedewunsch(ereignis)
 		if IstStorytellerName(c.cfg.BegleiterName) {
@@ -646,6 +647,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		darf := !(ungefragt && jetzt.Before(c.pauseBis)) &&
 			!(ungefragt && !c.haushalt.darfUngefragt(c.klasse == klasseGefahr, jetzt)) &&
 			c.darfAnfragen(c.klasse, ereignis, jetzt)
+		if c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName) && c.warneBeiBeschuss(ctx, tools, ereignis, jetzt) {
+			continue
+		}
 		if !darf {
 			c.merkeAusgelassen(c.klasse, ereignis)
 			c.mu.Lock()
@@ -680,6 +684,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 		zuKuerzen := ereignis
 		gefuehrt := c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName)
+		if gefuehrt && !c.aktuelleAnfrageChat && c.meldeBeobachtung(ctx, tools, ereignis, jetzt) {
+			continue
+		}
 		if gefuehrt {
 			zuKuerzen = c.schlankesFunkereignis(ereignis)
 		}
@@ -694,6 +701,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		// Kleine Modelle vergessen gern das Nachschlagen: passenden Abschnitt
 		// aus dem lokalen Handbuch gleich mitgeben (spart auch eine Runde).
 		if c.aktuelleAnfrageChat {
+			c.spielFehler, c.markt = "", false
 			c.frage = c.spielerText(ereignis)
 		}
 		if gefuehrt && c.frage != "" {
@@ -713,12 +721,12 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if c.frage != "" && (c.kompakt() || c.istLokal() || c.knapp()) && c.handbuch != nil && len(c.ziele()) == 0 {
 			if istFrage(c.frage) {
 				if treffer := c.handbuchFuer(ctx, c.frage, tools); treffer != "" {
-					nachricht += "\n" + c.t("Aus dem Handbuch (nur nutzen, wenn es zur Frage passt):") + "\n" + KuerzeText(treffer, 600)
+					nachricht += "\n" + c.t("Aus dem Handbuch. Steht die Antwort hier, gib sie genau so in einfachen Worten wieder, ohne Scherz. Sonst sag, dass du es nicht weißt:") + "\n" + KuerzeText(treffer, 900)
 				}
 			}
 		}
-		if gefuehrt && c.spielerWill && c.klasse == klasseLage && !c.nurAufAnfrage {
-			nachricht += "\n" + c.t("Der Spieler mag dich gesprächig: Sag mit say einen kurzen neuen Gedanken, eine Beobachtung oder einen Scherz. Keinen Lagebericht über die Schiffe und nichts, was du schon gesagt hast.")
+		if gefuehrt && !c.aktuelleAnfrageChat && c.klasse != klasseRolle && !c.nurAufAnfrage {
+			nachricht += "\n" + c.t("Niemand hat dich gefragt. Sag mit say höchstens einen kurzen Satz zu dem, was gerade passiert ist. Nur Tatsachen von hier, kein Witz, kein Befehl.")
 		}
 		if c.nurAufAnfrage && !c.aktuelleAnfrageChat {
 			nachricht += "\n(Hinweis: Der Spieler hat 'Nur auf Anfrage' eingestellt – rufe say NICHT auf, solange er dich nicht anspricht.)"
@@ -728,7 +736,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		history = append(history, provider.Message{Role: "user", Content: nachricht})
 		history, err = c.modellTurn(ctx, history, modellTools, tools)
 		if gefuehrt {
-			vergissLage(history, nachricht, c.frage)
+			history = vergissLage(history, nachricht, c.frage, c.sprueche > 0 || c.gehandelt)
 		}
 		if err != nil {
 			if ctx.Err() != nil {
@@ -741,19 +749,24 @@ func (c *Controller) schleife(ctx context.Context) error {
 
 // vergissLage laesst vom beantworteten Ereignis nur stehen, was gesagt wurde.
 // Die Lage steht beim naechsten Mal neu dabei, alte Lagen fuellten sonst das
-// Gedaechtnis eines lokalen Modells schon nach wenigen Minuten.
-func vergissLage(history []provider.Message, nachricht, frage string) {
+// Gedaechtnis eines lokalen Modells schon nach wenigen Minuten. Hat niemand
+// etwas gehoert und ist nichts geschehen, faellt die ganze Runde weg.
+func vergissLage(history []provider.Message, nachricht, frage string, geschehen bool) []provider.Message {
 	for i := len(history) - 1; i >= 0; i-- {
 		if history[i].Role != "user" || history[i].Content != nachricht {
 			continue
+		}
+		if !geschehen {
+			return history[:i]
 		}
 		if frage != "" {
 			history[i].Content = "Spieler: " + frage
 		} else {
 			history[i].Content = KuerzeText(nachricht, 240)
 		}
-		return
+		return history
 	}
+	return history
 }
 
 // uebernehme ruft take_pilot mit dem Begleiter-Namen auf.
@@ -1343,20 +1356,51 @@ func (c *Controller) handbuchFuer(ctx context.Context, frage string, tools []mcp
 	begriffe := wissen.Suchbegriffe(frage)
 	tool, ok := FindeTool(tools, "handbook")
 	if !ok || begriffe == "" || c.gefragt[begriffe] {
-		return ""
+		return c.handbuchAntwort[begriffe]
 	}
 	if c.gefragt == nil {
-		c.gefragt = map[string]bool{}
+		c.gefragt, c.handbuchAntwort = map[string]bool{}, map[string]string{}
 	}
 	c.gefragt[begriffe] = true
 	res, err := c.host.CallTool(ctx, tool.Name, wissen.HandbuchSuchArgumente(tool.InputSchema, begriffe))
-	if err != nil || res == nil || res.IsError || c.handbuch.Einlesen(res.Text()) == 0 {
+	if err != nil || res == nil || res.IsError {
 		return ""
+	}
+	// Das Spiel sucht ueber alle Seiten und kennt die besten Treffer selbst.
+	seiten := handbuchSeiten(res.Text())
+	c.handbuchAntwort[begriffe] = seiten
+	if c.handbuch.Einlesen(res.Text()) == 0 {
+		return seiten
 	}
 	if err := c.handbuch.Speichern(c.handbuchPfad); err != nil {
 		c.protokoll("info", c.t("Handbuch konnte nicht gespeichert werden: %s", err.Error()))
 	}
-	return c.handbuch.Durchsuchen(frage)
+	if treffer := c.handbuch.Durchsuchen(frage); treffer != "" {
+		return treffer
+	}
+	return seiten
+}
+
+// handbuchSeiten nimmt die zwei besten Seiten aus der Antwort des Spiels.
+func handbuchSeiten(raw string) string {
+	var doc struct {
+		Controls []string                       `json:"controls"`
+		Pages    []struct{ Title, Text string } `json:"pages"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return ""
+	}
+	var teile []string
+	for _, s := range doc.Pages[:min(2, len(doc.Pages))] {
+		teile = append(teile, s.Title+": "+KuerzeText(s.Text, 280))
+	}
+	n := 0
+	for _, taste := range doc.Controls {
+		if n < 4 && !strings.Contains(taste, "Alternativ") {
+			teile, n = append(teile, taste), n+1
+		}
+	}
+	return strings.Join(teile, "\n")
 }
 
 // nachschlagen sucht zuerst lokal. Ist der Index leer, wird ausnahmsweise das
@@ -1494,6 +1538,9 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		if halt := c.pruefeBefehl(tool, args); halt != "" {
 			return halt
 		}
+		if halt := c.verkaufe(ctx, tool, args, mcpTools); halt != "" {
+			return halt
+		}
 		if strings.EqualFold(tool.Name, "order") && (c.gegeben[befehlsKennung(args)] ||
 			!c.aktuelleAnfrageChat && c.laufend[fmt.Sprint(args["ship"])] == befehlsKennung(args)) {
 			// Das Spiel stellt jeden gleichen Befehl hinten an, statt ihn zu ersetzen.
@@ -1531,7 +1578,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 				c.protokoll("info", c.t("Nicht gesprochen (%s): %s", c.t(grund), kurzText(sayRaw, 160)))
 				return c.t("Nicht gesprochen. Sage jetzt nichts mehr.")
 			}
-			if c.istLokal() && !istStory {
+			if c.istLokal() && !istStory && tc.ID != eigenerSpruch {
 				spruchText = c.knappeAntwort(spruchText)
 			}
 			args[feld] = spruchText
@@ -1603,6 +1650,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		if text == "" {
 			text = c.t("unbekannter Fehler")
 		}
+		c.spielFehler = text
 		if istSay && strings.Contains(strings.ToLower(text), "spoke on your own") {
 			c.protokoll("info", c.t("say wegen 20-Sekunden-Pause übersprungen: %s", kurzText(text, 160)))
 			return c.t("say wurde wegen der 20-Sekunden-Pause abgelehnt. Wiederhole say jetzt nicht; führe nur falls nötig Befehle aus oder beende die Runde.")

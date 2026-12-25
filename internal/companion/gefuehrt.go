@@ -33,6 +33,7 @@ func (c *Controller) istLokal() bool {
 // ---------- Bordbuch: das Gedaechtnis ausserhalb des Verlaufs ----------
 
 type bordbuch struct {
+	arbeit  map[string]string         // je Schiff die letzte selbststaendige Arbeit
 	schiffe map[string]map[string]any // Kennung -> wichtige Felder
 	befehle []string                  // zuletzt gegebene Befehle
 	notizen []string                  // was sich die Crew merken soll
@@ -122,10 +123,16 @@ func (b *bordbuch) schiffeMerken(ships []any) {
 			b.schiffe = map[string]map[string]any{}
 		}
 		kurz := map[string]any{}
-		for _, k := range []string{"id", "name", "class", "sector_name", "doing", "order", "hull", "shield", "cargo"} {
+		for _, k := range []string{"id", "name", "class", "sector", "sector_name", "docked_at", "doing", "order", "hull", "shield", "cargo"} {
 			if v, ok := m[k]; ok && feldGesetzt(v) {
 				kurz[k] = v
 			}
+		}
+		if a := arbeitAus(textFeld(m, "order")); a != "" && m["id"] != nil {
+			if b.arbeit == nil {
+				b.arbeit = map[string]string{}
+			}
+			b.arbeit[fmt.Sprint(m["id"])] = a
 		}
 		// Aus „hull 41“ allein schliessen kleine Modelle nicht auf einen Schaden.
 		if h, ok := m["hull"].(float64); ok && h > 1 && h < 100 {

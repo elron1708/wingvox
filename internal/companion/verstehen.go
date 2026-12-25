@@ -15,7 +15,7 @@ import (
 
 var (
 	// reAlleSchiffe: „alle Container“ oder „alle Piraten“ sind keine Schiffe des Spielers.
-	reAlleSchiffe = regexp.MustCompile(`(?i)\b(?:alle\s+(?:(?:meine|unsere|eure)\s+)?(?:schiffe?n?|mann|au(?:ß|ss)er|bis auf|sollen|mir|zu mir|zurück|sofort|anhalten|stopp|halt)\b|(?:die )?(?:ganze|gesamte) flotte|all (?:(?:my|our) )?ships|all of you|everyone|everybody|the whole fleet)`)
+	reAlleSchiffe = regexp.MustCompile(`(?i)\b(?:alle\s+(?:(?:meine|unsere|eure|zwei|drei|vier|fünf|sechs|sieben|acht|\d+)\s+){0,2}(?:(?:raum)?schiffe?n?|mann|au(?:ß|ss)er|bis auf|sollen|mir|zu mir|zurück|sofort|anhalten|stopp|halt)\b|(?:die )?(?:ganze|gesamte) flotte|all (?:(?:my|our) )?ships|all of you|everyone|everybody|the whole fleet)`)
 	reAusnahme    = regexp.MustCompile(`(?i)\b(?:au(?:ß|ss)er|bis auf|nur nicht|except(?: for)?|but not)\b`)
 
 	reFuerwort = regexp.MustCompile(`(?i)\b(?:sie|ihn|ihm|ihr|es|er|her|him|it|she|he)\b`)

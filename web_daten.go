@@ -21,7 +21,6 @@ type webPatch struct {
 	BasisURL      *string  `json:"basisUrl"`
 	Crew          []string `json:"crew"`
 	Storyteller   *bool    `json:"storyteller"`
-	Redselig      *string  `json:"redselig"`
 	Bildschirm    *bool    `json:"bildschirm"`
 	SparModus     *bool    `json:"sparModus"`
 	FallbackLokal *bool    `json:"fallbackLokal"`
@@ -99,7 +98,6 @@ func wendePatchAn(c config.Config, daten json.RawMessage, laeuft bool, emp lokal
 		}
 	}
 	setzeWenn(&c.StorytellerAktiv, p.Storyteller)
-	setzeWenn(&c.Redselig, p.Redselig)
 	setzeWenn(&c.BildschirmAnsehen, p.Bildschirm)
 	setzeWenn(&c.SparModus, p.SparModus)
 	setzeWenn(&c.FallbackLokal, p.FallbackLokal)
@@ -177,7 +175,7 @@ func webEinstellungen(c config.Config) webui.Einstellungen {
 		Schriftstufe: c.Schriftstufe, StimmeTippZu: c.StimmeTippZu, Verbunden: verbunden,
 		Anbieter: c.Anbieter, SchluesselGesetzt: c.Schluessel != "", Modell: c.Modell, BasisURL: c.BasisURL,
 		Crew: append([]string{c.BegleiterName}, c.Weitere[:]...), Storyteller: c.StorytellerAktiv,
-		Redselig: c.Redselig, Bildschirm: c.BildschirmAnsehen, SparModus: c.SparModus, FallbackLokal: c.FallbackLokal,
+		Bildschirm: c.BildschirmAnsehen, SparModus: c.SparModus, FallbackLokal: c.FallbackLokal,
 		Autostart: c.AutostartSpiel, AutoUpdate: c.AutoUpdate, Leise: c.GrakaSchonen == "leise",
 		SpielOrdner: c.SpielOrdner, Sprache: texte.Normalisiere(c.Sprache),
 	}
