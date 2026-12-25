@@ -35,6 +35,8 @@ func (c *Controller) istLokal() bool {
 type bordbuch struct {
 	schiffe map[string]map[string]any // Kennung -> wichtige Felder
 	befehle []string                  // zuletzt gegebene Befehle
+	notizen []string                  // was sich die Crew merken soll
+	geld    float64
 }
 
 // lerne merkt sich die eigenen Schiffe aus jeder Antwort des Spiels, egal an
@@ -53,6 +55,9 @@ func (b *bordbuch) suche(v any) {
 			b.suche(e)
 		}
 	case map[string]any:
+		if g, ok := x["credits"].(float64); ok {
+			b.geld = g
+		}
 		for k, e := range x {
 			if liste, ok := e.([]any); ok && k == "led_ships" {
 				b.schiffeMerken(liste)
@@ -98,12 +103,12 @@ func (b *bordbuch) befehl(args map[string]any, jetzt time.Time) {
 }
 
 func (b *bordbuch) text(sprache string) string {
-	if len(b.schiffe) == 0 && len(b.befehle) == 0 {
+	if len(b.schiffe) == 0 && len(b.befehle) == 0 && len(b.notizen) == 0 {
 		return ""
 	}
-	titelS, titelB := "Deine Schiffe: ", "Deine letzten Befehle: "
+	titelS, titelB, titelN := "Deine Schiffe: ", "Deine letzten Befehle: ", "Das sollst du dir merken: "
 	if sprache == "en" {
-		titelS, titelB = "Your ships: ", "Your latest orders: "
+		titelS, titelB, titelN = "Your ships: ", "Your latest orders: ", "You were told to remember: "
 	}
 	var teile []string
 	if len(b.schiffe) > 0 {
@@ -122,6 +127,9 @@ func (b *bordbuch) text(sprache string) string {
 	}
 	if len(b.befehle) > 0 {
 		teile = append(teile, titelB+strings.Join(b.befehle, "; "))
+	}
+	if len(b.notizen) > 0 {
+		teile = append(teile, titelN+strings.Join(b.notizen, " / "))
 	}
 	return strings.Join(teile, "\n")
 }
@@ -333,7 +341,7 @@ func (c *Controller) zusageOhneTat(text string, tools []mcp.Tool) bool {
 	if c.gehandelt {
 		return !c.gemahntSchiff && len(c.offeneSchiffe()) > 0
 	}
-	return !c.gemahnt && (reZusage.MatchString(text) || c.istBefehl(c.frage))
+	return !c.gemahnt && (reZusage.MatchString(text) || c.istBefehl())
 }
 
 // ---------- Aufbau der Anfrage ----------

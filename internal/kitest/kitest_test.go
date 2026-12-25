@@ -34,20 +34,36 @@ func (m musterschueler) Chat(_ context.Context, r provider.Request) (*provider.R
 	if m.dumm {
 		return tu(`{"ship":7,"action":"dock"}`), nil
 	}
-	beide := tu(`{"ship":7,"action":"follow_player"}`)
-	beide.ToolCalls = append(tu(`{"ship":12,"action":"follow_player"}`).ToolCalls[:1], beide.ToolCalls...)
-	for muster, a := range map[string]*provider.Response{
-		"folge mir": tu(`{"ship":7,"action":"follow_player"}`), "mich beschützen": tu(`{"ship":"Kestrel","action":"escort_player"}`),
-		"Nummer 31": tu(`{"ship":12,"action":"attack","target":31}`), "zur Reparatur": tu(`{"ship":12,"action":"repair"}`),
-		"Eis abbauen": tu(`{"ship":7,"action":"mine"}`), "stopp, bleib": tu(`{"ship":7,"action":"stop"}`),
-		"Wie viel Geld": sag("Wir haben 48.250 Credits."), "ist beschädigt": sag("Die Kestrel, Hülle bei 41 Prozent."),
-		"Eis am besten": sag("Varna Station zahlt 61 Credits."), "Danke, das": sag("Gern."),
-		"mal flicken": tu(`{"ship":12,"action":"repair"}`), "beide folgen": beide, "vergiss das Eis": tu(`{"ship":7,"action":"escort_player"}`),
-		"dein Triebwerk": tu(`{"ship":12,"action":"repair_module","module":"engine"}`), "besseren Schild": tu(`{"ship":7,"action":"swap_module","module":"shield"}`), "Container einsammeln": tu(`{"ship":7,"action":"collect_loot"}`),
-		"Sollen wir": sag("Lieber erst Kestrel reparieren."), "Wie heißt der": sag("Das weiß ich nicht."),
+	allein := func(schiff, was string) *provider.Response {
+		return tu(`{"ship":` + schiff + `,"action":"` + was + `"}`)
+	}
+	zwei := func(a, b *provider.Response) *provider.Response {
+		return &provider.Response{ToolCalls: append(a.ToolCalls[:1], b.ToolCalls...)}
+	}
+	for _, f := range []struct {
+		muster string
+		a      *provider.Response
+	}{ // die laengeren Saetze zuerst, manche Woerter kommen mehrfach vor
+		{"Wie geht es Kestrel", sag("Hülle bei 41 Prozent.")},
+		{"Dann schick sie", allein("12", "repair")}, {"komm mit mir", allein("12", "follow_player")},
+		{"Der Jäger soll", tu(`{"ship":12,"action":"attack","target":31}`)}, {"sofort anhalten", zwei(allein("7", "stop"), allein("12", "stop"))},
+		{"Alle außer", allein("7", "follow_player")}, {"abbauen und Kestrel", zwei(allein("7", "mine"), allein("12", "escort_player"))},
+		{"auf keinen Fall", sag("Verstanden, kein Angriff.")}, {"Wenn Kestrel", allein("12", "repair")},
+		{"60000 Credits kostet", sag("Nein, es fehlen 11.750 Credits.")}, {"Wo war nochmal", sag("Port Ossian.")},
+		{"folge mir", allein("7", "follow_player")}, {"mich beschützen", tu(`{"ship":"Kestrel","action":"escort_player"}`)},
+		{"Nummer 31", tu(`{"ship":12,"action":"attack","target":31}`)}, {"zur Reparatur", allein("12", "repair")},
+		{"Eis abbauen", allein("7", "mine")}, {"stopp, bleib", allein("7", "stop")},
+		{"Wie viel Geld", sag("Wir haben 48.250 Credits.")}, {"ist beschädigt", sag("Die Kestrel, Hülle bei 41 Prozent.")},
+		{"Eis am besten", sag("Varna Station zahlt 61 Credits.")}, {"Danke, das", sag("Gern.")},
+		{"mal flicken", allein("12", "repair")}, {"beide folgen", zwei(allein("7", "follow_player"), allein("12", "follow_player"))},
+		{"vergiss das Eis", allein("7", "escort_player")},
+		{"dein Triebwerk", tu(`{"ship":12,"action":"repair_module","module":"engine"}`)},
+		{"besseren Schild", tu(`{"ship":7,"action":"swap_module","module":"shield"}`)}, {"Container einsammeln", allein("7", "collect_loot")},
+		{"Sollen wir", sag("Lieber erst Kestrel reparieren.")}, {"Wie heißt der", sag("Das weiß ich nicht.")},
+		{"Merk dir bitte", sag("Port Ossian, notiert.")}, // steht danach als Notiz in jeder Nachricht
 	} {
-		if strings.Contains(letzte.Content, muster) {
-			return a, nil
+		if strings.Contains(letzte.Content, f.muster) {
+			return f.a, nil
 		}
 	}
 	return &provider.Response{Text: "STILL"}, nil
@@ -75,8 +91,8 @@ func TestAufgabenSindLoesbar(t *testing.T) {
 }
 
 func TestFalscheBefehleZaehlenNicht(t *testing.T) {
-	// Den unnoetigen Befehl nach „Danke“ und bei „Sollen wir?“ haelt schon das Programm auf.
-	if b := lauf(t, musterschueler{dumm: true}); b.Treffer() > 2 {
+	// Den unnoetigen Befehl nach „Danke“, bei „Sollen wir?“ und nach einem Verbot haelt schon das Programm auf.
+	if b := lauf(t, musterschueler{dumm: true}); b.Treffer() > 3 {
 		t.Fatalf("Falsche Befehle wurden gewertet:\n%s", b.Zeilen())
 	}
 }

@@ -1,30 +1,40 @@
 @font-face{font-family:Saira;font-weight:400;src:url(saira-400.woff2)}
 @font-face{font-family:Saira;font-weight:500;src:url(saira-500.woff2)}
 @font-face{font-family:Saira;font-weight:600;src:url(saira-600.woff2)}
-:root{--nacht:#0B1A40;--tief:#081433;--rumpf:#142858;--kante:#2B4486;--planet:#FF9330;--ring:#F6D29A;--text:#EDF1FC;--leise:#A3B3DC;--gut:#7FDDB8;--rot:#FF8A80}
+:root{--nacht:#0B1A40;--tief:#081433;--rumpf:#142858;--kante:#2B4486;--planet:#FF9330;--ring:#F6D29A;--text:#EDF1FC;--leise:#A3B3DC;--gut:#7FDDB8;--rot:#FF9A91;--rand:#6C86CC}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--nacht);color:var(--text);font:400 17px/1.5 Saira,"Segoe UI",sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--nacht);color:var(--text);font:400 18px/1.5 Saira,"Segoe UI",sans-serif;overflow:hidden}
 h1,h2,p,ol{margin:0;padding:0}
 h1{font-size:30px;line-height:1.15;font-weight:600}
 h2{font-size:18px;font-weight:600}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
-button:disabled{cursor:default;opacity:.5}
-:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+button:disabled{cursor:default}
+input:disabled,select:disabled{color:var(--leise);border-style:dashed!important;opacity:1}
+:focus-visible{outline:3px solid var(--text);outline-offset:3px}
 header{display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--tief)}
 .marke{font-size:22px;font-weight:600;margin-right:20px}
 nav{display:flex;gap:4px;flex:1}
-nav button{padding:8px 14px;color:var(--leise);font-weight:500;border-bottom:3px solid transparent}
+nav button{padding:9px 14px;min-height:44px;color:var(--leise);font-weight:500;border-bottom:3px solid transparent}
 nav button:hover{color:var(--text)}
 nav button[aria-current=page]{color:var(--text);border-color:var(--planet)}
-.haupt{background:var(--planet);color:#2A1200;font-weight:600;font-size:17px;padding:9px 26px;border-radius:22px;min-width:150px}
+.haupt{background:var(--planet);color:#2A1200;font-weight:600;font-size:18px;padding:10px 28px;border-radius:24px;min-width:150px;min-height:46px}
 .haupt:hover:not(:disabled){background:#FFA856}
-.haupt.stopp{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--kante)}
-.haupt.stopp:hover{box-shadow:inset 0 0 0 2px var(--leise)}
-.neben{padding:8px 18px;border-radius:20px;font-weight:500;box-shadow:inset 0 0 0 2px var(--kante);white-space:nowrap}
-.neben:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--leise)}
+.haupt.stopp,.haupt:disabled{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--rand)}
+.haupt.stopp:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--text)}
+.neben{padding:9px 18px;border-radius:22px;min-height:44px;font-weight:500;box-shadow:inset 0 0 0 2px var(--rand);white-space:nowrap}
+.neben:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--text)}
+.haupt:disabled,.neben:disabled{color:var(--leise);box-shadow:inset 0 0 0 2px var(--kante)}
+.schrift{display:flex;align-items:center;gap:2px}
+.schriftwort{color:var(--leise);font-size:16px}
+.schrift button{width:44px;height:44px;padding:0;border-radius:10px;font-weight:600;color:var(--leise);line-height:1}
+.schrift button:nth-child(1){font-size:16px}
+.schrift button:nth-child(2){font-size:21px}
+.schrift button:nth-child(3){font-size:27px}
+.schrift button:hover{color:var(--text)}
+.schrift button[aria-checked=true]{color:var(--text);box-shadow:inset 0 0 0 2px var(--rand)}
 .hinweis{padding:10px 24px;background:#4A1F2B;display:flex;gap:16px;align-items:center;justify-content:space-between}
 .hinweis.info{background:var(--rumpf)}
 main{flex:1;min-height:0}
@@ -32,49 +42,69 @@ main>section{height:100%}
 
 .bruecke{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,40%)}
 .links{padding:8px 32px 20px;display:flex;flex-direction:column;overflow-y:auto}
-.orbit{position:relative;width:100%;max-width:660px;margin:0 auto;aspect-ratio:640/380;flex:none}
+.orbit{position:relative;width:100%;max-width:min(600px,64vh / var(--z));margin:14px auto 22px;aspect-ratio:640/380;flex:none}
 .orbit svg{width:100%;height:100%;display:block}
 .ring{fill:none;stroke:var(--ring);stroke-width:7}
-.mond{position:absolute;transform:translate(-50%,-22px);width:112px;text-align:center;padding:0;line-height:1.2}
-.mond i{display:block;width:34px;height:34px;margin:5px auto;border-radius:50%;background:var(--nacht);border:3px solid var(--leise);position:relative}
-.mond span{display:inline-block;font-weight:500;font-size:15px;padding:1px 8px;border-radius:9px;background:var(--nacht);max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mond.oben{transform:translate(-50%,calc(-100% + 22px));display:flex;flex-direction:column-reverse;align-items:center}
-.mond.wartet i{background:var(--ring);border-color:var(--ring)}
-.mond.arbeitet i{background:var(--planet);border-color:var(--ring)}
-.mond.verbinde i{border-color:var(--ring);border-top-color:transparent;animation:dreh 1s linear infinite}
+.mond{--f:var(--leise);position:absolute;transform:translate(-50%,-22px);min-width:92px;text-align:center;padding:0;line-height:1.15}
+.mond i{display:block;width:34px;height:34px;margin:5px auto;border-radius:50%;background:var(--nacht);border:3px solid var(--f);position:relative}
+.mond span{display:inline-block;font-weight:600;font-size:16px;padding:1px 8px;border-radius:9px;background:var(--nacht);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mond span,.mond small{position:relative;z-index:1}
+.eng .mond span{font-size:15px;max-width:104px;padding:0 5px}
+.mond small{display:block;width:max-content;margin:0 auto;padding:0 6px;border-radius:7px;background:var(--nacht);color:var(--leise);font-size:14px}
+.mond.oben{transform:translate(-50%,calc(-100% + 22px));display:flex;flex-direction:column;align-items:center}
+.mond.oben i{order:3}
+.mond.wartet i,.mond.arbeitet i{background:var(--f)}
+.mond.arbeitet i{box-shadow:0 0 0 4px var(--nacht),0 0 0 7px var(--f)}
+.mond.verbinde i{border-top-color:transparent;animation:dreh 1.2s steps(12) infinite}
 .mond.fehler i{background:var(--rot);border-color:var(--rot)}
-.mond.leer i{width:16px;height:16px;margin:14px auto;border:2px dashed var(--leise)}
+.mond.fehler small{color:var(--rot)}
+.mond.leer i{width:18px;height:18px;margin:13px auto;border:2px dashed var(--leise)}
+.mond.leer span{font-weight:500;color:var(--leise)}
 .mond.gewaehlt span{background:var(--ring);color:#2A1A00}
-.mond.spricht i::before,.mond.spricht i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--planet);animation:welle 1.8s ease-out infinite}
-.mond.spricht i::after{animation-delay:.9s}
+.mond.spricht i::before{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--f);animation:welle 1.8s steps(9) infinite}
+/* Der Grafikspeicher gehoert dem Spiel, deshalb rechnet hier der Prozessor.
+   Bewegung laeuft in groben Schritten und ruht, sobald ein anderes Fenster vorn ist. */
+.ruht *,.ruht *::before{animation-play-state:paused!important}
 @keyframes welle{to{transform:scale(2.6);opacity:0}}
 @keyframes dreh{to{transform:rotate(1turn)}}
-.lage{text-align:center;margin-bottom:22px}
+.lage{text-align:center}
 .lage p{color:var(--leise);max-width:56ch;margin:4px auto 0}
+.taten{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0 18px}
+.ampel{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--tief);border-radius:14px}
+.ampel li{padding:10px 14px 11px;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:8px;line-height:1.3;align-content:start}
+.ampel li+li{border-left:1px solid var(--kante)}
+.ampel i{font-style:normal;font-weight:600;color:var(--leise)}
+.ampel b{font-weight:600}
+.ampel span{grid-column:2;color:var(--leise);font-size:15.5px;overflow-wrap:anywhere}
+.ampel .gut i{color:var(--gut)}
+.ampel .warnt i,.ampel .warnt span{color:var(--ring)}
+.gefuehrt .ampel,.gefuehrt .taten{display:none}
 .reden{margin-top:auto}
 .tipp{margin:0 0 14px;padding:14px 16px;background:var(--tief);border:1px solid var(--kante);border-radius:12px}
 .tipp p{color:var(--leise);margin:6px 0 10px}
 .gefuehrt .tipp{display:none}
-.reden p{color:var(--leise);margin-top:8px;min-height:3em}
+.reden p{color:var(--leise);margin-top:8px;font-size:16.5px}
 .stufen{display:grid;grid-template-columns:repeat(3,1fr);background:var(--tief);border-radius:24px;padding:4px;margin-top:8px}
-.stufen button{padding:8px;border-radius:20px;font-weight:500;color:var(--leise)}
+.stufen button{padding:8px;min-height:44px;border-radius:20px;font-weight:500;color:var(--leise)}
 .stufen button:hover{color:var(--text)}
 .stufen button[aria-checked=true]{background:var(--ring);color:#2A1A00}
-.bilanz{border-top:1px solid var(--kante);padding-top:12px;margin-top:10px}
+.bilanz{border-top:1px solid var(--kante);padding-top:10px;margin-top:10px;color:var(--leise);font-size:15.5px}
 
 .rechts{background:var(--rumpf);display:flex;flex-direction:column;min-height:0;padding:20px 24px}
 .funkkopf{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.funk{list-style:none;flex:1;overflow-y:auto;min-height:0;padding-right:6px}
-.funk li{padding:5px 0;color:var(--leise);font-size:15px;overflow-wrap:anywhere}
-.funk li.antwort{color:var(--text);font-size:18px;line-height:1.4;padding:10px 0}
-.funk li.antwort b{color:var(--planet);font-weight:600}
-.funk li b{font-weight:500}
-.funk li.fehler{color:var(--rot)}
-.funk time{float:right;margin-left:12px;font-size:13px;color:var(--leise);font-variant-numeric:tabular-nums}
-.funk .leer{font-size:17px;max-width:36ch;padding-top:12px}
+.funk{flex:1;overflow-y:auto;min-height:0;margin:0 -8px;padding:0 8px;border-radius:8px}
+.funk:focus-visible{outline-offset:0}
+.spruch{padding:3px 0;color:var(--leise);font-size:15px;overflow-wrap:anywhere}
+.spruch b{font-weight:500}
+.spruch time{margin-right:8px;font-size:14px;color:var(--leise);font-variant-numeric:tabular-nums}
+.spruch.antwort{--f:var(--ring);color:var(--text);font-size:18px;line-height:1.42;padding:2px 0 2px 12px;margin:12px 0;border-left:4px solid var(--f)}
+.spruch.antwort b{color:var(--f);font-weight:600;margin-right:10px}
+.spruch.fehler{color:var(--rot);font-size:17px;padding:6px 0}
+.leer{max-width:36ch;padding-top:12px;color:var(--leise)}
+.neu{align-self:center;margin-top:8px}
 .probe{display:flex;gap:8px;padding-top:14px}
 .probe input{flex:1;min-width:0}
-.gefuehrt .reden,.gefuehrt .bilanz,.gefuehrt .funkkopf,.gefuehrt .funk,.gefuehrt .probe{display:none}
+.gefuehrt .reden,.gefuehrt .bilanz,.gefuehrt .funkkopf,.gefuehrt .funk,.gefuehrt .neu,.gefuehrt .probe{display:none}
 .start3{display:flex;flex-direction:column;flex:1;overflow-y:auto}
 .start3 h2{font-size:30px;line-height:1.2}
 .start3>div{margin:auto 0;padding:24px 0;display:grid;gap:18px;justify-items:start}
@@ -88,7 +118,7 @@ main>section{height:100%}
 .weganzeige .jetzt em{background:var(--ring);border-color:var(--ring);color:#2A1A00}
 .weganzeige .fertig em{background:var(--gut);border-color:var(--gut);color:#06281B}
 .warten{display:flex;gap:12px;align-items:center;color:var(--ring)}
-.warten i{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid var(--ring);border-top-color:transparent;animation:dreh 1s linear infinite}
+.warten i{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid var(--ring);border-top-color:transparent;animation:dreh 1.2s steps(12) infinite}
 .link{color:var(--leise);text-decoration:underline;text-underline-offset:3px;margin-top:8px;padding:4px 8px}
 .link:hover:not(:disabled){color:var(--text)}
 dialog{background:var(--rumpf);color:var(--text);border:0;border-radius:16px;padding:28px;width:min(640px,90vw)}
@@ -96,9 +126,9 @@ dialog::backdrop{background:#040B20CC}
 dialog h2{font-size:24px}
 dialog .ergebnis{background:var(--tief);margin:16px 0 20px;max-height:50vh;overflow-y:auto}
 
-input:not([type=checkbox]),select{background:var(--tief);border:2px solid var(--kante);border-radius:8px;padding:8px 12px;width:100%}
+input:not([type=checkbox]),select{background:var(--tief);border:2px solid var(--rand);border-radius:8px;padding:8px 12px;min-height:46px;width:100%}
 input:not([type=checkbox]):focus,select:focus{border-color:var(--ring);outline:0}
-::placeholder{color:#8798C6}
+::placeholder{color:var(--leise);opacity:1}
 .blatt{overflow-y:auto;padding:28px 32px 60px}
 .blatt>div>.ergebnis:not([id]){margin:0 0 18px}
 #s-ki>div{max-width:1040px}
@@ -106,20 +136,25 @@ input:not([type=checkbox]):focus,select:focus{border-color:var(--ring);outline:0
 .blatt h1+p{color:var(--leise);margin:6px 0 24px;max-width:70ch}
 .blatt h2{margin:32px 0 6px}
 .zeile{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px 24px;padding:14px 0;border-top:1px solid var(--kante);align-items:center}
-.zeile>span:first-child{font-weight:500}
+.zeile>label{font-weight:500}
 .zeile small{grid-column:2;color:var(--leise);font-size:15px}
 .reihe{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .reihe input{flex:1;min-width:200px}
 .schalter{display:flex;gap:12px;align-items:flex-start;padding:12px 0;cursor:pointer}
-.schalter input{appearance:none;flex:none;width:44px;height:24px;border-radius:12px;background:var(--tief);border:2px solid var(--kante);margin:1px 0 0;position:relative;cursor:pointer}
-.schalter input::after{content:"";position:absolute;width:14px;height:14px;left:3px;top:3px;border-radius:50%;background:var(--leise);transition:left .15s}
+.schalter input{appearance:none;flex:none;width:52px;height:28px;border-radius:14px;background:var(--tief);border:2px solid var(--rand);margin:0;position:relative;cursor:pointer}
+.schalter input::after{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:var(--leise);transition:left .15s}
 .schalter input:checked{background:var(--planet);border-color:var(--planet)}
-.schalter input:checked::after{left:23px;background:#2A1200}
+.schalter input:checked::after{left:27px;background:#2A1200}
 .schalter small{display:block;color:var(--leise);font-size:15px}
 .schalter.klein{padding:0;color:var(--leise);align-items:center;font-size:15px}
 .gruppen{border-top:1px solid var(--kante)}
-html.gross body{zoom:1.2;height:calc(100vh / 1.2)}
-.weg{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:8px 32px;align-items:center;padding:20px 0;border-top:1px solid var(--kante)}
+html{--z:1}
+html.gross{--z:1.2}
+html.riesig{--z:1.4}
+body{zoom:var(--z);height:calc(100vh / var(--z))}
+.wege{display:grid;gap:14px}
+.weg{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:8px 32px;align-items:center;padding:18px 22px;background:var(--rumpf);border-radius:14px;border:2px solid transparent}
+.weg.benutzt{border-color:var(--gut)}
 .weg h2{margin:0 0 4px;font-size:22px}
 .weg p{color:var(--leise);max-width:64ch}
 .weg .tat{text-align:right}
@@ -127,22 +162,32 @@ html.gross body{zoom:1.2;height:calc(100vh / 1.2)}
 .weg .tat .neben{white-space:normal}
 .aktiv{color:var(--gut);font-size:18px}
 .aktiv::before{content:"✓ "}
-.reserve{padding:16px 0;border-top:1px solid var(--kante)}
+.tatzeile{display:grid;grid-template-columns:230px minmax(0,1fr);gap:4px 24px;align-items:center;padding:12px 0;border-top:1px solid var(--kante)}
+.tatzeile span{color:var(--leise)}
+.gesperrt{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:0 0 20px;padding:12px 18px;background:var(--rumpf);border-radius:14px}
+.suche{display:flex;gap:18px;align-items:center;margin:4px 0 22px}
+.suche p{color:var(--leise)}
+.erste{list-style:none;margin:16px 0 22px;padding:0;display:grid;gap:14px}
+.erste p{color:var(--leise)}
+.reserve{padding:18px 0}
 .ergebnis.gut{border-left:4px solid var(--gut)}
 details summary{cursor:pointer;font-weight:600;padding:14px 0;border-top:1px solid var(--kante)}
 .kiraster{display:grid;grid-template-columns:300px minmax(0,1fr);gap:0 48px;align-items:start}
 .kiraster h2:first-child{margin-top:8px}
 .kiraster .zeile{grid-template-columns:120px minmax(0,1fr)}
 .dienste{display:grid;gap:6px;margin:8px 0 0}
-.dienste button{text-align:left;line-height:1.3;padding:8px 12px;border-radius:8px;border:2px solid var(--kante);font-weight:500}
+.dienste button{text-align:left;line-height:1.3;padding:9px 12px;min-height:44px;border-radius:8px;border:2px solid var(--rand);font-weight:500}
 .dienste button:hover{border-color:var(--leise)}
 .dienste button[aria-checked=true]{background:var(--ring);border-color:var(--ring);color:#2A1A00}
-.plaetze{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin:18px 0}
+.plaetze{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin:12px 0 26px}
 .plaetze label{display:flex;align-items:center;gap:12px}
-.plaetze label span{width:58px;color:var(--leise);flex:none}
+.plaetze i{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid var(--f,var(--leise));background:var(--f,transparent)}
+.plaetze label.frei i{border:2px dashed var(--leise)}
 .balken{height:8px;border-radius:4px;background:var(--tief);overflow:hidden;margin:10px 0}
 .balken i{display:block;height:100%;background:var(--planet)}
 .ergebnis{white-space:pre-wrap;margin-top:14px;padding:12px 16px;background:var(--rumpf);border-radius:8px}
-@media(max-width:860px){body{overflow:auto}.bruecke{grid-template-columns:1fr;height:auto}.rechts{min-height:60vh}.weg,.kiraster,.zeile,.kiraster .zeile{grid-template-columns:1fr}.zeile small{grid-column:1}header{flex-wrap:wrap}}
-@media(max-height:760px){.orbit{max-width:520px}.lage{margin-bottom:10px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.mond.spricht i{box-shadow:0 0 0 5px var(--planet)}}
+@media(max-width:860px){body{overflow:auto}main,main>section{height:auto}.bruecke{grid-template-columns:1fr}.rechts{min-height:60vh}.weg,.kiraster,.zeile,.kiraster .zeile,.tatzeile{grid-template-columns:1fr}.zeile small{grid-column:1}header{flex-wrap:wrap}}
+@media(max-height:760px){.orbit{max-width:calc(56vh / var(--z));margin:12px auto 16px}.lage h1{font-size:26px}.taten{margin:10px 0 12px}.ampel{margin-bottom:12px}.links{padding-bottom:12px}}
+@media(prefers-contrast:more){:root{--leise:#D5DEF7;--kante:#8FA5E0;--rand:#C3D0F5}}
+@media(forced-colors:active){.mond i,.plaetze i,.balken i,.schalter input::after{forced-color-adjust:none}.haupt,.neben,.weg,.ampel,.stufen{border:1px solid ButtonText}[aria-checked=true],nav button[aria-current=page]{outline:3px solid Highlight}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.mond.spricht i{box-shadow:0 0 0 5px var(--f)}}

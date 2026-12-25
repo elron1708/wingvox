@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 
 	"galaxyspar/internal/mcp"
@@ -22,7 +21,7 @@ var (
 	reWeiter = regexp.MustCompile(`(?i)\b(?:mach|los|nach|zu[mr]?|auf|ja|tu|dann|jetzt|weiter|go|do|to|yes|then|now)\b`)
 
 	// reBefehlswort: Woerter, mit denen ein Spieler ein Schiff losschickt.
-	reBefehlswort = regexp.MustCompile(`(?i)\b(?:soll(?:en|t|st)?|folg|begleit|eskort|beschütz|schütz|verteidig|greif|angreif|attackier|reparier|zur reparatur|flick|bau\S* .*\bab\b|abbau|schürf|stopp|halt|bleib|warte|dock|flieg|tausch|wechsel|ersetz|austausch|umrüst|rüst|bau\S* .*\bein\b|einbau|sammel|sammle|einsammel|komm|kehr|bring|hol|liefer|verkauf|kauf|lad|schick|sende|lass|follow|escort|protect|defend|guard|attack|repair|mine\b|stop|hold|stay|wait|dock|fly|swap|replace|fit|install|equip|collect|pick up|come|return|bring|fetch|deliver|sell|buy|load|send|let)`)
+	reBefehlswort = regexp.MustCompile(`(?i)\b(?:soll(?:en|t|st)?|folg|begleit|eskort|beschütz|schütz|verteidig|greif|angreif|attackier|reparier|zur reparatur|flick|bau\S* .*\bab\b|abbau|schürf|stopp|halt|anhalt|bleib|zurück|warte|dock|flieg|tausch|wechsel|ersetz|austausch|umrüst|rüst|bau\S* .*\bein\b|einbau|sammel|sammle|einsammel|komm|kehr|bring|hol|liefer|verkauf|kauf|lad|schick|sende|lass|follow|escort|protect|defend|guard|attack|repair|mine\b|stop|hold|stay|wait|dock|fly|swap|replace|fit|install|equip|collect|pick up|come|return|bring|fetch|deliver|sell|buy|load|send|let)`)
 
 	// reGefahrFrage: Nur dann gehoeren fremde Schiffe in die Lage. Sonst warnen
 	// kleine Modelle in jeder Antwort vor demselben Piraten.
@@ -31,7 +30,7 @@ var (
 	// reNurFrage: Der Spieler will etwas wissen oder einen Rat, keine Tat.
 	reNurFrage = regexp.MustCompile(`(?i)^\W*(?:(?:sollen|sollten|soll|sollte) (?:wir|ich)\b|was (?:meinst|hältst|denkst)|lohnt|wie ?viel|wie heißt|wie geht|wo |wer |was macht|welche|wann |warum |should (?:we|i)\b|what do you think|is it worth|how much|how many|where |who |which |when |why )`)
 
-	reMehrere = regexp.MustCompile(`(?i)\b(?:und|beide|alle|and|both|all)\b`)
+	reMehrere = regexp.MustCompile(`(?i)\b(?:und|beide|alle|flotte|and|both|all|everyone|everybody|fleet)\b`)
 
 	reSchiffsfeld = regexp.MustCompile(`(?i)ship|vessel|unit|^ids?$`)
 )
@@ -64,25 +63,10 @@ func nurFrage(frage string) bool {
 	return reNurFrage.MatchString(frage) && len(inSaetze(frage)) == 1
 }
 
-// genannte liefert die eigenen Schiffe, deren Name im Text vorkommt.
-func (b *bordbuch) genannte(text string) []map[string]any {
-	worte := " " + strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
-		return strings.ContainsRune(" \t\n.,;:!?\"„“”'()", r)
-	}), " ") + " "
-	var out []map[string]any
-	for _, s := range b.schiffe {
-		n, _ := s["name"].(string)
-		if n = strings.ToLower(strings.TrimSpace(n)); n != "" && s["id"] != nil && strings.Contains(worte, " "+n+" ") {
-			out = append(out, s)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return fmt.Sprint(out[i]["id"]) < fmt.Sprint(out[j]["id"]) })
-	return out
-}
-
-// istBefehl: Der Spieler nennt ein eigenes Schiff und sagt, was es tun soll.
-func (c *Controller) istBefehl(frage string) bool {
-	return frage != "" && !istFrage(frage) && !nurDank(frage) && reBefehlswort.MatchString(frage) && len(c.buch.genannte(frage)) > 0
+// istBefehl: Der Spieler meint ein eigenes Schiff und sagt, was es jetzt tun soll.
+func (c *Controller) istBefehl() bool {
+	frage := c.frage
+	return frage != "" && !istFrage(frage) && !nurDank(frage) && reBefehlswort.MatchString(frage) && len(c.ziele()) > 0 && !nurVerbot(frage) && !reBedingung.MatchString(frage)
 }
 
 // absicht sagt dem Modell vorab, was der Spieler will, wenn es eindeutig ist.
@@ -91,22 +75,33 @@ func (c *Controller) absicht() string {
 	case nurDank(c.frage):
 		return "\n" + c.t("Das ist nur ein Dank: ein kurzer Satz mit say, kein order.")
 	case nurFrage(c.frage):
-		return "\n" + c.t("Das ist nur eine Frage: Antworte mit say, kein order. Steht die Antwort nirgends hier, sag, dass du es nicht weißt.")
-	case c.istBefehl(c.frage):
-		var ziele []string
-		for _, s := range c.buch.genannte(c.frage) {
-			ziele = append(ziele, fmt.Sprintf("%v = id %v", s["name"], s["id"]))
+		return c.rechnung() + "\n" + c.t("Das ist nur eine Frage: Antworte mit say, kein order. Steht die Antwort nirgends hier, sag, dass du es nicht weißt.")
+	case c.istBefehl():
+		if len(c.ziele()) > 1 {
+			return "\n" + c.t("Das ist ein Befehl für mehrere Schiffe: Rufe order für jedes einzeln auf (%s), danach say mit einem kurzen Satz.", c.zielText())
 		}
-		return "\n" + c.t("Das ist ein Befehl: Rufe jetzt das Werkzeug order auf (%s), danach say mit einem kurzen Satz.", strings.Join(ziele, ", "))
+		return "\n" + c.t("Das ist ein Befehl: Rufe jetzt das Werkzeug order auf (%s), danach say mit einem kurzen Satz.", c.zielText())
+	case nurVerbot(c.frage):
+		return "\n" + c.t("Der Spieler verbietet etwas: Tu genau das nicht. Kein order, außer zum Anhalten. Bestätige mit einem kurzen say.")
+	case reBedingung.MatchString(c.frage) && !istFrage(c.frage) && len(c.ziele()) > 0:
+		return "\n" + c.t("Der Befehl hat eine Bedingung (%s). Prüfe sie an den Daten hier. Trifft sie jetzt zu, rufe order auf. Trifft sie nicht zu, tu nur, was für diesen Fall gesagt ist. Danach ein kurzes say.", c.zielText())
 	}
-	return ""
+	return c.rechnung()
+}
+
+func (c *Controller) zielText() string {
+	var ziele []string
+	for _, s := range c.ziele() {
+		ziele = append(ziele, fmt.Sprintf("%v = id %v", s["name"], s["id"]))
+	}
+	return strings.Join(ziele, ", ")
 }
 
 // moeglichkeiten fragt das Spiel, was die genannten Schiffe gerade koennen. So
 // kennt das Modell auch Befehle, die erst ein Spiel-Update gebracht hat. Bietet
 // das Spiel die Auskunft nicht oder anders an, entfaellt sie still.
 func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) string {
-	if c.vorabAus["options"] || !c.istBefehl(c.frage) {
+	if c.vorabAus["options"] || !c.istBefehl() {
 		return ""
 	}
 	tool, ok := FindeTool(tools, "options")
@@ -125,7 +120,7 @@ func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) strin
 			return ""
 		}
 	}
-	schiffe := c.buch.genannte(c.frage)
+	schiffe := c.ziele()
 	if feld == "" {
 		schiffe = schiffe[:1] // eine Auskunft fuer alle
 	}
@@ -162,8 +157,8 @@ func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) strin
 // offeneSchiffe: Bei „Magpie und Kestrel sollen folgen“ vergessen kleine
 // Modelle gern das zweite Schiff.
 func (c *Controller) offeneSchiffe() []map[string]any {
-	genannt := c.buch.genannte(c.frage)
-	if len(genannt) < 2 || !reMehrere.MatchString(c.frage) || !c.istBefehl(c.frage) {
+	genannt := c.ziele()
+	if len(genannt) < 2 || !reMehrere.MatchString(c.frage) || !c.istBefehl() {
 		return nil
 	}
 	var offen []map[string]any
@@ -194,7 +189,7 @@ func (c *Controller) merkeBefohlen(args map[string]any) {
 // mahnung sagt dem Modell nach einer leeren Zusage genau, was fehlt.
 func (c *Controller) mahnung() string {
 	text := c.t("Noch nicht gesprochen: Du kündigst etwas an, hast es aber nicht getan. Rufe zuerst order auf, danach say. Geht es nicht, sag warum.")
-	schiffe := c.buch.genannte(c.frage)
+	schiffe := c.ziele()
 	if c.gehandelt {
 		schiffe = c.offeneSchiffe()
 	}
@@ -208,7 +203,7 @@ func (c *Controller) mahnung() string {
 // Modell ein anderes eigenes Schiff gewaehlt hat. Nennt der Spieler keines oder
 // mehrere, bleibt die Wahl beim Modell.
 func (c *Controller) richtigesSchiff(args map[string]any) (korrigiert bool) {
-	genannt := c.buch.genannte(c.frage)
+	genannt := c.ziele()
 	if len(genannt) != 1 {
 		return false
 	}
@@ -246,8 +241,36 @@ func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
 		c.protokoll("info", c.t("Kein Befehl nötig: Der Spieler hat nur gefragt."))
 		return c.t("Nicht ausgeführt.") + " " + c.t("Der Spieler fragt nur. Antworte mit say und warte auf seine Entscheidung.")
 	}
+	if nurVerbot(c.frage) && !reAnhalten.MatchString(fmt.Sprint(args)) {
+		c.protokoll("info", c.t("Befehl aufgehalten: Der Spieler hat genau das verboten."))
+		return c.t("Nicht ausgeführt.") + " " + c.t("Der Spieler hat das verboten. Bestätige mit einem kurzen say.")
+	}
+	if name := c.ausgenommen(args); name != "" {
+		c.protokoll("info", c.t("Befehl aufgehalten: %s ist ausgenommen.", name))
+		return c.t("Nicht ausgeführt.") + " " + c.t("%s ist ausgenommen. Gemeint sind nur: %s.", name, c.zielText())
+	}
 	if c.richtigesSchiff(args) {
 		c.protokoll("info", c.t("Falsches Schiff gewählt, Wingvox nimmt das vom Spieler genannte."))
+	}
+	return ""
+}
+
+// ausgenommen nennt das Schiff, das bei „alle außer Kestrel“ trotzdem dran waere.
+func (c *Controller) ausgenommen(args map[string]any) string {
+	if !reAlleSchiffe.MatchString(c.frage) || !reAusnahme.MatchString(c.frage) {
+		return ""
+	}
+	gemeint := map[string]bool{}
+	for _, s := range c.ziele() {
+		gemeint[fmt.Sprint(s["id"])] = true
+	}
+	for _, s := range c.buch.schiffe {
+		id := fmt.Sprint(s["id"])
+		for k, v := range args {
+			if reSchiffsfeld.MatchString(k) && !gemeint[id] && (fmt.Sprint(v) == id || strings.Contains(" "+strings.Trim(fmt.Sprint(v), "[]")+" ", " "+id+" ")) {
+				return fmt.Sprint(s["name"])
+			}
+		}
 	}
 	return ""
 }

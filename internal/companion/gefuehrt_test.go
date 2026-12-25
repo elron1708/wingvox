@@ -43,7 +43,7 @@ func antwort(rufe ...provider.ToolCall) *provider.Response {
 }
 
 var orderTool = mcp.Tool{Name: "order", InputSchema: json.RawMessage(`{"type":"object","properties":{
-	"ship":{"type":"integer"},"action":{"type":"string","enum":["follow_player","attack","dock"]}},"required":["ship","action"]}`)}
+	"ship":{"type":"integer"},"action":{"type":"string","enum":["follow_player","attack","dock","stop"]}},"required":["ship","action"]}`)}
 
 // spiele laesst eine Schleife ueber die Ereignisse laufen und liefert alle
 // Werkzeugaufrufe, die das Spiel erreicht haben.

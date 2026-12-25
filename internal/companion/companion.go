@@ -153,6 +153,7 @@ type Controller struct {
 	frage         string // Text des Spielers im aktuellen Ereignis
 	gehandelt     bool
 	gemahnt       bool
+	besprochen    string          // Kennung des Schiffs, um das es zuletzt ging
 	gemahntSchiff bool            // schon an ein vergessenes Schiff erinnert
 	befohlen      map[string]bool // Schiffe mit Befehl in dieser Runde
 	vorabAus      map[string]bool
@@ -649,6 +650,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if c.frage != "" && (c.istLokal() || c.knapp()) && !IstStorytellerName(c.cfg.BegleiterName) {
 			nachricht += c.vorabblick(ctx, tools, c.frage)
 			if c.istLokal() {
+				c.merkeGespraech()
 				nachricht += c.moeglichkeiten(ctx, tools) + c.absicht()
 			}
 		}

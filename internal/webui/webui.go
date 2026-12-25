@@ -9,6 +9,7 @@
 package webui
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -65,7 +66,7 @@ type Einstellungen struct {
 	Leise             bool     `json:"leise"`
 	SpielOrdner       string   `json:"spielOrdner"`
 	Sprache           string   `json:"sprache"`
-	GrosseSchrift     bool     `json:"grosseSchrift"`
+	Schriftstufe      int      `json:"schriftstufe"`
 	StimmeTippZu      bool     `json:"stimmeTippZu"`
 	Verbunden         []string `json:"verbunden"` // Dienste mit hinterlegtem Schluessel
 }
@@ -232,7 +233,33 @@ func (s *Server) anmeldung(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, `<!doctype html><meta charset="utf-8"><title>Wingvox</title><body style="background:#0B1A40;color:#EDF1FC;font:24px/1.5 'Segoe UI',sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center"><main style="max-width:36rem"><h1 style="color:#FF9330">`+titel+`</h1><p>`+text+`</p></main>`)
 }
 
-// strom schickt den Zustand als Server-Sent Events, sobald er sich aendert.
+// felder zerlegt den Zustand in seine obersten Felder.
+func felder(s Stand) (map[string]json.RawMessage, error) {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return nil, err
+	}
+	var f map[string]json.RawMessage
+	return f, json.Unmarshal(b, &f)
+}
+
+// unterschied liefert nur, was sich geaendert hat. Weggefallene Felder werden null.
+func unterschied(alt, neu map[string]json.RawMessage) map[string]json.RawMessage {
+	d := map[string]json.RawMessage{}
+	for k, v := range neu {
+		if !bytes.Equal(alt[k], v) {
+			d[k] = v
+		}
+	}
+	for k := range alt {
+		if _, da := neu[k]; !da {
+			d[k] = json.RawMessage("null")
+		}
+	}
+	return d
+}
+
+// strom schickt erst den ganzen Zustand und danach nur noch, was sich aendert.
 func (s *Server) strom(w http.ResponseWriter, r *http.Request) {
 	fl, ok := w.(http.Flusher)
 	if !ok || !s.erlaubt(r.URL.Query().Get("t")) {
@@ -244,23 +271,33 @@ func (s *Server) strom(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	t := time.NewTicker(s.takt)
 	defer t.Stop()
-	alt := ""
+	var alt map[string]json.RawMessage
 	zuletzt := time.Now()
 	for {
-		stand := s.backend.Stand()
-		daten, err := json.Marshal(stand)
-		if err != nil {
-			return
-		}
+		zeile := ""
 		// Ohne Version ist das Programm noch nicht so weit.
-		if stand.Version == "" {
-			daten = []byte(alt)
-		} else if string(daten) != alt || time.Since(zuletzt) > 15*time.Second {
-			alt, zuletzt = string(daten), time.Now()
-			if _, err := io.WriteString(w, "data: "+alt+"\n\n"); err != nil {
+		if stand := s.backend.Stand(); stand.Version != "" {
+			neu, err := felder(stand)
+			if err != nil {
+				return
+			}
+			if d := unterschied(alt, neu); len(d) > 0 {
+				b, err := json.Marshal(d)
+				if err != nil {
+					return
+				}
+				alt, zeile = neu, "data: "+string(b)+"\n\n"
+			}
+		}
+		if zeile == "" && time.Since(zuletzt) > 15*time.Second {
+			zeile = ": noch da\n\n" // haelt die Verbindung offen
+		}
+		if zeile != "" {
+			if _, err := io.WriteString(w, zeile); err != nil {
 				return
 			}
 			fl.Flush()
+			zuletzt = time.Now()
 		}
 		select {
 		case <-r.Context().Done():

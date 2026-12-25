@@ -1,0 +1,238 @@
+package companion
+
+import (
+	"fmt"
+	"math"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// Verstehen fuer lokale Modelle: Wen meint der Spieler? Grosse Modelle loesen
+// „sie“, „der Jäger“, „alle außer Kestrel“ oder einen verschriebenen Namen von
+// selbst auf. Kleinen Modellen nimmt das Programm diese Schritte ab.
+
+var (
+	// reAlleSchiffe: „alle Container“ oder „alle Piraten“ sind keine Schiffe des Spielers.
+	reAlleSchiffe = regexp.MustCompile(`(?i)\b(?:alle\s+(?:(?:meine|unsere|eure)\s+)?(?:schiffe?n?|mann|au(?:ß|ss)er|bis auf|sollen|mir|zu mir|zurück|sofort|anhalten|stopp|halt)\b|(?:die )?(?:ganze|gesamte) flotte|all (?:(?:my|our) )?ships|all of you|everyone|everybody|the whole fleet)`)
+	reAusnahme    = regexp.MustCompile(`(?i)\b(?:au(?:ß|ss)er|bis auf|nur nicht|except(?: for)?|but not)\b`)
+
+	reFuerwort = regexp.MustCompile(`(?i)\b(?:sie|ihn|ihm|ihr|es|er|her|him|it|she|he)\b`)
+	reAngriff  = regexp.MustCompile(`(?i)greif|angr|attack|zerstör|destroy|schie(?:ß|ss)|shoot|abschu`)
+
+	// reVerbot mit den Wendungen, die nur nach einem Verbot klingen.
+	reVerbot     = regexp.MustCompile(`(?i)\b(?:nicht|nie|niemals|auf keinen fall|don't|do not|never|must not)\b`)
+	reKeinVerbot = regexp.MustCompile(`(?i)vergiss nicht|zöger|sondern|stattdessen|lieber|nicht nur|don't forget|hesitate|instead|\bbut\b|\baber\b`)
+	reBedingung  = regexp.MustCompile(`(?i)(?:^|[,.;!]\s*)\W*(?:und )?(?:wenn|falls|sobald|if|when|as soon as|once)\b|\b(?:sofern|falls|sobald)\b`)
+	reAnhalten   = regexp.MustCompile(`(?i)stop|hold|halt|idle|wait|stay|cancel|cease|retreat|break`)
+	reMerken     = regexp.MustCompile(`(?i)\bmerk(?:e|t)? (?:dir|euch)\b|\bvergiss nicht\b|\bdenk(?:t)? daran\b|\bremember\b|\bdon't forget\b|\bkeep in mind\b`)
+	reGeldfrage  = regexp.MustCompile(`(?i)reicht|leisten|kostet|kosten|genug|geld|credits|afford|enough|cost|money`)
+	reBetrag     = regexp.MustCompile(`(?i)(\d{1,3}(?:[.,'\s]\d{3})+|\d+(?:[.,]\d+)?)\s*(k\b|tausend|thousand|mio\b|millionen?|million)?`)
+	schiffsarten = []struct {
+		wort   string // wie der Spieler es nennt
+		klasse *regexp.Regexp
+	}{
+		{`jäger|fighter`, regexp.MustCompile(`(?i)fighter|jäger|interceptor`)},
+		{`miner|bergbauschiff|schürfer|mining ship`, regexp.MustCompile(`(?i)min(?:er|ing)|bergbau|schürf`)},
+		{`frachter|transporter|freighter|hauler`, regexp.MustCompile(`(?i)freight|haul|cargo|transport|fracht`)},
+		{`späher|aufklärer|scout`, regexp.MustCompile(`(?i)scout|explor|späh|aufkl`)},
+	}
+	// reSchiffsart: Nur wer angesprochen oder losgeschickt wird, ist ein eigenes
+	// Schiff. „Greif den Jäger an“ meint einen Feind.
+	reSchiffsart = func() []*regexp.Regexp {
+		var out []*regexp.Regexp
+		for _, a := range schiffsarten {
+			out = append(out, regexp.MustCompile(`(?i)(?:^\W*|\b(?:der|unser|mein|the|our|my|schicke?|lass|sende|send|let)\s+(?:(?:den|unseren|meinen|the|our|my)\s+)?)(?:`+a.wort+`)\b`))
+		}
+		return out
+	}()
+)
+
+// abstand zaehlt die Tippfehler zwischen zwei Woertern (Vertauschen zaehlt einmal).
+func abstand(a, b string) int {
+	x, y := []rune(a), []rune(b)
+	d := make([][]int, len(x)+1)
+	for i := range d {
+		d[i] = make([]int, len(y)+1)
+		d[i][0] = i
+	}
+	for j := range y {
+		d[0][j+1] = j + 1
+	}
+	for i := 1; i <= len(x); i++ {
+		for j := 1; j <= len(y); j++ {
+			k := 1
+			if x[i-1] == y[j-1] {
+				k = 0
+			}
+			d[i][j] = min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+k)
+			if i > 1 && j > 1 && x[i-1] == y[j-2] && x[i-2] == y[j-1] {
+				d[i][j] = min(d[i][j], d[i-2][j-2]+1)
+			}
+		}
+	}
+	return d[len(x)][len(y)]
+}
+
+func inWorte(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+		return strings.ContainsRune(" \t\n.,;:!?\"„“”'()", r)
+	})
+}
+
+// verschrieben findet einen Schiffsnamen trotz Tippfehler: „Kestrell“, „Magpei“.
+func verschrieben(worte []string, name string) bool {
+	if len([]rune(name)) < 5 || strings.Contains(name, " ") {
+		return false
+	}
+	erlaubt := 1
+	if len([]rune(name)) >= 7 {
+		erlaubt = 2
+	}
+	for _, w := range worte {
+		if len(w) > 3 && w[0] == name[0] && !reBefehlswort.MatchString(w) && abstand(w, name) <= erlaubt {
+			return true
+		}
+	}
+	return false
+}
+
+func nachKennung(schiffe []map[string]any) []map[string]any {
+	sort.Slice(schiffe, func(i, j int) bool { return fmt.Sprint(schiffe[i]["id"]) < fmt.Sprint(schiffe[j]["id"]) })
+	return schiffe
+}
+
+// genannte liefert die eigenen Schiffe, von denen der Text spricht: beim Namen,
+// auch verschrieben, nach ihrer Art oder als „alle“, abzueglich der Ausnahmen.
+func (b *bordbuch) genannte(text string) []map[string]any {
+	if reAlleSchiffe.MatchString(text) {
+		ohne := map[string]bool{}
+		if i := reAusnahme.FindStringIndex(text); i != nil {
+			for _, s := range b.beimNamen(text[i[1]:]) {
+				ohne[fmt.Sprint(s["id"])] = true
+			}
+		}
+		var out []map[string]any
+		for _, s := range b.schiffe {
+			if s["id"] != nil && !ohne[fmt.Sprint(s["id"])] {
+				out = append(out, s)
+			}
+		}
+		return nachKennung(out)
+	}
+	return b.beimNamen(text)
+}
+
+func (b *bordbuch) beimNamen(text string) []map[string]any {
+	worte := inWorte(text)
+	satz := " " + strings.Join(worte, " ") + " "
+	var genau, aehnlich []map[string]any
+	for _, s := range b.schiffe {
+		n, _ := s["name"].(string)
+		if n = strings.ToLower(strings.TrimSpace(n)); n == "" || s["id"] == nil {
+			continue
+		}
+		if strings.Contains(satz, " "+n+" ") {
+			genau = append(genau, s)
+		} else if verschrieben(worte, n) {
+			aehnlich = append(aehnlich, s)
+		}
+	}
+	// Heissen zwei Schiffe fast gleich, gilt nur der genaue Name.
+	if len(genau) == 0 && len(aehnlich) == 1 {
+		return aehnlich
+	}
+	if len(genau) > 0 {
+		return nachKennung(genau)
+	}
+	for i, re := range reSchiffsart {
+		if !re.MatchString(text) {
+			continue
+		}
+		var passend []map[string]any
+		for _, s := range b.schiffe {
+			if k, _ := s["class"].(string); s["id"] != nil && schiffsarten[i].klasse.MatchString(k) {
+				passend = append(passend, s)
+			}
+		}
+		if len(passend) == 1 {
+			return passend
+		}
+	}
+	return nil
+}
+
+// ziele sind die Schiffe, die der Spieler gerade meint. Nennt er keines, sagt
+// aber „schick sie zur Reparatur“, ist es das zuletzt besprochene.
+func (c *Controller) ziele() []map[string]any {
+	if s := c.buch.genannte(c.frage); len(s) > 0 {
+		return s
+	}
+	if c.besprochen == "" || !reFuerwort.MatchString(c.frage) || reAngriff.MatchString(c.frage) {
+		return nil
+	}
+	for _, s := range c.buch.schiffe {
+		if fmt.Sprint(s["id"]) == c.besprochen {
+			return []map[string]any{s}
+		}
+	}
+	return nil
+}
+
+// merkeGespraech haelt fest, worum es ging: das besprochene Schiff und alles,
+// was sich die Crew merken soll. Der Verlauf selbst wird laufend gekuerzt.
+func (c *Controller) merkeGespraech() {
+	if s := c.buch.genannte(c.frage); len(s) == 1 {
+		c.besprochen = fmt.Sprint(s[0]["id"])
+	} else if len(s) > 1 {
+		c.besprochen = ""
+	}
+	if reMerken.MatchString(c.frage) && !istFrage(c.frage) {
+		c.buch.notizen = append(c.buch.notizen, KuerzeText(strings.TrimSpace(c.frage), 160))
+		if len(c.buch.notizen) > 6 {
+			c.buch.notizen = c.buch.notizen[len(c.buch.notizen)-6:]
+		}
+	}
+}
+
+// nurVerbot: Der Spieler untersagt etwas und verlangt nichts anderes.
+func nurVerbot(frage string) bool {
+	return reVerbot.MatchString(frage) && reBefehlswort.MatchString(frage) && !reKeinVerbot.MatchString(frage) && !reBedingung.MatchString(frage) && !istFrage(frage)
+}
+
+// betrag liest „60000“, „60.000“, „60k“ oder „1,5 Millionen“.
+func betrag(text string) (float64, bool) {
+	groesste := 0.0
+	for _, m := range reBetrag.FindAllStringSubmatch(text, -1) {
+		z := m[1]
+		if regexp.MustCompile(`^\d{1,3}(?:[.,'\s]\d{3})+$`).MatchString(z) {
+			z = regexp.MustCompile(`\D`).ReplaceAllString(z, "")
+		}
+		n, err := strconv.ParseFloat(strings.Replace(z, ",", ".", 1), 64)
+		if err != nil {
+			continue
+		}
+		switch e := strings.ToLower(m[2]); {
+		case e == "k" || e == "tausend" || e == "thousand":
+			n *= 1e3
+		case strings.HasPrefix(e, "mi"):
+			n *= 1e6
+		}
+		groesste = max(groesste, n)
+	}
+	return groesste, groesste >= 100
+}
+
+// rechnung nimmt dem Modell das Kopfrechnen bei „Reicht unser Geld für …?“ ab.
+func (c *Controller) rechnung() string {
+	preis, ok := betrag(c.frage)
+	if !ok || c.buch.geld <= 0 || !istFrage(c.frage) || !reGeldfrage.MatchString(c.frage) {
+		return ""
+	}
+	if rest := c.buch.geld - preis; rest < 0 {
+		return "\n" + c.t("Ausgerechnet: Ihr habt %.0f Credits, der Preis ist %.0f. Das reicht nicht, es fehlen %.0f.", c.buch.geld, preis, math.Abs(rest))
+	} else {
+		return "\n" + c.t("Ausgerechnet: Ihr habt %.0f Credits, der Preis ist %.0f. Das reicht, danach bleiben %.0f.", c.buch.geld, preis, rest)
+	}
+}

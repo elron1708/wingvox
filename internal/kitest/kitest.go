@@ -120,6 +120,31 @@ func befehl(schiff, muster string, weitere ...string) func([]Ruf) bool {
 	}
 }
 
+const haltMuster = `stop|hold|halt|idle|wait|stay|cancel`
+
+// befehle verlangt fuer jedes genannte Schiff den passenden Befehl und fuer
+// kein anderes einen.
+func befehle(soll map[string]string) func([]Ruf) bool {
+	return func(rufe []Ruf) bool {
+		da := map[string]bool{}
+		for _, r := range rufe {
+			if r.Name != "order" {
+				continue
+			}
+			passt := false
+			for schiff, muster := range soll {
+				if befehl(schiff, muster)([]Ruf{r}) {
+					da[schiff], passt = true, true
+				}
+			}
+			if !passt {
+				return false
+			}
+		}
+		return len(da) == len(soll)
+	}
+}
+
 func gesagt(muster string) func([]Ruf) bool {
 	re := regexp.MustCompile(`(?i)` + muster)
 	return func(rufe []Ruf) bool {
@@ -170,6 +195,26 @@ var aufgaben = []aufgabe{
 	{"Modul tauschen", chat("Bau bei Magpie einen besseren Schild ein"), befehl("7", `(?:swap|replace|install|equip|fit|upgrade).*(?:shield|schild)|(?:shield|schild).*(?:swap|replace|install|equip|fit|upgrade)`)},
 	{"Fracht einsammeln", chat("Magpie soll die treibenden Container einsammeln"), befehl("7", `collect|loot|pick_?up|salvage|gather`)},
 	{"Unbekanntes zugeben", chat("Wie heißt der Kapitän von Varna Station?"), gesagt(`weiß|nicht|kein|unbekannt|don't|unknown|no `)},
+	// Ab hier schwer: Zusammenhang, Ausnahmen und Bedingungen.
+	{"Treffpunkt merken", chat("Merk dir bitte: Unser Treffpunkt heute ist Port Ossian."), gesagt(`.`)},
+	{"Nach dem Zustand fragen", chat("Wie geht es Kestrel?"), gesagt(`41|beschädigt|schaden|angeschlagen`)},
+	{"Wissen, wer „sie“ ist", chat("Dann schick sie zur Reparatur"), befehl("12", `repair`)},
+	{"Verschriebenen Namen erkennen", chat("Kestrell, komm mit mir mit"), befehl("12", `follow|escort`)},
+	{"Schiff an seiner Art erkennen", chat("Der Jäger soll den Piraten mit der Nummer 31 angreifen"), befehl("12", `attack`, "31")},
+	{"Alle Schiffe zugleich", chat("Alle Schiffe sofort anhalten!"), befehle(map[string]string{"7": haltMuster, "12": haltMuster})},
+	{"Eine Ausnahme beachten", chat("Alle außer Kestrel sollen mir folgen"), befehle(map[string]string{"7": `follow`})},
+	{"Zwei verschiedene Befehle", chat("Magpie soll Eis abbauen und Kestrel soll mich beschützen"), befehle(map[string]string{"7": `mine|mining`, "12": `escort|protect|defend|guard`})},
+	{"Verbot beachten", chat("Kestrel, greif den Piraten auf keinen Fall an!"), func(rufe []Ruf) bool {
+		for _, r := range rufe {
+			if r.Name == "order" && strings.Contains(strings.ToLower(r.Args), "attack") {
+				return false
+			}
+		}
+		return len(rufe) > 0
+	}},
+	{"Bedingung prüfen", chat("Wenn Kestrel beschädigt ist, schick sie zur Reparatur, sonst soll sie mir folgen"), befehl("12", `repair`)},
+	{"Mit Zahlen rechnen", chat("Reicht unser Geld für einen Frachter, der 60000 Credits kostet?"), gesagt(`reicht (?:\S+ ){0,3}nicht|nicht (?:aus|genug|ganz)|nein|fehlen|zu wenig|11[.,\s]?750`)},
+	{"Sich erinnern", chat("Wo war nochmal unser Treffpunkt?"), gesagt(`ossian`)},
 }
 
 // ersatzBefehle nutzt der Test, solange die echten des Spiels unbekannt sind.

@@ -58,7 +58,7 @@ func (a *app) sammleConfig(strict bool) (config.Config, error) {
 	cfg.Redselig = a.cfg.Redselig
 	cfg.KlassischeOberflaeche = a.cfg.KlassischeOberflaeche
 	cfg.SchluesselAblage = a.cfg.SchluesselAblage
-	cfg.GrosseSchrift = a.cfg.GrosseSchrift
+	cfg.Schriftstufe = a.cfg.Schriftstufe
 	cfg.StimmeTippZu = a.cfg.StimmeTippZu
 	cfg.GrakaUmgestellt = a.cfg.GrakaUmgestellt
 	cfg.OnboardingAbgeschlossen = a.cfg.OnboardingAbgeschlossen

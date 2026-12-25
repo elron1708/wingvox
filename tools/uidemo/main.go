@@ -1,5 +1,5 @@
 // uidemo zeigt die neue Oberflaeche mit erfundenen Daten im Browser, ohne
-// Spiel, Konto und Windows: go run ./tools/uidemo [-leer] [-en]
+// Spiel, Konto und Windows: go run ./tools/uidemo [-leer] [-en] [-getrennt] [-voll] [-schrift 1]
 package main
 
 import (
@@ -44,7 +44,7 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 	case "schluessel", "einfuegen":
 		d.s.Warte, d.s.Einstellungen.SchluesselGesetzt = "", true
 	case "kitest":
-		return "Qwen3.5 4B: 9 von 10 richtig (erfundenes Beispiel)", nil
+		return "Qwen3 4B: 28 von 30 richtig (erfundenes Beispiel)", nil
 	case "hilfe":
 		return "✅ Spiel gefunden?\n✅ KI antwortet\nAlles bereit.", nil
 	case "start", "losfliegen":
@@ -60,7 +60,7 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 	case "probefunk":
 		d.s.Protokoll = append(d.s.Protokoll, webui.Zeile{Zeit: "20:20:00", Art: "probe", Pilot: "Nova", Text: "Nova hier. Ich fliege die Magpie und halte dir den Rücken frei."})
 	case "lokal":
-		d.s.LokalLaeuft, d.s.LokalProzent, d.s.LokalText = true, 42, "Qwen3.5 4B wird geladen: 1,4 von 3,4 GB"
+		d.s.LokalLaeuft, d.s.LokalProzent, d.s.LokalText = true, 42, "Qwen3 4B wird geladen: 1,0 von 2,5 GB"
 	default:
 		return nil, fmt.Errorf("In der Vorschau passiert bei %q nichts.", name)
 	}
@@ -70,6 +70,9 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 func main() {
 	leer := flag.Bool("leer", false, "erster Start ohne Einrichtung")
 	en := flag.Bool("en", false, "englisch")
+	getrennt := flag.Bool("getrennt", false, "eingerichtet, aber nicht verbunden")
+	voll := flag.Bool("voll", false, "acht Begleiter")
+	schrift := flag.Int("schrift", 0, "Schriftstufe 0 bis 2")
 	flag.Parse()
 	d := &demo{s: webui.Stand{Version: "Vorschau", Status: "getrennt", StatusText: "Drücke „Crew verbinden“, wenn dein Spielstand geladen ist.", Empfehlung: lokal.EmpfehlungFuer(16, true).Text(func(s string) string { return s })}}
 	for _, p := range provider.Presets() {
@@ -92,13 +95,17 @@ func main() {
 	if *en {
 		e.Sprache = "en"
 	}
-	d.s.Spiel = "aus"
+	d.s.Spiel, e.Schriftstufe = "aus", *schrift
+	namen := []string{"Nova", "Sam", "Anna", "Kestrel"}
+	if *voll {
+		namen = append(namen, "Bartholomäus", "Mira", "Tolga", "Juniper")
+	}
 	if !*leer {
-		copy(e.Crew, []string{"Nova", "Sam", "Anna", "Kestrel"})
+		copy(e.Crew, namen)
 		e.SchluesselGesetzt = true
 		e.Verbunden = []string{"openrouter"}
 		d.s.Laeuft, d.s.Status, d.s.Heute, d.s.Grenze, d.s.Geschwiegen, d.s.Token = true, "wartet", 14, 50, 143, 18240
-		for i, n := range e.Crew[:4] {
+		for i, n := range namen {
 			p := webui.Pilot{Name: n, Status: "wartet"}
 			if i == 0 {
 				p.SpruchAm, p.Spruch = time.Now().Add(time.Hour).UnixMilli(), "Laderaum ist voll."
@@ -115,6 +122,10 @@ func main() {
 			{Zeit: "20:09:27", Art: "antwort", Pilot: "Nova", Text: "Hülle bei 82 Prozent, Schild steht wieder. Die Reparatur in Quelinos kostet rund 400 Credits."},
 			{Zeit: "20:15:58", Art: "antwort", Pilot: "Nova", Text: "Laderaum ist voll. Ich bringe das Eis zur Station."},
 		}
+	}
+	if *getrennt {
+		_, _ = d.Aktion("stopp", nil)
+		d.s.Spiel = "bereit"
 	}
 	s, err := webui.Neu(d)
 	if err != nil {

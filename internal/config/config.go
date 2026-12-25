@@ -61,11 +61,12 @@ type Config struct {
 	AnfragenJe              map[string]int    `json:"anfragenJe,omitempty"`            // Anfragen am AnfragenDatum je Dienst (ausser OpenRouter)
 	GrakaUmgestellt         bool              `json:"grakaUmgestellt,omitempty"`       // einmalig vom Prozessor zurueck auf die Grafikkarte
 	StimmeTippZu            bool              `json:"stimmeTippZu,omitempty"`          // Hinweis auf die Stimme des Spiels weggeklickt
-	GrosseSchrift           bool              `json:"grosseSchrift,omitempty"`
-	SchluesselAblage        map[string]string `json:"schluesselAblage,omitempty"` // Schluessel der anderen Anbieter (geschuetzt wie Schluessel)
-	FallbackLokal           bool              `json:"fallbackLokal,omitempty"`    // Bei Tageslimit automatisch auf lokale KI wechseln
-	DunkelModus             bool              `json:"dunkelModus,omitempty"`      // Dunkles Design (Dark Mode)
-	StorytellerAktiv        bool              `json:"storytellerAktiv,omitempty"` // Erzähler (Storyteller) ebenfalls mit KI verbinden
+	GrosseSchrift           bool              `json:"grosseSchrift,omitempty"`         // bis v1.5.1, siehe Normalize
+	Schriftstufe            int               `json:"schriftstufe,omitempty"`          // 0 normal, 1 gross, 2 sehr gross
+	SchluesselAblage        map[string]string `json:"schluesselAblage,omitempty"`      // Schluessel der anderen Anbieter (geschuetzt wie Schluessel)
+	FallbackLokal           bool              `json:"fallbackLokal,omitempty"`         // Bei Tageslimit automatisch auf lokale KI wechseln
+	DunkelModus             bool              `json:"dunkelModus,omitempty"`           // Dunkles Design (Dark Mode)
+	StorytellerAktiv        bool              `json:"storytellerAktiv,omitempty"`      // Erzähler (Storyteller) ebenfalls mit KI verbinden
 	OnboardingAbgeschlossen bool              `json:"onboardingAbgeschlossen"`
 	OnboardingSchritt       int               `json:"onboardingSchritt"`
 	SpracheGewaehlt         bool              `json:"spracheGewaehlt"`
@@ -99,6 +100,10 @@ func (c *Config) Normalize() {
 	if c.Anbieter == "" {
 		c.Anbieter = "gemini"
 	}
+	if c.GrosseSchrift {
+		c.GrosseSchrift, c.Schriftstufe = false, max(c.Schriftstufe, 1)
+	}
+	c.Schriftstufe = min(max(c.Schriftstufe, 0), 2)
 	if c.WarteSekunden <= 0 {
 		c.WarteSekunden = StandardWarteSekunden
 	}
