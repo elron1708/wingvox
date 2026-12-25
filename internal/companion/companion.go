@@ -1007,6 +1007,14 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		return c.t("Dieses Werkzeug ist nicht erlaubt oder unbekannt.")
 	}
 	args := argumentAlsMap(tc.Arguments)
+	// Jede MCP-Verbindung gehoert genau einem Begleiter. Falls das Modell
+	// versehentlich einen Schiffsnamen (z. B. "Wayfarer") ins optionale
+	// pilot-Feld schreibt, korrigieren wir es auf den eigenen Begleiter.
+	if pVal, hatPilot := args["pilot"]; hatPilot {
+		if ps, ok := pVal.(string); ok && strings.TrimSpace(ps) != "" && !strings.EqualFold(strings.TrimSpace(ps), strings.TrimSpace(c.cfg.BegleiterName)) {
+			args["pilot"] = c.cfg.BegleiterName
+		}
+	}
 	if strings.EqualFold(tool.Name, "nachschlagen") {
 		stichwort := stichwortAusArgumenten(args)
 		ergebnis := c.nachschlagen(ctx, stichwort, mcpTools)

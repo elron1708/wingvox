@@ -18,8 +18,8 @@ const (
 	OllamaNumCtxCPU   = 6144
 	OllamaNumPredict  = 600
 	OllamaKeepAlive   = "30m"
-	OllamaTemperatur  = 0.6
-	OllamaPresencePen = 0.0
+	OllamaTemperatur  = 0.7
+	OllamaPresencePen = 0.4
 )
 
 // OllamaClient spricht die EIGENE Ollama-Instanz auf 127.0.0.1:11435 ueber
