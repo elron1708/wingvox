@@ -279,6 +279,11 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	return d
 }
 
+var (
+	reBetont   = regexp.MustCompile(`\*[^*\n]{1,40}\*|_[^_\n]{1,40}_`)
+	reZeitwort = regexp.MustCompile(`(?i)\b(?:stunden?|minuten?|sekunden?|hours?|minutes?|seconds?)\b`)
+)
+
 var reWerft = regexp.MustCompile(`(?i)^\W*(?:(?:der|die|in|zur|a|the) )*(?:werft|werkstatt|reparatur\w*|repair\w*|shipyard|yard)\W*$`)
 
 var reHierher = regexp.MustCompile(`(?i)^\W*(?:(?:direkt |gleich )?hier(?:her)?|her|(?:zu |bei )?mir|here|(?:to )?me|(?:the )?player|(?:zum |beim )?spieler)\W*$`)
@@ -384,6 +389,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	switch d.art {
 	case artBefehl:
 		var fakten []string
+		var macht, nein, namen []string
 		for _, a := range d.auftraege {
 			if !ohneAngaben[a.befehl] {
 				return "", false
@@ -397,6 +403,13 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 				continue
 			}
 			fakten = append(fakten, c.ergebnisText(g.befehl, gut, absagen))
+			nein = append(nein, absagen...)
+			if len(gut) > 0 {
+				macht = append(macht, strings.Join(gut, ", ")+" ("+strings.TrimSpace(c.befehlKurz(g.befehl)+" "+g.was)+")")
+				namen = append(namen, gut...)
+			} else if len(absagen) > 0 && len(g.schiffe) == 1 && strings.HasPrefix(absagen[0], fmt.Sprint(g.schiffe[0]["name"])) {
+				namen = append(namen, fmt.Sprint(g.schiffe[0]["name"]))
+			}
 			for _, s := range g.schiffe {
 				d.erledigt(s)
 			}
@@ -408,7 +421,14 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return "", false
 		}
 		text := strings.Join(fakten, " ")
-		return c.sprich(ctx, tools, c.redeInRolle(ctx, text, c.t("Das hast du gerade veranlasst: %s\nBestätige es dem Spieler kurz in deiner Art. Was nicht ging, nennst du mit Schiff und Grund.", text))), true
+		// Nur sagen, was gilt: Ein kleines Modell liest auch das „falls“ vor.
+		bericht := c.t("Seinen Befehl führen jetzt aus: %s.\nSag ihm nur das, in einem kurzen Satz in deiner Art.", strings.Join(macht, "; "))
+		if len(macht) == 0 {
+			bericht = c.t("Das ging nicht: %s\nSag ihm nur das, in höchstens zwei kurzen Sätzen in deiner Art, mit dem Grund.", strings.Join(nein, " "))
+		} else if len(nein) > 0 {
+			bericht = c.t("Seinen Befehl führen jetzt aus: %s.\nDas ging nicht: %s\nSag ihm nur beides, in höchstens zwei kurzen Sätzen in deiner Art.", strings.Join(macht, "; "), strings.Join(nein, " "))
+		}
+		return c.sprich(ctx, tools, c.redeInRolle(ctx, text, bericht, namen...)), true
 	case artFrage:
 		fakten := c.auskunft(ctx, tools, d.thema)
 		if fakten == "" {
@@ -498,16 +518,16 @@ var (
 
 // redeInRolle laesst das Modell nur die gesprochenen Worte schreiben, in dem
 // Charakter aus dem Spiel. Weicht es von den Tatsachen ab, gilt der sichere Text.
-func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string) string {
+func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, schiffe ...string) string {
 	var system string
 	wesen := c.wesen
 	if c.spracheJetzt() == "en" {
-		system = "You are " + c.cfg.BegleiterName + ", the player's companion in the space game GALAXY UNWRITTEN, talking to them over ship radio. Answer only with the spoken words: one to three short, natural sentences in the player's language. Address them as you.\n"
+		system = "You are " + c.cfg.BegleiterName + ", the player's companion in space, talking to them over ship radio. Answer only with the spoken words: one to three short, natural sentences in the player's language. Address them as you.\n"
 		if wesen != "" {
 			system += "This is your character, chosen by the player. It shapes how you talk, never whether you do or answer something: " + KuerzeText(wesen, 500) + "\n"
 		}
 	} else {
-		system = "Du bist " + c.cfg.BegleiterName + ", Begleiter des Spielers im Weltraumspiel GALAXY UNWRITTEN, und sprichst mit ihm über Bordfunk. Antworte nur mit den gesprochenen Worten: ein bis drei kurze, natürliche Sätze in der Sprache des Spielers. Sprich ihn mit du an.\n"
+		system = "Du bist " + c.cfg.BegleiterName + ", Begleiter des Spielers im Weltraum, und sprichst mit ihm über Bordfunk. Antworte nur mit den gesprochenen Worten: ein bis drei kurze, natürliche Sätze in der Sprache des Spielers. Sprich ihn mit du an.\n"
 		if wesen != "" {
 			system += "So bist du, der Spieler hat es festgelegt. Es prägt nur, wie du redest: " + KuerzeText(wesen, 500) + "\n"
 		}
@@ -516,11 +536,23 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string) st
 	if n := len(c.buch.notizen); n > 0 {
 		text += c.t("Das sollst du dir merken:") + " " + strings.Join(c.buch.notizen, " / ") + "\n"
 	}
-	if n := len(c.letzteSprueche); n > 0 {
-		text += c.t("Zuletzt hast du gesagt: „%s“ Sag jetzt etwas anderes.", KuerzeText(c.letzteSprueche[n-1].text, 160)) + "\n"
-	}
 	text += c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400)) + "\n" + auftrag
-	spruch := saubererFunkspruch(reZeilenende.ReplaceAllString(c.kurzeAnfrage(ctx, system, text, nil, 220), " "), c.cfg.BegleiterName, 600)
+	if len(schiffe) == 1 {
+		text += " " + c.t("Nenne dabei %s beim Namen.", schiffe[0])
+	}
+	roh := reZeilenende.ReplaceAllString(c.kurzeAnfrage(ctx, system, text, nil, 220), " ")
+	// Schiffsnamen setzen Modelle gern in Sternchen, sonst sind das Gesten.
+	roh = reBetont.ReplaceAllStringFunc(roh, func(w string) string {
+		if len(c.buch.beimNamen(w)) > 0 {
+			return strings.Trim(w, "*_")
+		}
+		return w
+	})
+	spruch := saubererFunkspruch(roh, c.cfg.BegleiterName, 600)
+	spruch = c.ohneWiederholung(spruch)
+	if len(schiffe) == 1 {
+		spruch = c.bisZumSchiff(spruch)
+	}
 	if grund := c.untreu(spruch, sicher); grund != "" {
 		if sicher != "" {
 			c.protokoll("info", c.t("Der Satz des Modells passte nicht (%s), Wingvox sagt die Tatsachen selbst.", grund))
@@ -529,6 +561,50 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string) st
 		return c.t("Ich höre dich.")
 	}
 	return spruch
+}
+
+// befehlKurz nennt den Befehl in wenigen Worten, ohne die Umschreibungen.
+func (c *Controller) befehlKurz(wort string) string {
+	for _, b := range befehlsSinn {
+		if b.wort == wort {
+			sinn := b.de
+			if c.spracheJetzt() == "en" {
+				sinn = b.en
+			}
+			sinn, _, _ = strings.Cut(sinn, ",")
+			return sinn
+		}
+	}
+	return strings.ReplaceAll(wort, "_", " ")
+}
+
+// bisZumSchiff behaelt die Bestaetigung bis zu dem Satz, der das Schiff nennt.
+// Danach kommt nur noch Beiwerk, und dort erfindet ein kleines Modell. Fehlt
+// der Name ganz, ist die Bestaetigung nichts wert.
+func (c *Controller) bisZumSchiff(text string) string {
+	saetze := inSaetze(text)
+	for i, satz := range saetze {
+		if len(c.buch.beimNamen(satz)) > 0 {
+			return strings.Join(saetze[:i+1], " ")
+		}
+	}
+	return ""
+}
+
+// ohneWiederholung streicht Saetze, die der Begleiter gerade erst gesagt hat.
+// Im Auftrag stehen sie nicht, denn dort schreibt ein kleines Modell sie ab.
+func (c *Controller) ohneWiederholung(text string) string {
+	var gut []string
+	for _, satz := range inSaetze(text) {
+		worte := strings.Join(inWorte(satz), " ")
+		alt := slices.ContainsFunc(c.letzteSprueche, func(s spruch) bool {
+			return strings.Contains(" "+strings.Join(inWorte(s.text), " ")+" ", " "+worte+" ")
+		})
+		if worte != "" && !alt {
+			gut = append(gut, strings.TrimSpace(satz))
+		}
+	}
+	return strings.Join(gut, " ")
 }
 
 // untreu prueft einen Satz gegen die Tatsachen: Jede Zahl muss daher kommen.
@@ -550,6 +626,9 @@ func (c *Controller) untreu(spruch, sicher string) string {
 		if !bekannt[reKeineZiff.ReplaceAllString(z, "")] {
 			return c.t("falsche Zahl")
 		}
+	}
+	if reZeitwort.MatchString(spruch) && !reZeitwort.MatchString(sicher+" "+c.frage) {
+		return c.t("erfundene Zeit")
 	}
 	return ""
 }

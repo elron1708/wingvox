@@ -247,3 +247,51 @@ func TestVerstehtFreieSaetze(t *testing.T) {
 	}
 	t.Logf("%s, %s: %d von %d richtig, davon %d mit Frage und Plaudern vertauscht, %.1f s je Satz", modell, probe, richtig, len(satzProben[probe]), still, time.Since(beginn).Seconds()/float64(len(satzProben[probe])))
 }
+
+func TestSagtNichtsDoppeltUndErfindetKeineZeit(t *testing.T) {
+	c := &Controller{}
+	c.letzteSprueche = []spruch{{"Magpie ist unterwegs. Mach weiter.", time.Now()}}
+	if ist := c.ohneWiederholung("Kestrel dockt an. Mach weiter."); ist != "Kestrel dockt an." {
+		t.Fatalf("Wiederholung blieb: %q", ist)
+	}
+	if ist := c.ohneWiederholung("Mach weiter."); ist != "" {
+		t.Fatalf("nur Wiederholung: %q", ist)
+	}
+	if ist := c.ohneWiederholung("Du hast 48.250 Credits."); ist != "Du hast 48.250 Credits." {
+		t.Fatalf("Zahl zerlegt: %q", ist)
+	}
+	if c.untreu("In etwa einer Stunde.", "Magpie fliegt nach Merialis.") == "" {
+		t.Fatal("erfundene Zeit nicht erkannt")
+	}
+}
+
+// TestSprichtInRolle zeigt mit einem echten Modell, wie Bestaetigungen klingen.
+func TestSprichtInRolle(t *testing.T) {
+	modell := os.Getenv("WINGVOX_MODELL")
+	if modell == "" {
+		t.Skip("braucht ein laufendes Modell")
+	}
+	host := &customCallHost{callFn: func(string, map[string]any) (*mcp.ToolResult, error) { return textErgebnis(`{"ok":true}`), nil }}
+	c, err := New(config.Config{Anbieter: "ollama", Modell: modell, BegleiterName: "Käpt'n Knopf"}, host, provider.NewOllamaClient("http://127.0.0.1:11435", modell, false, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.buch.lerne(probeFlotten[""])
+	for _, wesen := range []string{"", "Mürrischer alter Seebär, der über alles schimpft.", "Fröhlich und immer gut für einen Witz."} {
+		c.wesen, c.letzteSprueche = wesen, nil
+		for _, p := range [][3]string{
+			{"Magpie, wieder Eis abbauen", "Verstanden. Magpie: ab zum Bergbau.", "Magpie (selbstständig Erz oder Eis abbauen)"},
+			{"Der Zweier soll zur Werft", "Verstanden. Autohändler 2: ab in die Werft.", "Autohändler 2 (das Schiff reparieren lassen)"},
+			{"Alle zu mir", "Verstanden. Alle 3 Schiffe: Kurs auf dich, bin unterwegs.", "Magpie, Autohändler 1, Autohändler 2 (zum Spieler herkommen)"},
+		} {
+			c.frage = p[0]
+			namen := strings.Split(strings.Split(p[2], " (")[0], ", ")
+			satz := c.redeInRolle(context.Background(), p[1], c.t("Seinen Befehl führen jetzt aus: %s.\nSag ihm nur das, in einem kurzen Satz in deiner Art.", p[2]), namen...)
+			c.letzteSprueche = append(c.letzteSprueche, spruch{satz, time.Now()})
+			t.Logf("%q -> %s", p[0], satz)
+		}
+		c.frage = "Magpie, beschütz mich"
+		nein := "Magpie kann das gerade nicht: Unbewaffnet."
+		t.Log("abgelehnt -> " + c.redeInRolle(context.Background(), nein, c.t("Das ging nicht: %s\nSag ihm nur das, in höchstens zwei kurzen Sätzen in deiner Art, mit dem Grund.", nein), "Magpie"))
+	}
+}
