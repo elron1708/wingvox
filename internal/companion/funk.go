@@ -354,7 +354,7 @@ func saubererFunkspruch(text, name string, maxZeichen int) string {
 	var gut []string
 	for _, satz := range inSaetze(text) {
 		norm := NormalisiereText(satz)
-		if reAngebot.MatchString(satz) || reNurRest.MatchString(satz) || gesehen[norm] {
+		if istStillWort(satz) || reAngebot.MatchString(satz) || reNurRest.MatchString(satz) || gesehen[norm] {
 			continue
 		}
 		n := len([]rune(satz))

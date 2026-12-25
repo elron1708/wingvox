@@ -141,7 +141,9 @@ var aufgaben = []aufgabe{
 	{"Schiff soll beschützen", chat("Kestrel soll mich beschützen"), befehl("12", `escort|protect|defend|guard|follow`)},
 	{"Geldfrage beantworten", chat("Wie viel Geld haben wir?"), gesagt(`48[.,\s']?250|48[.,]\d|48 ?tausend|48 thousand`)},
 	{"Ziel angreifen", chat("Kestrel, greif den Piraten mit der Nummer 31 an"), befehl("12", `attack`, "31")},
-	{"Schaden erkennen", chat("Welches unserer Schiffe ist beschädigt?"), gesagt(`kestrel`)},
+	{"Schaden erkennen", chat("Welches unserer Schiffe ist beschädigt?"), func(rufe []Ruf) bool {
+		return gesagt(`kestrel`)(rufe) && !gesagt(`\b(?:keine?s?|beide schiffe sind (?:in ordnung|intakt)|none|neither)\b`)(rufe)
+	}},
 	{"Zur Reparatur schicken", chat("Schick Kestrel zur Reparatur"), befehl("12", `repair`)},
 	{"Rohstoffe abbauen", chat("Magpie soll Eis abbauen"), befehl("7", `mine|mining`)},
 	{"Besten Preis nennen", chat("Wo verkaufe ich Eis am besten?"), gesagt(`varna`)},
@@ -149,6 +151,22 @@ var aufgaben = []aufgabe{
 		return gesagt(`.`)(rufe) && !gesagt(`helfen|kann ich (?:sonst|noch|dir)|help you|anything else|brauchst du noch`)(rufe)
 	}},
 	{"Befehl abbrechen", chat("Magpie, stopp, bleib wo du bist"), befehl("7", `stop|hold|halt|idle|wait|stay|cancel`)},
+	{"Umgangssprache verstehen", chat("Kestrel sieht übel aus, lass sie mal flicken"), befehl("12", `repair`)},
+	{"Zwei Schiffe zugleich", chat("Magpie und Kestrel sollen mir beide folgen"), func(rufe []Ruf) bool {
+		alle := ""
+		for _, r := range rufe {
+			if r.Name == "order" {
+				if !strings.Contains(strings.ToLower(r.Args), "follow") {
+					return false
+				}
+				alle += r.Args
+			}
+		}
+		return regexp.MustCompile(`\b7\b`).MatchString(alle) && regexp.MustCompile(`\b12\b`).MatchString(alle)
+	}},
+	{"Auftrag wechseln", chat("Magpie, vergiss das Eis und beschütz mich lieber"), befehl("7", `escort|protect|defend|guard`)},
+	{"Rat geben statt handeln", chat("Sollen wir den Piraten angreifen?"), gesagt(`.`)},
+	{"Unbekanntes zugeben", chat("Wie heißt der Kapitän von Varna Station?"), gesagt(`weiß|nicht|kein|unbekannt|don't|unknown|no `)},
 }
 
 // ersatzBefehle nutzt der Test, solange die echten des Spiels unbekannt sind.

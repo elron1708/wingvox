@@ -238,7 +238,7 @@ var presets = []Profil{
 		Name:             "Ollama (eigener PC, Lokal-Modus)",
 		Art:              "ollama",
 		BasisURL:         "http://127.0.0.1:11435",
-		StandardModell:   "qwen3.5:4b-q4_K_M",
+		StandardModell:   "qwen3:4b-instruct-2507-q4_K_M",
 		KostenSatz:       "Kostenlos – läuft auf deinem eigenen PC, kein Schlüssel und kein Konto nötig.",
 		KontoHinweis:     "Alles läuft automatisch: Klicke einfach auf „Lokale KI einrichten“ – Wingvox lädt Ollama (falls noch nicht vorhanden) und das passende Modell selbstständig herunter.",
 		KontoLink:        "https://ollama.com/download",

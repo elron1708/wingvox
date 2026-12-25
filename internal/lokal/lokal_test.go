@@ -93,13 +93,13 @@ func TestEmpfehlung(t *testing.T) {
 		modell  string
 		modus   string
 	}{
-		{16, true, "qwen3.5:4b-q4_K_M", "ausgewogen"},
-		{15, true, "qwen3.5:4b-q4_K_M", "ausgewogen"},
-		{24, true, "qwen3.5:4b-q4_K_M", "ausgewogen"},
-		{12, true, "qwen3.5:2b-q4_K_M", "ausgewogen"},
-		{8, true, "qwen3.5:2b-q4_K_M", "ausgewogen"},
-		{6, true, "qwen3.5:2b-q4_K_M", "leise"},
-		{0, false, "qwen3.5:2b-q4_K_M", "ausgewogen"},
+		{16, true, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
+		{15, true, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
+		{24, true, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
+		{12, true, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
+		{8, true, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
+		{6, true, "qwen3:4b-instruct-2507-q4_K_M", "leise"},
+		{0, false, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
 	}
 	for _, f := range faelle {
 		e := EmpfehlungFuer(f.vram, f.bekannt)

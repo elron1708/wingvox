@@ -18,13 +18,13 @@ func TestUeberholteModelleNurWennInstalliert(t *testing.T) {
 	if !hat(Auswahl(func(id string) bool { return id == alt })) {
 		t.Error("schon geladenes Modell fehlt in der Auswahl")
 	}
-	if StandardModell().Veraltet || LeichtModell().Veraltet {
+	if StandardModell().Veraltet {
 		t.Error("empfohlenes Modell ist als ueberholt markiert")
 	}
 }
 
 func TestAuswahlBleibtUebersichtlich(t *testing.T) {
-	if n := len(Auswahl(func(string) bool { return false })); n != 3 {
-		t.Errorf("%d Modelle zur Auswahl, erwartet 3", n)
+	if n := len(Auswahl(func(string) bool { return false })); n != 2 {
+		t.Errorf("%d Modelle zur Auswahl, erwartet 2", n)
 	}
 }

@@ -78,6 +78,10 @@ func (b *bordbuch) schiffeMerken(ships []any) {
 				kurz[k] = v
 			}
 		}
+		// Aus „hull 41“ allein schliessen kleine Modelle nicht auf einen Schaden.
+		if h, ok := m["hull"].(float64); ok && h < 100 {
+			kurz["zustand"] = fmt.Sprintf("beschädigt/damaged, %.0f %%", h)
+		}
 		b.schiffe[fmt.Sprint(m["id"], "|", m["name"])] = kurz
 	}
 }
@@ -176,6 +180,9 @@ func (c *Controller) vorabblick(ctx context.Context, tools []mcp.Tool, frage str
 			continue
 		}
 		c.buch.lerne(text)
+		if v.werkzeug == "state" && !reGefahrFrage.MatchString(frage) {
+			text = ohneUmgebung(text)
+		}
 		teile = append(teile, v.werkzeug+": "+SaubereToolErgebnis(kompaktesJSON(text), 700))
 	}
 	if len(teile) == 0 {
@@ -317,13 +324,16 @@ var reZusage = regexp.MustCompile(`(?i)` + strings.Join([]string{
 // Runde einen Befehl gegeben zu haben. Cloud-Modellen passiert das selten,
 // kleinen Modellen staendig. Hoechstens eine Rueckgabe pro Ereignis.
 func (c *Controller) zusageOhneTat(text string, tools []mcp.Tool) bool {
-	if c.gemahnt || c.gehandelt || !c.aktuelleAnfrageChat || c.frage == "" || istFrage(c.frage) {
+	if text == "" || !c.aktuelleAnfrageChat || c.frage == "" || istFrage(c.frage) {
 		return false
 	}
 	if _, ok := FindeTool(tools, "order"); !ok {
 		return false
 	}
-	return reZusage.MatchString(text)
+	if c.gehandelt {
+		return !c.gemahntSchiff && len(c.offeneSchiffe()) > 0
+	}
+	return !c.gemahnt && (reZusage.MatchString(text) || c.istBefehl(c.frage))
 }
 
 // ---------- Aufbau der Anfrage ----------

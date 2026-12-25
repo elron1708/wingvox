@@ -22,34 +22,35 @@ type Modell struct {
 // Katalog der erlaubten Modelle. Kein Gemma, kein 14B, Q4_K_M als Standard.
 var Katalog = []Modell{
 	{
-		ID:           "qwen3.5:4b-q4_K_M",
-		Anzeige:      "Qwen3.5 4B (Standard)",
-		Groesse:      "4B",
-		GroesseGB:    3.4,
-		GroesseText:  "ca. 3,4 GB (ungefähr)",
-		Rolle:        "standard",
-		Lizenz:       "Apache-2.0",
-		Beschreibung: "Unsere Empfehlung: das zuverlässigste kleine Modell für Befehle an deine Crew.",
-	},
-	{
-		ID:           "qwen3.5:2b-q4_K_M",
-		Anzeige:      "Qwen3.5 2B (Extra leicht, neben dem Spiel)",
-		Groesse:      "2B",
-		GroesseGB:    1.9,
-		GroesseText:  "ca. 1,9 GB (ungefähr)",
-		Rolle:        "leicht",
-		Lizenz:       "Apache-2.0",
-		Beschreibung: "Für PCs mit wenig Arbeitsspeicher. Antwortet schneller, versteht Befehle aber öfter falsch als das 4B-Modell.",
-	},
-	{
 		ID:           "qwen3:4b-instruct-2507-q4_K_M",
-		Anzeige:      "Qwen3 4B (sparsamer)",
+		Anzeige:      "Qwen3 4B (Standard)",
 		Groesse:      "4B",
 		GroesseGB:    2.5,
 		GroesseText:  "ca. 2,5 GB (ungefähr)",
-		Rolle:        "standard-alt",
+		Rolle:        "standard",
 		Lizenz:       "Apache-2.0",
-		Beschreibung: "Braucht etwas weniger Grafikspeicher als Qwen3.5 4B. Nimm es, wenn das Spiel ruckelt.",
+		Beschreibung: "Unsere Empfehlung: Führt Befehle am zuverlässigsten aus und braucht am wenigsten Grafikspeicher.",
+	},
+	{
+		ID:           "qwen3.5:4b-q4_K_M",
+		Anzeige:      "Qwen3.5 4B (mit Bildern)",
+		Groesse:      "4B",
+		GroesseGB:    3.4,
+		GroesseText:  "ca. 3,4 GB (ungefähr)",
+		Rolle:        "bilder",
+		Lizenz:       "Apache-2.0",
+		Beschreibung: "Kann auch auf den Bildschirm schauen. Antwortet langsamer und braucht mehr Grafikspeicher.",
+	},
+	{
+		ID:           "qwen3.5:2b-q4_K_M",
+		Anzeige:      "Qwen3.5 2B (nur im Notfall)",
+		Groesse:      "2B",
+		GroesseGB:    1.9,
+		GroesseText:  "ca. 1,9 GB (ungefähr)",
+		Rolle:        "klein",
+		Lizenz:       "Apache-2.0",
+		Beschreibung: "Sehr klein. Versteht Befehle deutlich schlechter als die 4B-Modelle.",
+		Veraltet:     true, // fuehrte im Funktest kaum Befehle aus
 	},
 	{
 		ID:           "qwen3:8b-q4_K_M",
@@ -100,18 +101,8 @@ func Auswahl(installiert func(id string) bool) []Modell {
 	return out
 }
 
-// StandardModell liefert das Standardmodell (Qwen3.5 4B, da mit Tools-Badge bestaetigt).
+// StandardModell liefert das empfohlene Modell (Qwen3 4B: bestes Ergebnis im Funktest).
 func StandardModell() Modell {
-	return Katalog[0]
-}
-
-// LeichtModell liefert das extra leichte Vision+Tools-Modell fuer neben dem Spiel (Qwen3.5 2B).
-func LeichtModell() Modell {
-	for _, m := range Katalog {
-		if m.Rolle == "leicht" {
-			return m
-		}
-	}
 	return Katalog[0]
 }
 
@@ -142,35 +133,34 @@ func (e Empfehlung) Text(t func(string) string) string {
 	return t(e.Muster)
 }
 
-// Ab grakaFuerStandardGB laufen Spiel und 4B-Modell nebeneinander auf der
-// Grafikkarte (bestaetigt auf einem PC mit 16 GB). Karten mit 16 GB melden sich
-// je nach Treiber mit 15 oder 16.
-const grakaFuerStandardGB = 15
-
-// grakaFuerLeichtGB: Darunter bleibt neben dem Spiel nichts fuer ein Modell.
-const grakaFuerLeichtGB = 8
+// Ab grakaFuerModellGB passt das Standardmodell auf die Grafikkarte, unter
+// grakaFuerNebenherGB wird es neben dem Spiel eng. Mit 16 GB (die sich je nach
+// Treiber als 15 melden) ist es neben dem Spiel erprobt.
+const (
+	grakaFuerModellGB   = 8
+	grakaFuerNebenherGB = 15
+)
 
 // GrakaReicht sagt, ob ein Modell neben dem Spiel auf die Grafikkarte passt.
-func GrakaReicht(vramGB int, bekannt bool) bool { return bekannt && vramGB >= grakaFuerLeichtGB }
+func GrakaReicht(vramGB int, bekannt bool) bool { return bekannt && vramGB >= grakaFuerModellGB }
 
 // EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB). Der
 // Prozessor ist nur der Notbehelf: Dort dauern Antworten schnell Minuten.
 // Passt auf der Karte nicht alles, teilt Ollama selbst zwischen beiden auf.
 func EmpfehlungFuer(vramGB int, bekannt bool) Empfehlung {
-	standard, leicht := StandardModell(), LeichtModell()
+	e := Empfehlung{Modell: StandardModell(), GrakaSchonen: "ausgewogen", GB: vramGB}
 	switch {
-	case bekannt && vramGB >= grakaFuerStandardGB:
-		return Empfehlung{Modell: standard, GrakaSchonen: "ausgewogen",
-			GB: vramGB, Muster: "Deine Grafikkarte hat %d GB. Damit laufen Spiel und KI nebeneinander."}
-	case GrakaReicht(vramGB, bekannt):
-		return Empfehlung{Modell: leicht, GrakaSchonen: "ausgewogen",
-			GB: vramGB, Muster: "Deine Grafikkarte hat %d GB. Das reicht neben dem Spiel nur für das kleine Modell. Klüger und schneller antwortet die kostenlose Anmeldung."}
 	case !bekannt:
-		return Empfehlung{Modell: leicht, GrakaSchonen: "ausgewogen",
-			Muster: "Wingvox konnte deine Grafikkarte nicht erkennen. Nimm am besten die kostenlose Anmeldung."}
+		e.GB, e.Muster = 0, "Wingvox konnte deine Grafikkarte nicht erkennen. Nimm am besten die kostenlose Anmeldung."
+	case vramGB >= grakaFuerNebenherGB:
+		e.Muster = "Deine Grafikkarte hat %d GB. Damit laufen Spiel und KI nebeneinander."
+	case GrakaReicht(vramGB, bekannt):
+		e.Muster = "Deine Grafikkarte hat %d GB. Damit passt die lokale KI. Ruckelt das Spiel, nimm lieber die kostenlose Anmeldung."
+	default:
+		e.GrakaSchonen = "leise"
+		e.Muster = "Deine Grafikkarte hat nur %d GB. Hier wären Antworten sehr langsam. Nimm lieber die kostenlose Anmeldung."
 	}
-	return Empfehlung{Modell: leicht, GrakaSchonen: "leise",
-		GB: vramGB, Muster: "Deine Grafikkarte hat nur %d GB. Hier wären Antworten sehr langsam. Nimm lieber die kostenlose Anmeldung."}
+	return e
 }
 
 func itoa(n int) string {

@@ -195,7 +195,7 @@ async function modelleVergleichen() {
   const d = $("hilfe"), text = el("p", { class: "ergebnis", id: "kitest" }, L("Der Test startet …", "The test is starting …"));
   const zu = el("button", { class: "haupt", onclick: () => d.close() }, L("Schließen", "Close"));
   d.replaceChildren(el("h2", {}, L("Welches Modell passt am besten?", "Which model fits best?")),
-    el("p", {}, L("Jedes geladene Modell bekommt dieselben zehn Funkaufgaben. Das dauert ein paar Minuten.", "Every downloaded model gets the same ten radio tasks. This takes a few minutes.")), text, el("div", { class: "reihe" }, zu));
+    el("p", {}, L("Jedes geladene Modell bekommt dieselben 15 Funkaufgaben. Das dauert ein paar Minuten.", "Every downloaded model gets the same 15 radio tasks. This takes a few minutes.")), text, el("div", { class: "reihe" }, zu));
   d.showModal();
   const r = await aktion("kitest");
   text.id = "";
@@ -274,7 +274,7 @@ function kiSeite() {
     if (lokal) {
       teile.push(el("p", { style: "margin:8px 0 14px;color:var(--ring)" }, S.empfehlung), zeile(L("Modell", "Model"), liste, m && m.hinweis),
         zeile(L("Läuft auf", "Runs on"), el("select", { disabled: zu, onchange: ev => speichere({ leise: ev.target.value === "1" }) }, el("option", { value: "1", selected: e.leise }, L("Prozessor, sehr langsam", "Processor, very slow")), el("option", { value: "0", selected: !e.leise }, L("Grafikkarte (empfohlen)", "Graphics card (recommended)"))), L("Auf dem Prozessor kann eine Antwort Minuten dauern.", "On the processor an answer can take minutes.")));
-      if (d.modelle.some(x => x.installiert)) teile.push(zeile(L("Vergleichen", "Compare"), el("button", { class: "neben", style: "justify-self:start", disabled: zu, onclick: modelleVergleichen }, L("Bestes Modell finden", "Find the best model")), L("Testet die geladenen Modelle mit zehn Funkbefehlen. Starte vorher das Spiel, dann siehst du auch das Tempo daneben.", "Tests the downloaded models with ten radio orders. Start the game first to see the speed next to it.")));
+      if (d.modelle.some(x => x.installiert)) teile.push(zeile(L("Vergleichen", "Compare"), el("button", { class: "neben", style: "justify-self:start", disabled: zu, onclick: modelleVergleichen }, L("Bestes Modell finden", "Find the best model")), L("Testet die geladenen Modelle mit 15 Funkaufgaben. Starte vorher das Spiel, dann siehst du auch das Tempo daneben.", "Tests the downloaded models with 15 radio tasks. Start the game first to see the speed next to it.")));
       if (S.lokalLaeuft) teile.push(el("div", { class: "balken", role: "progressbar", "aria-valuenow": S.lokalProzent }, el("i", { style: `width:${S.lokalProzent}%` })), el("p", {}, S.lokalText));
       else teile.push(zeile(L("Einrichten", "Set up"), el("div", { class: "reihe" }, el("button", { class: "haupt", disabled: zu, onclick: () => aktion("lokal", { modell: m.id }) }, m.installiert ? L("Prüfen und reparieren", "Check and repair") : L("Herunterladen und einrichten", "Download and set up"))), m.installiert ? null : L("Lädt Ollama und das Modell. Beende vorher das Spiel.", "Downloads Ollama and the model. Close the game first.")));
     } else {

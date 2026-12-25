@@ -175,7 +175,7 @@ func runB3(basis string, ok func(string)) error {
 	if e := lokal.EmpfehlungFuer(16, true); e.Modell.Groesse != "4B" || e.GrakaSchonen != "ausgewogen" {
 		return fmt.Errorf("Empfehlung ab 15 GB falsch: %+v", e)
 	}
-	if e := lokal.EmpfehlungFuer(12, true); e.Modell.Groesse != "2B" || e.GrakaSchonen != "ausgewogen" {
+	if e := lokal.EmpfehlungFuer(12, true); e.Modell.ID != lokal.StandardModell().ID || e.GrakaSchonen != "ausgewogen" {
 		return fmt.Errorf("Empfehlung 8-12 GB falsch: %+v", e)
 	}
 	if e := lokal.EmpfehlungFuer(6, true); e.GrakaSchonen != "leise" {
@@ -185,10 +185,10 @@ func runB3(basis string, ok func(string)) error {
 		return fmt.Errorf("Empfehlung unbekannt falsch: %+v", e)
 	}
 	std := lokal.StandardModell()
-	if std.ID != "qwen3.5:4b-q4_K_M" {
+	if std.ID != "qwen3:4b-instruct-2507-q4_K_M" {
 		return fmt.Errorf("Standardmodell falsch: %s", std.ID)
 	}
-	ok("Empfehlungs-Regeln: >=20 GB 4B auf der Grafikkarte, darunter/unbekannt auf dem Prozessor; Standard Qwen3.5 4B Q4_K_M")
+	ok("Empfehlungs-Regeln: ab 8 GB und unbekannt Grafikkarte, darunter Prozessor; Standard Qwen3 4B")
 
 	// --- Einrichtung: Groesse, Pull, Config, Verbindungstest ---
 	cfgDir := filepath.Join(basis, "cfg-lokal")

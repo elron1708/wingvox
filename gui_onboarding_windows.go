@@ -326,7 +326,7 @@ func (o *onboardingFenster) waehleAnbieterID(id string) {
 			weich(o.anbieterCombo.SetCurrentIndex(i))
 			o.cfg.Anbieter = id
 			if id == "ollama" {
-				o.cfg.Modell = "qwen3.5:2b-q4_K_M"
+				o.cfg.Modell = lokal.StandardModell().ID
 			} else if pf, ok := provider.Preset(id); ok {
 				o.cfg.Modell = pf.StandardModell
 			} else {

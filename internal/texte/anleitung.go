@@ -124,11 +124,11 @@ So einfach geht's:
 3. Bestätige den Download mit der angezeigten Größe. Wingvox prüft bzw. startet die eigene Ollama-Instanz, lädt das empfohlene Modell herunter (Fortschrittsbalken im Fenster) und macht einen kurzen Verbindungstest.
 4. Danach zeigt Wingvox „Lokale KI ist eingerichtet“. Du kannst wie gewohnt „Verbindung testen“ und „Jetzt starten“ klicken.
 5. Spiel und KI teilen sich die Grafikkarte. Gut läuft das ab 16 GB Grafikspeicher.
-Wichtig: Der erste Download ist je nach Modell ca. 1,9 GB (Qwen3.5 2B) oder ca. 3,4 GB (Qwen3.5 4B) groß. Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
+Wichtig: Der erste Download ist ca. 2,5 GB (Qwen3 4B) groß. Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
 
 Modell-Empfehlung nach Grafikspeicher:
-• ab 16 GB: Qwen3.5 4B auf der Grafikkarte.
-• 8 bis 12 GB: Qwen3.5 2B auf der Grafikkarte, besser ist die kostenlose Anmeldung.
+• ab 16 GB: Qwen3 4B auf der Grafikkarte.
+• 8 bis 12 GB: Qwen3 4B auf der Grafikkarte. Ruckelt das Spiel, nimm die kostenlose Anmeldung.
 • weniger: kostenlos anmelden.
 Auf dem Prozessor kann eine Antwort mehrere Minuten dauern. Deshalb ist er nur noch der Notbehelf.
 
@@ -160,10 +160,10 @@ Anbieter-Vergleich (praktische Tipps, Stand 1.1.0):
 | xAI Grok | kostenpflichtig nach Tokens | schnelle Antworten | Guthaben im Konto nötig |
 | Hugging Face | PRO (2 $/Monat) oder Prepaid-Guthaben | viele offene Modelle | kein Gratis-Guthaben für freie Konten |
 | DeepSeek | kostenpflichtig, sehr günstig | gutes Preis-Leistungs-Verhältnis | wiederholter Text wird automatisch billiger; Schlüssel nur einmal sichtbar |
-| Lokal (Ollama) | 0 €, nur Strom | offline, privat, kein Konto, unbegrenzt | Tipp: Qwen3.5 2B (~1,9 GB) läuft locker neben dem Spiel; mit Tools & Vision |
+| Lokal (Ollama) | 0 €, nur Strom | offline, privat, kein Konto, unbegrenzt | Tipp: Qwen3 4B (~2,5 GB) bei 8 bis 12 GB Grafikspeicher |
 | Eigener Endpunkt | je nach eigener Schnittstelle | volle Freiheit | Basis-URL, Modell und Schlüssel selbst eintragen |
 
-Empfehlung: Am längsten spielst du mit lokaler KI (Qwen3.5 2B, unbegrenzt, 0 €) oder kostenlos in der Cloud mit NVIDIA NIM (etwa 40 Anfragen/Min.), Cloudflare Workers AI (10.000 Neurons/Tag) bzw. OpenRouter + automatischem Lokal-Fallback in den Einstellungen.
+Empfehlung: Am längsten spielst du mit lokaler KI (unbegrenzt, 0 €) oder kostenlos in der Cloud mit NVIDIA NIM (etwa 40 Anfragen/Min.), Cloudflare Workers AI (10.000 Neurons/Tag) bzw. OpenRouter + automatischem Lokal-Fallback in den Einstellungen.
 Tipps zum Sparen: Aktiviere in den Einstellungen „Extra sparsam“ sowie „Bei Tageslimit automatisch auf lokale KI wechseln“. Dort findest du auch „Dunkles Design (Dark Mode)“ und im Protokoll Filter sowie Auto-Scroll.
 • Lass „Bildschirm ansehen“ (look) aus, wenn du es nicht brauchst – das spart Anfragen und Tokens.
 • Im Spiel unter Speaks up „Only when asked“ wählen, damit der Begleiter nicht ungefragt redet.
@@ -204,11 +204,11 @@ This is how easy it is:
 3. Confirm the download with the displayed size. Wingvox checks or starts its own Ollama instance, downloads the recommended model (progress bar in the window) and runs a quick connection test.
 4. Wingvox then shows “Local AI is set up”. You can click “Test connection” and “Start now” as usual.
 5. The game and the AI share the graphics card. This works well with 16 GB of video memory or more.
-Important: The first download is about 1.9 GB (Qwen3.5 2B) or 3.4 GB (Qwen3.5 4B). You need internet and free disk space. After that everything runs offline.
+Important: The first download is about 2.5 GB (Qwen3 4B). You need internet and free disk space. After that everything runs offline.
 
 Model recommendation by video memory:
-• 16 GB or more: Qwen3.5 4B on the graphics card.
-• 8 to 12 GB: Qwen3.5 2B on the graphics card, signing in for free is better.
+• 16 GB or more: Qwen3 4B on the graphics card.
+• 8 to 12 GB: Qwen3 4B on the graphics card. If the game stutters, sign in for free.
 • less: sign in for free.
 On the processor an answer can take several minutes, so it is only a last resort.
 
@@ -240,10 +240,10 @@ Provider comparison (practical tips, as of 1.1.0):
 | xAI Grok | paid per token | fast answers | credit required in your account |
 | Hugging Face | PRO ($2/month) or prepaid credit | many open models | no free credits for free accounts |
 | DeepSeek | paid, very inexpensive | good value for money | repeated text becomes cheaper automatically; key shown only once |
-| Local (Ollama) | 0 EUR, only electricity | offline, private, no account, unlimited | tip: Qwen 3.5 2B (~1.9 GB) runs smoothly alongside the game; with tools & vision |
+| Local (Ollama) | 0 EUR, only electricity | offline, private, no account, unlimited | tip: Qwen3 4B (~2.5 GB) with 8 to 12 GB of video memory |
 | Custom endpoint | depends on your own endpoint | full freedom | enter base URL, model and key yourself |
 
-Recommendation: you can play longest with local AI (Qwen 3.5 2B, unlimited, 0 EUR) or free in the cloud with NVIDIA NIM (no daily limit), Cloudflare Workers AI (10,000 Neurons/day), or OpenRouter + automatic local fallback in Settings.
+Recommendation: you can play longest with local AI (unlimited, 0 EUR) or free in the cloud with NVIDIA NIM (no daily limit), Cloudflare Workers AI (10,000 Neurons/day), or OpenRouter + automatic local fallback in Settings.
 Tips to save quota:
 • Leave “View screen” (look) off if you do not need it – this saves requests and tokens.
 • In the game under Speaks up choose “Only when asked” so the companion does not talk unasked.
@@ -275,8 +275,7 @@ New in version 1.1.0:
 • Not working? Check here: automatic checks in order with repair of small problems and a clear statement of what is missing.
 • Start automatically: under “Settings” (or at the end of Setup) Wingvox starts the companion automatically as soon as the game is running and disconnects when the game ends.
 
-New: NVIDIA NIM, Qwen 3.5 2B & Comfort Features:
+New: NVIDIA NIM & Comfort Features:
 • NVIDIA NIM (free, no daily limit): available in Setup and Settings (~40 requests/min, no credit card, key from build.nvidia.com), with automatic model fallback on 404 errors.
-• Qwen 3.5 2B (local, extra light): approx. 1.9 GB with tools & vision, runs smoothly alongside the game.
 • Auto local fallback, Extra frugal & Dark Mode: all available in Settings → Game & behavior; Activity tab includes filters and Auto-scroll.
 `

@@ -98,14 +98,14 @@ Beim Lokal-Modus läuft die KI komplett auf deinem eigenen PC – ohne Konto, oh
 4. Danach zeigt Wingvox **„Lokale KI ist eingerichtet“**. Du kannst wie gewohnt „Verbindung testen“ und „Jetzt starten“ klicken.
 5. Spiel und KI teilen sich die Grafikkarte. Gut läuft das ab 16 GB Grafikspeicher.
 
-> **Wichtig:** Der erste Download ist einige Gigabyte groß (ca. 3,4 GB für das 4B-Modell, ca. 1,9 GB für das 2B-Modell). Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
+> **Wichtig:** Der erste Download ist einige Gigabyte groß (ca. 2,5 GB für Qwen3 4B). Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
 
 ### Modell-Empfehlung nach Grafikspeicher
 
 | Grafikspeicher | Empfehlung | Läuft auf |
 | --- | --- | --- |
-| ab 16 GB | **Qwen3.5 4B** (ca. 3,4 GB) | Grafikkarte |
-| 8 bis 12 GB | **Qwen3.5 2B** (ca. 1,9 GB), besser: kostenlos anmelden | Grafikkarte |
+| ab 16 GB | **Qwen3 4B** (ca. 2,5 GB) | Grafikkarte |
+| 8 bis 12 GB | **Qwen3 4B** (ca. 2,5 GB). Ruckelt das Spiel: kostenlos anmelden | Grafikkarte |
 | weniger | kostenlos anmelden | |
 
 Auf dem Prozessor kann eine Antwort mehrere Minuten dauern. Deshalb ist er nur noch der Notbehelf.
@@ -248,10 +248,9 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 
 ---
 
-## Neu: NVIDIA NIM, Qwen 3.5 2B & Komfort-Funktionen
+## Neu: NVIDIA NIM & Komfort-Funktionen
 
 - **NVIDIA NIM (kostenlos, für lange Abende):** Unter **Einstellungen → KI-Anbieter** (und in der Einrichtung) steht **NVIDIA NIM** bereit (~40 Anfragen/Minute, keine Kreditkarte nötig). Schlüssel kostenlos unter `https://build.nvidia.com/` holen (`nvapi-...`). Bei `404`-Fehlern wechselt Wingvox automatisch auf das nächste Modell der Liste.
-- **Qwen 3.5 2B (Lokal, extra leicht):** Im Lokal-Modus (Ollama) steht **Qwen3.5 2B** (~1,9 GB, mit Tools & Vision) bereit – läuft locker neben dem Spiel.
 - **Automatischer Lokal-Fallback:** Unter **Einstellungen → Spiel & Verhalten** kann **„Bei Tageslimit automatisch auf lokale KI wechseln“** aktiviert werden.
 - **Extra sparsam & Dark Mode:** Im selben Bereich lassen sich **Extra sparsam** (kürzerer Verlauf) und das **Dunkle Design (Dark Mode)** einschalten.
 - **Protokoll-Filter & Besatzung 01–08:** Alle 8 Plätze lassen sich im Tab **Besatzung** direkt bearbeiten (inkl. **„Aus Spiel-Einladung einfügen“**); im Tab **Protokoll** gibt es Filter nach Typ/Begleiter sowie **Auto-Scroll**.

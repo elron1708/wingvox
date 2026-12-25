@@ -235,7 +235,7 @@ func (a *app) aktualisiereModellHinweisAusAuswahl() {
 	case "ollama":
 		gb, bekannt := a.grakaDaten()
 		emp := lokal.EmpfehlungFuer(gb, bekannt)
-		hinweis := fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,9 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis := fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
 		if m, ok := lokal.ModellNachID(selID); ok && strings.TrimSpace(m.Beschreibung) != "" {
 			hinweis += "\n" + a.t(m.Beschreibung)
 		}
@@ -298,7 +298,7 @@ func (a *app) aktualisiereModellVorschlaege(id string, initial bool) {
 		if aktuell == "" || (!enthaelt(ids, aktuell) && !a.lokalModellInstalliert(aktuell)) {
 			aktuell = emp.Modell.ID
 		}
-		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s). Tipp für neben dem Spiel: Qwen3.5 2B (ca. 1,9 GB, mit Tools + Vision)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
+		hinweis = fmt.Sprintf(a.t("Empfohlen für deinen PC: %s (%s)."), emp.Modell.Anzeige, emp.Modell.GroesseText)
 		if m, ok := lokal.ModellNachID(aktuell); ok && strings.TrimSpace(m.Beschreibung) != "" {
 			hinweis += "\n" + a.t(m.Beschreibung)
 		}
@@ -717,10 +717,8 @@ func (a *app) reserven(cfg config.Config) []*kettenGlied {
 				return nil, fmt.Errorf("kein lokales Modell verfuegbar")
 			}
 			ziel := modelle[0]
-			for _, wunsch := range []string{lokal.LeichtModell().ID, lokal.StandardModell().ID} {
-				if lokal.ModellVorhanden(modelle, wunsch) {
-					ziel = wunsch
-				}
+			if id := lokal.StandardModell().ID; lokal.ModellVorhanden(modelle, id) {
+				ziel = id
 			}
 			return provider.New(provider.Settings{Preset: "ollama", Model: ziel, GrakaSchonen: graka})
 		}})

@@ -149,12 +149,14 @@ type Controller struct {
 	rollenNachtrag string
 
 	// Gefuehrter Betrieb lokaler Modelle (siehe gefuehrt.go)
-	buch      bordbuch
-	frage     string // Text des Spielers im aktuellen Ereignis
-	gehandelt bool
-	gemahnt   bool
-	vorabAus  map[string]bool
-	gefragt   map[string]bool // schon im Handbuch des Spiels gesucht
+	buch          bordbuch
+	frage         string // Text des Spielers im aktuellen Ereignis
+	gehandelt     bool
+	gemahnt       bool
+	gemahntSchiff bool            // schon an ein vergessenes Schiff erinnert
+	befohlen      map[string]bool // Schiffe mit Befehl in dieser Runde
+	vorabAus      map[string]bool
+	gefragt       map[string]bool // schon im Handbuch des Spiels gesucht
 
 	// Einteilung und Aussetzer des KI-Dienstes (siehe haushalt.go)
 	haushalt    *Haushalt
@@ -607,7 +609,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 		c.buch.lerne(ereignis)
 		c.klasse = c.klassifiziere(ereignis)
-		c.frage, c.gehandelt, c.gemahnt = "", false, false
+		c.frage, c.gehandelt, c.gemahnt, c.gemahntSchiff, c.befohlen = "", false, false, false, nil
 		c.aktuelleAnfrageChat = c.klasse == klasseSpieler || c.klasse == klasseUnbekannt && istSpielerChatEreignis(ereignis)
 		c.sprueche = 0
 		jetzt := time.Now()
@@ -646,6 +648,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 		if c.frage != "" && (c.istLokal() || c.knapp()) && !IstStorytellerName(c.cfg.BegleiterName) {
 			nachricht += c.vorabblick(ctx, tools, c.frage)
+			if c.istLokal() {
+				nachricht += c.absicht()
+			}
 		}
 		if c.frage != "" && (c.kompakt() || c.istLokal() || c.knapp()) && c.handbuch != nil {
 			if istFrage(c.frage) {
@@ -983,6 +988,11 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				} else {
 					c.protokoll("info", c.t("Storyteller-Runde beendet."))
 				}
+			} else if gefuehrt && c.zusageOhneTat(text, mcpTools) {
+				c.gemahnt, c.gemahntSchiff = true, c.gehandelt
+				c.protokoll("info", c.t("Zusage ohne Befehl erkannt, der Begleiter soll erst handeln: %s", kurzText(text, 160)))
+				history = append(history[:len(history)-1], provider.Message{Role: "user", Content: c.mahnung()})
+				continue
 			} else if istLokal && c.aktuelleAnfrageChat && !c.nurAufAnfrage && text != "" && !strings.HasPrefix(text, "{") && !istStillWort(text) {
 				if _, hatSay := FindeTool(mcpTools, "say"); hatSay {
 					argJSON, _ := json.Marshal(map[string]string{"text": KuerzeText(text, 600)})
@@ -1010,11 +1020,16 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				nurSay = false
 			} else if gefuehrt {
 				if gesagt := sayRohtext(tc.Arguments); c.zusageOhneTat(gesagt, mcpTools) {
-					c.gemahnt = true
+					c.gemahnt, c.gemahntSchiff = true, c.gehandelt
 					nurSay = false
 					c.protokoll("info", c.t("Zusage ohne Befehl erkannt, der Begleiter soll erst handeln: %s", kurzText(gesagt, 160)))
+					if len(antwort.ToolCalls) == 1 {
+						// Der Fehlversuch bleibt nicht im Verlauf, sonst ahmt ihn das Modell den ganzen Abend nach.
+						history = append(history[:assistent], provider.Message{Role: "user", Content: c.mahnung()})
+						continue
+					}
 					history = append(history, provider.Message{Role: "tool", ToolCallID: tc.ID, Name: tc.Name,
-						Content: c.t("Noch nicht gesprochen: Du kündigst etwas an, hast es aber nicht getan. Rufe zuerst order auf, danach say. Geht es nicht, sag warum.")})
+						Content: c.mahnung()})
 					continue
 				}
 			}
@@ -1293,6 +1308,9 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			c.protokoll("info", c.t("Eingabe für %s passt nicht (%s), der Begleiter korrigiert sie.", tool.Name, problem))
 			return c.t("Nicht ausgeführt.") + " " + c.t("%s. Rufe %s noch einmal mit richtigen Werten auf.", problem, tool.Name)
 		}
+		if halt := c.pruefeBefehl(tool, args); halt != "" {
+			return halt
+		}
 	}
 	if istSay {
 		var sayRaw string
@@ -1323,6 +1341,9 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 				c.sayErsatz = sayArgumente(feld, "…")
 				c.protokoll("info", c.t("Nicht gesprochen (%s): %s", c.t(grund), kurzText(sayRaw, 160)))
 				return c.t("Nicht gesprochen. Sage jetzt nichts mehr.")
+			}
+			if c.istLokal() && !istStory {
+				spruchText = c.knappeAntwort(spruchText)
 			}
 			args[feld] = spruchText
 			c.sayErsatz = sayArgumente(feld, spruchText)
@@ -1428,6 +1449,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 	if strings.EqualFold(tool.Name, "order") {
 		c.gehandelt = true
+		c.merkeBefohlen(args)
 		c.buch.befehl(args, time.Now())
 	}
 	if text == "" {
