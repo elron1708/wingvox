@@ -136,6 +136,8 @@ var englisch = map[string]string{
 	"Das ist nur ein Dank: ein kurzer Satz mit say, kein order.":                "This is only a thank you: one short sentence with say, no order.",
 	"Preise für %s:": "Prices for %s:",
 	"Es fehlt module: der Name des neuen Moduls, genau wie options ihn beim Händler schreibt.": "module is missing: the name of the new module, exactly as options writes it for the dealer.",
+	"Befehl aufgehalten: Von %s war nicht die Rede.":                                           "Order held back: %s was not mentioned.",
+	"Von %s war nicht die Rede. Gemeint sind nur: %s.":                                         "%s was not mentioned. Only these are meant: %s.",
 	"Das ist nur eine Frage: Kein order. Suche die Antwort in den Angaben hier (Schiffe mit zustand, Credits, Aufträge, Stationen) und sag sie mit say, mit Namen und Zahl. Preise zeigt market. Nur wenn auch Nachsehen nichts bringt, sag, dass du es nicht weißt.": "This is only a question: no order. Find the answer in the data here (ships with zustand, credits, missions, stations) and say it with say, with names and numbers. market shows prices. Only if looking it up does not help either, say that you do not know.",
 	"Das ist ein Befehl: Rufe in einer Antwort erst order auf (%s) und dann say mit einem kurzen Satz.": "This is an order: in one reply call order first (%s) and then say with one short sentence.",
 	"Falsches Schiff gewählt, Wingvox nimmt das vom Spieler genannte.":                                  "Wrong ship chosen, Wingvox uses the one the player named.",

@@ -99,3 +99,18 @@ func TestModulBefehle(t *testing.T) {
 		t.Errorf("Einbau ohne Modulnamen: %q, %q", got, *rufe)
 	}
 }
+
+func TestNurGenannteSchiffeBekommenBefehle(t *testing.T) {
+	c, rufe := verkaufsCrew(t, "Magpie 1 baut Eis ab und Autohändler 1 beschützt mich")
+	for _, a := range []string{`{"order":"auto_mine","ship":1}`, `{"order":"protect","ship":2,"target":99}`, `{"order":"auto_mine","ship":3}`} {
+		c.fuehreToolAus(context.Background(), provider.ToolCall{ID: "x", Name: "order", Arguments: a}, []mcp.Tool{{Name: "order"}}, nil)
+	}
+	if len(*rufe) != 2 || strings.Contains(fmt.Sprint(*rufe), "ship:3") {
+		t.Errorf("%q", *rufe)
+	}
+	c.buch.lerne(`{"led_ships":[{"id":2,"name":"Autohändler 1","hull":41}]}`)
+	c.frage = "Wie geht es Autohändler 1?"
+	if got := c.befinden(); !strings.Contains(got, "Autohändler 1") {
+		t.Errorf("Stand fehlt: %q", got)
+	}
+}

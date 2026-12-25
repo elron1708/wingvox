@@ -254,6 +254,41 @@ func (c *Controller) schadensstand() string {
 	if !reSchaden.MatchString(c.frage) {
 		return ""
 	}
+	return c.stand()
+}
+
+var reBefinden = regexp.MustCompile(`(?i)wie geht|wie steht|zustand|status|how(?:'s| is| are)`)
+
+// befinden: „Wie geht es Kestrel?“ Der Stand gehoert direkt an die Frage, in
+// der langen Schiffsliste uebersieht ihn ein kleines Modell.
+func (c *Controller) befinden() string {
+	if !reBefinden.MatchString(c.frage) {
+		return ""
+	}
+	return c.stand()
+}
+
+// ungenannt nennt ein eigenes Schiff, das der Befehl trifft, obwohl der Spieler
+// zwei oder mehr andere genannt hat. (Bei einem einzigen hilft richtigesSchiff.)
+func (c *Controller) ungenannt(args map[string]any) string {
+	gemeint := c.ziele()
+	if len(gemeint) < 2 || !c.istBefehl() {
+		return ""
+	}
+	for _, s := range gemeint {
+		if fmt.Sprint(s["id"]) == fmt.Sprint(args["ship"]) {
+			return ""
+		}
+	}
+	for _, s := range c.buch.schiffe {
+		if s["id"] != nil && fmt.Sprint(s["id"]) == fmt.Sprint(args["ship"]) {
+			return fmt.Sprint(s["name"])
+		}
+	}
+	return ""
+}
+
+func (c *Controller) stand() string {
 	text := ""
 	for _, s := range c.ziele() {
 		h, ok := s["hull"].(float64)

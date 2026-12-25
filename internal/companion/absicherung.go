@@ -87,7 +87,7 @@ func (c *Controller) absicht() string {
 	case reWitz.MatchString(c.frage):
 		return "\n" + c.t("Der Spieler will einen Witz hören: Erzähl mit say einen kurzen, fertigen Weltraumwitz mit Pointe. Erkläre ihn nicht.")
 	case nurFrage(c.frage):
-		return c.rechnung() + "\n" + c.t("Das ist nur eine Frage: Kein order. Suche die Antwort in den Angaben hier (Schiffe mit zustand, Credits, Aufträge, Stationen) und sag sie mit say, mit Namen und Zahl. Preise zeigt market. Nur wenn auch Nachsehen nichts bringt, sag, dass du es nicht weißt.")
+		return c.rechnung() + c.befinden() + "\n" + c.t("Das ist nur eine Frage: Kein order. Suche die Antwort in den Angaben hier (Schiffe mit zustand, Credits, Aufträge, Stationen) und sag sie mit say, mit Namen und Zahl. Preise zeigt market. Nur wenn auch Nachsehen nichts bringt, sag, dass du es nicht weißt.")
 	case c.istBefehl():
 		if len(c.ziele()) > 1 {
 			return "\n" + c.t("Das ist ein Befehl für mehrere Schiffe: Rufe in einer Antwort order für jedes einzeln auf (%s) und dann say mit einem kurzen Satz.", c.zielText())
@@ -276,6 +276,11 @@ func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
 		c.uebergangen = true
 		c.protokoll("info", c.t("Befehl aufgehalten: %s ist ausgenommen.", name))
 		return c.t("Nicht ausgeführt.") + " " + c.t("%s ist ausgenommen. Gemeint sind nur: %s.", name, c.zielText())
+	}
+	if name := c.ungenannt(args); name != "" {
+		c.uebergangen = true
+		c.protokoll("info", c.t("Befehl aufgehalten: Von %s war nicht die Rede.", name))
+		return c.t("Nicht ausgeführt.") + " " + c.t("Von %s war nicht die Rede. Gemeint sind nur: %s.", name, c.zielText())
 	}
 	if c.richtigesSchiff(args) {
 		c.protokoll("info", c.t("Falsches Schiff gewählt, Wingvox nimmt das vom Spieler genannte."))
