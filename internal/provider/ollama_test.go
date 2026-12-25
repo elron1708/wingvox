@@ -43,7 +43,7 @@ func TestOllamaAnfrageWerteUndFormat(t *testing.T) {
 	}
 	opts := body["options"].(map[string]any)
 	if opts["num_ctx"].(float64) != OllamaNumCtxCPU || opts["num_predict"].(float64) != 300 ||
-		opts["temperature"].(float64) != 0 || opts["presence_penalty"].(float64) != 0 {
+		opts["temperature"].(float64) != OllamaTemperatur || opts["presence_penalty"].(float64) != 0 {
 		t.Fatalf("feste Anfragewerte falsch: %v", opts)
 	}
 	if opts["num_gpu"].(float64) != 0 {

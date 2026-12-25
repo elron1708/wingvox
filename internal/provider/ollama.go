@@ -18,7 +18,7 @@ const (
 	OllamaNumCtxCPU   = 4096
 	OllamaNumPredict  = 300
 	OllamaKeepAlive   = "30m"
-	OllamaTemperatur  = 0.0
+	OllamaTemperatur  = 0.6
 	OllamaPresencePen = 0.0
 )
 

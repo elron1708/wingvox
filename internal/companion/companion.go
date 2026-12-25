@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"galaxyspar/internal/startuplog"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -518,8 +519,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		// Gleiche Status-Meldung des Spiels hintereinander nur einmal uebernehmen.
-		norm := NormalisiereText(ereignis)
+		// Gleiche Status-Meldung des Spiels hintereinander nur einmal uebernehmen
+		// (auch wenn sich nur der Spiel-Zeitstempel "time" geaendert hat).
+		norm := ereignisNormOhneZeit(ereignis)
 		if norm != "" && norm == letztesEreignisNorm {
 			c.protokoll("info", c.t("Gleiches Ereignis wie zuvor – nicht doppelt übernommen."))
 			continue
@@ -1008,9 +1010,13 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	if (res.IsError || hatJSONErr) && !strings.EqualFold(tool.Name, "take_pilot") {
 		pruefText := strings.ToLower(text + " " + jsonErrText)
 		istStory := IstStorytellerName(c.cfg.BegleiterName)
-		if !istStory && strings.EqualFold(tool.Name, "act") && (strings.Contains(pruefText, "storyteller") || strings.Contains(pruefText, "take a pilot first")) {
-			c.protokoll("info", c.t("Werkzeug act ist nur für den Storyteller verfügbar – Hinweis an das Modell gegeben."))
-			return c.t("Das Werkzeug act ist nur für den Storyteller und nicht für deinen Begleiter verfügbar. Antworte stattdessen mit say oder nutze order/show/state.")
+		pilotLow := strings.ToLower(strings.TrimSpace(c.cfg.BegleiterName))
+		istBegleiterSessionVerloren := strings.Contains(pruefText, "you are not begleiter") ||
+			(pilotLow != "" && strings.Contains(pruefText, "you are not "+pilotLow))
+		istAndereRolle := strings.Contains(pruefText, "you are not ") && !istBegleiterSessionVerloren
+		if (!istStory && strings.EqualFold(tool.Name, "act") && (strings.Contains(pruefText, "storyteller") || strings.Contains(pruefText, "take a pilot first"))) || istAndereRolle {
+			c.protokoll("info", c.t("Werkzeug %s gehört zu einer anderen Rolle – Hinweis an das Modell gegeben.", tool.Name))
+			return c.t("Das Werkzeug %s gehört zu einer anderen Rolle und ist für %s nicht verfügbar. Nutze stattdessen say, show, state, missions, order oder nachschlagen.", tool.Name, c.cfg.BegleiterName)
 		}
 		if strings.Contains(pruefText, "take a pilot first") && (istStory || !strings.Contains(pruefText, "storyteller")) {
 			c.protokoll("info", c.t("Verbindung zum Begleiter %q wird erneuert …", c.cfg.BegleiterName))
@@ -1170,4 +1176,11 @@ func (c *Controller) modellKannBilderSehen() bool {
 		modell = a
 	}
 	return provider.ModellKannBildSehen(c.cfg.Anbieter, modell)
+}
+
+var reSpielZeitstempel = regexp.MustCompile(`"time"\s*:\s*\d+\s*,?`)
+
+func ereignisNormOhneZeit(ereignis string) string {
+	ohne := reSpielZeitstempel.ReplaceAllString(ereignis, "")
+	return NormalisiereText(ohne)
 }

@@ -695,7 +695,7 @@ func TestActStorytellerOhneRetake(t *testing.T) {
 	if takeCalls != 0 {
 		t.Fatalf("act darf kein take_pilot ausloesen, bekam %d", takeCalls)
 	}
-	if !strings.Contains(res, "Storyteller") {
+	if !strings.Contains(res, "anderen Rolle") {
 		t.Fatalf("unerwartete Antwort bei act: %q", res)
 	}
 }
@@ -745,5 +745,40 @@ func TestUebernehmeErkenntAnotherAIAlready(t *testing.T) {
 	}
 	if f.Technik != "" {
 		t.Fatalf("Technik-JSON soll nicht angezeigt werden, bekam %q", f.Technik)
+	}
+}
+
+func TestSeeWayfarerOhneRetake(t *testing.T) {
+	takeCalls := 0
+	h := &customCallHost{
+		callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+			if name == "take_pilot" {
+				takeCalls++
+			}
+			return &mcp.ToolResult{
+				IsError: false,
+				Content: []mcp.Content{{
+					Type: "text",
+					Text: `{ "ok": false, "error": "You are not Wayfarer now. Take a pilot first: pilots, then take_pilot" }`,
+				}},
+			}, nil
+		},
+	}
+	c, _ := New(config.Config{BegleiterName: "Nova", Sprache: "de"}, h, &fakeModel{})
+	tools := []mcp.Tool{{Name: "take_pilot"}, {Name: "see"}}
+	res := c.fuehreToolAus(context.Background(), provider.ToolCall{Name: "see", Arguments: `{}`}, tools, nil)
+	if takeCalls != 0 {
+		t.Fatalf("see/Wayfarer darf kein take_pilot ausloesen, bekam %d", takeCalls)
+	}
+	if !strings.Contains(res, "anderen Rolle") {
+		t.Fatalf("unerwartete Antwort bei see: %q", res)
+	}
+}
+
+func TestEreignisNormOhneZeit(t *testing.T) {
+	e1 := `{"ok":true,"events":[{"time":15791,"player":{"ship":1305,"sector":49}}]}`
+	e2 := `{"ok":true,"events":[{"time":15858,"player":{"ship":1305,"sector":49}}]}`
+	if ereignisNormOhneZeit(e1) != ereignisNormOhneZeit(e2) {
+		t.Fatalf("identische Status-Ticks mit anderer time muessen gleich normalisieren")
 	}
 }
