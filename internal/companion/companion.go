@@ -507,7 +507,6 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 	}
 
-	istStory := IstStorytellerName(c.cfg.BegleiterName)
 	var history []provider.Message
 	letztesEreignisNorm := ""
 	for {
@@ -1264,22 +1263,11 @@ func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
 		}
 		delete(doc, "ok")
 		delete(doc, "then")
-		// Fuer Storyteller zuerst die wesentlichen Steuerfelder behalten, damit
-		// "actions" bei langen Story-Buechern nicht abgeschnitten wird.
-		if _, hatTell := doc["how_to_tell"]; hatTell {
-			prior := map[string]any{}
-			for _, k := range []string{"how_to_tell", "actions", "rules", "player", "recap"} {
-				if v, ok := doc[k]; ok && v != nil {
-					prior[k] = v
-				}
-			}
-			if compacted, err := json.Marshal(prior); err == nil && len(prior) > 0 {
-				return KuerzeText(string(compacted), maxZeichen)
-			}
-		}
-		// Fuer Begleiter: Charakter (personality), Sprechstil (how_to_talk),
-		// BRAIN (how_to_think) und Helfer-Regeln (how_to_help) klar lesbar
-		// GANZ OBEN ausgeben, damit sie nie hinter "orders" abgeschnitten werden.
+		// Charakter, BRAIN, Sprechstil, Helfer- oder Storyteller-Steuerfelder
+		// klar lesbar GANZ OBEN ausgeben, damit sie nie hinter "orders" oder
+		// langen Listen abgeschnitten werden – und ALLE uebrigen Felder
+		// (z. B. Spielername, Vergangenheit, Story-Wuensche, Gewichte, Tempo)
+		// vollstaendig darunter erhalten bleiben.
 		var kopf strings.Builder
 		schreibeFeld := func(key, titel string) {
 			v, ok := doc[key]
@@ -1300,10 +1288,22 @@ func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
 				delete(doc, key)
 			}
 		}
-		schreibeFeld("personality", "DEIN CHARAKTER (unbedingt so sprechen und handeln)")
-		schreibeFeld("how_to_talk", "SPRECHSTIL")
-		schreibeFeld("how_to_think", "BRAIN")
-		schreibeFeld("how_to_help", "HELFER-REGELN")
+		if _, hatTell := doc["how_to_tell"]; hatTell {
+			schreibeFeld("how_to_tell", "STORYTELLER-ANWEISUNG")
+			schreibeFeld("player", "SPIELER & VERGANGENHEIT")
+			schreibeFeld("asked_for", "SPIELER-WUNSCH")
+			schreibeFeld("wish", "SPIELER-WUNSCH")
+			schreibeFeld("past", "VERGANGENHEIT")
+			schreibeFeld("language", "SPRACHE")
+			schreibeFeld("actions", "ERLAUBTE AKTIONEN (act)")
+			schreibeFeld("rules", "REGELN")
+			schreibeFeld("recap", "ZUSAMMENFASSUNG")
+		} else {
+			schreibeFeld("personality", "DEIN CHARAKTER (unbedingt so sprechen und handeln)")
+			schreibeFeld("how_to_talk", "SPRECHSTIL")
+			schreibeFeld("how_to_think", "BRAIN")
+			schreibeFeld("how_to_help", "HELFER-REGELN")
+		}
 
 		rest := ""
 		if len(doc) > 0 {
