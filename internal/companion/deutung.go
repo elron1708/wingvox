@@ -184,6 +184,8 @@ var (
 	reLieferung = regexp.MustCompile(`(?i)liefer|auftrag|mission|bringen|besorgen|deliver`)
 )
 
+var reStation = regexp.MustCompile(`(?i)\b(?:station|außenposten|raumhafen|outpost|spaceport)\b`)
+
 var reFragtSinn = regexp.MustCompile(`(?i)\b(?:fragt|frage|wie ?viele?|wissen|asks?|how (?:many|much)|wants to know)\b`)
 
 // deute fragt das Modell, was der Spieler will. nil heisst: keine brauchbare
@@ -281,6 +283,9 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	dazu := func(s map[string]any, wort, was string) {
 		if (wort == "dock" || wort == "fly_to") && reHierher.MatchString(was) {
 			wort, was = kommHer, "" // „hier andocken“ heisst: beim Spieler
+		}
+		if wort == "fly_to" && reStation.MatchString(was) {
+			wort = "dock" // fly_to kennt nur Sektoren
 		}
 		if wort == "dock" && reWerft.MatchString(was) {
 			wort, was = "repair", ""
