@@ -18,6 +18,18 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and a local OpenRouter cap of 50 chat attempts per day. Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.2
+
+**Deutsch**
+
+- **Neue Befehle:** Wingvox fragt das Spiel vor jedem Befehl, was das genannte Schiff gerade kann, und gibt das der lokalen KI mit. Damit soll deine Crew auch Module reparieren und tauschen und treibende Container einsammeln.
+- **Crew mit Stimme:** Wingvox zeigt dir, dass deine Begleiter im Spiel laut sprechen können, und wo du das einschaltest.
+
+**English**
+
+- **New orders:** before every order Wingvox asks the game what the named ship can do right now and passes that on to the local AI. This is meant to let your crew repair and swap modules and collect floating containers.
+- **A voice for your crew:** Wingvox points out that companions can speak aloud in the game and where to turn it on.
+
 ## Neu in v1.5.1
 
 **Deutsch**

@@ -1,10 +1,14 @@
 package companion
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
 	"galaxyspar/internal/config"
+	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
 )
 
@@ -99,5 +103,35 @@ func TestLageOhneFremdeSchiffe(t *testing.T) {
 	b.lerne(evZwei)
 	if s := b.text("de"); strings.Count(s, "beschädigt") != 1 {
 		t.Errorf("nur Kestrel ist beschaedigt: %s", s)
+	}
+}
+
+// Neue Befehle des Spiels sollen beim Modell ankommen, ohne dass Wingvox sie kennt.
+func TestAuskunftDesSpiels(t *testing.T) {
+	c := &Controller{frage: "Kestrel, reparier dein Triebwerk"}
+	c.buch.lerne(evZwei)
+	var gefragt []map[string]any
+	antwort := `{"ok":true,"actions":["repair_module"]}`
+	c.host = &customCallHost{callFn: func(_ string, args map[string]any) (*mcp.ToolResult, error) {
+		gefragt = append(gefragt, args)
+		return textErgebnis(antwort), nil
+	}}
+	tool := func(schema string) []mcp.Tool {
+		return []mcp.Tool{{Name: "options", InputSchema: json.RawMessage(schema)}}
+	}
+	mitSchiff := tool(`{"type":"object","properties":{"ship":{"type":"integer"}},"required":["ship"]}`)
+	if got := c.moeglichkeiten(context.Background(), mitSchiff); !strings.Contains(got, "repair_module") || len(gefragt) != 1 || fmt.Sprint(gefragt[0]["ship"]) != "12" {
+		t.Fatalf("Auskunft fehlt: %q, gefragt %v", got, gefragt)
+	}
+	if got := c.moeglichkeiten(context.Background(), tool(`{"type":"object","properties":{"menu":{"type":"string"}},"required":["menu"]}`)); got != "" || len(gefragt) != 1 {
+		t.Fatalf("unbekannte Pflichtangabe darf nicht geraten werden: %q", got)
+	}
+	antwort = `{"ok":false,"error":"nope"}`
+	if c.moeglichkeiten(context.Background(), mitSchiff) != "" || c.moeglichkeiten(context.Background(), mitSchiff) != "" || len(gefragt) != 2 {
+		t.Fatalf("nach einem Fehler darf nicht weiter gefragt werden: %d", len(gefragt))
+	}
+	out := AlsProviderTools([]mcp.Tool{{Name: "order", Description: strings.Repeat("Alter Befehl. ", 40) + "swap_module."}})
+	if !strings.Contains(out[0].Description, "swap_module") {
+		t.Error("Beschreibung der Befehle wurde gekuerzt")
 	}
 }

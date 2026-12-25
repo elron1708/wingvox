@@ -66,6 +66,7 @@ type Einstellungen struct {
 	SpielOrdner       string   `json:"spielOrdner"`
 	Sprache           string   `json:"sprache"`
 	GrosseSchrift     bool     `json:"grosseSchrift"`
+	StimmeTippZu      bool     `json:"stimmeTippZu"`
 	Verbunden         []string `json:"verbunden"` // Dienste mit hinterlegtem Schluessel
 }
 

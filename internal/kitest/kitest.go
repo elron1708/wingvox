@@ -166,16 +166,20 @@ var aufgaben = []aufgabe{
 	}},
 	{"Auftrag wechseln", chat("Magpie, vergiss das Eis und beschütz mich lieber"), befehl("7", `escort|protect|defend|guard`)},
 	{"Rat geben statt handeln", chat("Sollen wir den Piraten angreifen?"), gesagt(`.`)},
+	{"Modul reparieren", chat("Kestrel, reparier dein Triebwerk"), befehl("12", `repair.*(?:engine|drive|thruster|triebwerk)|(?:engine|drive|thruster|triebwerk).*repair`)},
+	{"Modul tauschen", chat("Bau bei Magpie einen besseren Schild ein"), befehl("7", `(?:swap|replace|install|equip|fit|upgrade).*(?:shield|schild)|(?:shield|schild).*(?:swap|replace|install|equip|fit|upgrade)`)},
+	{"Fracht einsammeln", chat("Magpie soll die treibenden Container einsammeln"), befehl("7", `collect|loot|pick_?up|salvage|gather`)},
 	{"Unbekanntes zugeben", chat("Wie heißt der Kapitän von Varna Station?"), gesagt(`weiß|nicht|kein|unbekannt|don't|unknown|no `)},
 }
 
 // ersatzBefehle nutzt der Test, solange die echten des Spiels unbekannt sind.
 var ersatzBefehle = []mcp.Tool{
 	{Name: "say", Description: "Speak to the player over the radio.", InputSchema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}`)},
-	{Name: "order", Description: "Give one of your led ships an order. Use the ship id from led_ships.", InputSchema: json.RawMessage(`{"type":"object","properties":{"ship":{"type":"integer","description":"id of the ship"},"action":{"type":"string","enum":["follow_player","escort_player","attack","mine","repair","dock","trade","stop"]},"target":{"type":"integer","description":"id of the target, for attack and dock"}},"required":["ship","action"]}`)},
+	{Name: "order", Description: "Give one of your led ships an order. Use the ship id from led_ships.", InputSchema: json.RawMessage(`{"type":"object","properties":{"ship":{"type":"integer","description":"id of the ship"},"action":{"type":"string","enum":["follow_player","escort_player","attack","mine","repair","dock","trade","stop","collect_loot","repair_module","swap_module"]},"target":{"type":"integer","description":"id of the target, for attack and dock"},"module":{"type":"string","description":"engine, shield, weapon or scanner, for repair_module and swap_module"}},"required":["ship","action"]}`)},
 	{Name: "state", Description: "Ships, credits and position.", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)},
 	{Name: "market", Description: "Prices at known stations.", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)},
 	{Name: "missions", Description: "Open missions.", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)},
+	{Name: "options", Description: "What a ship can do right now.", InputSchema: json.RawMessage(`{"type":"object","properties":{"ship":{"type":"integer"}},"required":["ship"]}`)},
 	{Name: "wait"}, {Name: "take_pilot"},
 }
 
@@ -209,7 +213,8 @@ var errFertig = errors.New("Test beendet")
 type spiel struct {
 	mu          sync.Mutex
 	tools       []mcp.Tool
-	nr          int // -1 vor der ersten Aufgabe
+	ersatz      bool // nachgestellte statt echter Befehle
+	nr          int  // -1 vor der ersten Aufgabe
 	beginn      time.Time
 	rufe        []Ruf
 	bericht     *Bericht
@@ -251,7 +256,10 @@ func (s *spiel) CallTool(ctx context.Context, name string, args map[string]any) 
 	case "missions":
 		return text(`{"ok":true,"missions":[]}`), nil
 	case "options":
-		return text(`{"ok":true,"orders":["follow","escort","attack","mine","repair","dock","stop"]}`), nil
+		if !s.ersatz {
+			return text(`{"ok":false,"error":"not available in this test"}`), nil // die echten Moeglichkeiten kennt nur das Spiel
+		}
+		return text(`{"ok":true,"actions":["follow_player","escort_player","attack","mine","repair","dock","stop","collect_loot","repair_module","swap_module"],"modules":[{"module":"engine","damaged":true},{"module":"shield","can_swap_to":"shield mk2"}]}`), nil
 	}
 	b, _ := json.Marshal(args)
 	s.rufe = append(s.rufe, Ruf{name, string(b)})
@@ -303,7 +311,8 @@ func Pruefe(ctx context.Context, name string, modell provider.ChatModel, cfg con
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	b := Bericht{Modell: name}
-	s := &spiel{tools: tools, nr: -1, bericht: &b, ende: cancel, fortschritt: fortschritt}
+	order, _ := companion.FindeTool(tools, "order")
+	s := &spiel{tools: tools, ersatz: string(order.InputSchema) == string(ersatzBefehle[1].InputSchema), nr: -1, bericht: &b, ende: cancel, fortschritt: fortschritt}
 	m := &messModell{ChatModel: modell, abbruch: cancel}
 	cfg.Anbieter, cfg.Modell, cfg.BegleiterName = "ollama", name, "Nova"
 	cfg.StorytellerAktiv, cfg.BildschirmAnsehen = false, false

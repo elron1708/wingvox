@@ -31,6 +31,7 @@ type webPatch struct {
 	SpielOrdner   *string  `json:"spielOrdner"`
 	Sprache       *string  `json:"sprache"`
 	GrosseSchrift *bool    `json:"grosseSchrift"`
+	StimmeTippZu  *bool    `json:"stimmeTippZu"`
 }
 
 func setzeWenn[T any](ziel *T, wert *T) {
@@ -107,6 +108,7 @@ func wendePatchAn(c config.Config, daten json.RawMessage, laeuft bool, emp lokal
 	setzeWenn(&c.SpielOrdner, p.SpielOrdner)
 	setzeWenn(&c.Sprache, p.Sprache)
 	setzeWenn(&c.GrosseSchrift, p.GrosseSchrift)
+	setzeWenn(&c.StimmeTippZu, p.StimmeTippZu)
 	if p.Leise != nil {
 		c.GrakaSchonen = "ausgewogen"
 		if *p.Leise {
@@ -172,7 +174,7 @@ func webEinstellungen(c config.Config) webui.Einstellungen {
 		}
 	}
 	return webui.Einstellungen{
-		GrosseSchrift: c.GrosseSchrift, Verbunden: verbunden,
+		GrosseSchrift: c.GrosseSchrift, StimmeTippZu: c.StimmeTippZu, Verbunden: verbunden,
 		Anbieter: c.Anbieter, SchluesselGesetzt: c.Schluessel != "", Modell: c.Modell, BasisURL: c.BasisURL,
 		Crew: append([]string{c.BegleiterName}, c.Weitere[:]...), Storyteller: c.StorytellerAktiv,
 		Redselig: c.Redselig, Bildschirm: c.BildschirmAnsehen, SparModus: c.SparModus, FallbackLokal: c.FallbackLokal,

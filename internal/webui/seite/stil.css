@@ -52,6 +52,9 @@ main>section{height:100%}
 .lage{text-align:center;margin-bottom:22px}
 .lage p{color:var(--leise);max-width:56ch;margin:4px auto 0}
 .reden{margin-top:auto}
+.tipp{margin:0 0 14px;padding:14px 16px;background:var(--tief);border:1px solid var(--kante);border-radius:12px}
+.tipp p{color:var(--leise);margin:6px 0 10px}
+.gefuehrt .tipp{display:none}
 .reden p{color:var(--leise);margin-top:8px;min-height:3em}
 .stufen{display:grid;grid-template-columns:repeat(3,1fr);background:var(--tief);border-radius:24px;padding:4px;margin-top:8px}
 .stufen button{padding:8px;border-radius:20px;font-weight:500;color:var(--leise)}

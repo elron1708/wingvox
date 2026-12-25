@@ -43,6 +43,7 @@ func (m musterschueler) Chat(_ context.Context, r provider.Request) (*provider.R
 		"Wie viel Geld": sag("Wir haben 48.250 Credits."), "ist beschädigt": sag("Die Kestrel, Hülle bei 41 Prozent."),
 		"Eis am besten": sag("Varna Station zahlt 61 Credits."), "Danke, das": sag("Gern."),
 		"mal flicken": tu(`{"ship":12,"action":"repair"}`), "beide folgen": beide, "vergiss das Eis": tu(`{"ship":7,"action":"escort_player"}`),
+		"dein Triebwerk": tu(`{"ship":12,"action":"repair_module","module":"engine"}`), "besseren Schild": tu(`{"ship":7,"action":"swap_module","module":"shield"}`), "Container einsammeln": tu(`{"ship":7,"action":"collect_loot"}`),
 		"Sollen wir": sag("Lieber erst Kestrel reparieren."), "Wie heißt der": sag("Das weiß ich nicht."),
 	} {
 		if strings.Contains(letzte.Content, muster) {

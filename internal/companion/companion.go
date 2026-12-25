@@ -649,7 +649,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if c.frage != "" && (c.istLokal() || c.knapp()) && !IstStorytellerName(c.cfg.BegleiterName) {
 			nachricht += c.vorabblick(ctx, tools, c.frage)
 			if c.istLokal() {
-				nachricht += c.absicht()
+				nachricht += c.moeglichkeiten(ctx, tools) + c.absicht()
 			}
 		}
 		if c.frage != "" && (c.kompakt() || c.istLokal() || c.knapp()) && c.handbuch != nil {

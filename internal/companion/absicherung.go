@@ -1,6 +1,7 @@
 package companion
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -21,7 +22,7 @@ var (
 	reWeiter = regexp.MustCompile(`(?i)\b(?:mach|los|nach|zu[mr]?|auf|ja|tu|dann|jetzt|weiter|go|do|to|yes|then|now)\b`)
 
 	// reBefehlswort: Woerter, mit denen ein Spieler ein Schiff losschickt.
-	reBefehlswort = regexp.MustCompile(`(?i)\b(?:soll(?:en|t|st)?|folg|begleit|eskort|beschütz|schütz|verteidig|greif|angreif|attackier|reparier|zur reparatur|flick|bau\S* .*\bab\b|abbau|schürf|stopp|halt|bleib|warte|dock|flieg|komm|kehr|bring|hol|liefer|verkauf|kauf|lad|schick|sende|lass|follow|escort|protect|defend|guard|attack|repair|mine\b|stop|hold|stay|wait|dock|fly|come|return|bring|fetch|deliver|sell|buy|load|send|let)`)
+	reBefehlswort = regexp.MustCompile(`(?i)\b(?:soll(?:en|t|st)?|folg|begleit|eskort|beschütz|schütz|verteidig|greif|angreif|attackier|reparier|zur reparatur|flick|bau\S* .*\bab\b|abbau|schürf|stopp|halt|bleib|warte|dock|flieg|tausch|wechsel|ersetz|austausch|umrüst|rüst|bau\S* .*\bein\b|einbau|sammel|sammle|einsammel|komm|kehr|bring|hol|liefer|verkauf|kauf|lad|schick|sende|lass|follow|escort|protect|defend|guard|attack|repair|mine\b|stop|hold|stay|wait|dock|fly|swap|replace|fit|install|equip|collect|pick up|come|return|bring|fetch|deliver|sell|buy|load|send|let)`)
 
 	// reGefahrFrage: Nur dann gehoeren fremde Schiffe in die Lage. Sonst warnen
 	// kleine Modelle in jeder Antwort vor demselben Piraten.
@@ -99,6 +100,63 @@ func (c *Controller) absicht() string {
 		return "\n" + c.t("Das ist ein Befehl: Rufe jetzt das Werkzeug order auf (%s), danach say mit einem kurzen Satz.", strings.Join(ziele, ", "))
 	}
 	return ""
+}
+
+// moeglichkeiten fragt das Spiel, was die genannten Schiffe gerade koennen. So
+// kennt das Modell auch Befehle, die erst ein Spiel-Update gebracht hat. Bietet
+// das Spiel die Auskunft nicht oder anders an, entfaellt sie still.
+func (c *Controller) moeglichkeiten(ctx context.Context, tools []mcp.Tool) string {
+	if c.vorabAus["options"] || !c.istBefehl(c.frage) {
+		return ""
+	}
+	tool, ok := FindeTool(tools, "options")
+	if !ok {
+		return ""
+	}
+	schema, _ := leseSchema(tool)
+	feld := ""
+	for name := range schema.Properties {
+		if reSchiffsfeld.MatchString(name) && (feld == "" || name < feld) {
+			feld = name
+		}
+	}
+	for _, r := range schema.Required {
+		if r != feld {
+			return ""
+		}
+	}
+	schiffe := c.buch.genannte(c.frage)
+	if feld == "" {
+		schiffe = schiffe[:1] // eine Auskunft fuer alle
+	}
+	text := ""
+	for _, s := range schiffe[:min(2, len(schiffe))] {
+		args := map[string]any{}
+		if feld != "" {
+			args[feld] = s["id"]
+			c.pruefeArgumente(tool, args)
+		}
+		res, err := c.host.CallTool(ctx, tool.Name, args)
+		if ctx.Err() != nil {
+			return ""
+		}
+		auskunft := ""
+		if err == nil && res != nil && !res.IsError {
+			auskunft = strings.TrimSpace(res.Text())
+			if _, fehler := mcpFehlerAusText(auskunft); fehler {
+				auskunft = ""
+			}
+		}
+		if auskunft == "" {
+			if c.vorabAus == nil {
+				c.vorabAus = map[string]bool{}
+			}
+			c.vorabAus["options"] = true
+			break
+		}
+		text += "\n" + c.t("Laut Spiel möglich (%v):", s["name"]) + " " + SaubereToolErgebnis(kompaktesJSON(auskunft), 700)
+	}
+	return text
 }
 
 // offeneSchiffe: Bei „Magpie und Kestrel sollen folgen“ vergessen kleine
