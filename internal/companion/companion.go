@@ -121,6 +121,7 @@ type Controller struct {
 	handbuchPfad   string
 	takePilotInfo  string
 	uebernommen    bool
+	letzteSchiffe  map[string]string
 }
 
 // New baut einen Controller. cfg wird kopiert und normalisiert. Der Schluessel
@@ -540,7 +541,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.setzeLetztesEreignis(time.Now())
 		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
-		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), kompaktesJSON(ereignis))
+		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), c.komprimiereEreignisDelta(ereignis))
 
 		c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
 		history = append(history, provider.Message{Role: "user", Content: nachricht})
@@ -786,7 +787,19 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
 			text := strings.TrimSpace(antwort.Text)
 			if istStory {
-				c.protokoll("info", c.t("Storyteller-Runde beendet."))
+				if text != "" && runde == 0 {
+					c.protokoll("info", c.t("Storyteller hat nur Text geschrieben – fordere Werkzeug-Aufruf (act) an."))
+					history = append(history, provider.Message{
+						Role:    "user",
+						Content: "Du hast nur Text geschrieben, aber kein Werkzeug aufgerufen. Der Spieler sieht deinen Text nicht! Rufe jetzt das Werkzeug act mit actions: [{\"do\": ...}] auf, damit die Figur im Spiel antwortet oder handelt.",
+					})
+					continue
+				}
+				if text != "" {
+					c.protokoll("info", c.t("Storyteller-Runde ohne Werkzeug beendet: %s", kurzText(text, 240)))
+				} else {
+					c.protokoll("info", c.t("Storyteller-Runde beendet."))
+				}
 			} else if istLokal && text != "" && !strings.HasPrefix(text, "{") {
 				if _, hatSay := FindeTool(mcpTools, "say"); hatSay {
 					argJSON, _ := json.Marshal(map[string]string{"text": KuerzeText(text, 600)})
@@ -1022,6 +1035,15 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		return ergebnis
 	}
 	istSay := strings.EqualFold(tool.Name, "say")
+	if istSay {
+		if k := SayArgumentName(tool); k != "" {
+			if s, ok := args[k].(string); ok {
+				args[k] = bereinigeSayFloskel(s)
+			}
+		} else if s, ok := args["text"].(string); ok {
+			args["text"] = bereinigeSayFloskel(s)
+		}
+	}
 
 	res, err := c.host.CallTool(ctx, tool.Name, args)
 	if err != nil {
@@ -1346,6 +1368,108 @@ func kompaktesJSON(raw string) string {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return raw
+	}
+	return string(b)
+}
+
+var reSayEndFloskel = regexp.MustCompile(`(?i)\s*(?:wenn du (?:mal )?(?:etwas|was|hilfe|mich)[^.!?]*[.!?]|sag (?:mir )?(?:einfach |kurz |ruhig )?bescheid[^.!?]*[.!?]|meld(?:e)? dich[^.!?]*[.!?]|lass (?:es )?mich wissen[^.!?]*[.!?]|ich (?:warte|bleibe hier)[^.!?]*(?:befehl|anweisung|brauchst)[^.!?]*[.!?]|willst du (?:etwas|was)[^.!?]*[?]|kann ich (?:dir |ihnen )?(?:sonst noch )?helfen[^.!?]*[?]|let me know if you need[^.!?]*[.!?]|just ask if you need[^.!?]*[.!?]|awaiting your orders[^.!?]*[.!?])\s*$`)
+
+// bereinigeSayFloskel entfernt angehaengte KI-Assistenten-Schlussfloskeln
+// ("Sag einfach Bescheid, wenn du was brauchst."), sofern davor bereits
+// mindestens ein vollstaendiger Satz steht.
+func bereinigeSayFloskel(text string) string {
+	sauber := strings.TrimSpace(text)
+	if sauber == "" {
+		return sauber
+	}
+	for i := 0; i < 2; i++ {
+		gekuerzt := strings.TrimSpace(reSayEndFloskel.ReplaceAllString(sauber, ""))
+		if gekuerzt == "" || gekuerzt == sauber || len([]rune(gekuerzt)) < 8 {
+			break
+		}
+		sauber = gekuerzt
+	}
+	return sauber
+}
+
+// komprimiereEreignisDelta verkleinert wiederkehrende "situation"-Events:
+// entfernt ueberfluessige Koordinaten/Standardwerte (100 % Huelle/Schild)
+// und meldet bei wiederholten Ticks nur noch geaenderte Schiffe als Delta.
+func (c *Controller) komprimiereEreignisDelta(raw string) string {
+	t := strings.TrimSpace(raw)
+	if !strings.HasPrefix(t, "{") {
+		return raw
+	}
+	var doc map[string]any
+	if json.Unmarshal([]byte(t), &doc) != nil || doc == nil {
+		return raw
+	}
+	events, ok := doc["events"].([]any)
+	if !ok || len(events) == 0 {
+		return kompaktesJSON(raw)
+	}
+	geaendert := false
+	for _, evRaw := range events {
+		ev, ok := evRaw.(map[string]any)
+		if !ok {
+			continue
+		}
+		ships, ok := ev["led_ships"].([]any)
+		if !ok || len(ships) == 0 {
+			continue
+		}
+		if c.letzteSchiffe == nil {
+			c.letzteSchiffe = map[string]string{}
+		}
+		kompakt := make([]any, 0, len(ships))
+		unveraendert := 0
+		for _, sRaw := range ships {
+			sm, ok := sRaw.(map[string]any)
+			if !ok {
+				kompakt = append(kompakt, sRaw)
+				continue
+			}
+			// Ueberfluessige Felder streichen, die fuer Sprache/Befehle Rauschen sind.
+			slim := map[string]any{}
+			for _, k := range []string{"id", "name", "class", "sector_name", "doing", "order", "cargo"} {
+				if v, exists := sm[k]; exists && v != nil {
+					if m, isMap := v.(map[string]any); isMap && len(m) == 0 {
+						continue
+					}
+					slim[k] = v
+				}
+			}
+			for _, pct := range []string{"hull", "armor", "shield"} {
+				if v, exists := sm[pct].(float64); exists && v < 100 {
+					slim[pct] = v
+				}
+			}
+			schluessel := fmt.Sprintf("%v|%v", slim["id"], slim["name"])
+			sigBytes, _ := json.Marshal(slim)
+			sig := string(sigBytes)
+			if alt, bekannt := c.letzteSchiffe[schluessel]; bekannt && alt == sig {
+				unveraendert++
+				continue
+			}
+			c.letzteSchiffe[schluessel] = sig
+			kompakt = append(kompakt, slim)
+		}
+		if len(kompakt) == 0 && unveraendert > 0 {
+			ev["led_ships"] = fmt.Sprintf("alle %d Schiffe unveraendert", unveraendert)
+		} else {
+			ev["led_ships"] = kompakt
+			if unveraendert > 0 {
+				ev["unchanged_ships"] = unveraendert
+			}
+		}
+		geaendert = true
+	}
+	if !geaendert {
+		return kompaktesJSON(raw)
+	}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		return kompaktesJSON(raw)
 	}
 	return string(b)
 }

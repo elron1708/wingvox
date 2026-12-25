@@ -251,6 +251,20 @@ func TestSchemasUndLookSchalter(t *testing.T) {
 	if _, ok := FindeTool(storytellerTools, "say"); ok {
 		t.Fatalf("say darf fuer Storyteller nicht angeboten werden")
 	}
+	gotSay := bereinigeSayFloskel("Autohändler 2 ist angekommen. Sag einfach Bescheid, wenn du eine neue Aufgabe hast.")
+	if gotSay != "Autohändler 2 ist angekommen." {
+		t.Fatalf("Floskel nicht sauber entfernt: %q", gotSay)
+	}
+	cDelta := &Controller{}
+	ev1 := `{"ok":true,"events":[{"event":"situation","led_ships":[{"id":1,"name":"Magpie 1","hull":100,"armor":100,"shield":100,"x":1,"y":2,"z":3,"sector_name":"Quelinos","doing":"Eis","cargo":{}}]}]}`
+	d1 := cDelta.komprimiereEreignisDelta(ev1)
+	if strings.Contains(d1, `"x":`) || strings.Contains(d1, `"hull":100`) {
+		t.Fatalf("Situation-Rauschen nicht entfernt: %s", d1)
+	}
+	d2 := cDelta.komprimiereEreignisDelta(ev1)
+	if !strings.Contains(d2, "unveraendert") {
+		t.Fatalf("Delta beim zweiten identischen Tick nicht erkannt: %s", d2)
+	}
 }
 
 func TestVerlaufKuerzen(t *testing.T) {

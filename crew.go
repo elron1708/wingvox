@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"galaxyspar/internal/companion"
@@ -391,4 +392,64 @@ func ExtrahiereBegleiterName(roh string) string {
 		return strings.Trim(roh, `"'`+"`")
 	}
 	return ""
+}
+
+// ParsePilotsAntwort liest aus der Antwort des MCP-Werkzeugs "pilots" die
+// verfuegbaren Begleiter-Namen und erkennt, ob der Storyteller aktiv ist.
+func ParsePilotsAntwort(raw string) ([]string, bool) {
+	t := strings.TrimSpace(raw)
+	if !strings.HasPrefix(t, "{") && !strings.HasPrefix(t, "[") {
+		return nil, false
+	}
+	var doc any
+	if json.Unmarshal([]byte(t), &doc) != nil || doc == nil {
+		return nil, false
+	}
+	gesehen := map[string]bool{}
+	var namen []string
+	hatStory := false
+	merke := func(name string) {
+		n := strings.TrimSpace(name)
+		if n == "" || len([]rune(n)) > 60 {
+			return
+		}
+		if companion.IstStorytellerName(n) {
+			hatStory = true
+			return
+		}
+		low := strings.ToLower(n)
+		if !gesehen[low] {
+			gesehen[low] = true
+			namen = append(namen, n)
+		}
+	}
+	var sammle func(v any)
+	sammle = func(v any) {
+		switch x := v.(type) {
+		case []any:
+			for _, item := range x {
+				sammle(item)
+			}
+		case map[string]any:
+			if s, ok := x["storyteller"].(bool); ok && s {
+				hatStory = true
+			}
+			for _, key := range []string{"name", "pilot", "companion"} {
+				if s, ok := x[key].(string); ok && strings.TrimSpace(s) != "" {
+					merke(s)
+				}
+			}
+			for _, key := range []string{"companions", "pilots", "seats", "story", "storyteller"} {
+				if sub, ok := x[key]; ok && sub != nil {
+					if s, isStr := sub.(string); isStr {
+						merke(s)
+					} else {
+						sammle(sub)
+					}
+				}
+			}
+		}
+	}
+	sammle(doc)
+	return namen, hatStory
 }

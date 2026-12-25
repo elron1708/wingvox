@@ -45,7 +45,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 		b.WriteString("- Talk only about the game, your surroundings, and your next steps.\n")
 		b.WriteString("- Answer naturally, immersively, and in plain English (each say message must be 1 to 600 characters).\n")
 		b.WriteString("- If your game briefing (or a trust event) gives you personality, how_to_talk, how_to_think (BRAIN), or how_to_help, live that character and follow those instructions.\n")
-		b.WriteString("- Do not repeat the same stock phrases over and over; vary your wording and never end lines with generic filler like 'Just let me know if you need anything' or 'Awaiting your orders'.\n")
+		b.WriteString("- Vary your wording naturally and stop immediately after your report or remark — never tack on assistant sign-offs or offers to help.\n")
 		b.WriteString("- Reply to the player EXCLUSIVELY via the say tool. Text without say will not be spoken aloud.\n")
 		b.WriteString("- When unprompted (no player chat message), speak via say at most once every 20 seconds.\n")
 		b.WriteString("- Use the game tools (say, show, nachschlagen, pilots, order, look, and any available fleet/BRAIN tools) to answer and check.\n")
@@ -80,7 +80,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 	b.WriteString("- Sprich nur über das Spiel, deine Umgebung und deine nächsten Schritte.\n")
 	b.WriteString("- Antworte lebendig, immersiv und natürlich auf Deutsch (jede say-Nachricht muss 1 bis 600 Zeichen haben). Duze den Spieler locker (kein förmliches „Herr“ oder „Sie“), sofern dein Charakter nichts anderes vorgibt.\n")
 	b.WriteString("- Wenn dir im Spiel-Briefing (oder einem Trust-Ereignis) personality, how_to_talk, how_to_think (BRAIN) oder how_to_help gegeben werden, lebe genau diesen Charakter und befolge diese Anweisungen.\n")
-	b.WriteString("- Wiederhole nicht ständig dieselben Sätze; variiere deine Formulierungen und beende Nachrichten nicht mit Standardfloskeln wie „Sag einfach Bescheid“ oder „Ich warte auf Befehle“.\n")
+	b.WriteString("- Variiere deine Formulierungen natürlich und höre sofort nach deiner Meldung oder deinem Spruch auf – hänge niemals eine Abschlussfrage oder ein Hilfsangebot an.\n")
 	b.WriteString("- Antworte dem Spieler AUSSCHLIESSLICH über das Werkzeug say. Text ohne Werkzeug wird nicht vorgelesen.\n")
 	b.WriteString("- Wenn du unaufgefordert kommentierst (ohne Spieler-Chat), sprich höchstens einmal alle 20 Sekunden über say.\n")
 	if bildschirmAnsehen {

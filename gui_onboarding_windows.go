@@ -351,9 +351,9 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 	weich(sLay.SetMargins(walk.Margins{}))
 	weich(sLay.SetSpacing(8))
 	weich(schnell.SetLayout(sLay))
-	btnLokal := o.button(schnell, "Auf meinem PC (kostenlos, ohne Konto)", fKlein)
+	btnLokal := o.button(schnell, "Kostenlos auf meinem PC (automatisch für deine Grafikkarte)", fKlein)
 	btnLokal.Clicked().Attach(func() { o.waehleAnbieterID("ollama") })
-	btnNetz := o.button(schnell, "Über das Internet (kostenlos: NVIDIA)", fKlein)
+	btnNetz := o.button(schnell, "Cloud-KI (extra schlau & extrem tokensparend)", fKlein)
 	btnNetz.Clicked().Attach(func() { o.waehleAnbieterID("nvidia") })
 
 	o.mehrAnbieterSichtbar = o.cfg.Anbieter != "" && o.cfg.Anbieter != "ollama" && o.cfg.Anbieter != "nvidia"

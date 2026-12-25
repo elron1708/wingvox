@@ -677,13 +677,92 @@ func (a *app) baueBesatzung(parent walk.Container) {
 		}
 	})
 
-	pasteBtn := pruefeWert(walk.NewPushButton(gb))
+	btnRow := pruefeWert(walk.NewComposite(gb))
+	btnLay := walk.NewHBoxLayout()
+	weich(btnLay.SetMargins(walk.Margins{}))
+	weich(btnLay.SetSpacing(8))
+	weich(btnRow.SetLayout(btnLay))
+
+	scanBtn := pruefeWert(walk.NewPushButton(btnRow))
+	scanBtn.SetFont(a.schriftButton)
+	a.merkeText(scanBtn, "Im Spiel suchen (automatisch erkennen)")
+	scanBtn.Clicked().Attach(func() { a.begleiterImSpielSuchen() })
+
+	pasteBtn := pruefeWert(walk.NewPushButton(btnRow))
 	pasteBtn.SetFont(a.schriftButton)
-	a.merkeText(pasteBtn, "Aus Spiel-Einladung einfügen (Zwischenablage)")
+	a.merkeText(pasteBtn, "Aus Spiel-Einladung einfügen")
 	pasteBtn.Clicked().Attach(func() { a.einladungEinfuegen() })
 
 	statusBox := a.newGroupBox(parent, "Status der Besatzung")
 	a.crewStatusLabel = a.mustTextLabel(statusBox, "Nicht verbunden. Drücke „Start“, um die Besatzung zu verbinden.", farbeLeise)
+}
+
+func (a *app) begleiterImSpielSuchen() {
+	if a.crewStatusLabel != nil {
+		weich(a.crewStatusLabel.SetText(a.t("Suche Begleiter im laufenden Spiel …")))
+	}
+	go func() {
+		defer startuplog.Recover("gui-pilots-scan", false)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		client, _, err := a.spielVerbinden(ctx, "")
+		if err != nil {
+			a.uiSync(func() {
+				if a.crewStatusLabel != nil {
+					weich(a.crewStatusLabel.SetText("⚠ " + err.Error()))
+				}
+			})
+			return
+		}
+		res, callErr := client.CallTool(ctx, "pilots", map[string]any{})
+		weich(client.Close())
+		if callErr != nil || res == nil {
+			a.uiSync(func() {
+				if a.crewStatusLabel != nil {
+					weich(a.crewStatusLabel.SetText(a.t("⚠ Konnte die Begleiter im Spiel nicht abfragen. Läuft dein Spielstand?")))
+				}
+			})
+			return
+		}
+		namen, hatStory := ParsePilotsAntwort(res.Text())
+		a.uiSync(func() {
+			if len(namen) == 0 && !hatStory {
+				if a.crewStatusLabel != nil {
+					weich(a.crewStatusLabel.SetText(a.t("Keine Begleiter im Spiel gefunden. Lade zuerst deinen Spielstand.")))
+				}
+				return
+			}
+			a.loading = true
+			if len(namen) > 0 && a.nameEdit != nil {
+				weich(a.nameEdit.SetText(namen[0]))
+			}
+			for i := range a.crew {
+				if a.crew[i] == nil {
+					continue
+				}
+				if i+1 < len(namen) {
+					weich(a.crew[i].SetText(namen[i+1]))
+				} else {
+					weich(a.crew[i].SetText(""))
+				}
+			}
+			if hatStory && a.storytellerCheck != nil {
+				a.storytellerCheck.SetChecked(true)
+			}
+			a.loading = false
+			a.aktualisiereLogPilotFilter()
+			a.speichereStill()
+			gefunden := append([]string(nil), namen...)
+			if hatStory {
+				gefunden = append(gefunden, "Storyteller")
+			}
+			msg := a.t("Im Spiel gefunden: %s – jetzt einfach auf „Start“ drücken.", strings.Join(gefunden, ", "))
+			a.protokolliere(msg)
+			if a.crewStatusLabel != nil {
+				weich(a.crewStatusLabel.SetText("✓ " + msg))
+			}
+		})
+	}()
 }
 
 func (a *app) einladungEinfuegen() {
