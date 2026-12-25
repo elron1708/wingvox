@@ -1233,6 +1233,8 @@ func ereignisNormOhneZeit(ereignis string) string {
 
 // extrahiereTakePilotBriefing verdichtet die Antwort von take_pilot auf die
 // fuer Charakter, BRAIN, Helfer und Storyteller relevanten Felder.
+// Enthaelt die Antwort keine solchen Felder (z. B. Minimal-Antwort im Selbsttest),
+// wird "" zurueckgegeben, damit der Basis-SystemPrompt unveraendert bleibt.
 func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -1240,14 +1242,27 @@ func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
 	}
 	var doc map[string]any
 	if json.Unmarshal([]byte(raw), &doc) == nil && doc != nil {
-		// Unnoetige Status-Huelle entfernen, aber alle Anweisungen/Charakterfelder behalten.
+		relevante := []string{
+			"personality", "how_to_talk", "how_to_think", "how_to_help",
+			"how_to_tell", "led_ships", "orders", "actions", "your_role",
+		}
+		hatRelevantes := false
+		for _, k := range relevante {
+			if v, ok := doc[k]; ok && v != nil {
+				hatRelevantes = true
+				break
+			}
+		}
+		if !hatRelevantes {
+			return ""
+		}
 		delete(doc, "ok")
 		delete(doc, "then")
 		if compacted, err := json.Marshal(doc); err == nil {
 			return KuerzeText(string(compacted), maxZeichen)
 		}
 	}
-	return SaubereToolErgebnis(raw, maxZeichen)
+	return ""
 }
 
 // istReinesRoutineSektorEreignis erkennt reine Sektorwechsel-Meldungen
