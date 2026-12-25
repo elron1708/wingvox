@@ -114,3 +114,18 @@ func TestNurGenannteSchiffeBekommenBefehle(t *testing.T) {
 		t.Errorf("Stand fehlt: %q", got)
 	}
 }
+
+func TestZweitesSchiffWirdNichtVergessen(t *testing.T) {
+	for frage, soll := range map[string]int{
+		"Magpie 1 und Autohändler 1 sollen mir beide folgen":          2,
+		"Magpie 1 soll mir folgen und Autohändler 1 soll Eis abbauen": 1,
+	} {
+		c, rufe := verkaufsCrew(t, frage)
+		tools := []mcp.Tool{{Name: "order"}}
+		c.fuehreToolAus(context.Background(), provider.ToolCall{ID: "x", Name: "order", Arguments: `{"order":"follow","ship":2,"target":99}`}, tools, nil)
+		c.ergaenzeFlotte(context.Background(), tools)
+		if len(*rufe) != soll {
+			t.Errorf("%s: %q", frage, *rufe)
+		}
+	}
+}

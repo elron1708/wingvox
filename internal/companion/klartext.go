@@ -366,7 +366,7 @@ var befehlswoerter = []struct {
 	re     *regexp.Regexp
 	befehl string
 }{
-	{regexp.MustCompile(`(?i)\bfolg(?:e|t|en|st)? (?:mir|uns)\b|\b(?:mir|uns) folgen\b|\bfollow (?:me|us)\b`), "follow"},
+	{regexp.MustCompile(`(?i)\bfolg(?:e|t|en|st)? (?:mir|uns)\b|\b(?:mir|uns) (?:beide |alle |bitte |mal )*folgen\b|\bfollow (?:me|us)\b`), "follow"},
 	{regexp.MustCompile(`(?i)beschütz\w* (?:mich|uns)|(?:mich|uns) (?:be)?schützen|begleite?t? mich|\b(?:protect|escort) me\b`), "protect"},
 	{regexp.MustCompile(`(?i)halt\w* die stellung|position halten|\banhalten\b|\bhalt\w* an\b|\bbleib\w* (?:stehen|dort|da|wo)\b|\bhold (?:your )?position\b`), "hold"},
 	{regexp.MustCompile(`(?i)reparier|zur reparatur|\brepair\b`), "repair"},

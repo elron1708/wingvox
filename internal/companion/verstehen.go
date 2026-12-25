@@ -148,6 +148,18 @@ func (b *bordbuch) beimNamen(text string) []map[string]any {
 		return aehnlich
 	}
 	if len(genau) > 0 {
+		// „Magpie 1 und Autohändler 1“: Das eine Schiff heisst genau so, das
+		// andere „DU Magpie 1“. Beide sind gemeint.
+		da := map[string]bool{}
+		for _, s := range genau {
+			da[fmt.Sprint(s["id"])] = true
+			satz = strings.ReplaceAll(satz, " "+strings.ToLower(strings.TrimSpace(textFeld(s, "name")))+" ", " ")
+		}
+		for _, s := range b.beimRufnamen(satz) {
+			if !da[fmt.Sprint(s["id"])] {
+				genau = append(genau, s)
+			}
+		}
 		return nachKennung(genau)
 	}
 	if s := b.beimRufnamen(text); len(s) > 0 {

@@ -306,11 +306,14 @@ var flottenBefehle = map[string]bool{"hold": true, "fly_to": true, "dock": true,
 	"protect_station": true, "repair": true, "rearm": true, "repair_modules": true, "continue": true, "patrol": true, "attack": true,
 	"attack_station": true, "clear_area": true, "leave_fleet": true}
 
+// reGemeinsam: „Magpie und Kestrel sollen beide …“ ist ein Befehl fuer beide.
+var reGemeinsam = regexp.MustCompile(`(?i)\b(?:beide|beiden|sollen|both|ihr)\b`)
+
 // ergaenzeFlotte gibt bei „alle meine Schiffe“ den Befehl auch denen, die das
 // Modell vergessen hat.
 func (c *Controller) ergaenzeFlotte(ctx context.Context, tools []mcp.Tool) {
 	vorlage := c.zuletztBefohlen
-	if vorlage == nil || !c.aktuelleAnfrageChat || !reAlleSchiffe.MatchString(c.frage) || nurVerbot(c.frage) || reBedingung.MatchString(c.frage) ||
+	if vorlage == nil || !c.aktuelleAnfrageChat || !c.fuerAlleGenannten(vorlage) || nurVerbot(c.frage) || reBedingung.MatchString(c.frage) ||
 		!flottenBefehle[strings.ToLower(textFeld(vorlage, "order"))] || vorlage["ship"] == nil {
 		return
 	}
@@ -331,6 +334,11 @@ func (c *Controller) ergaenzeFlotte(ctx context.Context, tools []mcp.Tool) {
 		c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(b)}, tools, nil)
 		c.merkeBefohlen(map[string]any{"ship": s["id"]}) // auch nach einer Absage nicht endlos
 	}
+}
+
+func (c *Controller) fuerAlleGenannten(vorlage map[string]any) bool {
+	return reAlleSchiffe.MatchString(c.frage) ||
+		reGemeinsam.MatchString(c.frage) && len(c.offeneSchiffe()) > 0 && c.vorhaben() == strings.ToLower(textFeld(vorlage, "order"))
 }
 
 // grundname macht aus „DU Magpie 1“ „magpie“ und aus „Autohändler 2“
