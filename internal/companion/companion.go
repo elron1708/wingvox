@@ -120,6 +120,7 @@ type Controller struct {
 	handbuch       *wissen.Index
 	handbuchPfad   string
 	takePilotInfo  string
+	uebernommen    bool
 }
 
 // New baut einen Controller. cfg wird kopiert und normalisiert. Der Schluessel
@@ -401,6 +402,14 @@ func (c *Controller) lauf(ctx context.Context) {
 		c.mu.Unlock()
 	}()
 	err := c.schleife(ctx)
+	// Sitz im Spiel sauber freigeben (release_pilot), damit beim naechsten
+	// Start kein 3-Minuten-Timeout ("Another AI is ... already") auftritt.
+	if c.uebernommen {
+		rctx, rcancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_, _ = c.host.CallTool(rctx, "release_pilot", map[string]any{"pilot": c.cfg.BegleiterName})
+		rcancel()
+		c.uebernommen = false
+	}
 	// Lokales Modell am Sitzungsende aktiv entladen (keep_alive 0).
 	if entlader, ok := c.model.(interface{ Entlade(context.Context) error }); ok {
 		ectx, ecancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -521,13 +530,6 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		// Reine Sektorwechsel-Meldungen anderer Schiffe ohne Chat/BRAIN-Lage
-		// loesen keinen KI-Zug aus (verhindert monotone Wiederholungen).
-		if !istStory && istReinesRoutineSektorEreignis(ereignis) {
-			c.protokoll("info", c.t("Routine-Sektorwechsel – keine KI-Antwort nötig."))
-			continue
-		}
-
 		// Gleiche Status-Meldung des Spiels hintereinander nur einmal uebernehmen
 		// (auch wenn sich nur der Spiel-Zeitstempel "time" geaendert hat).
 		norm := ereignisNormOhneZeit(ereignis)
@@ -593,7 +595,8 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 					Sprache: sprache,
 				}
 			}
-			if strings.Contains(strings.ToLower(fehlerText), "another ai is") {
+			lowErr := strings.ToLower(fehlerText)
+			if strings.Contains(lowErr, "another ai is") || strings.Contains(lowErr, "another ai tells") {
 				return &Fehler{
 					Titel:   c.t("Begleiter %q ist im Spiel noch mit einer anderen Sitzung verbunden.", name),
 					WasTun:  c.t("Klicke im Spiel bei %q auf „Disconnect“ (oder warte einen Moment, bis die alte Verbindung getrennt ist) und drücke dann „Start“.", name),
@@ -612,9 +615,10 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		}
 		// Charakter, BRAIN (how_to_think), Sprechstil (how_to_talk), Helfer-
 		// bzw. Storyteller-Anweisungen aus take_pilot fuer das Modell merken.
-		maxBriefing := 2400
+		c.uebernommen = true
+		maxBriefing := 2800
 		if IstStorytellerName(name) {
-			maxBriefing = 3500
+			maxBriefing = 5000
 		}
 		if c.takePilotInfo == "" {
 			if briefing := extrahiereTakePilotBriefing(res.Text(), maxBriefing); briefing != "" {
@@ -781,10 +785,18 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 
 		if len(antwort.ToolCalls) == 0 {
 			ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
+			text := strings.TrimSpace(antwort.Text)
 			if istStory {
 				c.protokoll("info", c.t("Storyteller-Runde beendet."))
-			} else if strings.TrimSpace(antwort.Text) != "" {
-				c.protokoll("gedanke", c.t("Text des Modells ohne say (wird nicht gesagt, nur protokolliert): %s", kurzText(antwort.Text, 600)))
+			} else if istLokal && text != "" && !strings.HasPrefix(text, "{") {
+				if _, hatSay := FindeTool(mcpTools, "say"); hatSay {
+					argJSON, _ := json.Marshal(map[string]string{"text": KuerzeText(text, 600)})
+					_ = c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-say", Name: "say", Arguments: string(argJSON)}, mcpTools, &image)
+				} else {
+					c.protokoll("gedanke", c.t("Text des Modells ohne say (wird nicht gesagt, nur protokolliert): %s", kurzText(text, 600)))
+				}
+			} else if text != "" {
+				c.protokoll("gedanke", c.t("Text des Modells ohne say (wird nicht gesagt, nur protokolliert): %s", kurzText(text, 600)))
 			} else {
 				c.protokoll("info", c.t("Das Modell hat nichts gesagt und kein Werkzeug aufgerufen."))
 			}
@@ -1252,62 +1264,24 @@ func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
 		}
 		delete(doc, "ok")
 		delete(doc, "then")
+		// Fuer Storyteller zuerst die wesentlichen Steuerfelder behalten, damit
+		// "actions" bei langen Story-Buechern nicht abgeschnitten wird.
+		if _, hatTell := doc["how_to_tell"]; hatTell {
+			prior := map[string]any{}
+			for _, k := range []string{"how_to_tell", "actions", "rules", "player", "recap"} {
+				if v, ok := doc[k]; ok && v != nil {
+					prior[k] = v
+				}
+			}
+			if compacted, err := json.Marshal(prior); err == nil && len(prior) > 0 {
+				return KuerzeText(string(compacted), maxZeichen)
+			}
+		}
 		if compacted, err := json.Marshal(doc); err == nil {
 			return KuerzeText(string(compacted), maxZeichen)
 		}
 	}
 	return ""
-}
-
-// istReinesRoutineSektorEreignis erkennt reine Sektorwechsel-Meldungen
-// ohne Chat, BRAIN-Situation, Kampf oder Missions-Neuigkeiten.
-func istReinesRoutineSektorEreignis(ereignis string) bool {
-	t := strings.TrimSpace(ereignis)
-	if !strings.HasPrefix(t, "{") {
-		return false
-	}
-	var doc map[string]any
-	if json.Unmarshal([]byte(t), &doc) != nil || doc == nil {
-		return false
-	}
-	for _, wichtig := range []string{"chat", "overheard", "situation", "how_to_think", "how_to_help", "personality", "how_to_talk", "question", "players_screen", "trust", "missions"} {
-		if v, ok := doc[wichtig]; ok && v != nil {
-			switch x := v.(type) {
-			case string:
-				if strings.TrimSpace(x) != "" {
-					return false
-				}
-			case []any:
-				if len(x) > 0 {
-					return false
-				}
-			case map[string]any:
-				if len(x) > 0 {
-					return false
-				}
-			default:
-				return false
-			}
-		}
-	}
-	if logList, ok := doc["log"].([]any); ok && len(logList) > 0 {
-		return false
-	}
-	evList, ok := doc["events"].([]any)
-	if !ok || len(evList) == 0 {
-		return false
-	}
-	for _, item := range evList {
-		m, ok := item.(map[string]any)
-		if !ok {
-			return false
-		}
-		ev, _ := m["event"].(string)
-		if !strings.EqualFold(strings.TrimSpace(ev), "sector") {
-			return false
-		}
-	}
-	return true
 }
 
 // kompaktesJSON entfernt Einrueckungen und Zeilenumbrueche aus JSON-Ereignissen,

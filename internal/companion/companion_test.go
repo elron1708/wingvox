@@ -251,12 +251,6 @@ func TestSchemasUndLookSchalter(t *testing.T) {
 	if _, ok := FindeTool(storytellerTools, "say"); ok {
 		t.Fatalf("say darf fuer Storyteller nicht angeboten werden")
 	}
-	if !istReinesRoutineSektorEreignis(`{"ok":true,"events":[{"ship":3433,"event":"sector"}],"log":[],"time":16172}`) {
-		t.Fatalf("Routine-Sektorwechsel nicht erkannt")
-	}
-	if istReinesRoutineSektorEreignis(`{"ok":true,"events":[{"ship":3433,"event":"sector"}],"chat":[{"to":"you","text":"hi"}]}`) {
-		t.Fatalf("Ereignis mit Chat darf nicht als Routine-Sektorwechsel gelten")
-	}
 }
 
 func TestVerlaufKuerzen(t *testing.T) {
