@@ -691,7 +691,8 @@ func modellVerwaltetQuota(m provider.ChatModel) bool {
 // say liefert (hoechstens MaxModellRunden Runden).
 func (c *Controller) modellTurn(ctx context.Context, history []provider.Message, modellTools []provider.ToolDef, mcpTools []mcp.Tool) ([]provider.Message, error) {
 	// System-Prompt und Werkzeugliste bleiben waehrend der Sitzung stabil.
-	systemPrompt := SystemPromptSprache(c.spracheJetzt(), c.cfg.BildschirmAnsehen)
+	istLokal := strings.EqualFold(strings.TrimSpace(c.cfg.Anbieter), "ollama")
+	systemPrompt := SystemPromptMitModus(c.spracheJetzt(), c.cfg.BildschirmAnsehen, istLokal)
 	var image *provider.Message
 	nachschlagenStichwort := map[string]string{}
 	for runde := 0; runde < MaxModellRunden; runde++ {
@@ -1005,7 +1006,11 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	jsonErrText, hatJSONErr := mcpFehlerAusText(text)
 	if (res.IsError || hatJSONErr) && !strings.EqualFold(tool.Name, "take_pilot") {
 		pruefText := strings.ToLower(text + " " + jsonErrText)
-		if strings.Contains(pruefText, "take a pilot first") {
+		if strings.EqualFold(tool.Name, "act") && (strings.Contains(pruefText, "storyteller") || strings.Contains(pruefText, "take a pilot first")) {
+			c.protokoll("info", c.t("Werkzeug act ist nur für den Storyteller verfügbar – Hinweis an das Modell gegeben."))
+			return c.t("Das Werkzeug act ist nur für den Storyteller und nicht für deinen Begleiter verfügbar. Antworte stattdessen mit say oder nutze order/show/state.")
+		}
+		if strings.Contains(pruefText, "take a pilot first") && !strings.Contains(pruefText, "storyteller") {
 			c.protokoll("info", c.t("Verbindung zum Begleiter %q wird erneuert …", c.cfg.BegleiterName))
 			if uErr := c.uebernehme(ctx, mcpTools); uErr == nil {
 				if retryRes, rErr := c.host.CallTool(ctx, tool.Name, args); rErr == nil && retryRes != nil {

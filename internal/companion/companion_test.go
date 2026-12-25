@@ -635,7 +635,7 @@ func TestUebernehmeErkenntJSONFehlerOhneSpielstand(t *testing.T) {
 }
 
 func TestFuehreToolAusErneuertPilotBeiTakePilotFirst(t *testing.T) {
-	actCalls := 0
+	sayCalls := 0
 	takeCalls := 0
 	h := &customCallHost{
 		callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
@@ -643,9 +643,9 @@ func TestFuehreToolAusErneuertPilotBeiTakePilotFirst(t *testing.T) {
 			case "take_pilot":
 				takeCalls++
 				return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: `{"ok":true}`}}}, nil
-			case "act":
-				actCalls++
-				if actCalls == 1 {
+			case "say":
+				sayCalls++
+				if sayCalls == 1 {
 					return &mcp.ToolResult{
 						IsError: false,
 						Content: []mcp.Content{{
@@ -660,16 +660,54 @@ func TestFuehreToolAusErneuertPilotBeiTakePilotFirst(t *testing.T) {
 		},
 	}
 	c, _ := New(config.Config{BegleiterName: "Nova", Sprache: "de"}, h, &fakeModel{})
-	tools := []mcp.Tool{{Name: "take_pilot"}, {Name: "act"}}
-	res := c.fuehreToolAus(context.Background(), provider.ToolCall{Name: "act", Arguments: `{}`}, tools, nil)
+	tools := []mcp.Tool{{Name: "take_pilot"}, {Name: "say"}}
+	res := c.fuehreToolAus(context.Background(), provider.ToolCall{Name: "say", Arguments: `{"text":"Hallo"}`}, tools, nil)
 	if takeCalls != 1 {
 		t.Fatalf("erwartete 1 automatisches take_pilot, bekam %d", takeCalls)
 	}
-	if actCalls != 2 {
-		t.Fatalf("erwartete 2 act-Aufrufe (Fehler + Retry), bekam %d", actCalls)
+	if sayCalls != 2 {
+		t.Fatalf("erwartete 2 say-Aufrufe (Fehler + Retry), bekam %d", sayCalls)
 	}
 	if !strings.Contains(res, `"done":true`) {
 		t.Fatalf("unerwartetes Ergebnis nach Retry: %q", res)
+	}
+}
+
+func TestActStorytellerOhneRetake(t *testing.T) {
+	takeCalls := 0
+	h := &customCallHost{
+		callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+			if name == "take_pilot" {
+				takeCalls++
+			}
+			return &mcp.ToolResult{
+				IsError: false,
+				Content: []mcp.Content{{
+					Type: "text",
+					Text: `{ "ok": false, "error": "You are not Storyteller now. Take a pilot first: pilots, then take_pilot" }`,
+				}},
+			}, nil
+		},
+	}
+	c, _ := New(config.Config{BegleiterName: "Nova", Sprache: "de"}, h, &fakeModel{})
+	tools := []mcp.Tool{{Name: "take_pilot"}, {Name: "act"}}
+	res := c.fuehreToolAus(context.Background(), provider.ToolCall{Name: "act", Arguments: `{}`}, tools, nil)
+	if takeCalls != 0 {
+		t.Fatalf("act darf kein take_pilot ausloesen, bekam %d", takeCalls)
+	}
+	if !strings.Contains(res, "Storyteller") {
+		t.Fatalf("unerwartete Antwort bei act: %q", res)
+	}
+}
+
+func TestSystemPromptLokalOhneZweiSaetzeLimit(t *testing.T) {
+	deLokal := SystemPromptMitModus("de", false, true)
+	if !strings.Contains(deLokal, "ohne 2-Sätze-Begrenzung") {
+		t.Fatalf("erwartete freie Satzlaenge fuer lokale KI, bekam: %s", deLokal)
+	}
+	deCloud := SystemPromptMitModus("de", false, false)
+	if !strings.Contains(deCloud, "höchstens zwei kurze Sätze") {
+		t.Fatalf("erwartete 2-Saetze-Begrenzung fuer Cloud, bekam: %s", deCloud)
 	}
 }
 
