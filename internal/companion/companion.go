@@ -1277,9 +1277,49 @@ func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
 				return KuerzeText(string(compacted), maxZeichen)
 			}
 		}
-		if compacted, err := json.Marshal(doc); err == nil {
-			return KuerzeText(string(compacted), maxZeichen)
+		// Fuer Begleiter: Charakter (personality), Sprechstil (how_to_talk),
+		// BRAIN (how_to_think) und Helfer-Regeln (how_to_help) klar lesbar
+		// GANZ OBEN ausgeben, damit sie nie hinter "orders" abgeschnitten werden.
+		var kopf strings.Builder
+		schreibeFeld := func(key, titel string) {
+			v, ok := doc[key]
+			if !ok || v == nil {
+				return
+			}
+			var val string
+			if s, ok := v.(string); ok {
+				val = strings.TrimSpace(s)
+			} else if b, err := json.Marshal(v); err == nil {
+				val = string(b)
+			}
+			if val != "" {
+				kopf.WriteString(titel)
+				kopf.WriteString(": ")
+				kopf.WriteString(val)
+				kopf.WriteString("\n")
+				delete(doc, key)
+			}
 		}
+		schreibeFeld("personality", "DEIN CHARAKTER (unbedingt so sprechen und handeln)")
+		schreibeFeld("how_to_talk", "SPRECHSTIL")
+		schreibeFeld("how_to_think", "BRAIN")
+		schreibeFeld("how_to_help", "HELFER-REGELN")
+
+		rest := ""
+		if len(doc) > 0 {
+			if compacted, err := json.Marshal(doc); err == nil {
+				rest = string(compacted)
+			}
+		}
+		gesamt := strings.TrimSpace(kopf.String())
+		if rest != "" {
+			if gesamt != "" {
+				gesamt += "\n" + rest
+			} else {
+				gesamt = rest
+			}
+		}
+		return KuerzeText(gesamt, maxZeichen)
 	}
 	return ""
 }

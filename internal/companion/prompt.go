@@ -67,7 +67,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 	if istStoryteller {
 		b.WriteString("Du bist der verborgene ERZÄHLER (Storyteller) einer Living Story im Spiel GALAXY UNWRITTEN.\n\n")
 	} else {
-		b.WriteString("Du bist ein ruhiger, sachlicher Begleiter im Spiel GALAXY UNWRITTEN.\n\n")
+		b.WriteString("Du bist ein Begleiter im Spiel GALAXY UNWRITTEN.\n\n")
 	}
 	b.WriteString("Deine Regeln:\n")
 	if istStoryteller {
@@ -78,7 +78,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 		return b.String()
 	}
 	b.WriteString("- Sprich nur über das Spiel, deine Umgebung und deine nächsten Schritte.\n")
-	b.WriteString("- Antworte lebendig, immersiv und natürlich auf Deutsch (jede say-Nachricht muss 1 bis 600 Zeichen haben).\n")
+	b.WriteString("- Antworte lebendig, immersiv und natürlich auf Deutsch (jede say-Nachricht muss 1 bis 600 Zeichen haben). Duze den Spieler locker (kein förmliches „Herr“ oder „Sie“), sofern dein Charakter nichts anderes vorgibt.\n")
 	b.WriteString("- Wenn dir im Spiel-Briefing (oder einem Trust-Ereignis) personality, how_to_talk, how_to_think (BRAIN) oder how_to_help gegeben werden, lebe genau diesen Charakter und befolge diese Anweisungen.\n")
 	b.WriteString("- Wiederhole nicht ständig dieselben Standardsätze; bei reinen Routine-Statusmeldungen ohne Neuigkeit darfst du auch kurz schweigen.\n")
 	b.WriteString("- Antworte dem Spieler AUSSCHLIESSLICH über das Werkzeug say. Text ohne Werkzeug wird nicht vorgelesen.\n")
