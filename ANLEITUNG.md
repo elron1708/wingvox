@@ -96,7 +96,7 @@ Beim Lokal-Modus läuft die KI komplett auf deinem eigenen PC – ohne Konto, oh
 2. Klicke auf den großen Knopf **„Lokale KI einrichten (kostenlos, ohne Konto)“** (im Assistenten und in den Einstellungen).
 3. Bestätige den Download mit der angezeigten Größe. Wingvox prüft bzw. startet die eigene Ollama-Instanz, lädt das empfohlene Modell herunter (Fortschrittsbalken im Fenster) und macht einen kurzen Verbindungstest.
 4. Danach zeigt Wingvox **„Lokale KI ist eingerichtet“**. Du kannst wie gewohnt „Verbindung testen“ und „Jetzt starten“ klicken.
-5. **Qwen3 8B** lässt sich in der Modellliste wählen, lohnt sich aber selten: Es braucht neben dem Spiel mindestens 20 GB Grafikspeicher und ist langsamer.
+5. Mit üblichen Grafikkarten (12 bis 16 GB) läuft die KI auf dem Prozessor. Die Karte gehört dem Spiel. Wingvox stellt das von selbst ein.
 
 > **Wichtig:** Der erste Download ist einige Gigabyte groß (ca. 2,5 GB für das 4B-Modell, ca. 5,2 GB für das 8B-Modell). Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
 

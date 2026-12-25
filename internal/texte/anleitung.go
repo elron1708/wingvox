@@ -123,7 +123,7 @@ So einfach geht's:
 2. Klicke auf den großen Knopf „Lokale KI einrichten (kostenlos, ohne Konto)“ (im Assistenten und in den Einstellungen).
 3. Bestätige den Download mit der angezeigten Größe. Wingvox prüft bzw. startet die eigene Ollama-Instanz, lädt das empfohlene Modell herunter (Fortschrittsbalken im Fenster) und macht einen kurzen Verbindungstest.
 4. Danach zeigt Wingvox „Lokale KI ist eingerichtet“. Du kannst wie gewohnt „Verbindung testen“ und „Jetzt starten“ klicken.
-5. Qwen3 8B lässt sich in der Modellliste wählen, lohnt sich aber selten: Es braucht neben dem Spiel mindestens 20 GB Grafikspeicher und ist langsamer.
+5. Mit üblichen Grafikkarten (12 bis 16 GB) läuft die KI auf dem Prozessor. Die Karte gehört dem Spiel. Wingvox stellt das von selbst ein.
 Wichtig: Der erste Download ist je nach Modell ca. 1,9 GB (Qwen3.5 2B) oder ca. 3,4 GB (Qwen3.5 4B) groß. Dafür brauchst du Internet und freien Speicherplatz. Danach läuft alles offline.
 
 Modell-Empfehlung nach Grafikspeicher:
@@ -203,7 +203,7 @@ This is how easy it is:
 2. Click the large button “Set up local AI (free, no account)” (in the assistant and in the settings).
 3. Confirm the download with the displayed size. Wingvox checks or starts its own Ollama instance, downloads the recommended model (progress bar in the window) and runs a quick connection test.
 4. Wingvox then shows “Local AI is set up”. You can click “Test connection” and “Start now” as usual.
-5. You can pick Qwen3 8B in the model list, but it is rarely worth it: next to the game it needs at least 20 GB of video memory and it is slower.
+5. With common graphics cards (12 to 16 GB) the AI runs on the processor. The card belongs to the game. Wingvox sets this up by itself.
 Important: The first download is about 1.9 GB (Qwen3.5 2B) or 3.4 GB (Qwen3.5 4B). You need internet and free disk space. After that everything runs offline.
 
 Model recommendation by video memory:
