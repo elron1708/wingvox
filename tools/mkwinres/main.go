@@ -19,7 +19,7 @@ import (
 
 const manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Wingvox" version="1.3.6.0" processorArchitecture="*"/>
+  <assemblyIdentity type="win32" name="Wingvox" version="1.3.7.0" processorArchitecture="*"/>
   <description>Wingvox - KI-Begleiter fuer Galaxy Unwritten (inoffiziell)</description>
   <dependency>
     <dependentAssembly>

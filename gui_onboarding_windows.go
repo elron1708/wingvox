@@ -64,6 +64,8 @@ type onboardingFenster struct {
 	lokalModellCombo     *walk.ComboBox
 	lokalModellIDs       []string
 	lokalModellGewaehlt  bool
+	lokalCPUCheck        *walk.CheckBox
+	lokalCPUGewaehlt     bool
 	lokalBtn             *walk.PushButton
 	lokalInfo            *walk.TextLabel
 	lokalFortschritt     *walk.ProgressBar
@@ -491,6 +493,21 @@ func (o *onboardingFenster) baueZugangSeite(fNormal, fKlein *walk.Font) {
 		o.lokalModellGewaehlt = true
 		o.aktualisiereLokalInfo()
 	})
+	o.lokalCPUCheck = pruefeWert(walk.NewCheckBox(o.lokalBox))
+	o.lokalCPUCheck.SetFont(fKlein)
+	const cpuText = "Auf dem Prozessor (CPU) ausführen – schont die Grafikkarte für das Spiel, ist aber langsamer"
+	o.texte = append(o.texte, onbText{o.lokalCPUCheck, cpuText})
+	weich(o.lokalCPUCheck.SetText(o.t(cpuText)))
+	o.lokalCPUCheck.SetChecked(strings.EqualFold(o.cfg.GrakaSchonen, "leise"))
+	o.lokalCPUCheck.CheckedChanged().Attach(func() {
+		o.lokalCPUGewaehlt = true
+		if o.lokalCPUCheck.Checked() {
+			o.cfg.GrakaSchonen = "leise"
+		} else {
+			o.cfg.GrakaSchonen = "ausgewogen"
+		}
+		weich(o.cfgSpeichern())
+	})
 	o.lokalBtn = o.button(o.lokalBox, "Lokale KI einrichten (kostenlos, ohne Konto)", fKlein)
 	o.lokalBtn.Clicked().Attach(func() { o.starteLokal() })
 	o.lokalInfo = o.textLabel(o.lokalBox, "", farbeLeise)
@@ -631,13 +648,18 @@ func (o *onboardingFenster) zeigeAnbieterFelder() {
 		weich(o.kontoLabel.SetText(o.t("Eigener Endpunkt: Trage Basis-URL, Modell und Schlüssel (falls nötig) ein.")))
 	}
 	if istLokal {
-		if o.a.grakaIstFertig() && !o.lokalModellGewaehlt && o.lokalModellCombo != nil {
+		if o.a.grakaIstFertig() {
 			emp := lokal.EmpfehlungFuer(o.a.grakaDaten())
-			for idx, mid := range o.lokalModellIDs {
-				if mid == emp.Modell.ID {
-					weich(o.lokalModellCombo.SetCurrentIndex(idx))
-					break
+			if !o.lokalModellGewaehlt && o.lokalModellCombo != nil {
+				for idx, mid := range o.lokalModellIDs {
+					if mid == emp.Modell.ID {
+						weich(o.lokalModellCombo.SetCurrentIndex(idx))
+						break
+					}
 				}
+			}
+			if !o.lokalCPUGewaehlt && o.lokalCPUCheck != nil {
+				o.lokalCPUCheck.SetChecked(strings.EqualFold(emp.GrakaSchonen, "leise"))
 			}
 		}
 		o.aktualisiereLokalInfo()
@@ -881,6 +903,13 @@ func (o *onboardingFenster) starteLokal() {
 			neu.SpracheGewaehlt = o.cfg.SpracheGewaehlt
 			neu.OnboardingAbgeschlossen = o.cfg.OnboardingAbgeschlossen
 			neu.BegleiterName = o.cfg.BegleiterName
+			if o.lokalCPUCheck != nil {
+				if o.lokalCPUCheck.Checked() {
+					neu.GrakaSchonen = "leise"
+				} else {
+					neu.GrakaSchonen = "ausgewogen"
+				}
+			}
 			o.lokalFortschritt.SetValue(100)
 			weich(o.lokalStatus.SetText(o.t("Lokale KI ist eingerichtet: %s ist bereit.", modell.Anzeige)))
 			*o.cfg = neu
