@@ -120,7 +120,6 @@ type Controller struct {
 	handbuch              *wissen.Index
 	handbuchPfad          string
 	takePilotInfo         string
-	briefingUpdate        string
 	letztesUngefragtesSay time.Time
 	aktuelleAnfrageChat   bool
 }
@@ -524,10 +523,6 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		// Wenn im laufenden Spiel BRAIN, Charakter oder Sprechhaeufigkeit
-		// umgestellt werden (Trust-Ereignis), aktualisieren wir das Briefing.
-		c.aktualisiereBriefingAusEreignis(ereignis)
-
 		// Reine Sektorwechsel-Meldungen anderer Schiffe ohne Chat/BRAIN-Lage
 		// loesen keinen KI-Zug aus (verhindert monotone Wiederholungen).
 		if !istStory && istReinesRoutineSektorEreignis(ereignis) {
@@ -627,8 +622,10 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		if IstStorytellerName(name) {
 			maxBriefing = 3500
 		}
-		if briefing := extrahiereTakePilotBriefing(res.Text(), maxBriefing); briefing != "" {
-			c.takePilotInfo = briefing
+		if c.takePilotInfo == "" {
+			if briefing := extrahiereTakePilotBriefing(res.Text(), maxBriefing); briefing != "" {
+				c.takePilotInfo = briefing
+			}
 		}
 	}
 	return nil
@@ -729,9 +726,6 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 	systemPrompt := SystemPromptFuerRolle(c.spracheJetzt(), c.cfg.BildschirmAnsehen, istLokal, istStory)
 	if strings.TrimSpace(c.takePilotInfo) != "" {
 		systemPrompt += "\n\nSpiel-Briefing (aus take_pilot – Charakter, BRAIN & Regeln):\n" + c.takePilotInfo
-	}
-	if strings.TrimSpace(c.briefingUpdate) != "" {
-		systemPrompt += "\n\nAktuelle Spiel-Einstellung (BRAIN / Charakter):\n" + c.briefingUpdate
 	}
 	var image *provider.Message
 	nachschlagenStichwort := map[string]string{}
@@ -1254,32 +1248,6 @@ func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
 		}
 	}
 	return SaubereToolErgebnis(raw, maxZeichen)
-}
-
-// aktualisiereBriefingAusEreignis uebernimmt spaetere Trust-/BRAIN-Aenderungen
-// (z. B. wenn BRAIN oder Charakter im laufenden Spiel eingeschaltet werden).
-func (c *Controller) aktualisiereBriefingAusEreignis(ereignis string) {
-	t := strings.TrimSpace(ereignis)
-	if !strings.HasPrefix(t, "{") {
-		return
-	}
-	var doc map[string]any
-	if json.Unmarshal([]byte(t), &doc) != nil || doc == nil {
-		return
-	}
-	relevante := []string{"personality", "how_to_talk", "how_to_think", "how_to_help", "how_to_tell"}
-	extra := map[string]any{}
-	for _, k := range relevante {
-		if v, ok := doc[k]; ok && v != nil {
-			extra[k] = v
-		}
-	}
-	if len(extra) == 0 {
-		return
-	}
-	if b, err := json.Marshal(extra); err == nil {
-		c.briefingUpdate = KuerzeText(string(b), 1600)
-	}
 }
 
 // istReinesRoutineSektorEreignis erkennt reine Sektorwechsel-Meldungen
