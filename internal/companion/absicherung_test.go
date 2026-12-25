@@ -56,6 +56,20 @@ func TestAbsicherungKleinerModelle(t *testing.T) {
 	}
 }
 
+func TestAufrufAlsTextWirdNichtVorgelesen(t *testing.T) {
+	for roh, soll := range map[string]string{
+		`say "Gern geschehen."`:           "Gern geschehen.",
+		`say("Kestrel wird repariert.")`:  "Kestrel wird repariert.",
+		`say "Magpie folgt." Still`:       "Magpie folgt.",
+		`Sag "Hallo" zu Magpie.`:          `Sag "Hallo" zu Magpie.`,
+		`Say what you want, I fly there.`: `Say what you want, I fly there.`,
+	} {
+		if got := saubererFunkspruch(roh, "Nova", 600); got != soll {
+			t.Errorf("%s: ist %q, soll %q", roh, got, soll)
+		}
+	}
+}
+
 func TestLageOhneFremdeSchiffe(t *testing.T) {
 	const lage = `{"credits":5,"contacts":[{"name":"Pirate Raider"}]}`
 	if got := ohneUmgebung(lage); got != `{"credits":5}` {
