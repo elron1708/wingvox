@@ -210,6 +210,7 @@ func runB2(basis string, ok func(string)) error {
 	cfg.Anbieter = "gemini"
 	cfg.BegleiterName = "Spar"
 	cfg.Modell = "testmodell"
+	cfg.BildschirmAnsehen = false
 	ctrl, err := companion.New(cfg, host, model)
 	if err != nil {
 		return err

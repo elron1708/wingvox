@@ -57,7 +57,7 @@ type Config struct {
 	SpracheGewaehlt         bool      `json:"spracheGewaehlt"`
 }
 
-// Default liefert die Standardwerte: Gemini als Anbieter, look AUS,
+// Default liefert die Standardwerte: Gemini als Anbieter, look AN,
 // 300 Sekunden Wartezeit, leerer Begleiter-Name.
 func Default() Config {
 	return Config{
@@ -66,7 +66,7 @@ func Default() Config {
 		Schluessel:        "",
 		BasisURL:          "",
 		BegleiterName:     "",
-		BildschirmAnsehen: false,
+		BildschirmAnsehen: true,
 		WarteSekunden:     StandardWarteSekunden,
 		GrakaSchonen:      "ausgewogen",
 		Sprache:           "de",
@@ -161,12 +161,8 @@ func readConfig(path string) (Config, error) {
 	if err := json.Unmarshal(daten, &cfg); err != nil {
 		return Default(), fmt.Errorf("Die Einstellungsdatei %s ist beschaedigt (kein gueltiges JSON). Was du jetzt tust: Datei loeschen oder umbenennen, das Programm legt dann eine neue an.", filepath.Base(path))
 	}
-	// Older releases did not transmit image data. Require fresh consent after upgrade.
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(daten, &fields) == nil {
-		if cfg.BildschirmAnsehen && fields["weitere"] == nil {
-			cfg.BildschirmAnsehen = false
-		}
 		// Bestehende Konfigurationen aus Versionen vor dem Onboarding gelten
 		// als eingerichtet; nur ein wirklich frischer Start zeigt das Onboarding.
 		_, hatAbgeschlossen := fields["onboardingAbgeschlossen"]
