@@ -74,6 +74,7 @@ func SystemPromptFuerRolle(sprache string, bildschirmAnsehen, istLokal, istStory
 		b.WriteString("- Nutze AUSSCHLIESSLICH die Werkzeuge story, see und act. Rufe niemals wait oder say auf.\n")
 		b.WriteString("- Der Spieler darf dich niemals bemerken – jedes Wort im Spiel stammt von Figuren über act.\n")
 		b.WriteString("- Halte dich an how_to_tell und die Aktionsliste aus dem take_pilot-Briefing.\n")
+		b.WriteString("- Wiederhole keine bereits gesendeten Anrufe/Nachrichten und prüfe den aktuellen Ort des Spielers (angedockt vs. im Flug), bevor jemand spricht.\n")
 		b.WriteString("- Erfinde keine Spielregeln und schreibe nichts in deinen eigenen Chat.\n")
 		return b.String()
 	}

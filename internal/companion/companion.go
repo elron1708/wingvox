@@ -124,6 +124,10 @@ type Controller struct {
 	nurAufAnfrage       bool
 	aktuelleAnfrageChat bool
 	letzteSchiffe       map[string]string
+	letztesSayNorm      string
+	letztesSayZeit      time.Time
+	gespartZeichen      int
+	sitzungToken        int
 }
 
 // New baut einen Controller. cfg wird kopiert und normalisiert. Der Schluessel
@@ -550,7 +554,14 @@ func (c *Controller) schleife(ctx context.Context) error {
 			c.nurAufAnfrage = false
 		}
 		c.aktuelleAnfrageChat = istSpielerChatEreignis(ereignis)
-		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), c.komprimiereEreignisDelta(ereignis))
+		kompaktEreignis := c.komprimiereEreignisDelta(ereignis)
+		if gespart := len(ereignis) - len(kompaktEreignis); gespart > 0 {
+			c.gespartZeichen += gespart
+			if len(ereignis) >= 200 && gespart*100/len(ereignis) >= 20 {
+				c.protokoll("info", c.t("Token-Sparfilter: Event %d → %d Zeichen (−%d %%).", len(ereignis), len(kompaktEreignis), gespart*100/len(ereignis)))
+			}
+		}
+		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), kompaktEreignis)
 		if c.nurAufAnfrage && !c.aktuelleAnfrageChat {
 			nachricht += "\n(Hinweis: Der Spieler hat 'Nur auf Anfrage' eingestellt – rufe say NICHT auf, solange er dich nicht anspricht.)"
 		}
@@ -763,7 +774,11 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		if spar {
 			maxMsg, maxZ = 6, 280
 		}
+		vorherZeichen := gesamtZeichen(history)
 		history = TrimHistory(history, maxMsg, maxZ)
+		if gespart := vorherZeichen - gesamtZeichen(history); gespart > 0 {
+			c.gespartZeichen += gespart
+		}
 
 		if !modellVerwaltetQuota(c.model) {
 			c.zaehleAnfrage()
@@ -795,7 +810,12 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			}
 		}
 
-		c.protokoll("info", c.t("Antwort erhalten: Modell %s hat geantwortet%s.", c.aktuellesModell(), tokenHinweis(antwort.Usage, c.spracheJetzt())))
+		c.sitzungToken += antwort.Usage.InputTokens + antwort.Usage.OutputTokens
+		sparHinweis := ""
+		if c.gespartZeichen >= 400 {
+			sparHinweis = c.t(" · Sitzung: %d Token (~%d Token gespart)", c.sitzungToken, c.gespartZeichen/4)
+		}
+		c.protokoll("info", c.t("Antwort erhalten: Modell %s hat geantwortet%s%s.", c.aktuellesModell(), tokenHinweis(antwort.Usage, c.spracheJetzt()), sparHinweis))
 
 		// Nachschlage-Ergebnisse bleiben nicht im Verlauf: sobald das Modell
 		// sie in der naechsten Runde benutzt hat, wird nur die Notiz behalten.
@@ -840,12 +860,20 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		}
 
 		nurSay := true
+		nurAct := istStory && len(antwort.ToolCalls) > 0
 		for _, tc := range antwort.ToolCalls {
-			if !strings.EqualFold(strings.TrimSpace(tc.Name), "say") {
+			tName := strings.TrimSpace(tc.Name)
+			if !strings.EqualFold(tName, "say") {
 				nurSay = false
 			}
+			if !strings.EqualFold(tName, "act") {
+				nurAct = false
+			}
 			ergebnis := c.fuehreToolAus(ctx, tc, mcpTools, &image)
-			if strings.EqualFold(strings.TrimSpace(tc.Name), "nachschlagen") {
+			if strings.EqualFold(tName, "act") && (strings.Contains(ergebnis, `"ok":false`) || strings.Contains(ergebnis, `"ok": false`) || strings.HasPrefix(ergebnis, "Fehler:")) {
+				nurAct = false
+			}
+			if strings.EqualFold(tName, "nachschlagen") {
 				nachschlagenStichwort[tc.ID] = stichwortAusArgumenten(argumentAlsMap(tc.Arguments))
 			}
 			history = append(history, provider.Message{
@@ -858,7 +886,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				return history, nil
 			}
 		}
-		if nurSay {
+		if nurSay || nurAct {
 			ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
 			return history, nil
 		}
@@ -1060,12 +1088,24 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 	istSay := strings.EqualFold(tool.Name, "say")
 	if istSay {
+		var sayRaw string
 		if k := SayArgumentName(tool); k != "" {
 			if s, ok := args[k].(string); ok {
-				args[k] = bereinigeSayFloskel(s)
+				sayRaw = bereinigeSayFloskel(s)
+				args[k] = sayRaw
 			}
 		} else if s, ok := args["text"].(string); ok {
-			args["text"] = bereinigeSayFloskel(s)
+			sayRaw = bereinigeSayFloskel(s)
+			args["text"] = sayRaw
+		}
+		normSay := NormalisiereText(sayRaw)
+		if normSay != "" && normSay == c.letztesSayNorm && time.Since(c.letztesSayZeit) < 30*time.Second {
+			c.protokoll("info", c.t("Gleiche Aussage wie vor wenigen Sekunden – nicht doppelt gesprochen."))
+			return c.t("Bereits gesagt.")
+		}
+		if normSay != "" {
+			c.letztesSayNorm = normSay
+			c.letztesSayZeit = time.Now()
 		}
 	}
 
@@ -1528,4 +1568,12 @@ func (c *Controller) komprimiereEreignisDelta(raw string) string {
 func istSpielerChatEreignis(ereignis string) bool {
 	low := strings.ToLower(ereignis)
 	return strings.Contains(low, `"event":"chat"`) || strings.Contains(low, `"event": "chat"`) || strings.Contains(low, `"from": "the player"`) || strings.Contains(low, `"from":"the player"`)
+}
+
+func gesamtZeichen(msgs []provider.Message) int {
+	n := 0
+	for _, m := range msgs {
+		n += len(m.Content)
+	}
+	return n
 }
