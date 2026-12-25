@@ -384,6 +384,10 @@ var befehlswoerter = []struct {
 // auf die Handelsroute“ mit fly_to antwortet.
 func (c *Controller) richtigesWort(args map[string]any) bool {
 	gewaehlt := strings.ToLower(textFeld(args, "order"))
+	if gewaehlt == "repair" && reModul.MatchString(c.frage) {
+		args["order"] = "repair_modules" // „Reparier dein Triebwerk“ meint nicht die Huelle
+		return true
+	}
 	if !flottenBefehle[gewaehlt] {
 		return false
 	}

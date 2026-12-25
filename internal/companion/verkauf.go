@@ -11,8 +11,9 @@ import (
 )
 
 var (
-	reKampfbefehl = regexp.MustCompile(`^(?:attack|protect|patrol|clear_area)`)
-	reKampfwunsch = regexp.MustCompile(`(?i)greif|angr|attack|zerstör|destroy|schie(?:ß|ss)|shoot|schütz|protect|deckung|cover|verteidig|defend|bewach|überwach|guard|patrouill|patrol|begleit|eskort|escort|säuber|räum|clear|feind|pirat|enem|hilf|help`)
+	reKampfbefehl   = regexp.MustCompile(`^(?:attack|protect|patrol|clear_area)`)
+	reKampfwunsch   = regexp.MustCompile(`(?i)greif|angr|attack|zerstör|destroy|schie(?:ß|ss)|shoot|schütz|protect|deckung|cover|verteidig|defend|bewach|überwach|guard|patrouill|patrol|begleit|eskort|escort|säuber|räum|clear|feind|pirat|enem|hilf|help`)
+	reVerkaufsfrage = regexp.MustCompile(`(?i)verkauf|loswerd|absetz|\bsell`)
 )
 
 // keinErsatz: Lehnt das Spiel zum Beispiel einen Verkauf ab, probieren kleine
@@ -73,4 +74,47 @@ func (c *Controller) verkaufe(ctx context.Context, tool mcp.Tool, args map[strin
 		return ""
 	}
 	return c.t("Nicht ausgeführt.") + " " + c.t("Es fehlt die Station. Wähle aus diesen Preisen die beste, die %s ankauft, und gib sell noch einmal mit station:", ware) + "\n" + SaubereToolErgebnis(kompaktesJSON(res.Text()), 900)
+}
+
+// preise sieht bei „Wo verkaufe ich mein Eis?“ gleich selbst im Markt nach.
+// Welche Ware gemeint ist, weiss Wingvox nur aus der Ladung; bei mehr als zwei
+// Waren fragt das Modell selbst.
+func (c *Controller) preise(ctx context.Context, tools []mcp.Tool) string {
+	if !istFrage(c.frage) || !reVerkaufsfrage.MatchString(c.frage) {
+		return ""
+	}
+	markt, ok := FindeTool(tools, "market")
+	if !ok {
+		return ""
+	}
+	schiffe := c.ziele()
+	if len(schiffe) == 0 {
+		for _, s := range c.buch.schiffe {
+			schiffe = append(schiffe, s)
+		}
+	}
+	an := map[string]bool{}
+	for _, s := range schiffe {
+		ladung, _ := s["cargo"].(map[string]any)
+		for w := range ladung {
+			an[w] = true
+		}
+	}
+	if len(an) == 0 || len(an) > 2 {
+		return ""
+	}
+	waren := make([]string, 0, len(an))
+	for w := range an {
+		waren = append(waren, w)
+	}
+	sort.Strings(waren)
+	out := ""
+	for _, w := range waren {
+		res, err := c.host.CallTool(ctx, markt.Name, map[string]any{"ware": w})
+		if err != nil || res == nil || res.IsError || istAbsage(res.Text()) {
+			continue
+		}
+		out += "\n" + c.t("Preise für %s:", w) + " " + SaubereToolErgebnis(kompaktesJSON(res.Text()), 600)
+	}
+	return out
 }

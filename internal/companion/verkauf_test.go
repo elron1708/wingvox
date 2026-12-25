@@ -72,3 +72,30 @@ func TestSaetzeAusDemMitschnitt(t *testing.T) {
 		}
 	}
 }
+
+func TestPreiseStehenBeiDerFrageDabei(t *testing.T) {
+	c, rufe := verkaufsCrew(t, "Wo verkaufe ich meine Werkzeuge am besten?")
+	tools := []mcp.Tool{{Name: "say"}, {Name: "order"}, {Name: "market"}}
+	if got := c.preise(context.Background(), tools); !strings.Contains(got, "221") || len(*rufe) != 1 {
+		t.Errorf("Preise fehlen: %q, %q", got, *rufe)
+	}
+	c.frage = "Verkauf die Werkzeuge"
+	if got := c.preise(context.Background(), tools); got != "" {
+		t.Errorf("Befehl ist keine Preisfrage: %q", got)
+	}
+}
+
+func TestModulBefehle(t *testing.T) {
+	c, rufe := verkaufsCrew(t, "Autohändler 1, reparier dein Triebwerk")
+	gib := func(a string) string {
+		return c.fuehreToolAus(context.Background(), provider.ToolCall{ID: "x", Name: "order", Arguments: a}, []mcp.Tool{{Name: "order"}}, nil)
+	}
+	gib(`{"order":"repair","ship":2}`)
+	if len(*rufe) != 1 || !strings.Contains((*rufe)[0], "repair_modules") {
+		t.Errorf("%q", *rufe)
+	}
+	c.frage = "Bau beim Autohändler 1 einen besseren Schild ein"
+	if got := gib(`{"order":"fit_module","ship":2,"slot":"shield_1"}`); !strings.Contains(got, "module") || len(*rufe) != 1 {
+		t.Errorf("Einbau ohne Modulnamen: %q, %q", got, *rufe)
+	}
+}

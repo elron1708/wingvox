@@ -138,6 +138,12 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		return nil, ctx.Err()
 	}
 
+	mitPlan := gemmaArt(c.model) && len(req.Tools) > 0 && len(req.Format) == 0
+	if mitPlan {
+		req.System += planHinweis(req.Tools)
+		req.Messages = planVerlauf(req.Messages)
+		req.Format = planForm(req.Tools)
+	}
 	messages := make([]ollamaMessage, 0, len(req.Messages)+1)
 	if strings.TrimSpace(req.System) != "" {
 		messages = append(messages, ollamaMessage{Role: "system", Content: req.System})
@@ -205,7 +211,7 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 	if len(req.Format) > 0 {
 		payload["format"] = req.Format
 	}
-	if len(req.Tools) > 0 {
+	if len(req.Tools) > 0 && !mitPlan {
 		tools := make([]map[string]any, 0, len(req.Tools))
 		for _, t := range req.Tools {
 			schema := schemaOderLeer(t.Schema)
@@ -286,6 +292,11 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 			Name:      name,
 			Arguments: args,
 		})
+	}
+	if mitPlan {
+		if rufe := planRufe(out.Text); len(rufe) > 0 {
+			out.ToolCalls, out.Text = rufe, ""
+		}
 	}
 	// Kleine Modelle schreiben Aufrufe manchmal als Text statt als Aufruf.
 	if len(out.ToolCalls) == 0 && len(req.Tools) > 0 {

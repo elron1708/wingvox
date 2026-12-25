@@ -87,7 +87,7 @@ func (c *Controller) absicht() string {
 	case reWitz.MatchString(c.frage):
 		return "\n" + c.t("Der Spieler will einen Witz hören: Erzähl mit say einen kurzen, fertigen Weltraumwitz mit Pointe. Erkläre ihn nicht.")
 	case nurFrage(c.frage):
-		return c.rechnung() + "\n" + c.t("Das ist nur eine Frage: Antworte mit say, kein order. Steht die Antwort nirgends hier, sag, dass du es nicht weißt.")
+		return c.rechnung() + "\n" + c.t("Das ist nur eine Frage: Kein order. Suche die Antwort in den Angaben hier (Schiffe mit zustand, Credits, Aufträge, Stationen) und sag sie mit say, mit Namen und Zahl. Preise zeigt market. Nur wenn auch Nachsehen nichts bringt, sag, dass du es nicht weißt.")
 	case c.istBefehl():
 		if len(c.ziele()) > 1 {
 			return "\n" + c.t("Das ist ein Befehl für mehrere Schiffe: Rufe in einer Antwort order für jedes einzeln auf (%s) und dann say mit einem kurzen Satz.", c.zielText())
@@ -282,6 +282,9 @@ func (c *Controller) pruefeBefehl(tool mcp.Tool, args map[string]any) string {
 	}
 	if halt := c.keinErsatz(args); halt != "" {
 		return halt
+	}
+	if strings.EqualFold(textFeld(args, "order"), "fit_module") && textFeld(args, "module") == "" {
+		return c.t("Nicht ausgeführt.") + " " + c.t("Es fehlt module: der Name des neuen Moduls, genau wie options ihn beim Händler schreibt.")
 	}
 	return c.welchesSchiff(tool, args)
 }
