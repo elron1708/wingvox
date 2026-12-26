@@ -194,7 +194,7 @@ func (c *Controller) missionslage(ctx context.Context, tools []mcp.Tool) string 
 		}
 		return c.t("Angenommene Aufträge des Spielers:") + "\n" + strings.Join(zeilen, "\n")
 	}
-	if text := c.besteAuftraege(doc.Missions.Boards, doc.Missions.Offers); text != "" && !reHierBeiMir.MatchString(c.frage) {
+	if text := c.besteAuftraege(doc.Missions.Boards, doc.Missions.Offers); text != "" {
 		return text
 	}
 	if brett := c.missionsbrett(res.Text()); brett != "" {
@@ -214,12 +214,22 @@ func (c *Controller) besteAuftraege(bretter, angebote []map[string]any) string {
 		orte[fmt.Sprint(b["station"])] = b
 	}
 	frei := slices.DeleteFunc(slices.Clone(angebote), func(o map[string]any) bool { return o["can_take_now"] == false })
+	kopf := c.t("Die lohnendsten Aufträge gerade:")
+	if reHierBeiMir.MatchString(c.frage) {
+		kopf = c.t("Im Sektor des Spielers gibt es gerade keinen freien Auftrag. Die lohnendsten anderswo:")
+		if nah := slices.DeleteFunc(slices.Clone(frei), func(o map[string]any) bool {
+			s := orte[fmt.Sprint(o["board"])]["sector"]
+			return s == nil || s != c.buch.spieler["sector"]
+		}); len(nah) > 0 {
+			frei, kopf = nah, c.t("Freie Aufträge im Sektor des Spielers, der beste zuerst:")
+		}
+	}
 	lohn := func(o map[string]any) float64 { n, _ := o["reward_credits"].(float64); return n }
 	sort.SliceStable(frei, func(i, j int) bool { return lohn(frei[i]) > lohn(frei[j]) })
 	if len(frei) == 0 {
 		return ""
 	}
-	text := c.t("Die lohnendsten Aufträge gerade:")
+	text := kopf
 	for _, o := range frei[:min(3, len(frei))] {
 		ort := orte[fmt.Sprint(o["board"])]
 		text += "\n- " + c.t("„%s“, %s, Lohn %s, anzunehmen am %s im Sektor %s", KuerzeText(textFeld(o, "title"), 110), textFeld(o, "difficulty"), textFeld(o, "reward"), textFeld(ort, "name"), textFeld(ort, "sector_name"))

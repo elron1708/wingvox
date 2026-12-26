@@ -41,8 +41,10 @@ func Hat(deutsch string) bool {
 }
 
 var englisch = map[string]string{
-	"Den Ort „%s“ finde ich nicht. Nenn mir bitte den genauen Namen.":     "I cannot find the place “%s”. Please tell me the exact name.",
-	"Sprich über die Schiffe („sie“), nicht zu ihnen. Ein einziger Satz.": "Talk about the ships (“they”), not to them. One single sentence.",
+	"Im Sektor des Spielers gibt es gerade keinen freien Auftrag. Die lohnendsten anderswo:": "There is no free mission in the player's sector right now. The best paid ones elsewhere:",
+	"Freie Aufträge im Sektor des Spielers, der beste zuerst:":                               "Free missions in the player's sector, the best one first:",
+	"Den Ort „%s“ finde ich nicht. Nenn mir bitte den genauen Namen.":                        "I cannot find the place “%s”. Please tell me the exact name.",
+	"Sprich über die Schiffe („sie“), nicht zu ihnen. Ein einziger Satz.":                    "Talk about the ships (“they”), not to them. One single sentence.",
 	"Schiff %v": "Ship %v",
 	"Dort gibt es %s zu kaufen, das Günstigste zuerst:":     "%s can be bought there, the cheapest first:",
 	"Dort lässt sich %s verkaufen, der beste Preis zuerst:": "%s can be sold there, the best price first:",

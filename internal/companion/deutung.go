@@ -331,7 +331,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	}
 	bedacht := map[string]bool{}
 	dazu := func(s map[string]any, wort, was string) {
-		if (wort == "dock" || wort == "fly_to") && reHierher.MatchString(was) {
+		if (wort == "dock" || wort == "fly_to") && (reHierher.MatchString(was) || reDieseStation.MatchString(was)) {
 			wort, was = kommHer, "" // „hier andocken“ heisst: beim Spieler
 		}
 		if (wort == "fly_to" || wort == "dock") && reArbeitsweg.MatchString(c.frage) {
@@ -382,6 +382,9 @@ var reWerft = regexp.MustCompile(`(?i)^\W*(?:(?:der|die|in|zur|a|the) )*(?:werft
 
 var reHierher = regexp.MustCompile(`(?i)^\W*(?:(?:direkt |gleich )?hier(?:her)?|her|(?:zu |bei )?mir|here|(?:to )?me|(?:the )?player|(?:zum |beim )?spieler)\W*$`)
 
+// reDieseStation: „Station“ ohne Namen ist die, an der der Spieler gerade ist.
+var reDieseStation = regexp.MustCompile(`(?i)^\W*(?:(?:zu|zur|der|die|diese[rn]?|meine[rn]?|seine[rn]?|deine[rn]?|to|my|the|this|your|his|spielers?|player\W?s?) )*(?:station|spielerstation|basis|base)(?: des spielers)?\W*$`)
+
 var reUebrige = regexp.MustCompile(`(?i)\brest|ander|übrig|\bbeide|other|\bboth\b`)
 
 var reWirklichAlle = regexp.MustCompile(`(?i)\b(?:alle|all) (?:\d|zwei|drei|vier|fünf|sechs|sieben|acht|(?:meine |deine |unsere |my |your )?(?:raum)?(?:schiffe|ships)|two|three|four|five|six|seven|eight)\b`)
@@ -390,10 +393,11 @@ var reWirklichAlle = regexp.MustCompile(`(?i)\b(?:alle|all) (?:\d|zwei|drei|vier
 // zaehlen genau die. Bei „Magpie wartet, der Rest kommt her“ gilt das Modell.
 func (c *Controller) schiffeAbgleichen(d *deutung) {
 	genannt := c.buch.genannte(c.frage)
-	if len(genannt) == 0 && d.einBefehl() && reWirklichAlle.MatchString(c.frage) && !reUebrige.MatchString(c.frage) {
+	alle := reWirklichAlle.MatchString(c.frage)
+	if len(genannt) == 0 && d.einBefehl() && alle {
 		genannt = c.gefuehrteListe() // „alle drei“: keines vergessen
 	}
-	if len(genannt) == 0 || !d.einBefehl() || reUebrige.MatchString(c.frage) {
+	if len(genannt) == 0 || !d.einBefehl() || !alle && reUebrige.MatchString(c.frage) {
 		return
 	}
 	drin := map[string]bool{}
@@ -411,7 +415,7 @@ func (c *Controller) schiffeAbgleichen(d *deutung) {
 	erster := d.auftraege[0]
 	for _, s := range genannt {
 		// Bei „Kestrel soll Magpie beschützen“ bekommt nur eines den Befehl.
-		if !hat[fmt.Sprint(s["id"])] && (len(gut) == 0 || reAlleSchiffe.MatchString(c.frage)) {
+		if !hat[fmt.Sprint(s["id"])] && (len(gut) == 0 || alle || reAlleSchiffe.MatchString(c.frage)) {
 			gut = append(gut, auftrag{s, erster.befehl, erster.was})
 		}
 	}

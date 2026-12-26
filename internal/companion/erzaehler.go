@@ -178,14 +178,17 @@ func (f *figur) merke(zeile string) {
 }
 
 // ganzeSaetze kuerzt am Satzende. Halbe Saetze spinnt ein kleines Modell weiter.
+// reSatzende: Der Punkt in „60.700“ beendet keinen Satz.
+var reSatzende = regexp.MustCompile(`[.!?](?:\s|$)`)
+
 func ganzeSaetze(text string, laenge int) string {
 	text = strings.TrimSpace(text)
 	if len([]rune(text)) <= laenge {
 		return text
 	}
 	kurz := string([]rune(text)[:laenge])
-	if i := strings.LastIndexAny(kurz, ".!?"); i > 0 {
-		return kurz[:i+1]
+	if enden := reSatzende.FindAllStringIndex(kurz, -1); len(enden) > 0 {
+		return kurz[:enden[len(enden)-1][0]+1]
 	}
 	return KuerzeText(text, laenge)
 }

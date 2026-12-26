@@ -238,3 +238,33 @@ func TestUnbekannterOrtUndVerbot(t *testing.T) {
 		t.Errorf("%+v", d)
 	}
 }
+
+func TestStationOhneNamenIstDieDesSpielers(t *testing.T) {
+	for was, soll := range map[string]bool{"Station": true, "meine Station": true, "zu meiner Station": true, "the player's station": true, "Merialis-Handelsstation": false, "Varna Station": false, "": false} {
+		if reDieseStation.MatchString(was) != soll {
+			t.Error(was)
+		}
+	}
+}
+
+func TestAuftraegeBeimSpielerUndGanzeSaetze(t *testing.T) {
+	c, _ := verkaufsCrew(t, "Ich suche eine Mission für mich hier")
+	c.buch.spieler = map[string]any{"id": float64(9), "sector": float64(49)}
+	bretter := []map[string]any{{"station": float64(1), "sector": float64(49), "name": "Posten A", "sector_name": "Merialis"}, {"station": float64(2), "sector": float64(50), "name": "Posten B", "sector_name": "Ostukar"}}
+	fern := map[string]any{"board": float64(2), "title": "Fern", "reward": "90.000 Cr", "reward_credits": float64(90000)}
+	nah := map[string]any{"board": float64(1), "title": "Nah", "reward": "60.700 Cr", "reward_credits": float64(60700)}
+	if text := c.besteAuftraege(bretter, []map[string]any{fern, nah}); !strings.Contains(text, "Nah") || strings.Contains(text, "Fern") {
+		t.Error(text)
+	}
+	if text := c.besteAuftraege(bretter, []map[string]any{fern}); !strings.Contains(text, "keinen freien Auftrag") || !strings.Contains(text, "Fern") {
+		t.Error(text)
+	}
+	if got := ganzeSaetze("Du bekommst Geld. Es sind 60.700 Credits für dich.", 30); got != "Du bekommst Geld." {
+		t.Error(got)
+	}
+	c, _ = verkaufsCrew(t, "Du sollst die beiden alle drei Raumschiffe an die Arbeit schicken")
+	d := &deutung{art: artBefehl, auftraege: []auftrag{{c.buch.beimNamen("Autohändler 1")[0], "arbeit", ""}, {c.buch.beimNamen("Autohändler 2")[0], "arbeit", ""}}}
+	if c.schiffeAbgleichen(d); len(d.auftraege) != 3 {
+		t.Errorf("%+v", d.auftraege)
+	}
+}
