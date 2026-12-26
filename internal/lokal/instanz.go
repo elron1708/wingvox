@@ -290,12 +290,6 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 	}
 }
 
-// beendeMitNachdruck bittet den Prozess hoeflich zu beenden und beendet ihn
-// nach dem Zeitlimit hart, damit weder Prozess noch Wait-Goroutine haengen.
-func beendeMitNachdruck(p Prozess, warte time.Duration) {
-	beendeMitWarten(p, nil, warte)
-}
-
 func beendeMitWarten(p Prozess, done <-chan struct{}, warte time.Duration) {
 	if p == nil {
 		return

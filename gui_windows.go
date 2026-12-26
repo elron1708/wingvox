@@ -93,7 +93,6 @@ type app struct {
 	trayStart   *walk.Action
 	trayStop    *walk.Action
 	trayExit    *walk.Action
-	trayAktiv   bool
 	trayTooltip string
 
 	// uebersetzbare Texte fuer den sofortigen Sprachwechsel
@@ -109,7 +108,6 @@ type app struct {
 	schriftGross     *walk.Font
 
 	// Einrichtung / Anbieter / Besatzung
-	startBereich      *walk.Composite
 	anbieterCombo     *walk.ComboBox
 	anbieterIDs       []string
 	anbieterHinweis   *walk.TextLabel
@@ -170,7 +168,6 @@ type app struct {
 	customModell             *walk.LineEdit
 	warteEdit                *walk.LineEdit
 	bildschirmBtn            *walk.PushButton
-	grakaLabel               *walk.Label
 	grakaCombo               *walk.ComboBox
 	spielOrdnerEdit          *walk.LineEdit
 	ordnerBtn                *walk.PushButton
@@ -182,7 +179,6 @@ type app struct {
 	storytellerCheck         *walk.CheckBox
 
 	lokalStatusLabel *walk.TextLabel
-	lokalWechselBtn  *walk.PushButton
 	testChatEdit     *walk.LineEdit
 	testChatAntwort  *walk.TextEdit
 	testChatStatus   *walk.TextLabel

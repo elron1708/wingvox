@@ -460,20 +460,6 @@ func (a *app) waehleSpielordner() {
 
 // ---------- Fehlertexte ----------
 
-func fehlerMitSchritt(err error, schritt string) string {
-	if err == nil {
-		return ""
-	}
-	msg := strings.TrimSpace(err.Error())
-	if strings.Contains(msg, "Was du jetzt tust:") {
-		return msg
-	}
-	if schritt == "" {
-		schritt = "Prüfe deine Eingaben und versuche es noch einmal."
-	}
-	return msg + " Was du jetzt tust: " + schritt
-}
-
 func (a *app) zeigeTestStatus(text string) {
 	weich(a.testStatusLabel.SetText(text))
 }

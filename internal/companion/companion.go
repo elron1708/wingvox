@@ -1797,11 +1797,6 @@ func sayText(tool mcp.Tool, args map[string]any) string {
 	return ""
 }
 
-// anbieterFehler uebersetzt Anbieter-Fehler in einfache Sprache mit Tipp.
-func anbieterFehler(err error) error {
-	return anbieterFehlerSprache(err, "de")
-}
-
 // AnbieterFehlerFuer liefert eine sprachabhaengige Klartext-Meldung mit Tipp.
 func AnbieterFehlerFuer(err error, sprache string) error {
 	return anbieterFehlerSprache(err, sprache)
