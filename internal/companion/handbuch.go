@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"galaxyspar/internal/mcp"
@@ -58,8 +59,12 @@ func (c *Controller) handbuchText(ctx context.Context, tools []mcp.Tool) string 
 	text := ""
 	if len(c.seiten) > 0 {
 		var teile []string
-		for _, s := range c.waehleSeiten(ctx, frage) {
-			teile = append(teile, s.Name()+". "+s.Zeilen(frage, maxSeitenText))
+		seiten := c.waehleSeiten(ctx, frage)
+		if i := wissen.Stichwortseite(c.seiten, frage); i >= 0 && !slices.Contains(seiten, c.seiten[i]) {
+			seiten = append(seiten, c.seiten[i])
+		}
+		for _, s := range seiten {
+			teile = append(teile, s.Name()+":\n"+s.Zeilen(frage, maxSeitenText))
 		}
 		text = strings.Join(teile, "\n")
 	} else if tool, ok := FindeTool(tools, "handbook"); ok {

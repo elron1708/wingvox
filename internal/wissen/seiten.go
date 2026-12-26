@@ -3,7 +3,10 @@ package wissen
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"slices"
 	"strings"
+	"unicode"
 )
 
 // Seite ist eine Seite aus dem Handbuch des Spiels. Wingvox liest es einmal ganz
@@ -123,4 +126,43 @@ func (s Seite) Zeilen(frage string, laenge int) string {
 		return Kuerzen(s.Text, laenge)
 	}
 	return Kuerzen(strings.Join(gut, "\n"), laenge)
+}
+
+// Stichwortseite sucht die Seite, auf der die seltenen Woerter der Frage stehen,
+// etwa „Radar“ oder „Farbe“. Aus der Ueberschrift allein sieht man das nicht.
+// -1 heisst: Keine Seite sticht heraus.
+func Stichwortseite(seiten []Seite, frage string) int {
+	texte := make([][]string, len(seiten))
+	for i, s := range seiten {
+		texte[i] = inWorte(s.Titel + " " + s.Text)
+	}
+	noten := make([]float64, len(seiten))
+	for _, w := range suchWoerter(strings.ToLower(frage)) {
+		if len([]rune(w)) < 4 {
+			continue
+		}
+		w = stamm(w)
+		var drin []int
+		for i, t := range texte {
+			if slices.ContainsFunc(t, func(x string) bool { return strings.HasPrefix(x, w) }) {
+				drin = append(drin, i)
+			}
+		}
+		for _, i := range drin {
+			noten[i] += math.Log(float64(len(seiten)) / float64(len(drin)))
+		}
+	}
+	beste := -1
+	for i, n := range noten {
+		if n >= stichwortNote && (beste < 0 || n > noten[beste]) {
+			beste = i
+		}
+	}
+	return beste
+}
+
+const stichwortNote = 4.2 // etwa ein Wort, das im ganzen Handbuch nur auf einer Seite steht
+
+func inWorte(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 }

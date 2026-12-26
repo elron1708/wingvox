@@ -140,14 +140,14 @@ art:
 - question: Er will etwas wissen oder einen Rat.
 - talk: Plaudern, Gruß, Dank, Lob, Gefühl, Witz, Verbot. Kein Schiff soll etwas Neues tun.
 
-thema bei question:
-- ships: was die geführten Schiffe tun, geladen haben, wo sie sind, wie es ihnen geht, Statusbericht
-- own: das Schiff, in dem der Spieler selbst sitzt („mein Schiff“): Zustand, Ladung, Laderaum
-- me: ob du selbst etwas kannst („kannst du …“), nicht wo oder wie der Spieler etwas macht
-- money: Kontostand
-- missions: Aufträge, was dafür noch fehlt oder zu liefern ist, wie viel Zeit bleibt
-- enemies: Feinde und Gefahr
-- game: wie das Spiel funktioniert, wo oder wie man etwas baut, kauft, repariert oder aufrüstet, was etwas kostet
+thema bei question. Prüfe von oben nach unten:
+- game: wie, wo oder womit man im Spiel etwas macht, was eine Taste, ein Zeichen oder ein Wort bedeutet, was etwas kostet, was passiert, wenn man etwas tut. Das gilt auch, wenn es dabei um sein Schiff oder um Aufträge geht: „Wie steige ich aus meinem Schiff aus?“
+- me: ob du selbst etwas kannst („kannst du …“)
+- money: Kontostand jetzt
+- missions: welche Aufträge es gerade gibt, was dafür noch fehlt, wie viel Zeit bleibt
+- own: wie es gerade um das Schiff steht, in dem der Spieler selbst sitzt („mein Schiff“): Zustand, Ladung, Laderaum
+- ships: was die geführten Schiffe gerade tun, geladen haben, wo sie sind, wie es ihnen geht, Statusbericht
+- enemies: Feinde und Gefahr in der Nähe
 - other: alles andere
 
 Befehle:
@@ -166,14 +166,14 @@ art:
 - question: They want to know something or want advice.
 - talk: chatting, greeting, thanks, praise, feeling, joke, prohibition. No ship shall do anything new.
 
-thema for question:
-- ships: what the ships you lead do, carry, where they are, how they are, status report
-- own: the ship the player sits in themselves ("my ship"): condition, cargo, hold
-- me: whether you yourself can do something ("can you …"), not where or how the player does something
-- money: account balance
-- missions: missions, what is still missing or to be delivered, the time left
-- enemies: enemies and danger
-- game: how the game works, where or how to build, buy, repair or upgrade something, what something costs
+thema for question. Check from top to bottom:
+- game: how, where or with what one does something in the game, what a key, sign or word means, what something costs, what happens if one does something. This also holds if it is about their ship or missions: "How do I leave my ship?"
+- me: whether you yourself can do something ("can you …")
+- money: account balance now
+- missions: which missions there are right now, what is still missing, the time left
+- own: how the ship the player sits in themselves ("my ship") is doing right now: condition, cargo, hold
+- ships: what the ships you lead are doing right now, carry, where they are, how they are, status report
+- enemies: enemies and danger nearby
 - other: everything else
 
 Orders:
@@ -281,7 +281,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		`"orders":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"ship":{"type":"string","enum":` + string(liste1) + `},` +
 		`"order":{"type":"string","enum":` + string(liste2) + `},"what":{"type":"string"}},"required":["ship","order"]}},` +
 		`"art":{"type":"string","enum":["` + artBefehl + `","` + artFrage + `","` + artPlausch + `"]},` +
-		`"thema":{"type":"string","enum":["ships","own","me","money","missions","enemies","game","other"]}},"required":["sinn","orders","art","thema"]}`)
+		`"thema":{"type":"string","enum":["game","me","money","missions","own","ships","enemies","other"]}},"required":["sinn","orders","art","thema"]}`)
 	text := c.t("Du heißt %s.", c.cfg.BegleiterName) + " " + c.t("Geführte Schiffe:") + "\n" + liste
 	if name := textFeld(c.buch.spieler, "name"); name != "" {
 		text += c.t("Eigenes Schiff des Spielers: %s", name) + "\n"
@@ -289,6 +289,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	if c.zuvor != "" {
 		text += c.t("Davor:") + " " + c.zuvor + "\n"
 	}
+	text += c.lernHinweis(c.frage)
 	text += "\n" + c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400))
 	antwort := c.kurzeAnfrage(ctx, "verstehen", system, text, schema, 160+45*len(auswahl)) // je Schiff eine Zeile
 	var roh struct {
@@ -501,7 +502,10 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	if !hatSay || !hatOrder || c.mehrereFunksprueche(ereignis) || reBedingung.MatchString(c.frage) && !istFrage(c.frage) {
 		return "", false
 	}
-	d := c.deute(ctx, tools)
+	if text, gemeint := c.vergissGelerntes(); gemeint {
+		return c.sprich(ctx, tools, text), true
+	}
+	d := c.wendeGelerntesAn(c.deute(ctx, tools))
 	if d == nil || ctx.Err() != nil {
 		return "", ctx.Err() != nil
 	}
@@ -519,6 +523,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		return c.sprich(ctx, tools, c.t("Dein eigenes Schiff fliegst nur du. Befehle gebe ich an: %s.", c.gefuehrteNamen())), true
 	}
 	c.protokoll("info", c.t("Verstanden als: %s", d.text()))
+	c.lerneAusKorrektur(d, time.Now())
 	beginn, tatsachen := time.Now(), ""
 	defer func() {
 		if erledigt {
@@ -599,13 +604,46 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return "", false
 		}
 		tatsachen = fakten
-		return c.sprich(ctx, tools, c.redeInRolle(ctx, fakten, c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier. Steht die Antwort nicht da, sag ihm das. Nur die Antwort, kein Spruch danach.", fakten))), true
+		return c.sprich(ctx, tools, c.redeInRolle(ctx, gesprochen(fakten), c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier. Steht die Antwort nicht da, sag ihm das. Nur die Antwort, kein Spruch danach.", fakten))), true
 	}
-	auftragText := c.t("Antworte darauf. Kündige keine Taten an und erfinde keine Neuigkeiten.")
+	auftragText := c.t(plauschAbsicht(c.frage)) + " " + c.t("Kündige keine Taten an und erfinde keine Neuigkeiten.")
 	if len(c.buch.beimNamen(c.frage)) > 0 || reSchiffswort.MatchString(c.frage) {
 		auftragText = c.t("Zur Einordnung, was gerade los ist:") + "\n" + c.schiffsbericht() + "\n" + auftragText
 	}
 	return c.sprich(ctx, tools, c.redeInRolle(ctx, "", auftragText)), true
+}
+
+var (
+	rePlauschTadel  = regexp.MustCompile(`(?i)\b(?:falsch|unsinn|quatsch|stuss|blödsinn|nerv\w*|dumm\w*|versteh\w* (?:mich|du|gar) \w*|hör\w* (?:mir )?(?:mal )?zu|kapier\w*|wrong|nonsense|stupid|annoying|listen to me)\b`)
+	rePlauschDank   = regexp.MustCompile(`(?i)\b(?:dank\w*|merci|thx|thanks|thank you)\b`)
+	rePlauschLob    = regexp.MustCompile(`(?i)\b(?:gut gemacht|super|klasse|spitze|toll\w*|prima|perfekt|stark|bravo|well done|great|good job|awesome|nice)\b`)
+	rePlauschWitz   = regexp.MustCompile(`(?i)\b(?:witz\w*|joke\w*)\b`)
+	rePlauschGruss  = regexp.MustCompile(`(?i)^\W*(?:hallo|hi|hey|moin|servus|guten (?:morgen|tag|abend)|hello|good (?:morning|evening))\b`)
+	rePlauschGefuhl = regexp.MustCompile(`(?i)\bich bin (?:\w+ )?(?:müde|traurig|fertig|kaputt|genervt|sauer|allein|einsam|gestresst|krank)\b|\b(?:langweil\w*|mir geht'?s|i'?m (?:tired|sad|bored|lonely))\b`)
+)
+
+// plauschAbsicht gibt auch beim Plaudern genau eine Absicht vor, siehe
+// antwortAbsicht. Sonst sagt ein kleines Modell zu allem „Alles klar“.
+func plauschAbsicht(worte string) string {
+	switch {
+	case nurVerbot(worte):
+		return "Bestätige ihm in einem Satz, dass ihr das nicht macht."
+	case rePlauschWitz.MatchString(worte):
+		return "Erzähl ihm einen kurzen, harmlosen Witz."
+	case rePlauschTadel.MatchString(worte):
+		return "Er ist unzufrieden mit dir. Entschuldige dich kurz und frag, was du anders machen sollst."
+	case rePlauschDank.MatchString(worte):
+		return "Er bedankt sich. Sag ihm in deiner Art, dass du das gern gemacht hast."
+	case rePlauschLob.MatchString(worte):
+		return "Er lobt. Freu dich in deiner Art kurz darüber."
+	case rePlauschGruss.MatchString(worte):
+		return "Grüß ihn in deiner Art zurück."
+	case rePlauschGefuhl.MatchString(worte):
+		return "Er erzählt, wie es ihm geht. Geh mitfühlend darauf ein."
+	case istFrage(worte):
+		return "Beantworte genau diese Frage ehrlich."
+	}
+	return "Sag ihm in deiner Art, was du zu genau dem meinst, was er gesagt hat. Ergibt der Satz keinen Sinn, frag nach, was er meint."
 }
 
 func (d *deutung) text() string {

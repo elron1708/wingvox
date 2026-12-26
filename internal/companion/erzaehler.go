@@ -32,6 +32,7 @@ type figur struct {
 type erzaehler struct {
 	spieler, sprache, vergangenheit string
 	wuensche                        string
+	neuigkeiten                     []string // was gerade in der Galaxie geschieht, das Neueste zuerst
 	figuren                         map[string]*figur
 	begleiter                       map[string]bool // Begleiter des Spielers sind keine Figuren
 	ziel                            string          // wer im aktuellen Ereignis antworten soll
@@ -283,12 +284,14 @@ func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw s
 	e.ziel, e.letzterFehler, e.festgefahren, e.schreibtBuch, e.imGefecht = "", "", false, false, false
 	e.zusatz, e.schiffskurs = nil, nil
 	var doc struct {
-		Events []map[string]any `json:"events"`
-		Moment map[string]any   `json:"moment"`
+		Events    []map[string]any `json:"events"`
+		Overheard []map[string]any `json:"overheard"`
+		Moment    map[string]any   `json:"moment"`
 	}
 	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
 		return ""
 	}
+	c.merkeNeuigkeiten(doc.Events, doc.Overheard, doc.Moment)
 	var antworten, buch, ruhig map[string]any
 	zerstoert := map[any]bool{}
 	for _, ev := range doc.Events {
@@ -976,7 +979,53 @@ func (c *Controller) antwortPlan(ev map[string]any, f *figur, worte string) stri
 		f.erzaehlt = append(f.erzaehlt, n)
 		return c.t("Sie erzählt %s jetzt genau diese Neuigkeit in eigenen Worten: „%s“", e.nameDesSpielers(), KuerzeText(n, 200))
 	}
+	if n := c.wasLosIst(f); n != "" {
+		return c.t("Sie erzählt %s jetzt genau diese Neuigkeit in eigenen Worten: „%s“", e.nameDesSpielers(), n)
+	}
 	return c.t("Sie gibt offen zu, dass sie nichts Neues weiß.")
+}
+
+// wasLosIst liefert der Figur etwas Wahres aus dem Spiel, das sie noch nicht
+// erzaehlt hat, damit sie nicht ausweicht.
+func (c *Controller) wasLosIst(f *figur) string {
+	for _, n := range c.erz.neuigkeiten {
+		if !slices.Contains(f.erzaehlt, n) {
+			f.erzaehlt = append(f.erzaehlt, n)
+			return n
+		}
+	}
+	return ""
+}
+
+const maxNeuigkeiten = 12
+
+// merkeNeuigkeiten sammelt, was in der Galaxie geschieht: Nachrichten aus dem
+// Logbuch der Figuren, neue Herren eines Sektors und Feinde in der Naehe.
+func (c *Controller) merkeNeuigkeiten(ereignisse, mitgehoert []map[string]any, moment map[string]any) {
+	e := &c.erz
+	neu := func(n string) {
+		n = KuerzeText(strings.TrimSpace(n), 200)
+		if n == "" || slices.Contains(e.neuigkeiten, n) {
+			return
+		}
+		e.neuigkeiten = append([]string{n}, e.neuigkeiten...)
+		e.neuigkeiten = e.neuigkeiten[:min(len(e.neuigkeiten), maxNeuigkeiten)]
+	}
+	for _, o := range mitgehoert {
+		if textFeld(o, "event") == "sector_owner_changed" && textFeld(o, "name") != "" && textFeld(o, "new") != "" {
+			neu(c.t("Der Sektor %s gehört jetzt %s.", textFeld(o, "name"), textFeld(o, "new")))
+		}
+	}
+	for _, ev := range ereignisse {
+		for _, z := range alsListe(ev["their_logbook_lately"]) {
+			if n, ok := strings.CutPrefix(fmt.Sprint(z), "Nachrichten: "); ok {
+				neu(n)
+			}
+		}
+	}
+	if n, _ := moment["enemies_within_40_km"].(float64); n > 0 && textFeld(moment, "sector_name") != "" {
+		neu(c.t("Im Sektor %s treiben sich gerade Feinde herum.", textFeld(moment, "sector_name")))
+	}
 }
 
 var reWillWissen = regexp.MustCompile(`(?i)\binfos?\b|\binformation|neuigkeit|\bwas (?:weißt|hast) du\b|anzubieten|\berzähl|was gibt'?s neues|geheimnis|what do you know|\bnews\b|tell me|offer`)

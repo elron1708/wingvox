@@ -17,21 +17,33 @@ import (
 
 // Auskunft holt zu einer Frage die Tatsachen aus dem Spiel. Das Modell fasst sie
 // danach nur noch in Worte. Leer heisst: Dafuer braucht es die Werkzeuge.
-func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema string) string {
-	if reMarktfrage.MatchString(c.frage) && !reGeschaeft.MatchString(c.frage) {
-		if text := c.marktlage(ctx, tools); text != "" {
-			return text
-		}
-	}
+// themaZu berichtigt, wo das Modell ein Thema leicht verwechselt.
+func (c *Controller) themaZu(thema string) string {
 	if reLadung.MatchString(c.frage) && len(c.ziele()) > 0 {
 		thema = "ships" // „Karl, was hast du geladen?“
 	}
 	if thema != "me" && reKannstDu.MatchString(c.frage) && reAufruesten.MatchString(c.frage) {
 		thema = "me" // „Kannst du die Händler aufrüsten?“ fragt nach ihm, nicht nach dem Handbuch
 	}
+	if thema == "me" && !reAnDich.MatchString(c.frage) {
+		thema = "game" // „Gibts nen Autopiloten?“ fragt nach dem Spiel, nicht nach dem Begleiter
+	}
+	if reSpielregel.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 && slices.Contains([]string{"missions", "own", "ships", "money", "enemies"}, thema) {
+		thema = "game" // „Was passiert, wenn ein Auftrag scheitert?“ steht im Handbuch, nicht in der Lage
+	}
 	if thema == "missions" && (reGeschaeft.MatchString(c.frage) || len(c.buch.beimNamen(c.frage)) > 0 && !reAuftragswort.MatchString(c.frage)) {
 		thema = "ships" // „Wie viele Energiezellen hat er gekauft?“
 	}
+	return thema
+}
+
+func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema string) string {
+	if reMarktfrage.MatchString(c.frage) && !reGeschaeft.MatchString(c.frage) {
+		if text := c.marktlage(ctx, tools); text != "" {
+			return text
+		}
+	}
+	thema = c.themaZu(thema)
 	switch thema {
 	case "ships", "own":
 		c.frischeLage(ctx, tools)
@@ -173,6 +185,17 @@ func (c *Controller) gemeinteSchiffe() string {
 		return ""
 	}
 	return c.t("Diese Schiffe gehören dem Spieler, du führst sie für ihn: %s.", strings.Join(namen, ", ")) + "\n"
+}
+
+var (
+	reAnDich     = regexp.MustCompile(`(?i)\b(?:du|dich|dir|deine?[rmns]?|ihr|euch|eure?[rmns]?|you|your|yourself|kannste|biste|haste)\b`)
+	reSpielregel = regexp.MustCompile(`(?i)\b(?:löhne|zahltag|gehalt|payday|wages)\b|\b(?:leute|crew|mannschaft) (?:\w+ )?bezahl\w*|\bwas passiert\b|\bwie funktionier\w*|\bw(?:ozu|ofür)\b|\bwas (?:bedeute\w*|bringt mir|ist (?:ein|eine|so ein|so eine|ne|nen))\b|\bwie (?:benutz|bekomm|krieg|mach|kaper|gründ|bau|steig|wechsl|kauf|verkauf|reparier|dock|land|wehr|änder|setz|öffn|find|nehm|nutz|schalt|bedien)\w* (?:ich|man)\b|\bwhat happens\b|\bhow (?:do i|does|can i)\b|\bwhat (?:is an?|does .* mean)\b`)
+	reUeberzeile = regexp.MustCompile(`(?m)^.{1,120}:\n`)
+)
+
+// gesprochen macht aus Tatsachen den sicheren Text: Ueberschriften liest niemand vor.
+func gesprochen(fakten string) string {
+	return strings.TrimSpace(reUeberzeile.ReplaceAllString(fakten, ""))
 }
 
 // faehigkeiten: was der Begleiter selbst tun kann.

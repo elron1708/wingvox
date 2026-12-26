@@ -18,3 +18,17 @@ func TestDeutscheFrageFindetEnglischesHandbuch(t *testing.T) {
 		t.Errorf("Fuellwoerter bleiben uebrig: %q", b)
 	}
 }
+
+func TestStichwortseite(t *testing.T) {
+	var seiten []Seite
+	for i := 0; i < 70; i++ {
+		seiten = append(seiten, Seite{"Kapitel", "Seite", "Das Schiff und die Station."})
+	}
+	seiten = append(seiten, Seite{"Fliegen", "Dein Bildschirm", "Rote Markierungen auf dem Radar sind Feinde."})
+	if i := Stichwortseite(seiten, "Was heißen die Punkte auf dem Radar?"); i != 70 {
+		t.Errorf("Radar steht auf Seite 70, nicht %d", i)
+	}
+	if i := Stichwortseite(seiten, "Wie zähme ich ein Pferd auf dem Schiff?"); i != -1 {
+		t.Errorf("dazu steht nichts im Handbuch, gewählt: %d", i)
+	}
+}

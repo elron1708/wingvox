@@ -155,6 +155,7 @@ type Controller struct {
 	// Gefuehrter Betrieb lokaler Modelle (siehe gefuehrt.go)
 	buch            bordbuch
 	deut            *deutung          // was der Spieler im aktuellen Satz will
+	lern            lernstand         // aus Korrekturen Gelerntes, siehe lernen.go
 	zuvor           string            // Satz davor und was daraus wurde
 	wesen           string            // Charakter, den der Spieler festgelegt hat
 	angebot         []befehlsart      // Befehle, die das Spiel gerade anbietet

@@ -1,0 +1,136 @@
+package companion
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func lernCrew(t *testing.T) *Controller {
+	t.Helper()
+	c, _ := verkaufsCrew(t, "")
+	c.SetzeKonfigurationspfad(t.TempDir() + "/config.json")
+	return c
+}
+
+func (c *Controller) hoere(satz, art, befehl, thema string, jetzt time.Time) {
+	c.frage = satz
+	d := &deutung{art: art, thema: thema}
+	if befehl != "" {
+		d.auftraege = []auftrag{{schiff: c.gefuehrteListe()[0], befehl: befehl}}
+	}
+	c.lerneAusKorrektur(d, jetzt)
+}
+
+func TestLerntAusKorrektur(t *testing.T) {
+	c := lernCrew(t)
+	jetzt := time.Now()
+	c.hoere("Schick die Händler los", artBefehl, "fly_to", "", jetzt)
+	c.hoere("Nein, die sollen handeln", artBefehl, "auto_trade", "", jetzt.Add(20*time.Second))
+
+	// Nach einem Neustart steht es in der Datei.
+	d := lernCrew(t)
+	d.SetzeKonfigurationspfad(c.konfigurationspfad())
+	d.frage = "Schick mal die Händler los"
+	if h := d.lernHinweis(d.frage); !strings.Contains(h, "auto_trade") {
+		t.Fatalf("kein Hinweis: %q", h)
+	}
+	got := d.wendeGelerntesAn(&deutung{art: artPlausch})
+	if got.art != artBefehl || len(got.auftraege) == 0 || got.auftraege[0].befehl != "auto_trade" {
+		t.Errorf("gelernter Befehl gilt nicht: %+v", got)
+	}
+	for _, anders := range []string{"Schick die Händler nicht los", "Wann schickst du die Händler los?", "Alle Schiffe sofort zu mir", "Schick die Piraten in die Hölle"} {
+		if g, note := d.gelerntZu(anders); note >= aehnlichGenug {
+			t.Errorf("%q gilt faelschlich als %+v (%.2f)", anders, g, note)
+		}
+	}
+
+	d.frage = "Vergiss alles, was du gelernt hast"
+	if _, gemeint := d.vergissGelerntes(); !gemeint || len(d.lern.liste) != 0 {
+		t.Error("nicht vergessen")
+	}
+	if _, err := os.Stat(d.gelerntPfad()); !os.IsNotExist(err) {
+		t.Error("Datei ist noch da")
+	}
+}
+
+func TestLerntNurBeiKlarerKorrektur(t *testing.T) {
+	jetzt := time.Now()
+	for name, f := range map[string]func(c *Controller){
+		"umentschieden": func(c *Controller) {
+			c.hoere("Schick die Händler los", artBefehl, "auto_trade", "", jetzt)
+			c.hoere("Nein, die sollen doch lieber anhalten", artBefehl, "hold", "", jetzt)
+		},
+		"zu spaet": func(c *Controller) {
+			c.hoere("Schick die Händler los", artBefehl, "hold", "", jetzt)
+			c.hoere("Nein, die sollen handeln", artBefehl, "auto_trade", "", jetzt.Add(5*time.Minute))
+		},
+		"kein Widerspruch": func(c *Controller) {
+			c.hoere("Schick die Händler los", artBefehl, "hold", "", jetzt)
+			c.hoere("Magpie soll handeln", artBefehl, "auto_trade", "", jetzt)
+		},
+		"schon richtig verstanden": func(c *Controller) {
+			c.hoere("Schick die Händler los", artBefehl, "auto_trade", "", jetzt)
+			c.hoere("Nein, beide sollen handeln", artBefehl, "auto_trade", "", jetzt)
+		},
+		"Ort gehoert dazu": func(c *Controller) {
+			c.hoere("Bring sie weg", artBefehl, "hold", "", jetzt)
+			c.hoere("Nein, die sollen nach Varna", artBefehl, "fly_to", "", jetzt)
+		},
+	} {
+		c := lernCrew(t)
+		if f(c); len(c.lern.liste) != 0 {
+			t.Errorf("%s: gelernt %+v", name, c.lern.liste)
+		}
+	}
+}
+
+func TestErklaerungImZweitenAnlaufUndWiderspruch(t *testing.T) {
+	c := lernCrew(t)
+	jetzt := time.Now()
+	c.hoere("Lasst es krachen", artBefehl, "attack", "", jetzt)
+	c.hoere("Nein, falsch", artPlausch, "", "", jetzt)
+	c.hoere("Ich meinte, ihr sollt Erz abbauen", artBefehl, "auto_mine", "", jetzt)
+	if len(c.lern.liste) != 1 || c.lern.liste[0].Befehl != "auto_mine" {
+		t.Fatalf("Erklaerung im zweiten Anlauf verloren: %+v", c.lern.liste)
+	}
+	c.hoere("Lasst es krachen", artBefehl, "auto_mine", "", jetzt)
+	c.hoere("Falsch, ihr sollt warten", artBefehl, "hold", "", jetzt)
+	if len(c.lern.liste) != 0 {
+		t.Errorf("Widerspruch muss das Gelernte loeschen: %+v", c.lern.liste)
+	}
+}
+
+func TestFigurHatImmerEtwasZuErzaehlen(t *testing.T) {
+	c := lernCrew(t)
+	c.merkeNeuigkeiten(nil, []map[string]any{{"event": "sector_owner_changed", "name": "Sarynos", "new": "Axiom"}},
+		map[string]any{"enemies_within_40_km": 2.0, "sector_name": "Braiasha"})
+	f := &figur{name: "Kira"}
+	a := c.antwortPlan(map[string]any{}, f, "Was weißt du?")
+	b := c.antwortPlan(map[string]any{}, f, "Was weißt du noch? Erzähl!")
+	nennt(t, a+b, "Sarynos", "Braiasha")
+	if a == b {
+		t.Error("zweimal dieselbe Neuigkeit")
+	}
+	if !strings.Contains(c.antwortPlan(map[string]any{}, f, "Was weißt du?"), "nichts Neues") {
+		t.Error("ohne Neuigkeit muss sie es zugeben")
+	}
+}
+
+func TestSpielregelOderLage(t *testing.T) {
+	for frage, regel := range map[string]bool{
+		"Was passiert, wenn ich einen Auftrag versemmel?": true, "Wie kapere ich ein Schiff?": true, "Wie benutz ich den Laser?": true, "Wann muss ich meine Leute bezahlen?": true,
+		"Welche Aufträge gibt es hier?": false, "Wie lange habe ich noch?": false, "Wie viel hab ich geladen?": false, "Wie geht es den Schiffen?": false, "Was ist mit meinem Schiff los?": false,
+	} {
+		if reSpielregel.MatchString(frage) != regel {
+			t.Errorf("%s: %v", frage, !regel)
+		}
+	}
+	if reAnDich.MatchString("Gibts nen Autopiloten, der für mich landet?") || !reAnDich.MatchString("Kannst du handeln?") {
+		t.Error("Anrede falsch erkannt")
+	}
+	if got := gesprochen("Stationen: Abdocken:\nKlicke auf Abdocken.\nFertig: Du fliegst."); got != "Klicke auf Abdocken.\nFertig: Du fliegst." {
+		t.Errorf("Ueberschrift bleibt stehen: %q", got)
+	}
+}
