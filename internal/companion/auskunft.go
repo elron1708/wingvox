@@ -173,7 +173,7 @@ func (c *Controller) faehigkeiten(tools []mcp.Tool) string {
 		kann = append(kann, c.befehlKurz(a.wort))
 	}
 	if reAufruesten.MatchString(c.frage) && slices.ContainsFunc(c.befehlsarten(tools), func(a befehlsart) bool { return a.wort == "fit_module" }) {
-		return c.t("Ja, das kannst du bei den Schiffen, die du führst: %s. Das Schiff muss dafür an einer Station mit Modulhändler angedockt sein. Der Spieler sagt dir nur, welches Schiff welches Modul bekommen soll.", strings.Join(namen, ", "))
+		return c.t("Ja, das kannst du. Die KI-Schiffe, die du steuerst und aufrüsten kannst: %s. Das Schiff muss dafür an einer Station mit Modulhändler angedockt sein. Der Spieler sagt dir nur, welches Schiff welches Modul bekommen soll.", strings.Join(namen, ", "))
 	}
 	return c.t("Du führst diese Schiffe des Spielers: %s. Das kannst du ihnen befehlen: %s. Das Schiff, in dem der Spieler sitzt, fliegt nur er selbst.", strings.Join(namen, ", "), strings.Join(kann, "; "))
 }

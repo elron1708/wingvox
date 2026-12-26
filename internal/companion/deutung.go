@@ -702,7 +702,11 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 	if n := len(c.buch.notizen); n > 0 {
 		text += c.t("Das sollst du dir merken:") + " " + strings.Join(c.buch.notizen, " / ") + "\n"
 	}
-	text += c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400)) + "\n" + auftrag
+	gehoert := c.frage
+	if c.deut != nil && c.deut.art == artFrage && c.deut.thema == "money" && !istFrage(c.frage) && len(strings.Fields(c.frage)) < 6 {
+		gehoert = c.t("Wie viele Credits habe ich?") // „Michelle Credits habe ich“ spricht er sonst nach
+	}
+	text += c.t("Der Spieler sagt: „%s“", KuerzeText(gehoert, 400)) + "\n" + auftrag
 	if len(schiffe) == 1 {
 		text += " " + c.t("Nenne dabei %s beim Namen.", schiffe[0])
 	}
@@ -745,6 +749,11 @@ func (c *Controller) redetMitSchiffen(spruch string) bool {
 		return strings.EqualFold(strings.TrimSpace(anrede), textFeld(s, "name"))
 	})
 }
+
+var (
+	reJa   = regexp.MustCompile(`(?i)^\W*(?:ja|yes)\b`)
+	reNein = regexp.MustCompile(`(?i)^\W*(?:nein|nee|no|nope)\b`)
+)
 
 var reAufzaehlung = regexp.MustCompile(`(?m)\s*^- `)
 
@@ -892,6 +901,9 @@ func (c *Controller) untreu(spruch, sicher string) string {
 	}
 	if sicher == "" {
 		return ""
+	}
+	if reJa.MatchString(sicher) && reNein.MatchString(spruch) {
+		return c.t("widerspricht den Tatsachen")
 	}
 	bekannt := map[string]bool{}
 	for _, z := range reZahl.FindAllString(sicher+" "+c.frage, -1) {

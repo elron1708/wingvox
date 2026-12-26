@@ -313,3 +313,10 @@ func TestSpielerRedetVonSichSelbst(t *testing.T) {
 		}
 	}
 }
+
+func TestNeinTrotzJaFaelltAuf(t *testing.T) {
+	c, _ := verkaufsCrew(t, "")
+	if c.untreu("Nein, das geht nicht.", "Ja, das kannst du.") == "" || c.untreu("Ja, das geht.", "Ja, das kannst du.") != "" {
+		t.Error("Widerspruch nicht erkannt")
+	}
+}

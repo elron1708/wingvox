@@ -41,12 +41,14 @@ func Hat(deutsch string) bool {
 }
 
 var englisch = map[string]string{
+	"widerspricht den Tatsachen":          "contradicts the facts",
+	"Wie viele Credits habe ich?":         "How many credits do I have?",
 	"Zur Einordnung, was gerade los ist:": "For context, what is going on right now:",
-	"Ja, das kannst du bei den Schiffen, die du führst: %s. Das Schiff muss dafür an einer Station mit Modulhändler angedockt sein. Der Spieler sagt dir nur, welches Schiff welches Modul bekommen soll.": "Yes, you can do that with the ships you lead: %s. The ship has to be docked at a station with a module dealer. The player just tells you which ship gets which module.",
-	"Im Sektor des Spielers gibt es gerade keinen freien Auftrag. Die lohnendsten anderswo:":                                                                                                               "There is no free mission in the player's sector right now. The best paid ones elsewhere:",
-	"Freie Aufträge im Sektor des Spielers, der beste zuerst:":                                                                                                                                             "Free missions in the player's sector, the best one first:",
-	"Den Ort „%s“ finde ich nicht. Nenn mir bitte den genauen Namen.":                                                                                                                                      "I cannot find the place “%s”. Please tell me the exact name.",
-	"Sprich über die Schiffe („sie“), nicht zu ihnen. Ein einziger Satz.":                                                                                                                                  "Talk about the ships (“they”), not to them. One single sentence.",
+	"Ja, das kannst du. Die KI-Schiffe, die du steuerst und aufrüsten kannst: %s. Das Schiff muss dafür an einer Station mit Modulhändler angedockt sein. Der Spieler sagt dir nur, welches Schiff welches Modul bekommen soll.": "Yes, you can do that. The AI ships you steer and can upgrade: %s. The ship has to be docked at a station with a module dealer. The player just tells you which ship gets which module.",
+	"Im Sektor des Spielers gibt es gerade keinen freien Auftrag. Die lohnendsten anderswo:": "There is no free mission in the player's sector right now. The best paid ones elsewhere:",
+	"Freie Aufträge im Sektor des Spielers, der beste zuerst:":                               "Free missions in the player's sector, the best one first:",
+	"Den Ort „%s“ finde ich nicht. Nenn mir bitte den genauen Namen.":                        "I cannot find the place “%s”. Please tell me the exact name.",
+	"Sprich über die Schiffe („sie“), nicht zu ihnen. Ein einziger Satz.":                    "Talk about the ships (“they”), not to them. One single sentence.",
 	"Schiff %v": "Ship %v",
 	"Dort gibt es %s zu kaufen, das Günstigste zuerst:":     "%s can be bought there, the cheapest first:",
 	"Dort lässt sich %s verkaufen, der beste Preis zuerst:": "%s can be sold there, the best price first:",
