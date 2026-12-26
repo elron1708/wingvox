@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -164,6 +165,63 @@ func Stichwortseiten(seiten []Seite, frage string) (out []Seite) {
 	}
 	return out
 }
+
+// Stellen sucht einzelne Absaetze, in denen mehrere Woerter der Frage zusammen stehen.
+// So findet sich auch, was unter einer ganz anderen Ueberschrift steht.
+func Stellen(seiten []Seite, frage string, anzahl int) (out []string) {
+	var absaetze []string
+	for _, s := range seiten {
+		for _, z := range strings.Split(s.Text, "\n") {
+			if !reTaste.MatchString(z) {
+				absaetze = append(absaetze, z)
+			}
+		}
+	}
+	noten, treffer := make([]float64, len(absaetze)), make([]int, len(absaetze))
+	gesehen := map[string]bool{}
+	for _, w := range suchWoerter(strings.ToLower(frage)) {
+		if w = stamm(w); len([]rune(w)) < 4 || gesehen[w] {
+			continue
+		}
+		gesehen[w] = true
+		var drin []int
+		for i, s := range absaetze {
+			if slices.ContainsFunc(inWorte(s), func(x string) bool { return strings.HasPrefix(x, w) }) {
+				drin = append(drin, i)
+			}
+		}
+		for _, i := range drin {
+			noten[i] += math.Log(float64(len(absaetze)) / float64(len(drin)))
+			treffer[i]++
+		}
+	}
+	for len(out) < anzahl && len(absaetze) > 0 {
+		beste := slices.Index(noten, slices.Max(noten))
+		if noten[beste] < stichwortNote {
+			break
+		}
+		if treffer[beste] > 1 {
+			out = append(out, absaetze[beste])
+		}
+		noten[beste] = 0
+	}
+	return out
+}
+
+// Tasten sammelt die Tastenzeilen aller Seiten, jede einmal.
+func Tasten(seiten []Seite) (out []string) {
+	for _, s := range seiten {
+		for _, z := range strings.Split(s.Text, "\n") {
+			if reTaste.MatchString(z) && !slices.Contains(out, z) {
+				out = append(out, z)
+			}
+		}
+	}
+	return out
+}
+
+// reTaste: „SHIFT + A: Autopilot zur Markierung“
+var reTaste = regexp.MustCompile(`^(?:(?:Linke|Rechte|Mittlere) Maustaste|Mausrad|(?:Left|Right|Middle) mouse\w*(?: button)?|Mouse wheel|[A-Z]|F\d+|\d|[A-Z]{2,}(?:[ +]+[A-Z0-9]+)*|(?:[A-Z] / )+[A-Z])(?: \([^)]*\))?: `)
 
 const stichwortNote = 4.2 // etwa ein Wort, das im ganzen Handbuch nur auf einer Seite steht
 

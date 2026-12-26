@@ -92,7 +92,7 @@ func TestLiesHandbuchHoltJedesKapitel(t *testing.T) {
 		}
 		return textErgebnis(`{"pages":[{"chapter":"Karte","title":"Zoom","text":"Mit dem Mausrad."}]}`), nil
 	}}
-	if s := c.liesHandbuch(context.Background(), mcp.Tool{Name: "handbook"}); len(s) != 2 || s[1].Titel != "Zoom" {
+	if s := c.liesHandbuch(context.Background(), mcp.Tool{Name: "handbook"}); len(s) != 2+len(wissen.Tipps("de")) || s[1].Titel != "Zoom" {
 		t.Errorf("%+v", s)
 	}
 }

@@ -41,7 +41,12 @@ func Hat(deutsch string) bool {
 }
 
 var englisch = map[string]string{
-	"Das finde ich im Handbuch nicht.": "I can't find that in the handbook.",
+	"Dazu finde ich in den Hilfetexten nichts Sicheres.": "I can't find anything certain about that in the help texts.",
+	"Prüfe streng, ob die Antwort im Text steht. stelle: der Satz aus dem Text, der sie belegt, sonst leer. belegt: nur true, wenn dieser Satz genau das sagt.": "Check strictly whether the answer is in the text. stelle: the sentence from the text that proves it, otherwise empty. belegt: only true if that sentence says exactly this.",
+	"Text:\n%s\n\nFrage: %s\nAntwort: %s": "Text:\n%s\n\nQuestion: %s\nAnswer: %s",
+	"Alle Tasten":                         "All keys",
+	"Weitere Stellen":                     "Other passages",
+	"Das finde ich im Handbuch nicht.":    "I can't find that in the handbook.",
 	"Auf der Seite wird nichts verneint. Sag, was dort steht, und behaupte nicht, dass etwas nicht geht.": "The page denies nothing. Say what it says and do not claim that something is impossible.",
 	"Sag es mit anderen Worten als vorher.":                                                                                       "Say it in other words than before.",
 	"Seine Frage war: „%s“":                                                                                                       "Their question was: “%s”",

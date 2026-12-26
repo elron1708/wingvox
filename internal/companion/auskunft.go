@@ -31,6 +31,9 @@ func (c *Controller) themaZu(thema string) string {
 	if reSpielregel.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 && slices.Contains([]string{"missions", "own", "ships", "money", "enemies"}, thema) {
 		thema = "game" // „Was passiert, wenn ein Auftrag scheitert?“ steht im Handbuch, nicht in der Lage
 	}
+	if (thema == "own" || thema == "other" || thema == "ships" && len(c.buch.beimNamen(c.frage)) == 0) && reKannMan.MatchString(c.frage) && !reLeisten.MatchString(c.frage) {
+		thema = "game" // „Kann ich Fracht abwerfen?“ fragt, was das Spiel erlaubt
+	}
 	if thema == "missions" && (reGeschaeft.MatchString(c.frage) || len(c.buch.beimNamen(c.frage)) > 0 && !reAuftragswort.MatchString(c.frage)) {
 		thema = "ships" // „Wie viele Energiezellen hat er gekauft?“
 	}
@@ -189,7 +192,9 @@ func (c *Controller) gemeinteSchiffe() string {
 
 var (
 	reAnDich     = regexp.MustCompile(`(?i)\b(?:du|dich|dir|deine?[rmns]?|ihr|euch|eure?[rmns]?|you|your|yourself|kannste|biste|haste)\b`)
-	reSpielregel = regexp.MustCompile(`(?i)\b(?:löhne|zahltag|gehalt|payday|wages)\b|\b(?:leute|crew|mannschaft) (?:\w+ )?bezahl\w*|\bwas passiert\b|\bwie funktionier\w*|\bw(?:ozu|ofür)\b|\bwas (?:bedeute\w*|bringt mir|ist (?:ein|eine|so ein|so eine|ne|nen))\b|\bwie (?:benutz|bekomm|krieg|mach|kaper|gründ|bau|steig|wechsl|kauf|verkauf|reparier|dock|land|wehr|änder|setz|öffn|find|nehm|nutz|schalt|bedien)\w* (?:ich|man)\b|\bwhat happens\b|\bhow (?:do i|does|can i)\b|\bwhat (?:is an?|does .* mean)\b`)
+	reSpielregel = regexp.MustCompile(`(?i)\b(?:löhne|zahltag|gehalt|payday|wages)\b|\b(?:leute|crew|mannschaft) (?:\w+ )?bezahl\w*|\bwas passiert\b|\bworan (?:liegt|kann)\b|\bwas mach\w* ich falsch\b|\b(?:warum|wieso|weshalb) (?:geht|klappt|funktioniert|kann ich)\b|\b(?:geht|klappt|funktioniert) (?:\w+ )?(?:nicht|dauernd|ständig)\b|\bwhy (?:can't|does|won't)\b|\bwhat am i doing wrong\b|\bwie funktionier\w*|\bw(?:ozu|ofür)\b|\bwas (?:bedeute\w*|bringt mir|ist (?:ein|eine|so ein|so eine|ne|nen))\b|\bwie (?:benutz|bekomm|krieg|mach|kaper|gründ|bau|steig|wechsl|kauf|verkauf|reparier|dock|land|wehr|änder|setz|öffn|find|nehm|nutz|schalt|bedien)\w* (?:ich|man)\b|\bwhat happens\b|\bhow (?:do i|does|can i)\b|\bwhat (?:is an?|does .* mean)\b`)
+	reKannMan    = regexp.MustCompile(`(?i)^(?:\S+ )?(?:kann|darf|könnte) (?:ich|man)\b|^(?:\S+ )?can (?:i|you)\b|^gibt'?s?\b|^is there\b|\bwoher weiß ich\b|^wo (?:seh|änder|stell|krieg|bekomm)\w* ich\b|\bwie (?:\p{L}{3,}) (?:ich|man)\b|\bhow (?:do|can) (?:i|you)\b|\b(?:warum|wieso|weshalb|why)\b.*\b(?:nicht|nichts|kein\w*|not|\w+n't)\b|\b(?:nicht|nichts|kein\w*|not|\w+n't)\b.*\b(?:warum|wieso|weshalb|why)\b|\bzu heiß|\bhängt fest\b|\bwird nicht (?:gebaut|fertig)\b|\btoo hot\b|\bhow do i know\b|^where (?:can|do) i see\b`)
+	reLeisten    = regexp.MustCompile(`(?i)\bwie (?:viel|lange|weit|voll|schnell|geht|steht|heiß)\b|\bleisten\b|\bafford\b|\bplatz\b|\bnoch\b|\breicht\b|\broom\b|\bstill\b`)
 	reUeberzeile = regexp.MustCompile(`(?m)^.{1,120}:\n`)
 )
 
@@ -197,6 +202,9 @@ var (
 // Das Verzeichnis der Tasten auch nicht.
 func gesprochen(fakten string) string {
 	zeilen := slices.DeleteFunc(strings.Split(reUeberzeile.ReplaceAllString(fakten, ""), "\n"), func(z string) bool { return strings.Count(z, "[") > 2 })
+	if len(zeilen) > 12 {
+		zeilen = slices.DeleteFunc(zeilen, reTastenzeile.MatchString)
+	}
 	return strings.TrimSpace(strings.Join(zeilen, "\n"))
 }
 

@@ -38,6 +38,9 @@ func (c *Controller) liesHandbuch(ctx context.Context, tool mcp.Tool) []wissen.S
 	if len(seiten) > 0 && menues.Text != "" {
 		seiten = append(seiten, menues)
 	}
+	if len(seiten) > 0 {
+		seiten = append(seiten, wissen.Tipps(c.spracheJetzt())...)
+	}
 	return seiten
 }
 
@@ -77,6 +80,13 @@ func (c *Controller) handbuchText(ctx context.Context, tools []mcp.Tool) string 
 		c.gelesen = append(c.gelesen, seiten...)
 		for _, s := range seiten {
 			teile = append(teile, s.Titel+":\n"+reNaechsteSeite.ReplaceAllString(s.Zeilen(frage, maxSeitenText), ""))
+		}
+		if tasten := wissen.Tasten(c.seiten); len(tasten) > 0 && reTastenfrage.MatchString(c.frage) {
+			teile = append(teile, c.t("Alle Tasten")+":\n"+strings.Join(tasten, "\n"))
+		}
+		rest := slices.DeleteFunc(slices.Clone(offen), func(s wissen.Seite) bool { return slices.Contains(seiten, s) })
+		if stellen := wissen.Stellen(rest, frage, 2); len(stellen) > 0 {
+			teile = append(teile, c.t("Weitere Stellen")+":\n"+strings.Join(stellen, "\n"))
 		}
 		text = strings.Join(teile, "\n")
 	} else if tool, ok := FindeTool(tools, "handbook"); ok {
@@ -118,7 +128,25 @@ func (c *Controller) waehleSeiten(ctx context.Context, seiten []wissen.Seite, fr
 	return out
 }
 
-var reEinstellen = regexp.MustCompile(`(?i)einstell|\bstell\w*\b|festleg|\bset\b`)
+var reEinstellen = regexp.MustCompile(`(?i)(?:änder|anpass|festleg|leg\w* ich|\bchange\b|\bset\b)|einstell|\bstell\w*\b|festleg|\bset\b`)
+
+// belegt fragt nach, ob ein „Nein“ wirklich im Text steht.
+func (c *Controller) belegt(ctx context.Context, fakten, antwort string) bool {
+	schema := json.RawMessage(`{"type":"object","properties":{"stelle":{"type":"string"},"belegt":{"type":"boolean"}},"required":["stelle","belegt"]}`)
+	var urteil struct {
+		Belegt bool `json:"belegt"`
+	}
+	roh := c.kurzeAnfrage(ctx, "nachpruefen", c.t("Prüfe streng, ob die Antwort im Text steht. stelle: der Satz aus dem Text, der sie belegt, sonst leer. belegt: nur true, wenn dieser Satz genau das sagt."),
+		c.t("Text:\n%s\n\nFrage: %s\nAntwort: %s", fakten, KuerzeText(c.frage, 200), antwort), schema, 120)
+	return json.Unmarshal([]byte(roh), &urteil) == nil && urteil.Belegt
+}
+
+var (
+	reJaNein   = regexp.MustCompile(`(?i)^(?:\S+ )?(?:kann|darf|könnte|gibt'?s?|can|is there)\b`)
+	reGibtKein = regexp.MustCompile(`(?i)\bes gibt (?:hier |im Spiel )?kein|\bthere (?:is|are) no\b`)
+)
+
+var reTastenfrage = regexp.MustCompile(`(?i)\b(?:tasten?\w*|tastatur\w*|knopf|knöpfe\w*|kürzel|drück\w*|keys?|button|hotkey\w*|press)\b`)
 
 var reNaechsteSeite = regexp.MustCompile(`(?i)[:,;]?\s*\(?(?:siehe|see)(?: die| the)? (?:nächste|next) (?:seite|page)\)?`)
 
@@ -132,8 +160,18 @@ func (c *Controller) beantworteSpielfrage(ctx context.Context, tools []mcp.Tool,
 		// Ein „geht nicht“, das auf der Seite nirgends steht, ist meist erfunden.
 		antwort = antworte(fakten + "\n" + c.t("Auf der Seite wird nichts verneint. Sag, was dort steht, und behaupte nicht, dass etwas nicht geht."))
 	}
-	if len(c.gelesen) == 0 || !reStehtNicht.MatchString(antwort) {
+	if len(c.gelesen) == 0 {
 		return antwort, fakten
+	}
+	if len(c.gelesen) > 1 && antwort == vorgelesen(gesprochen(fakten)) {
+		// Mehrere Seiten am Stueck vorzulesen hilft niemandem.
+		return c.t("Dazu finde ich in den Hilfetexten nichts Sicheres."), fakten
+	}
+	if !reStehtNicht.MatchString(antwort) {
+		if !(reNein.MatchString(antwort) || reKannMan.MatchString(c.frage) && reJaNein.MatchString(c.frage) || reGibtKein.MatchString(antwort)) || c.belegt(ctx, fakten, antwort) {
+			return antwort, fakten
+		}
+		antwort = c.t("Dazu finde ich in den Hilfetexten nichts Sicheres.") // lieber zugeben als „geht nicht“ erfinden
 	}
 	mehr := c.handbuchText(ctx, tools)
 	if mehr == "" {

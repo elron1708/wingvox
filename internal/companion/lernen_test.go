@@ -214,3 +214,12 @@ func TestRatIstKeinBefehl(t *testing.T) {
 		}
 	}
 }
+
+func TestFrageWasDasSpielErlaubt(t *testing.T) {
+	for frage, thema := range map[string]string{"Kann ich Fracht über Bord werfen?": "game", "Kann ich noch was laden?": "own", "Wie voll ist mein Tank?": "own", "Mein Laser ist zu heiß, was tun?": "game", "Wie viel Ladung hab ich?": "own", "Wie stoße ich überflüssige Ladung ab?": "game", "My turrets are not shooting, why?": "game", "Woher weiß ich, welches Material der Werft fehlt?": "game", "Woran liegt das, dass mein Laser nicht schießt?": "game"} {
+		c, _ := verkaufsCrew(t, frage)
+		if got := c.themaZu("own"); got != thema {
+			t.Errorf("%s: %s", frage, got)
+		}
+	}
+}

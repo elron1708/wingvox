@@ -32,3 +32,21 @@ func TestStichwortseiten(t *testing.T) {
 		t.Errorf("dazu steht nichts im Handbuch, gewählt: %v", got)
 	}
 }
+
+func TestStellenUndTasten(t *testing.T) {
+	seiten := []Seite{
+		{Titel: "Dein Bildschirm", Text: "Unten links ist dein Schiff. Wenn der Rumpf aufgebraucht ist, ist das Schiff verloren.\nF12: Steuerungshilfe"},
+		{Titel: "Ziele", Text: "Erfasse einen Feind.\nR: Nächster Feind\nSHIFT + A: Autopilot\nLinke Maustaste: Feuern"},
+		{Titel: "Handel", Text: "Kaufe Waren billig.\nR: Nächster Feind\nMerke: Preise schwanken."},
+	}
+	if got := Tasten(seiten); len(got) != 4 {
+		t.Errorf("Tasten: %q", got)
+	}
+	for i := 0; i < 60; i++ {
+		seiten = append(seiten, Seite{Text: "Hier steht etwas ganz anderes über ein Schiff."})
+	}
+	got := Stellen(seiten, "Was passiert, wenn der Rumpf von meinem Schiff verloren geht?", 2)
+	if len(got) == 0 || !strings.Contains(got[0], "Rumpf aufgebraucht") {
+		t.Errorf("Stellen: %q", got)
+	}
+}

@@ -630,7 +630,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		}
 		text, belegt := c.beantworteSpielfrage(ctx, tools, fakten, func(fakten string) string {
 			auftrag := c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier. Steht die Antwort nicht da, sag ihm das. Nur die Antwort, kein Spruch danach.", fakten)
-			if reTastenzeile.MatchString(fakten) {
+			if reTastenzeile.MatchString(fakten) && (reWoWie.MatchString(c.frage) || reTastenfrage.MatchString(c.frage)) {
 				auftrag += " " + c.t("Braucht er eine Taste, nenne sie so, wie sie in der Tastenzeile steht, zum Beispiel „F“.")
 			}
 			if strings.Count(fakten, "\n") > 3 {
