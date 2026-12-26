@@ -1,10 +1,13 @@
 package companion
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
+	"sort"
 	"strings"
 
 	"galaxyspar/internal/mcp"
@@ -179,7 +182,81 @@ func (c *Controller) marktlage(ctx context.Context, tools []mcp.Tool) string {
 	if _, fehler := mcpFehlerAusText(res.Text()); fehler {
 		return ""
 	}
-	return c.t("Marktpreise für %s, das Beste steht vorn:", c.wareName(ware)) + "\n" + KuerzeText(schlankesJSON(res.Text()), 1800)
+	kauft := reWillKaufen.MatchString(c.frage) && !reVerkaufsfrage.MatchString(c.frage)
+	liste := c.preisliste(res.Text(), kauft)
+	if liste == "" {
+		return ""
+	}
+	if kauft {
+		return c.t("Dort gibt es %s zu kaufen, das Günstigste zuerst:", c.wareName(ware)) + liste
+	}
+	return c.t("Dort lässt sich %s verkaufen, der beste Preis zuerst:", c.wareName(ware)) + liste
+}
+
+var (
+	reWillKaufen = regexp.MustCompile(`(?i)kauf|günstig|billig|\bbuy\b|cheap|(?:be|her)komm|wo krieg`)
+	reAnkauf     = regexp.MustCompile(`(?i)bought|buyer|buys|demand|sell_to`) // hier nimmt die Station die Ware ab
+	reVerkauf    = regexp.MustCompile(`(?i)sold|seller|sells|offer|suppl|buy_from`)
+)
+
+// preisliste macht aus der Marktantwort drei Zeilen, nach dem Preis geordnet.
+// Aus rohen Listen liest ein kleines Modell den falschen Preis ab.
+func (c *Controller) preisliste(raw string, kauft bool) string {
+	type angebot struct {
+		ort   string
+		preis float64
+	}
+	var passend, alle []angebot
+	gesucht := reAnkauf
+	if kauft {
+		gesucht = reVerkauf
+	}
+	var suche func(v any, liste string)
+	suche = func(v any, liste string) {
+		switch x := v.(type) {
+		case []any:
+			for _, e := range x {
+				suche(e, liste)
+			}
+		case map[string]any:
+			ort := textFeld(x, "name", "station_name", "station")
+			if s := textFeld(x, "sector_name"); s != "" && ort != "" {
+				ort += c.t(", Sektor %s", s)
+			}
+			for _, k := range sortierteFelder(x) {
+				if preis, ok := x[k].(float64); ok && ort != "" && strings.Contains(strings.ToLower(k), "price") {
+					a := angebot{ort, preis}
+					alle = append(alle, a)
+					if gesucht.MatchString(liste) {
+						passend = append(passend, a)
+					}
+					break
+				}
+			}
+			for _, k := range sortierteFelder(x) {
+				suche(x[k], k)
+			}
+		}
+	}
+	var doc any
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return ""
+	}
+	suche(doc, "")
+	if len(passend) > 0 {
+		alle = passend
+	}
+	slices.SortStableFunc(alle, func(a, b angebot) int {
+		if kauft {
+			return cmp.Compare(a.preis, b.preis)
+		}
+		return cmp.Compare(b.preis, a.preis)
+	})
+	text := ""
+	for _, a := range alle[:min(3, len(alle))] {
+		text += "\n- " + a.ort + ": " + c.t("%s Credits je Stück", c.tausender(a.preis))
+	}
+	return text
 }
 
 // genannteWare findet die Ware, von der die Rede ist, auch in „Schildkomponente“.
@@ -205,4 +282,13 @@ func (c *Controller) genannteWare(text string) string {
 		pruefe(k, n)
 	}
 	return beste
+}
+
+func sortierteFelder(m map[string]any) []string {
+	felder := make([]string, 0, len(m))
+	for k := range m {
+		felder = append(felder, k)
+	}
+	sort.Strings(felder)
+	return felder
 }

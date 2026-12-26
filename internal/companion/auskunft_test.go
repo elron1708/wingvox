@@ -177,3 +177,13 @@ func TestAchtSchiffeUndUngenaueSaetze(t *testing.T) {
 		t.Error("zu streng")
 	}
 }
+
+func TestPreislisteOrdnetNachPreis(t *testing.T) {
+	c, _ := verkaufsCrew(t, "")
+	raw := `{"market":{"sold_at":[{"name":"Mine","sector_name":"Ostukar","price":20},{"name":"Dock","price":12}],"bought_at":[{"name":"Werk","price":44},{"name":"Skyhook","price":61}]}}`
+	for kauft, soll := range map[bool]string{false: "\n- Skyhook: 61 Credits je Stück\n- Werk: 44 Credits je Stück", true: "\n- Dock: 12 Credits je Stück\n- Mine, Sektor Ostukar: 20 Credits je Stück"} {
+		if got := c.preisliste(raw, kauft); got != soll {
+			t.Errorf("%v: %q", kauft, got)
+		}
+	}
+}

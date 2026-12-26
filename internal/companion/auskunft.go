@@ -23,6 +23,9 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 			return text
 		}
 	}
+	if reLadung.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) > 0 {
+		thema = "ships" // „Karl, was hast du geladen?“
+	}
 	switch thema {
 	case "ships", "own":
 		c.frischeLage(ctx, tools)
@@ -138,6 +141,8 @@ func (c *Controller) eigenesSchiff() string {
 	return text
 }
 
+var reLadung = regexp.MustCompile(`(?i)gelad|ladung|an bord|\b(?:cargo|loaded|carry(?:ing)?|aboard)\b`)
+
 var reLaderaum = regexp.MustCompile(`(?i)laden|lade ?raum|platz|passt|passen|kapazität|fracht|\b(?:cargo|hold|load|fit|space|capacity|carry)\b`)
 
 // faehigkeiten: was der Begleiter selbst tun kann.
@@ -175,6 +180,8 @@ func (c *Controller) missionslage(ctx context.Context, tools []mcp.Tool) string 
 	var doc struct {
 		Missions struct {
 			Active []map[string]any `json:"active"`
+			Boards []map[string]any `json:"boards"`
+			Offers []map[string]any `json:"offers"`
 		} `json:"missions"`
 	}
 	if json.Unmarshal([]byte(res.Text()), &doc) != nil {
@@ -187,6 +194,9 @@ func (c *Controller) missionslage(ctx context.Context, tools []mcp.Tool) string 
 		}
 		return c.t("Angenommene Aufträge des Spielers:") + "\n" + strings.Join(zeilen, "\n")
 	}
+	if text := c.besteAuftraege(doc.Missions.Boards, doc.Missions.Offers); text != "" && !reHierBeiMir.MatchString(c.frage) {
+		return text
+	}
 	if brett := c.missionsbrett(res.Text()); brett != "" {
 		return brett
 	}
@@ -194,6 +204,27 @@ func (c *Controller) missionslage(ctx context.Context, tools []mcp.Tool) string 
 		return c.t("Der Spieler hat gerade keinen Auftrag angenommen.")
 	}
 	return ""
+}
+
+// besteAuftraege nennt die drei mit dem hoechsten Lohn. Aus einer langen Liste
+// zaehlt ein kleines Modell nur Orte auf.
+func (c *Controller) besteAuftraege(bretter, angebote []map[string]any) string {
+	orte := map[string]map[string]any{}
+	for _, b := range bretter {
+		orte[fmt.Sprint(b["station"])] = b
+	}
+	frei := slices.DeleteFunc(slices.Clone(angebote), func(o map[string]any) bool { return o["can_take_now"] == false })
+	lohn := func(o map[string]any) float64 { n, _ := o["reward_credits"].(float64); return n }
+	sort.SliceStable(frei, func(i, j int) bool { return lohn(frei[i]) > lohn(frei[j]) })
+	if len(frei) == 0 {
+		return ""
+	}
+	text := c.t("Die lohnendsten Aufträge gerade:")
+	for _, o := range frei[:min(3, len(frei))] {
+		ort := orte[fmt.Sprint(o["board"])]
+		text += "\n- " + c.t("„%s“, %s, Lohn %s, anzunehmen am %s im Sektor %s", KuerzeText(textFeld(o, "title"), 110), textFeld(o, "difficulty"), textFeld(o, "reward"), textFeld(ort, "name"), textFeld(ort, "sector_name"))
+	}
+	return text
 }
 
 var reFortschritt = regexp.MustCompile(`(\d+)/(\d+) ([^\s]+)`)
