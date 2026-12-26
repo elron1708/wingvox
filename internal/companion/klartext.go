@@ -218,7 +218,13 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 		feldname := map[string]string{"fly_to": "sector", "dock": "station"}[befehl]
 		ort := c.sucheOrt(ctx, tools, feldname, was)
 		if ort == nil {
-			return nil, nil, false
+			// Ob der Spieler eine Station oder einen Sektor meint, sagt er selten.
+			anders := map[string]string{"fly_to": "dock", "dock": "fly_to"}[befehl]
+			feldname = map[string]string{"fly_to": "sector", "dock": "station"}[anders]
+			if ort = c.sucheOrt(ctx, tools, feldname, was); ort == nil {
+				return nil, []string{c.t("Den Ort „%s“ finde ich nicht. Nenn mir bitte den genauen Namen.", was)}, true
+			}
+			befehl = anders
 		}
 		zusatz[feldname] = ort
 	}

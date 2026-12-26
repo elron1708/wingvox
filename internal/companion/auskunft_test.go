@@ -3,6 +3,7 @@ package companion
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -221,5 +222,19 @@ func TestMeldungGehtAnDenSpieler(t *testing.T) {
 		if c.redetMitSchiffen(satz) != zumSchiff {
 			t.Error(satz)
 		}
+	}
+}
+
+func TestUnbekannterOrtUndVerbot(t *testing.T) {
+	c, rufe := verkaufsCrew(t, "Autohändler 1 soll nach Varna fliegen")
+	tools := []mcp.Tool{spielOrderGanz, {Name: "map"}, {Name: "say"}}
+	_, absagen, ok := c.gibBefehle(context.Background(), tools, "", "fly_to", "Varna", c.buch.beimNamen("Autohändler 1"))
+	if !ok || len(absagen) != 1 || strings.Contains(fmt.Sprint(*rufe), "fly_to") {
+		t.Errorf("%v %v %v", ok, absagen, *rufe)
+	}
+	c, _ = verkaufsCrew(t, "Verkauft bloß nichts")
+	c.model = &drehbuchModell{deutungen: []string{`{"sinn":"nichts verkaufen","art":"order","thema":"other","orders":[]}`}}
+	if d := c.deute(context.Background(), tools); d == nil || d.art != artPlausch {
+		t.Errorf("%+v", d)
 	}
 }

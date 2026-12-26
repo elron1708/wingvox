@@ -23,7 +23,7 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 			return text
 		}
 	}
-	if reLadung.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) > 0 {
+	if reLadung.MatchString(c.frage) && len(c.ziele()) > 0 {
 		thema = "ships" // „Karl, was hast du geladen?“
 	}
 	switch thema {

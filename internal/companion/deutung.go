@@ -186,6 +186,8 @@ var (
 
 var reAuftragAnnehmen = regexp.MustCompile(`(?i)\b(?:nimm|nehmt|übernimm|übernehmt|annehmen|take|accept)\b.*(?:auftr[aä]g|mission|job|patrouille)|(?:auftr[aä]g|mission)\S*.*\bannehmen\b`)
 
+var reNichts = regexp.MustCompile(`(?i)\b(?:nichts?|niemand|nothing|don't|do not)\b`)
+
 var reArbeitsweg = regexp.MustCompile(`(?i)\b(?:handels|bergbau|abbau)[- ]?route\b|\b(?:trade|trading|mining) route\b`)
 
 var reStation = regexp.MustCompile(`(?i)\b(?:station|außenposten|raumhafen|outpost|spaceport)\b`)
@@ -311,6 +313,10 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		return d
 	}
 	if len(roh.Orders) == 0 && d.art == artBefehl {
+		if nurVerbot(c.frage) || reNichts.MatchString(c.frage) && !istFrage(c.frage) {
+			d.art = artPlausch // „Verkauft bloß nichts“: nichts zu tun, nur bestaetigen
+			return d
+		}
 		if istFrage(c.frage) || reFragtSinn.MatchString(d.sinn) {
 			d.art = artFrage // „Briefe muss ich liefern“: im sinn steht die Frage richtig
 			return d

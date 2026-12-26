@@ -191,6 +191,11 @@ func (c *Controller) ziele() []map[string]any {
 	if s := c.buch.genannte(c.frage); len(s) > 0 {
 		return s
 	}
+	if c.deut != nil && c.deut.art == artFrage {
+		if s := c.buch.beimNamen(c.deut.sinn); len(s) > 0 {
+			return s // „Karl“ hat das Modell als „Karl der Käfer“ erkannt
+		}
+	}
 	if c.besprochen == "" || !reFuerwort.MatchString(c.frage) || reAngriff.MatchString(c.frage) {
 		return nil
 	}
