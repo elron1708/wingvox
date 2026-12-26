@@ -211,3 +211,15 @@ func TestFrageMitBefehlUndHandelsroute(t *testing.T) {
 		t.Errorf("Handelsroute: %+v", d)
 	}
 }
+
+func TestMeldungGehtAnDenSpieler(t *testing.T) {
+	c, _ := verkaufsCrew(t, "")
+	for satz, zumSchiff := range map[string]bool{
+		"Autohändler 1, die Werft wird informiert.": true, "Ihr zieht euch jetzt zurück.": true,
+		"Autohändler 1 fliegt in die Werft.": false, "Ja, sie fliegen jetzt mit.": false,
+	} {
+		if c.redetMitSchiffen(satz) != zumSchiff {
+			t.Error(satz)
+		}
+	}
+}

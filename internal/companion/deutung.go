@@ -670,13 +670,21 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 	if len(schiffe) == 1 {
 		text += " " + c.t("Nenne dabei %s beim Namen.", schiffe[0])
 	}
-	spruch, grund := c.sprichWorte(ctx, system, text, sicher, schiffe)
-	if grund == "" && len(schiffe) > 0 && reAnIhn.MatchString(spruch) {
-		grund = c.t("gibt den Befehl an den Spieler weiter")
+	pruefe := func(zusatz string) (string, string) {
+		spruch, grund := c.sprichWorte(ctx, system, text+zusatz, sicher, schiffe)
+		if grund == "" && len(schiffe) > 0 && c.redetMitSchiffen(spruch) {
+			grund = c.t("gibt den Befehl an den Spieler weiter")
+		}
+		return spruch, grund
 	}
+	spruch, grund := pruefe("")
 	if grund != "" && sicher != "" {
 		// Meist hat sich das Modell nur in einer langen Liste verlaufen.
-		spruch, grund = c.sprichWorte(ctx, system, text+" "+c.t("Sag es in einem einzigen Satz und nimm nur das Wichtigste."), sicher, schiffe)
+		zusatz := " " + c.t("Sag es in einem einzigen Satz und nimm nur das Wichtigste.")
+		if len(schiffe) > 0 {
+			zusatz = " " + c.t("Sprich über die Schiffe („sie“), nicht zu ihnen. Ein einziger Satz.")
+		}
+		spruch, grund = pruefe(zusatz)
 	}
 	if grund == "" {
 		return spruch
@@ -690,6 +698,17 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 
 // reAnIhn: „Mach das jetzt“ sagt der Spieler zum Begleiter, nicht umgekehrt.
 var reAnIhn = regexp.MustCompile(`(?i)^(?:(?:na )?(?:klar|gut|okay|ok|los)[,.!]? )?(?:mach|geh|hau|flieg|schick|fahr|do it|go|ihr)\b`)
+
+// redetMitSchiffen: „Pechvogel, ab in die Werft“ hoert der Spieler, nicht das Schiff.
+func (c *Controller) redetMitSchiffen(spruch string) bool {
+	if reAnIhn.MatchString(spruch) {
+		return true
+	}
+	anrede, _, da := strings.Cut(spruch, ",")
+	return da && slices.ContainsFunc(c.buch.mitKennung(), func(s map[string]any) bool {
+		return strings.EqualFold(strings.TrimSpace(anrede), textFeld(s, "name"))
+	})
+}
 
 var reAufzaehlung = regexp.MustCompile(`(?m)\s*^- `)
 
