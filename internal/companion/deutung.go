@@ -186,6 +186,18 @@ var (
 
 var reStation = regexp.MustCompile(`(?i)\b(?:station|außenposten|raumhafen|outpost|spaceport)\b`)
 
+var reNurEiner = regexp.MustCompile(`(?i)\b(?:einen|einer|eine|eins|irgendeinen?) (?:der|von|meiner|deiner)\b|\bone of\b`)
+
+// nurEiner: „einen der beiden Händler“ meint ein Schiff, am besten ein freies.
+func (d *deutung) nurEiner() {
+	for i, a := range d.auftraege {
+		if i == len(d.auftraege)-1 || reArbeitslos.MatchString(textFeld(a.schiff, "doing")) {
+			d.auftraege = []auftrag{a}
+			return
+		}
+	}
+}
+
 var reFragtSinn = regexp.MustCompile(`(?i)\b(?:fragt|frage|wie ?viele?|wissen|asks?|how (?:many|much)|wants to know)\b`)
 
 // deute fragt das Modell, was der Spieler will. nil heisst: keine brauchbare
@@ -307,6 +319,9 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 	}
 	d.ohneAnflug()
+	if reNurEiner.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+		d.nurEiner()
+	}
 	c.schiffeAbgleichen(d)
 	if d.umgedeutet && !slices.ContainsFunc(d.auftraege, func(a auftrag) bool { return a.befehl != "other" }) {
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}
@@ -444,13 +459,19 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		var fakten []string
 		var macht, nein, namen []string
 		for _, a := range d.auftraege {
-			if !ohneAngaben[a.befehl] {
+			if !ohneAngaben[a.befehl] && !brauchtAuswahl[a.befehl] {
 				return "", false
 			}
 		}
 		offen := false
 		for _, g := range d.gruppen() {
-			gut, absagen, ok := c.gibBefehle(ctx, tools, ereignis, g.befehl, g.was, g.schiffe)
+			var gut, absagen []string
+			ok := false
+			if brauchtAuswahl[g.befehl] {
+				gut, absagen, ok = c.mitAuswahl(ctx, tools, g.befehl, g.was, g.schiffe)
+			} else {
+				gut, absagen, ok = c.gibBefehle(ctx, tools, ereignis, g.befehl, g.was, g.schiffe)
+			}
 			if !ok {
 				offen = true
 				continue

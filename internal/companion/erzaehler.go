@@ -22,6 +22,7 @@ import (
 // spricht, was zuletzt gesagt wurde und welche Schiffe da sind.
 
 type figur struct {
+	klang                                   string // wie sie spricht, in der Sprache des Spielers
 	schluessel, name, titel, wesen, haltung string
 	erzaehlt                                []string // Neuigkeiten, die der Spieler von ihr schon kennt
 	gesagt                                  []string // die letzten Worte zwischen Figur und Spieler
@@ -132,6 +133,9 @@ func (e *erzaehler) merkeFigur(schluessel, name string, x map[string]any) {
 		f.titel = t
 	}
 	if w := textFeld(x, "nature"); w != "" {
+		if w != f.wesen {
+			f.klang = ""
+		}
 		f.wesen = w
 	}
 	for _, k := range []string{"regard_for_player", "regard_for_strangers"} {
@@ -188,8 +192,15 @@ func ganzeSaetze(text string, laenge int) string {
 
 func (f *figur) kurz(laenge int) string {
 	teile := []string{f.name}
-	if f.titel != "" {
+	if f.titel != "" && !(f.klang != "" && strings.ContainsAny(f.titel, "0123456789")) {
 		teile[0] += ", " + f.titel
+	}
+	if f.klang != "" && laenge > 0 {
+		teile[0] += ": " + f.klang
+		if f.haltung != "" {
+			teile[0] += ", " + f.haltung
+		}
+		return teile[0]
 	}
 	teile[0] += " (person: " + f.schluessel + ")"
 	if f.wesen != "" && laenge > 0 {
@@ -305,6 +316,7 @@ func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw s
 		if textFeld(antworten, "event") == "attacked" {
 			e.letztesGefecht = jetzt
 		}
+		c.lerneKlang(ctx, c.sprecher(antworten))
 		aufgabe = c.antwortAufgabe(antworten)
 	case buch != nil && jetzt.Sub(e.letztesBuch) > buchPause:
 		e.letztesBuch = jetzt
@@ -333,7 +345,7 @@ func (c *Controller) ereignisText(ev map[string]any) string {
 		return c.t("%s hat gerade an der Station %s angedockt.", spieler, textFeld(ev, "name"))
 	case f == nil:
 	case typ == "attacked":
-		text = c.t("%s hat das Feuer auf %s eröffnet.", spieler, f.name)
+		text = c.t("%s hat auf %s geschossen und getroffen.", spieler, f.name)
 		if ev["they_were_enemies"] == true {
 			text += " " + c.t("Die beiden waren schon vorher Feinde.")
 		}
@@ -406,7 +418,7 @@ func (c *Controller) antwortAufgabe(ev map[string]any) string {
 		}
 		text += c.t("Aufgabe: Schreib, was diese Figur jetzt antwortet: %s.", f.kurz(130))
 		if worte != "" {
-			text += " " + c.antwortPlan(ev, f, worte) + " " + c.t("Höchstens zwei kurze, einfache Sätze, danach nichts Neues anfangen.")
+			text += " " + c.antwortPlan(ev, f, worte) + " " + c.t("Höchstens zwei kurze Sätze, danach nichts Neues anfangen.")
 		}
 	} else {
 		text = c.t("Aufgabe: Antworte sofort mit einem call als die Figur, die hier angesprochen wurde.")
@@ -466,10 +478,11 @@ var (
 // gefechtsLaunen: Eine Aufzaehlung wie „Trotz, Fluch oder Handel“ liest ein
 // kleines Modell woertlich vor. Deshalb bekommt es immer genau eine Absicht.
 var gefechtsLaunen = []string{
-	"Sie droht %s mit Folgen für diesen Angriff.",
-	"Sie verlangt von %s, sofort das Feuer einzustellen.",
-	"Sie macht sich darüber lustig, wie schlecht %s zielt.",
-	"Sie will wütend wissen, warum %s auf sie schießt.",
+	"Sie flucht über den Treffer und kündigt %s an, zurückzuschießen.",
+	"Sie fordert %s auf, sofort abzudrehen.",
+	"Sie verspottet %s, weil der Schuss kaum gekratzt hat.",
+	"Sie ist fassungslos, dass %s wirklich schießt.",
+	"Sie warnt %s: Beim nächsten Treffer wird es ernst.",
 }
 
 func (c *Controller) gefechtsAufgabe(f *figur) string {
@@ -478,7 +491,7 @@ func (c *Controller) gefechtsAufgabe(f *figur) string {
 	e.laune++
 	e.imGefecht = true
 	return c.t("Aufgabe: Schreib, was diese Figur jetzt funkt: %s.", f.kurz(130)) + " " + c.t(laune, e.nameDesSpielers()) + " " +
-		c.t("Die Figur sagt du: ein einfacher, vollständiger Satz mit höchstens zwölf Wörtern, wie im Funk mitten im Gefecht. Nichts über Familie oder Vergangenheit.")
+		c.t("Ein einziger kurzer Satz, mitten im Gefecht.")
 }
 
 // ruhigeAufgabe fuellt eine stille Minute: Wer gerade beteiligt ist, meldet
@@ -486,6 +499,7 @@ func (c *Controller) gefechtsAufgabe(f *figur) string {
 func (c *Controller) ruhigeAufgabe(ctx context.Context, tools []mcp.Tool, ev, moment map[string]any) string {
 	e := &c.erz
 	if f := c.sprecher(ev); f != nil {
+		c.lerneKlang(ctx, f)
 		e.ziel = f.schluessel
 		return c.t("Aufgabe: Schreib, womit sich diese Figur jetzt meldet, passend zu dem, was gerade passiert ist: %s.", f.kurz(130))
 	}
@@ -501,6 +515,7 @@ func (c *Controller) ruhigeAufgabe(ctx context.Context, tools []mcp.Tool, ev, mo
 		return ""
 	}
 	f := liste[e.anlass%min(4, len(liste))]
+	c.lerneKlang(ctx, f)
 	anlass := meldeAnlaesse[e.anlass%len(meldeAnlaesse)]
 	e.anlass++
 	e.ziel = f.schluessel
@@ -595,7 +610,7 @@ func (c *Controller) erzaehlLage(moment map[string]any) string {
 		text += c.t(" und fliegt")
 	}
 	text += "."
-	if e.wuensche != "" {
+	if e.wuensche != "" && e.ziel == "" {
 		text += " " + c.t("Er wünscht sich: %s.", e.wuensche)
 	}
 	return text
@@ -607,12 +622,33 @@ func (c *Controller) systemPromptBuch() string {
 }
 
 // systemPromptFigur: Steht fest, wer spricht, schreibt das Modell nur die Worte.
-// Das Befehlsformat kostet kleine Modelle Verstand und geht oft kaputt.
+// Wörtliche Rede in einem Roman: So schreibt ein kleines Modell ganze, natürliche
+// Sätze. „Funkspruch“ verleitet es zu Telegrammstil ohne Satzzeichen.
 func (c *Controller) systemPromptFigur() string {
-	return "Du bist Autor für das Weltraumspiel GALAXY UNWRITTEN und schreibst den Funkspruch einer Figur an " + c.erz.nameDesSpielers() + ".\n" +
-		"Antworte nur mit den gesprochenen Worten, ohne Namen davor und ohne Anführungszeichen: ein bis zwei kurze, natürliche Sätze. Sprache: " + c.spielerSprache() + ".\n" +
-		"Die Beschreibung der Figur bestimmt nur ihren Ton, sie ist kein Gesprächsthema. Erfinde keine Orte, Schätze, Geheimnisse oder Versprechen. Bleib bei dem, was hier steht.\n" +
+	sprache, name := c.spielerSprache(), c.erz.nameDesSpielers()
+	if strings.HasPrefix(strings.ToLower(sprache), "german") {
+		sprache = "Deutsch. Die Figur duzt"
+	}
+	return "Du schreibst die wörtliche Rede für einen spannenden Weltraumroman. " + name + " ist die Hauptfigur, die andere Figur spricht mit " + name + " über Funk.\n" +
+		"rede ist das, was die Figur sagt: ein bis zwei kurze, ganze, sprachlich richtige Sätze mit Satzzeichen, lebendig und so, wie Menschen wirklich reden. Sprache: " + sprache + ".\n" +
+		"Die Beschreibung der Figur bestimmt nur, wie sie klingt. Sie ist kein Thema. Erfinde keine Orte, Schätze, Geheimnisse oder Versprechen.\n" +
 		"Nichts Sexuelles, keine echten Personen, keine Hetze.\n"
+}
+
+var redeForm = json.RawMessage(`{"type":"object","properties":{"rede":{"type":"string"}},"required":["rede"]}`)
+
+// lerneKlang fasst das englische Wesen einer Figur einmal in wenigen Worten der
+// eigenen Sprache zusammen. Aus der langen Beschreibung macht ein kleines Modell
+// sonst jedes Mal ein Gesprächsthema.
+func (c *Controller) lerneKlang(ctx context.Context, f *figur) {
+	if f == nil || f.wesen == "" || f.klang != "" || !c.gefuehrterErzaehler() {
+		return
+	}
+	system := c.t("Beschreibe in drei bis fünf deutschen Eigenschaftswörtern, wie diese Person klingt, wenn sie spricht. Nur die Wörter, mit Komma getrennt.")
+	klang := strings.Trim(c.kurzeAnfrage(ctx, "klang", system, ganzeSaetze(f.wesen, 260), nil, 40), " .\n")
+	if strings.Count(klang, " ") <= 8 && !strings.ContainsAny(klang, "{}\n") {
+		f.klang = klang
+	}
 }
 
 func (c *Controller) spielerSprache() string {
@@ -1001,6 +1037,9 @@ func (c *Controller) alsFunkspruch(text string) (provider.ToolCall, bool) {
 		return provider.ToolCall{ID: "auto-act", Name: "act", Arguments: string(b)}, err == nil
 	}
 	args := argumentAlsMap(text)
+	if r := textFeld(args, "rede"); r != "" {
+		text, args = r, nil
+	}
 	if len(args) == 0 {
 		if c.erz.ziel == "" || strings.ContainsAny(text, "{}[]") {
 			return provider.ToolCall{}, false

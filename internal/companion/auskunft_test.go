@@ -2,6 +2,7 @@ package companion
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -104,5 +105,49 @@ func TestWolkeBekommtAlles(t *testing.T) {
 	nennt(t, got, `"ende":"da"`)
 	if strings.Contains(got, "null") || strings.Count(got, "Biene") != 200 {
 		t.Error("falsch gespart")
+	}
+}
+
+func TestGenannteWare(t *testing.T) {
+	c, _ := verkaufsCrew(t, "")
+	for satz, ware := range map[string]string{"Wo verkaufe ich Eis am besten?": "ice", "Wo kriege ich Schildkomponente her?": "shield_components",
+		"Kauf mal Energiezellen": "energy_cells", "Das ist eine Reise wert": "", "Where can I sell ice?": "ice"} {
+		if got := c.genannteWare(satz); got != ware {
+			t.Errorf("%s: %q", satz, got)
+		}
+	}
+}
+
+func TestAuftragUndModulWerdenAusgewaehlt(t *testing.T) {
+	var befehle []string
+	c, _ := verkaufsCrew(t, "Nimm den Patrouillenauftrag an")
+	c.host = &customCallHost{callFn: func(name string, a map[string]any) (*mcp.ToolResult, error) {
+		switch name {
+		case "missions":
+			return textErgebnis(`{"missions":{"boards":[{"station":5,"sector_name":"Ostukar"}],"offers":[{"id":94,"board":5,"title":"Lieferung","can_take_now":true,"take_with_ship":2},{"id":95,"board":5,"title":"Patrouille","can_take_now":true,"take_with_ship":3}]}}`), nil
+		case "options":
+			return textErgebnis(`{"slots":[{"slot":"shield_1","carries":"S1","dealer_has":[{"module":"Schild S3"}]}]}`), nil
+		case "order":
+			b, _ := json.Marshal(a)
+			befehle = append(befehle, string(b))
+		}
+		return textErgebnis(`{"ok":true}`), nil
+	}}
+	c.model = &drehbuchModell{antworten: antwortenSatz(`{"nummer":2}`, `{"slot":"shield_1","module":"Schild S3"}`, `{"slot":"shield_1","module":"Erfunden"}`)}
+	tools := []mcp.Tool{{Name: "order"}, {Name: "missions"}, {Name: "options"}}
+	ctx, schiff := context.Background(), c.buch.beimNamen("DU Magpie 1")
+	if gut, absagen, ok := c.mitAuswahl(ctx, tools, "take_mission", "", schiff); !ok || len(gut) != 1 || len(absagen) != 0 {
+		t.Errorf("%v %v", gut, absagen)
+	}
+	c.frage = "Bau einen besseren Schild ein"
+	if gut, absagen, _ := c.mitAuswahl(ctx, tools, "fit_module", "", schiff); len(gut) != 1 {
+		t.Errorf("%v", absagen)
+	}
+	if gut, absagen, _ := c.mitAuswahl(ctx, tools, "fit_module", "", schiff); len(gut) != 0 || len(absagen) != 1 {
+		t.Errorf("erfundenes Modul bestellt: %v", gut)
+	}
+	soll := `[{"id":95,"order":"take_mission","ship":3} {"module":"Schild S3","order":"fit_module","ship":1,"slot":"shield_1"}]`
+	if got := "[" + strings.Join(befehle, " ") + "]"; got != soll {
+		t.Error(got)
 	}
 }

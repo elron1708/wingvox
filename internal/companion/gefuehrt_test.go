@@ -29,6 +29,9 @@ func (m *drehbuchModell) Chat(_ context.Context, r provider.Request) (*provider.
 		m.deutungen = m.deutungen[1:]
 		return &provider.Response{Text: d}, nil
 	}
+	if strings.HasPrefix(r.System, "Beschreibe in drei") {
+		return &provider.Response{Text: "trocken, knapp"}, nil
+	}
 	i := len(m.anfragen)
 	r.Messages = append([]provider.Message(nil), r.Messages...)
 	m.anfragen = append(m.anfragen, r)

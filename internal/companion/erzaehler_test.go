@@ -78,12 +78,12 @@ func TestErzaehlerPacktVerschachtelteAktionenAus(t *testing.T) {
 		t.Errorf("noch verschachtelt: %s", rufe[0])
 	}
 	frage := m.anfragen[0].Messages[0].Content
-	for _, soll := range []string{"Alex", "Bo B. Rask", "st2_dock", "Merialis"} {
+	for _, soll := range []string{"Alex", "Bo B. Rask", "trocken", "Merialis"} {
 		if !strings.Contains(frage, soll) {
 			t.Errorf("%q fehlt im Auftrag:\n%s", soll, frage)
 		}
 	}
-	if !strings.Contains(m.anfragen[0].System, "German (de)") {
+	if !strings.Contains(m.anfragen[0].System, "Deutsch") {
 		t.Error("Sprache der Geschichte fehlt")
 	}
 }

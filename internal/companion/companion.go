@@ -1002,7 +1002,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		if c.erz.schreibtBuch {
 			systemPrompt, modellTools = c.systemPromptBuch(), nil
 		} else if c.erz.ziel != "" {
-			systemPrompt, modellTools = c.systemPromptFigur(), nil
+			systemPrompt, modellTools, format = c.systemPromptFigur(), nil, redeForm
 		} else {
 			// Festes JSON statt Werkzeugaufruf: Das kann jedes Modell.
 			format, modellTools = erzaehlWerkzeug()[0].Schema, nil
