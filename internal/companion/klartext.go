@@ -264,6 +264,23 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 	return gut, absagen, true
 }
 
+// schonDabei trennt die Schiffe ab, die genau diese Arbeit gerade tun. Wer nur
+// Arbeit sucht, bekommt den Befehl trotzdem, damit das Spiel den Grund nennt.
+func (c *Controller) schonDabei(g gruppe) (laeuft []string, rest []map[string]any) {
+	if g.was != "" || g.befehl != anDieArbeit && arbeitAus(strings.ReplaceAll(g.befehl, "_", "-")) == "" {
+		return nil, g.schiffe
+	}
+	for _, s := range g.schiffe {
+		arbeit, tut := arbeitAus(textFeld(s, "order")), textFeld(s, "doing")
+		if arbeit == "" || tut == "" || reArbeitslos.MatchString(tut) || g.befehl != anDieArbeit && g.befehl != arbeit {
+			rest = append(rest, s)
+			continue
+		}
+		laeuft = append(laeuft, fmt.Sprintf("%v %s.", s["name"], c.taetigkeit(s)))
+	}
+	return laeuft, rest
+}
+
 func enthaelt(schiffe []map[string]any, s map[string]any) bool {
 	return slices.ContainsFunc(schiffe, func(x map[string]any) bool { return fmt.Sprint(x["id"]) == fmt.Sprint(s["id"]) })
 }

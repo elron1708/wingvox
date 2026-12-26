@@ -421,7 +421,7 @@ function kiSeite() {
     teile.push(el("h2", {}, L("Sparen", "Saving")), el("div", { class: "gruppen" },
       schalter("sparModus", L("Extra sparsam", "Extra thrifty"), L("Kurze Anweisungen, wenige Werkzeuge, kurzes Gedächtnis.", "Short instructions, few tools, short memory.")),
       schalter("fallbackLokal", L("Bei Tageslimit lokal weiterfunken", "Continue locally at the daily limit"), L("Braucht ein eingerichtetes lokales Modell.", "Needs a local model that is set up.")),
-      schalter("bildschirm", L("Crew darf auf den Bildschirm schauen", "Crew may look at the screen"), L("Schickt Spielbilder an die KI und kostet viele Token. Auf dem Prozessor dauert ein Bild lange.", "Sends game images to the AI and costs many tokens. On the processor an image takes long."))));
+      schalter("bildschirm", L("Crew darf auf den Bildschirm schauen", "Crew may look at the screen"), L("Frag zum Beispiel „Was steht auf meinem Bildschirm?“ oder „Warum ist der Knopf grau?“. Die Crew liest dann, was dort steht. Bei einem Cloud-Dienst kostet das Token.", "Ask for example \"What is on my screen?\" or \"Why is the button grey?\". The crew then reads what is there. With a cloud service this costs tokens."))));
     return [...kopfTeil, ...einfach, el("details", { open: alleDienste, ontoggle: ev => { alleDienste = ev.target.open; } }, el("summary", {}, L("Alle Dienste und Feinheiten", "All services and details")), el("div", { class: "kiraster" }, el("div", {}, ...auswahl), el("div", {}, ...teile)))];
   });
 }

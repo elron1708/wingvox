@@ -38,6 +38,7 @@ type erzaehler struct {
 	ziel                            string          // wer im aktuellen Ereignis antworten soll
 	letzteSzene                     time.Time
 	letztesBuch                     time.Time
+	verstummt                       bool // die Figur dieser Szene ist tot, gleich spricht eine andere
 	schiffeDran                     bool // ruhige Szenen wechseln zwischen Figur und Schiff
 	letzterFehler                   string
 	schreibtBuch                    bool // gerade entsteht die Zusammenfassung, kein Funkspruch
@@ -117,6 +118,11 @@ func (e *erzaehler) suche(v any, inFiguren bool) {
 		for k, el := range x {
 			e.suche(el, k == "people" || k == "cast")
 		}
+		if who, ok := x["who"].(map[string]any); ok && strings.HasPrefix(strings.ToLower(textFeld(x, "their_fate")), "dead") {
+			if f := e.figuren[textFeld(who, "person")]; f != nil {
+				f.stumm = true
+			}
+		}
 	}
 }
 
@@ -130,6 +136,9 @@ func (e *erzaehler) merkeFigur(schluessel, name string, x map[string]any) {
 		e.figuren[schluessel] = f
 	}
 	f.name = name
+	if strings.HasPrefix(strings.ToLower(textFeld(x, "their_fate")), "dead") {
+		f.stumm = true
+	}
 	if t := textFeld(x, "title"); t != "" {
 		f.titel = t
 	}
@@ -282,7 +291,7 @@ func spielerWorte(ev map[string]any) string {
 func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw string, jetzt time.Time) string {
 	e := &c.erz
 	e.ziel, e.letzterFehler, e.festgefahren, e.schreibtBuch, e.imGefecht = "", "", false, false, false
-	e.zusatz, e.schiffskurs = nil, nil
+	e.zusatz, e.schiffskurs, e.verstummt = nil, nil, false
 	var doc struct {
 		Events    []map[string]any `json:"events"`
 		Overheard []map[string]any `json:"overheard"`
@@ -324,6 +333,8 @@ func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw s
 		}
 		c.lerneKlang(ctx, c.sprecher(antworten))
 		aufgabe = c.antwortAufgabe(antworten)
+	case kiIstLangsam(jetzt):
+		return "" // der Spieler wartet sonst auf seine Antwort
 	case buch != nil && jetzt.Sub(e.letztesBuch) > buchPause:
 		e.letztesBuch = jetzt
 		return c.buchAufgabe(ctx, tools)
@@ -349,6 +360,8 @@ func (c *Controller) ereignisText(ev map[string]any) string {
 	switch typ := textFeld(ev, "event"); {
 	case typ == "docked" && textFeld(ev, "name") != "":
 		return c.t("%s hat gerade an der Station %s angedockt.", spieler, textFeld(ev, "name"))
+	case missionsAnlass[typ] != "" && textFeld(ev, "title") != "":
+		return c.t(missionsAnlass[typ], spieler, textFeld(ev, "title"))
 	case f == nil:
 	case typ == "attacked":
 		text = c.t("%s hat auf %s geschossen und getroffen.", spieler, f.name)
@@ -407,8 +420,12 @@ func (c *Controller) sprecher(ev map[string]any) *figur {
 func (c *Controller) antwortAufgabe(ev map[string]any) string {
 	f := c.sprecher(ev)
 	text := ""
+	if f != nil && f.stumm {
+		return ""
+	}
 	if f != nil && textFeld(ev, "event") == "attacked" {
 		c.erz.ziel = f.schluessel
+		f.haltung = magNicht
 		return c.gefechtsAufgabe(f)
 	}
 	if f != nil {
@@ -504,16 +521,28 @@ func (c *Controller) gefechtsAufgabe(f *figur) string {
 // sich, sonst wechseln sich Schiffe und bekannte Figuren ab.
 func (c *Controller) ruhigeAufgabe(ctx context.Context, tools []mcp.Tool, ev, moment map[string]any) string {
 	e := &c.erz
-	if f := c.sprecher(ev); f != nil {
+	absicht := missionsAbsicht[textFeld(ev, "event")]
+	if absicht != "" {
+		absicht = c.t(absicht, e.nameDesSpielers())
+	}
+	if f := c.sprecher(ev); f != nil && !f.stumm {
 		c.lerneKlang(ctx, f)
 		e.ziel = f.schluessel
-		return c.t("Aufgabe: Schreib, womit sich diese Figur jetzt meldet, passend zu dem, was gerade passiert ist: %s.", f.kurz(130))
+		return strings.TrimSpace(c.t("Aufgabe: Schreib, womit sich diese Figur jetzt meldet, passend zu dem, was gerade passiert ist: %s.", f.kurz(130)) + " " + absicht)
+	}
+	// Wer ihn nicht leiden kann, gratuliert ihm nicht.
+	if liste := slices.DeleteFunc(e.bekannteFiguren(), func(f *figur) bool { return f.haltung == magNicht }); absicht != "" && len(liste) > 0 {
+		f := liste[e.anlass%min(4, len(liste))]
+		c.lerneKlang(ctx, f)
+		e.anlass++
+		e.ziel = f.schluessel
+		return c.t("Aufgabe: Schreib, womit sich diese Figur jetzt meldet: %s.", f.kurz(130)) + " " + c.t("Sie hat davon gehört.") + " " + absicht
 	}
 	e.schiffeDran = !e.schiffeDran
 	if e.schiffeDran && moment["in_flight"] == true {
 		if schiffe := c.schiffeImSektor(ctx, tools, moment["sector"]); schiffe != "" {
 			return c.t("Schiffe in der Nähe:") + " " + schiffe + "\n" +
-				c.t("Aufgabe: Lass eines dieser Schiffe etwas tun, das der Spieler bemerkt (order), oder lass mit spawn ein bis zwei neue Schiffe einer dieser Fraktionen kommen (class wie in der Liste, near: player, order und to). Zeig ihm mit news kurz, was los ist.")
+				c.t("Aufgabe: Lass eines dieser Schiffe etwas tun, das der Spieler bemerkt (order), oder lass mit spawn ein bis zwei neue Schiffe einer dieser Fraktionen kommen (class wie in der Liste, near: player, order und to).")
 		}
 	}
 	liste := e.bekannteFiguren()
@@ -522,15 +551,31 @@ func (c *Controller) ruhigeAufgabe(ctx context.Context, tools []mcp.Tool, ev, mo
 	}
 	f := liste[e.anlass%min(4, len(liste))]
 	c.lerneKlang(ctx, f)
-	anlass := meldeAnlaesse[e.anlass%len(meldeAnlaesse)]
+	anlass := c.t(meldeAnlaesse[e.anlass%len(meldeAnlaesse)], e.nameDesSpielers())
 	e.anlass++
 	e.ziel = f.schluessel
-	return c.t("Aufgabe: Schreib, womit sich diese Figur jetzt meldet: %s.", f.kurz(130)) + " " + c.t(anlass, e.nameDesSpielers())
+	if n := c.wasLosIst(f); n != "" {
+		anlass = c.t("Sie erzählt %s jetzt genau diese Neuigkeit in eigenen Worten: „%s“", e.nameDesSpielers(), n)
+	}
+	return c.t("Aufgabe: Schreib, womit sich diese Figur jetzt meldet: %s.", f.kurz(130)) + " " + anlass
+}
+
+// missionsAnlass und missionsAbsicht: Aus dem englischen Rohtext wusste das
+// Modell nicht, wer den Auftrag vergibt und wer ihn erfuellt.
+var missionsAnlass = map[string]string{
+	"mission_accepted":  "%s hat gerade den Auftrag „%s“ übernommen.",
+	"mission_completed": "%s hat gerade den Auftrag „%s“ erfolgreich erledigt.",
+	"mission_failed":    "%s hat den Auftrag „%s“ nicht geschafft.",
+}
+
+var missionsAbsicht = map[string]string{
+	"mission_accepted":  "Sie wünscht %s viel Erfolg dabei.",
+	"mission_completed": "Sie lobt %s für die gute Arbeit.",
+	"mission_failed":    "Sie bedauert, dass es nicht geklappt hat, und macht %s Mut.",
 }
 
 // meldeAnlaesse geben einer ruhigen Minute genau einen Anlass vor.
 var meldeAnlaesse = []string{
-	"Sie fragt %s, wohin die Reise gerade geht.",
 	"Sie grüßt %s kurz und klagt in ihrer Art über einen langen Arbeitstag.",
 	"Sie fragt %s, ob in der Gegend alles ruhig ist.",
 	"Sie wünscht %s in ihrer Art einen guten Flug.",
@@ -585,7 +630,7 @@ func (c *Controller) buchAufgabe(ctx context.Context, tools []mcp.Tool) string {
 	geschehen := ""
 	if tool, ok := FindeTool(tools, "story"); ok {
 		if res, err := c.host.CallTool(ctx, tool.Name, map[string]any{"part": "happened"}); err == nil && res != nil && !res.IsError {
-			geschehen = KuerzeText(kompaktesJSON(res.Text()), 1800)
+			geschehen = KuerzeText(eigeneErlebnisse(res.Text()), 1800)
 		}
 	}
 	text := ""
@@ -597,6 +642,27 @@ func (c *Controller) buchAufgabe(ctx context.Context, tools []mcp.Tool) string {
 	}
 	c.erz.schreibtBuch = true
 	return text + c.t("Aufgabe: Schreib in drei bis fünf Sätzen auf, was %s bisher erlebt hat. Nur der fertige Text, in der Vergangenheit.", c.erz.nameDesSpielers())
+}
+
+var reNichtSelbst = regexp.MustCompile(`sector_owner_changed|ship_discovered|station_destroyed|payday`)
+
+// eigeneErlebnisse laesst weg, was nur irgendwo in der Galaxie geschah. Sonst
+// macht das Modell daraus Reisen und Taten des Spielers.
+func eigeneErlebnisse(raw string) string {
+	var doc map[string]any
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return kompaktesJSON(raw)
+	}
+	var zeilen []string
+	for _, z := range alsListe(doc["happened_newest_first"]) {
+		if s, ok := z.(string); ok && !reNichtSelbst.MatchString(s) {
+			zeilen = append(zeilen, reZeitmarke.ReplaceAllString(s, ""))
+		}
+	}
+	if len(zeilen) == 0 {
+		return kompaktesJSON(raw)
+	}
+	return "newest first: " + strings.Join(zeilen, "; ")
 }
 
 func (e *erzaehler) nameDesSpielers() string {
@@ -686,10 +752,10 @@ func erzaehlWerkzeug() []provider.ToolDef {
 		Name:        "act",
 		Description: "Lässt Figuren sprechen und Schiffe handeln. Eine bis drei Aktionen, der Reihe nach.",
 		Schema: json.RawMessage(`{"type":"object","properties":{"actions":{"type":"array","items":{"type":"object","properties":{` +
-			`"do":{"type":"string","enum":["call","message","order","spawn","news","honor"],"description":"call: Figur funkt den Spieler an. message: Figur schreibt einen Brief. order: lenkt ein fremdes Schiff. spawn: neue Schiffe. news: Nachricht für alle. honor: Ruf des Spielers"},` +
+			`"do":{"type":"string","enum":["call","message","order","spawn","honor"],"description":"call: Figur funkt den Spieler an. message: Figur schreibt einen Brief. order: lenkt ein fremdes Schiff. spawn: neue Schiffe. honor: Ruf des Spielers"},` +
 			`"person":{"type":"string","description":"call, message: Schlüssel der Figur, zum Beispiel st12_dock"},` +
-			`"text":{"type":"string","description":"call, message, news: die Worte selbst"},` +
-			`"subject":{"type":"string","description":"message, news: Betreff"},` +
+			`"text":{"type":"string","description":"call, message: die Worte selbst"},` +
+			`"subject":{"type":"string","description":"message: Betreff"},` +
 			`"regard_by":{"type":"integer","description":"call: ändert die Meinung der Figur, -10 bis 10"},` +
 			`"remember":{"type":"string","description":"call: eine Tatsache, die sich die Figur merkt"},` +
 			`"clearance":{"type":"string","enum":["granted","refused"],"description":"call: nur wenn um Landeerlaubnis gebeten wurde"},` +
@@ -808,6 +874,11 @@ func (c *Controller) richteAktionen(args map[string]any) (problem string) {
 			if do == "order" && a["order"] == nil {
 				continue // ohne Befehl lehnt das Spiel die ganze Szene ab
 			}
+			for _, k := range []string{"target", "to", "near"} {
+				if z := textFeld(a, k); z != "" && (do == "order" || do == "spawn") && (strings.EqualFold(z, c.erz.nameDesSpielers()) || strings.EqualFold(z, "Captain")) {
+					a[k] = "player" // den Namen des Menschen kennt das Spiel nicht als Schiff
+				}
+			}
 			if do == "news" {
 				if alt, da := c.erz.meldungen[NormalisiereText(textFeld(a, "text"))]; da && time.Since(alt) < meldungsPause {
 					doppelt = true
@@ -922,7 +993,7 @@ func (c *Controller) merkeSzene(args map[string]any, ergebnis string) (rueckmeld
 		if i < len(liste) && reStumm.MatchString(r.Error) {
 			a, _ := liste[i].(map[string]any)
 			if f := e.findeFigur(textFeld(a, "person")); f != nil {
-				f.stumm, verstummt = true, true
+				f.stumm, verstummt, e.verstummt = true, true, true
 			}
 		}
 		if i < len(liste) {
@@ -1038,6 +1109,8 @@ func antwortAbsicht(worte string) string {
 		return "Sie entschuldigt sich kurz für das Missverständnis und fragt %s, worum es geht."
 	case reAbschied.MatchString(worte):
 		return "Sie erwidert das freundlich und verabschiedet %s."
+	case reDrohung.MatchString(worte):
+		return "%s droht ihr. Sie bleibt trotzig und kündigt an, dass sie sich wehrt."
 	case istFrage(worte):
 		return "Sie beantwortet %s genau diese Frage, aus dem, was hier steht oder aus ihrem Alltag."
 	case len(strings.Fields(worte)) < 2:
@@ -1050,6 +1123,7 @@ var (
 	reSeufzer   = regexp.MustCompile(`(?i)^(?:seufz(?:t|end)?|sigh(?:s|ing)?|grins(?:t)?|lacht|laughs)[.,!…:]*\s+`)
 	reStumm     = regexp.MustCompile(`(?i)dead or gone|speaks no more`)
 	reVerwirrt  = regexp.MustCompile(`(?i)(?:keinen?|kein|nicht viel) sinn|versteh\S* (?:ich |dich |dein\S* )*(?:\S+ )?nicht|quatsch|unsinn|wie bitte|was meinst|wovon redest|no sense|nonsense|don't understand|what do you mean`)
+	reDrohung   = regexp.MustCompile(`(?i)\bdu (?:wirst|sollst) (?:\w+ )?(?:draufgeh\w*|drauf geh\w*|sterben|bezahlen)\b|\bich (?:töte|vernichte|erledige|zerstöre|mach\w* dich)\b|\bi(?:'ll| will) (?:kill|destroy)\b|\byou(?:'ll| will| are going to) die\b`)
 	reAbschied  = regexp.MustCompile(`(?i)\b(?:tschüss|auf wiedersehen|bis (?:bald|dann|später)|mach'?s gut|guten flug|danke|bye|goodbye|see you|thanks|thank you)\b`)
 	reOhnePunkt = regexp.MustCompile(`([\pL\d“"])[ \t]*\n\s*`)
 	reWeissNich = regexp.MustCompile(`(?i)^(?:aber |doch |und )?ich weiß (?:es |das |auch |leider )*nicht[.!…]*$`)

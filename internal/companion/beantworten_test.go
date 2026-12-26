@@ -36,7 +36,7 @@ func TestStatusberichtInGanzenSaetzen(t *testing.T) {
 	c.buch.lerne(`{"credits":1369187,"led_ships":[{"id":1,"name":"Biene","doing":"Baut Silizium ab","order":"Auto-Bergbau","hull":100,"sector_name":"Ostukar"},{"id":2,"name":"Hermes","doing":"Nach Varna: kauft 59 Eis","order":"Auto-Handel","hull":41,"cargo":{"ice":3}},{"id":3,"name":"Rolf","doing":"Sucht Arbeit","order":"Position halten"}]}`)
 	c.absagen = map[string]string{"3": "Laderaum voll"}
 	got := c.schiffsbericht()
-	for _, w := range []string{"Biene baut Silizium ab, Sektor Ostukar, unbeschädigt.", "Hermes fliegt nach Varna und kauft dort 59 Eis, beschädigt, nur noch 41 Prozent Hülle, geladen: 3 Eis.", "Rolf hat gerade nichts zu tun, konnte den letzten Befehl nicht ausführen: Laderaum voll."} {
+	for _, w := range []string{"Biene baut Silizium ab, Sektor Ostukar, unbeschädigt.", "Hermes ist unterwegs nach Varna und will dort 59 Eis kaufen, beschädigt, nur noch 41 Prozent Hülle, geladen: 3 Eis.", "Rolf hat gerade nichts zu tun, konnte den letzten Befehl nicht ausführen: Laderaum voll."} {
 		if !strings.Contains(got, w) {
 			t.Errorf("fehlt %q in:\n%s", w, got)
 		}

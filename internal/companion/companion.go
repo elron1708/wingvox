@@ -179,6 +179,7 @@ type Controller struct {
 	markt           bool // Preise fuer diesen Funkspruch schon nachgesehen
 	kampf           beschuss
 	erwaehnt        map[string]time.Time // Tatsachen, die der Spieler schon gehoert hat
+	offen           neuigkeit            // wartet auf das Ende einer Sprechpause
 	beschossen      string               // Kennung des beschossenen Spielerschiffs
 	dringend        bool                 // Warnung, die keine Sprechpause abwartet
 	spielFehler     string               // Begruendung der letzten Absage des Spiels
@@ -596,7 +597,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		// Lokal kosten Beschreibungen kein Geld und werden nur einmal eingelesen.
 		modellTools = AlsProviderToolsMit(sichtbar, 420)
 	}
-	if c.cfg.BildschirmAnsehen {
+	if IstStorytellerName(c.cfg.BegleiterName) {
+		// Der Storyteller schaut nie auf den Bildschirm.
+	} else if c.cfg.BildschirmAnsehen {
 		c.protokoll("info", c.t("Bildschirm ansehen ist erlaubt: das Werkzeug look ist für das Modell verfügbar."))
 	} else {
 		c.protokoll("info", c.t("Bildschirm ansehen ist aus: das Werkzeug look wird dem Modell nicht angeboten."))
@@ -668,6 +671,26 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName) && c.warneBeiBeschuss(ctx, tools, ereignis, jetzt) {
 			continue
 		}
+		gefuehrt := c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName)
+		if gefuehrt && !c.aktuelleAnfrageChat {
+			// Diese Meldungen kosten keine Anfrage und halten ihre eigenen Pausen ein.
+			if c.meldeBeobachtung(ctx, tools, ereignis, jetzt) {
+				if c.sprueche == 0 && !darf {
+					c.mu.Lock()
+					c.geschwiegen++
+					c.stand++
+					c.mu.Unlock()
+				}
+				continue
+			}
+			if c.klasse == klasseRolle {
+				c.merkeRolle(ereignis) // ein neuer Charakter ist kein Gespraechsthema
+				continue
+			}
+			if nurMitgehoert(ereignis) {
+				continue // sonst spricht er die Nachricht nur nach
+			}
+		}
 		if !darf {
 			c.merkeAusgelassen(c.klasse, ereignis)
 			c.mu.Lock()
@@ -677,18 +700,24 @@ func (c *Controller) schleife(ctx context.Context) error {
 			continue
 		}
 		if c.gefuehrterErzaehler() {
-			auftrag := c.erzaehlauftrag(ctx, tools, ereignis, jetzt)
-			if auftrag == "" {
-				continue
-			}
-			c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
-			// Jede Szene steht fuer sich: Was zaehlt, steht im Auftrag. Ein Verlauf
-			// liesse das Modell nur seine letzten Aufrufe nachahmen.
-			if _, err = c.modellTurn(ctx, []provider.Message{{Role: "user", Content: auftrag}}, modellTools, tools); err != nil {
-				if ctx.Err() != nil {
-					return nil
+			// Ist die gewaehlte Figur tot, spricht gleich eine andere.
+			for versuch := 0; versuch < 3; versuch++ {
+				auftrag := c.erzaehlauftrag(ctx, tools, ereignis, jetzt)
+				if auftrag == "" {
+					break
 				}
-				return err
+				c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
+				// Jede Szene steht fuer sich: Was zaehlt, steht im Auftrag. Ein Verlauf
+				// liesse das Modell nur seine letzten Aufrufe nachahmen.
+				if _, err = c.modellTurn(ctx, []provider.Message{{Role: "user", Content: auftrag}}, modellTools, tools); err != nil {
+					if ctx.Err() != nil {
+						return nil
+					}
+					return err
+				}
+				if !c.erz.verstummt {
+					break
+				}
 			}
 			continue
 		}
@@ -701,10 +730,6 @@ func (c *Controller) schleife(ctx context.Context) error {
 			nachtrag, nachtragAlt = c.nachtrag(600)
 		}
 		zuKuerzen := ereignis
-		gefuehrt := c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName)
-		if gefuehrt && !c.aktuelleAnfrageChat && c.meldeBeobachtung(ctx, tools, ereignis, jetzt) {
-			continue
-		}
 		if gefuehrt {
 			zuKuerzen = c.schlankesFunkereignis(ereignis)
 		}

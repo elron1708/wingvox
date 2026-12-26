@@ -1,6 +1,7 @@
 package companion
 
 import (
+	"sync"
 	"time"
 
 	"galaxyspar/internal/mitschnitt"
@@ -67,6 +68,9 @@ func (c *Controller) notiereKI(zweck string, runde int, req provider.Request, an
 				z["speicher_mb"] = map[string]int64{"modell": m.ModellBytes >> 20, "grafikkarte": m.GrafikBytes >> 20}
 			}
 			c.protokoll("info", c.t("Kontext: %d von %d Token belegt (%d %%), %s.", ein+aus, m.KontextGrenze, prozent, zweck))
+			if merkeTempo(m.Schreiben, aus, time.Now()) {
+				c.protokoll("info", c.t("Die KI schreibt gerade sehr langsam. Meist ist der Grafikspeicher voll: Eine niedrigere Texturqualität im Spiel hilft. Der Storyteller wartet so lange."))
+			}
 			if prozent >= kontextVoll {
 				c.protokoll("info", c.t("Der Kontext ist fast voll. Die KI vergisst dann den Anfang."))
 			}
@@ -92,4 +96,43 @@ func zweckDerRunde(erzaehler bool, figur string) string {
 		return "erzählen"
 	}
 	return "werkzeuge"
+}
+
+// ---------- Wird die KI neben dem Spiel zu langsam? ----------
+
+const (
+	langsamJeToken = 80 * time.Millisecond // ueblich sind neben dem Spiel unter 20
+	langsamDauer   = 90 * time.Second      // danach darf der Storyteller es wieder versuchen
+	langsamHinweis = 10 * time.Minute
+)
+
+// tempo gilt fuer alle Begleiter, sie teilen sich dieselbe lokale KI.
+var tempo struct {
+	sync.Mutex
+	langsamBis, gemeldet time.Time
+}
+
+// merkeTempo true heisst: Darauf wurde der Spieler noch nicht hingewiesen.
+func merkeTempo(schreiben time.Duration, token int, jetzt time.Time) bool {
+	if token < 10 {
+		return false // zu kurz zum Messen
+	}
+	tempo.Lock()
+	defer tempo.Unlock()
+	if schreiben/time.Duration(token) < langsamJeToken {
+		tempo.langsamBis = time.Time{}
+		return false
+	}
+	tempo.langsamBis = jetzt.Add(langsamDauer)
+	if jetzt.Sub(tempo.gemeldet) < langsamHinweis {
+		return false
+	}
+	tempo.gemeldet = jetzt
+	return true
+}
+
+func kiIstLangsam(jetzt time.Time) bool {
+	tempo.Lock()
+	defer tempo.Unlock()
+	return jetzt.Before(tempo.langsamBis)
 }

@@ -148,6 +148,7 @@ thema bei question. Prüfe von oben nach unten:
 - own: wie es gerade um das Schiff steht, in dem der Spieler selbst sitzt („mein Schiff“): Zustand, Ladung, Laderaum
 - ships: was die geführten Schiffe gerade tun, geladen haben, wo sie sind, wie es ihnen geht, Statusbericht
 - enemies: Feinde und Gefahr in der Nähe
+- screen: was gerade auf seinem Bildschirm oder im Menü zu sehen ist, warum dort ein Knopf grau ist, was er dort anklicken soll
 - other: alles andere
 
 Befehle:
@@ -174,6 +175,7 @@ thema for question. Check from top to bottom:
 - own: how the ship the player sits in themselves ("my ship") is doing right now: condition, cargo, hold
 - ships: what the ships you lead are doing right now, carry, where they are, how they are, status report
 - enemies: enemies and danger nearby
+- screen: what is on their screen or in the menu right now, why a button there is grey, what to click there
 - other: everything else
 
 Orders:
@@ -290,7 +292,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		`"orders":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"ship":{"type":"string","enum":` + string(liste1) + `},` +
 		`"order":{"type":"string","enum":` + string(liste2) + `},"what":{"type":"string"}},"required":["ship","order"]}},` +
 		`"art":{"type":"string","enum":["` + artBefehl + `","` + artFrage + `","` + artPlausch + `"]},` +
-		`"thema":{"type":"string","enum":["game","me","money","missions","own","ships","enemies","other"]}},"required":["sinn","orders","art","thema"]}`)
+		`"thema":{"type":"string","enum":["game","me","money","missions","own","ships","enemies","screen","other"]}},"required":["sinn","orders","art","thema"]}`)
 	text := c.t("Du heißt %s.", c.cfg.BegleiterName) + " " + c.t("Geführte Schiffe:") + "\n" + liste
 	if name := textFeld(c.buch.spieler, "name"); name != "" {
 		text += c.t("Eigenes Schiff des Spielers: %s", name) + "\n"
@@ -311,6 +313,9 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		return nil
 	}
 	d := &deutung{sinn: roh.Sinn, art: roh.Art, thema: roh.Thema}
+	if reBildschirm.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+		return &deutung{sinn: d.sinn, art: artFrage, thema: "screen"}
+	}
 	if len(roh.Orders) > 0 && d.art == artPlausch {
 		d.art, d.umgedeutet = artBefehl, true // „Macht mal Pause“: Befehl erkannt, nur falsch einsortiert
 	}
@@ -320,6 +325,10 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	if d.art == artBefehl && reKlappt.MatchString(c.frage) && !reReparieren.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 &&
 		!slices.ContainsFunc(roh.Orders, func(o rohBefehl) bool { return o.Order != "repair_modules" }) {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"} // „Die Türme schießen nicht“ ist eine Beschwerde, kein Reparaturauftrag
+	}
+	if d.art != artFrage && reNochDabei.MatchString(c.frage) {
+		// „Autohändler noch am Handel.“: Die Spracherkennung schreibt kein Fragezeichen.
+		return &deutung{sinn: d.sinn, art: artFrage, thema: "ships"}
 	}
 	if d.art == artPlausch && istFrage(c.frage) && reSpielregel.MatchString(c.frage) && !reAnDich.MatchString(c.frage) {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"} // „Wozu ist die Ehre gut?“
@@ -583,7 +592,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			}
 		}
 		var fakten []string
-		var macht, nein, namen []string
+		var macht, nein, namen, laeuft []string
 		for _, a := range d.auftraege {
 			if !ohneAngaben[a.befehl] && !brauchtAuswahl[a.befehl] {
 				return "", false
@@ -593,6 +602,17 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		for _, g := range d.gruppen() {
 			var gut, absagen []string
 			ok := false
+			if schon, rest := c.schonDabei(g); len(schon) > 0 {
+				laeuft = append(laeuft, schon...)
+				for _, s := range g.schiffe {
+					if !enthaelt(rest, s) {
+						d.erledigt(s)
+					}
+				}
+				if g.schiffe = rest; len(rest) == 0 {
+					continue
+				}
+			}
 			if brauchtAuswahl[g.befehl] {
 				gut, absagen, ok = c.mitAuswahl(ctx, tools, g.befehl, g.was, g.schiffe)
 			} else {
@@ -624,8 +644,12 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		if offen {
 			return "", false
 		}
-		text := strings.Join(fakten, " ")
+		text := strings.Join(append(laeuft, fakten...), " ")
 		tatsachen = text
+		if len(fakten) == 0 && len(laeuft) > 0 {
+			// Ein laufender Befehl noch einmal wuerde die Arbeit nur unterbrechen.
+			return c.sprich(ctx, tools, c.t("Läuft schon.")+" "+text), true
+		}
 		if len(macht) == 0 && slices.ContainsFunc(d.auftraege, func(a auftrag) bool { return a.befehl == "fly_to" || a.befehl == "dock" }) {
 			return c.sprich(ctx, tools, text), true // zu einem unbekannten Ort erfindet das Modell sonst einen Namen
 		}
@@ -636,12 +660,19 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		} else if len(nein) > 0 {
 			bericht = c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
 		}
+		if len(laeuft) > 0 {
+			bericht += " " + c.t("Diese arbeiten schon weiter: %s", strings.Join(laeuft, " "))
+		}
 		return c.sprich(ctx, tools, c.redeInRolle(ctx, text, bericht, namen...)), true
 	case artFrage:
 		c.gelesen = nil
 		fakten := c.auskunft(ctx, tools, d.thema)
 		if fakten == "" {
 			return "", false
+		}
+		if reFassung.MatchString(c.frage) && c.themaZu(d.thema) == "own" {
+			tatsachen = fakten
+			return c.sprich(ctx, tools, fakten), true // das Modell nennt sonst die Ladung als Grenze
 		}
 		text, belegt := c.beantworteSpielfrage(ctx, tools, fakten, func(fakten string) string {
 			auftrag := c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier. Steht die Antwort nicht da, sag ihm das. Nur die Antwort, kein Spruch danach.", fakten)
@@ -669,6 +700,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 }
 
 var (
+	reNochDabei     = regexp.MustCompile(`(?i)^(?:(?:ist|sind|the|der|die|das) )?[\p{L}\d -]{3,30} (?:noch|still) (?:am|beim|im|at|in|unterwegs|dabei|trading|mining)\b[^,]{0,20}$`)
 	reKlappt        = regexp.MustCompile(`(?i)\b(?:nicht|nix|not|won't|don't)\b`)
 	reSollenWir     = regexp.MustCompile(`(?i)^\W*(?:[\p{L}\d]+, )?(?:soll(?:en|ten|te)? (?:wir|ich)|should (?:we|i))\b`)
 	reAngriffsfrage = regexp.MustCompile(`(?i)angr[ei]|attack|schie[ßs]|fight|kämpf|pirat|feind|gegner|enem`)
@@ -865,6 +897,12 @@ var (
 	reNein = regexp.MustCompile(`(?i)^\W*(?:nein|nee|no|nope)\b`)
 )
 
+// Aus „bringt Eis nach Varna“ macht das Modell gern „hat Eis nach Varna gebracht“.
+var (
+	reNochNicht  = regexp.MustCompile(`\b(?:unterwegs|bringt|holt|kauft|verkauft|liefert)\b`)
+	reSchonGetan = regexp.MustCompile(`(?i)\b(?:hat|haben|ist|sind|wurden?)\b.*\b(?:geholt|gekauft|gebracht|verkauft|geliefert|angekommen)\b`)
+)
+
 var reAufzaehlung = regexp.MustCompile(`(?m)\s*^- `)
 
 // sprichWorte holt einen Satz vom Modell. grund sagt, warum er nicht taugt.
@@ -1011,6 +1049,9 @@ func (c *Controller) untreu(spruch, sicher string) string {
 	}
 	if sicher == "" {
 		return ""
+	}
+	if reNochNicht.MatchString(sicher) && reSchonGetan.MatchString(spruch) && !reSchonGetan.MatchString(sicher) {
+		return c.t("noch nicht geschehen")
 	}
 	if reJa.MatchString(sicher) && reNein.MatchString(spruch) {
 		return c.t("widerspricht den Tatsachen")

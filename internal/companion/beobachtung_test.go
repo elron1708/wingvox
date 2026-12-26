@@ -20,11 +20,7 @@ func TestBeobachtungNenntNurTatsachen(t *testing.T) {
 	if got := c.beobachtung(ev, jetzt); !strings.HasPrefix(got, "Autohändler 1 hat gerade nichts zu tun") {
 		t.Error(got)
 	}
-	if got := c.beobachtung(ev, jetzt); got != "" {
-		t.Errorf("ungebeten gesprächig: %s", got)
-	}
-	c.spielerWill = true
-	for _, soll := range []string{"Für „Patrouille in Braiasha“ hast du noch 16 Minuten.", "Autohändler 2: Bringt 84 Waffenkomponenten nach Meridian Bloom Werkzeugwerk.", ""} {
+	for _, soll := range []string{"Für „Patrouille in Braiasha“ hast du noch 16 Minuten.", "Autohändler 2 bringt 84 Waffenkomponenten nach Meridian Bloom Werkzeugwerk.", ""} {
 		if got := c.beobachtung(ev, jetzt); got != soll {
 			t.Errorf("%q statt %q", got, soll)
 		}

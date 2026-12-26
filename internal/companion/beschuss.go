@@ -89,7 +89,11 @@ func (c *Controller) warneBeiBeschuss(ctx context.Context, tools []mcp.Tool, raw
 	}
 	neu := c.kampf.stufe == 0
 	c.kampf.stufe = stufe
-	spruch := c.t(text, treffer["hull"])
+	wert := treffer["hull"]
+	if stufe == 1 && treffer["shield"] != nil {
+		wert = treffer["shield"]
+	}
+	spruch := c.t(text, wert)
 	if neu {
 		if helfer := c.schickeHilfe(ctx, tools, treffer["ship"]); helfer != "" {
 			spruch += " " + c.t("%s kommt dir zu Hilfe.", helfer)
@@ -112,6 +116,9 @@ func beschussStufe(ev map[string]any) (int, string) {
 		return 3, "Hülle bei %v Prozent! Zieh dich zurück!"
 	case hatSchild && schild <= 0:
 		return 2, "Dein Schild ist weg! Hülle bei %v Prozent."
+	}
+	if hatSchild {
+		return 1, "Du wirst beschossen! Dein Schild steht noch bei %v Prozent."
 	}
 	return 1, "Du wirst beschossen! Hülle bei %v Prozent."
 }

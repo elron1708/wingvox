@@ -81,6 +81,8 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 		if text := strings.TrimSpace(c.vorabblick(ctx, tools, c.frage+" enemy")); text != "" {
 			return text + "\n" + strings.TrimSpace(c.schiffsbericht())
 		}
+	case "screen":
+		return c.bildschirm(ctx, tools)
 	case "game":
 		return c.gemeinteSchiffe() + c.ausDemHandbuch(ctx, tools)
 	case "other":
@@ -163,6 +165,9 @@ func (c *Controller) eigenesSchiff() string {
 	} else if _, da := s["cargo"].(map[string]any); da {
 		text += " " + c.t("Der Laderaum ist leer.")
 	}
+	if reFassung.MatchString(c.frage) {
+		return c.t("Wie viel insgesamt in dein Schiff passt, zeigt mir das Spiel leider nicht. Du findest es in der Schiffsinfo.")
+	}
 	if reLaderaum.MatchString(c.frage) {
 		text += " " + c.t("Wie viel noch hineinpasst, zeigt das Spiel den Begleitern bei diesem Schiff nicht. Es steht in der Schiffsinfo.")
 	}
@@ -170,6 +175,11 @@ func (c *Controller) eigenesSchiff() string {
 }
 
 var reLadung = regexp.MustCompile(`(?i)gelad|ladung|an bord|\b(?:cargo|loaded|carry(?:ing)?|aboard)\b`)
+
+var (
+	reWoIst   = regexp.MustCompile(`(?i)\b(?:wo|where|standort|position)\b`)
+	reFassung = regexp.MustCompile(`(?i)\bwie ?viele?\b.*\b(?:tragen|passen|passt|reingeh\w*|reinpass\w*|(?:mit|auf)nehmen|laden|transportieren)\b|\bhow (?:much|many)\b.*\b(?:carry|fit|hold)\b`)
+)
 
 var reLaderaum = regexp.MustCompile(`(?i)laden|lade ?raum|platz|passt|passen|kapazität|fracht|\b(?:cargo|hold|load|fit|space|capacity|carry)\b`)
 
@@ -231,6 +241,99 @@ func (c *Controller) faehigkeiten(tools []mcp.Tool) string {
 		return c.t("Ja, das kannst du. Die KI-Schiffe, die du steuerst und aufrüsten kannst: %s. Das Schiff muss dafür an einer Station mit Modulhändler angedockt sein. Der Spieler sagt dir nur, welches Schiff welches Modul bekommen soll.", strings.Join(namen, ", "))
 	}
 	return c.t("Du führst diese Schiffe des Spielers: %s. Das kannst du ihnen befehlen: %s. Das Schiff, in dem der Spieler sitzt, fliegt nur er selbst.", strings.Join(namen, ", "), strings.Join(kann, "; "))
+}
+
+var reBildschirm = regexp.MustCompile(`(?i)\b(?:bildschirm|screen)\b|ausgegraut|gr[ae]yed|\b(?:knopf|button|taste|schaltfläche)\b.*\b(?:grau|gr[ae]y)\b|\bwas (?:siehst du|steht (?:da|hier|dort))\b|\bwhat (?:do you see|does it say)\b`)
+
+const bildschirmZeichen = 2600
+
+// bildschirm liest vor, was der Spieler gerade vor sich hat. Das Spiel liefert
+// dafuer Text und kein Foto, deshalb kann es auch ein Modell ohne Augen.
+func (c *Controller) bildschirm(ctx context.Context, tools []mcp.Tool) string {
+	tool, ok := FindeTool(tools, "look")
+	if !ok {
+		return c.t("Das Spiel zeigt dir den Bildschirm des Spielers gerade nicht.")
+	}
+	if !c.cfg.BildschirmAnsehen {
+		return c.t("Du darfst den Bildschirm des Spielers nicht ansehen. Er kann es in Wingvox bei der KI unter „Alle Dienste und Feinheiten“ einschalten.")
+	}
+	res, err := c.host.CallTool(ctx, tool.Name, map[string]any{})
+	if err != nil || res == nil || res.IsError || istAbsage(res.Text()) || strings.TrimSpace(res.Text()) == "" {
+		c.protokoll("info", c.t("Der Bildschirm ließ sich nicht lesen."))
+		return c.t("Das Spiel zeigt dir den Bildschirm des Spielers gerade nicht.")
+	}
+	c.protokoll("info", c.t("Wingvox hat gelesen, was auf dem Bildschirm steht."))
+	return c.t("Das sieht der Spieler gerade auf seinem Bildschirm:") + "\n" + KuerzeText(alsZeilen(res.Text()), bildschirmZeichen)
+}
+
+// alsZeilen schreibt ein JSON als eingerueckte Zeilen. Kleine Modelle verlieren
+// sich in Klammern, Zeilen lesen sie sicher.
+func alsZeilen(raw string) string {
+	var doc any
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return strings.TrimSpace(raw)
+	}
+	var zeilen []string
+	einfach := func(v any) bool {
+		switch v.(type) {
+		case map[string]any, []any:
+			return false
+		}
+		return true
+	}
+	var gehe func(name string, v any, tiefe int)
+	gehe = func(name string, v any, tiefe int) {
+		vorn := strings.Repeat("  ", tiefe)
+		if name != "" {
+			vorn += name + ": "
+		}
+		switch x := v.(type) {
+		case map[string]any:
+			schluessel := make([]string, 0, len(x))
+			alleEinfach := true
+			for k, w := range x {
+				if feldGesetzt(w) && k != "ok" && k != "time" {
+					schluessel = append(schluessel, k)
+					alleEinfach = alleEinfach && einfach(w)
+				}
+			}
+			sort.Strings(schluessel)
+			if alleEinfach && len(schluessel) > 0 {
+				teile := []string{}
+				for _, k := range schluessel {
+					teile = append(teile, fmt.Sprintf("%s: %v", k, x[k]))
+				}
+				zeilen = append(zeilen, vorn+strings.Join(teile, ", "))
+				return
+			}
+			if name != "" && len(schluessel) > 0 {
+				zeilen = append(zeilen, strings.TrimSuffix(vorn, " "))
+				tiefe++
+			}
+			for _, k := range schluessel {
+				gehe(k, x[k], tiefe)
+			}
+		case []any:
+			if !slices.ContainsFunc(x, func(w any) bool { return !einfach(w) }) {
+				teile := []string{}
+				for _, w := range x {
+					teile = append(teile, fmt.Sprint(w))
+				}
+				if len(teile) > 0 {
+					zeilen = append(zeilen, vorn+strings.Join(teile, " | "))
+				}
+				return
+			}
+			zeilen = append(zeilen, strings.TrimSuffix(vorn, " "))
+			for _, w := range x {
+				gehe("-", w, tiefe+1)
+			}
+		default:
+			zeilen = append(zeilen, vorn+fmt.Sprint(x))
+		}
+	}
+	gehe("", doc, 0)
+	return strings.ReplaceAll(strings.Join(zeilen, "\n"), "-: ", "- ")
 }
 
 func (c *Controller) istEigenes(s map[string]any) bool {
@@ -371,12 +474,23 @@ func (c *Controller) schiffsbericht() string {
 		schiffe = nachKennung(c.buch.mitKennung())
 	}
 	schiffe = slices.DeleteFunc(slices.Clone(schiffe), c.istEigenes)
+	kopf := ""
+	if gemeint := gemeinteArbeit(c.frage); gemeint != "" && len(c.buch.beimNamen(c.frage)) == 0 {
+		// „Läuft der Autohandel noch?“ fragt nur nach denen, die handeln.
+		if dabei := slices.DeleteFunc(slices.Clone(schiffe), func(s map[string]any) bool { return arbeitAus(textFeld(s, "order")) != gemeint }); len(dabei) > 0 {
+			schiffe = dabei
+			kopf = c.t("Ja, das läuft.") + "\n"
+		}
+	}
 	// Beschaedigte zuerst: Bei acht Schiffen nennt das Modell nur die ersten.
 	sort.SliceStable(schiffe, func(i, j int) bool { return schiffe[i]["zustand"] != nil && schiffe[j]["zustand"] == nil })
 	var zeilen []string
 	for _, s := range schiffe[:min(8, len(schiffe))] {
 		z := fmt.Sprintf("%v %s", s["name"], c.taetigkeit(s))
-		if ort := textFeld(s, "sector_name"); ort != "" {
+		if ort := textFeld(s, "sector_name"); ort != "" && reWoIst.MatchString(c.frage) {
+			// „fliegt nach X, Sektor Y“ klingt fuer ein kleines Modell nach Ankunft in X.
+			z = c.t("%s ist jetzt im Sektor %s. Es %s", s["name"], ort, c.taetigkeit(s))
+		} else if ort != "" {
 			z += c.t(", Sektor %s", ort)
 		}
 		if h, ok := s["hull"].(float64); ok && s["zustand"] != nil {
@@ -395,7 +509,17 @@ func (c *Controller) schiffsbericht() string {
 		}
 		zeilen = append(zeilen, strings.TrimSuffix(z, ".")+".")
 	}
-	return strings.Join(zeilen, "\n")
+	return kopf + strings.Join(zeilen, "\n")
+}
+
+var reAutoArbeit = regexp.MustCompile(`(?i)\b(?:auto-?|am |beim |im )(handel|bergbau|bergung|trade|trading|mining|salvag\w*)`)
+
+// gemeinteArbeit: „Autohandel“ oder „am Handel“ ohne Schiffsnamen.
+func gemeinteArbeit(frage string) string {
+	if m := reAutoArbeit.FindStringSubmatch(frage); m != nil {
+		return arbeitAus("auto-" + m[1])
+	}
+	return ""
 }
 
 func (c *Controller) ladungsText(v any) string {
@@ -436,7 +560,7 @@ func (c *Controller) taetigkeit(s map[string]any) string {
 		return ": " + tut
 	}
 	if m := reKauftDort.FindStringSubmatch(tut); m != nil {
-		return "fliegt nach " + m[1] + " und kauft dort " + m[2]
+		return "ist unterwegs nach " + m[1] + " und will dort " + m[2] + " kaufen"
 	}
 	switch {
 	case reTutEtwas.MatchString(tut):
