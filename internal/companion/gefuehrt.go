@@ -33,8 +33,14 @@ func (c *Controller) istLokal() bool {
 // ---------- Bordbuch: das Gedaechtnis ausserhalb des Verlaufs ----------
 
 type bordbuch struct {
+	arbeit  map[string]string         // je Schiff die letzte selbststaendige Arbeit
 	schiffe map[string]map[string]any // Kennung -> wichtige Felder
 	befehle []string                  // zuletzt gegebene Befehle
+	notizen []string                  // was sich die Crew merken soll
+	geld    float64
+	spieler map[string]any    // Schiff, in dem der Spieler sitzt
+	budget  float64           // was der Begleiter ausgeben darf
+	waren   map[string]string // Schluessel -> Name in der Sprache des Spielers
 }
 
 // lerne merkt sich die eigenen Schiffe aus jeder Antwort des Spiels, egal an
@@ -53,14 +59,60 @@ func (b *bordbuch) suche(v any) {
 			b.suche(e)
 		}
 	case map[string]any:
+		if g, ok := x["credits"].(float64); ok {
+			b.geld = g
+		}
+		if d, ok := x["you_may_spend"].(float64); ok {
+			b.budget = d
+		}
 		for k, e := range x {
-			if liste, ok := e.([]any); ok && k == "led_ships" {
+			if m, ok := e.(map[string]any); ok && (k == "player_ship" || k == "player" && m["ship"] != nil) {
+				b.merkeSpieler(m)
+			}
+			if liste, ok := e.([]any); ok && (k == "led_ships" || k == "your_ships") {
 				b.schiffeMerken(liste)
 				continue
 			}
 			b.suche(e)
 		}
 	}
+}
+
+// merkeSpieler: „Folge mir“ braucht die Kennung des Schiffs, das der Spieler fliegt.
+var reAngedockt = regexp.MustCompile(`(?i)angedockt|docked`)
+
+func (b *bordbuch) merkeSpieler(m map[string]any) {
+	s := map[string]any{"id": m["id"], "name": m["name"], "sector": m["sector"], "sector_name": m["sector_name"], "docked_at": m["docked_at"], "hull": m["hull"],
+		"class": m["class"], "doing": m["doing"], "shield": m["shield"], "armor": m["armor"], "missiles": m["missiles"], "cargo": m["cargo"]}
+	if m["ship"] != nil { // Fassung aus „situation“
+		s["id"], s["name"] = m["ship"], m["ship_name"]
+	}
+	if s["docked_at"] == nil && b.spieler != nil && reAngedockt.MatchString(textFeld(m, "doing")) {
+		s["docked_at"] = b.spieler["docked_at"] // diese Fassung nennt die Station nur im Klartext
+	}
+	if s["id"] != nil {
+		b.spieler = s
+	}
+}
+
+func (b *bordbuch) spielerText(sprache string) string {
+	if b.spieler == nil {
+		return ""
+	}
+	text := fmt.Sprintf("Schiff des Spielers: %v, id %v, Sektor %v (id %v), Hülle %v %%", b.spieler["name"], b.spieler["id"], b.spieler["sector_name"], b.spieler["sector"], b.spieler["hull"])
+	if b.spieler["docked_at"] != nil {
+		text += fmt.Sprintf(", angedockt an Station %v", b.spieler["docked_at"])
+	}
+	if b.geld > 0 {
+		text += fmt.Sprintf(". Credits: %.0f", b.geld)
+	}
+	if b.budget > 0 {
+		text += fmt.Sprintf(", davon darfst du %.0f ausgeben", b.budget)
+	}
+	if sprache == "en" {
+		text = strings.NewReplacer("Schiff des Spielers:", "The player's ship:", "Sektor", "sector", "Hülle", "hull", "angedockt an Station", "docked at station", "davon darfst du", "you may spend", " ausgeben", "").Replace(text)
+	}
+	return text
 }
 
 func (b *bordbuch) schiffeMerken(ships []any) {
@@ -73,14 +125,21 @@ func (b *bordbuch) schiffeMerken(ships []any) {
 			b.schiffe = map[string]map[string]any{}
 		}
 		kurz := map[string]any{}
-		for _, k := range []string{"id", "name", "class", "sector_name", "doing", "order", "hull", "shield", "cargo"} {
+		for _, k := range []string{"id", "name", "class", "sector", "sector_name", "docked_at", "doing", "order", "hull", "shield", "cargo", "cargo_free_m3"} {
 			if v, ok := m[k]; ok && feldGesetzt(v) {
 				kurz[k] = v
 			}
 		}
+		b.lerneWaren(textFeld(m, "doing"), m["cargo"])
+		if a := arbeitAus(textFeld(m, "order")); a != "" && m["id"] != nil {
+			if b.arbeit == nil {
+				b.arbeit = map[string]string{}
+			}
+			b.arbeit[fmt.Sprint(m["id"])] = a
+		}
 		// Aus „hull 41“ allein schliessen kleine Modelle nicht auf einen Schaden.
 		if h, ok := m["hull"].(float64); ok && h > 1 && h < 100 {
-			kurz["zustand"] = fmt.Sprintf("beschädigt/damaged, %.0f %%", h)
+			kurz["zustand"] = fmt.Sprintf("beschädigt, nur noch %.0f %% Hülle", h)
 		}
 		b.schiffe[fmt.Sprint(m["id"], "|", m["name"])] = kurz
 	}
@@ -97,13 +156,15 @@ func (b *bordbuch) befehl(args map[string]any, jetzt time.Time) {
 	}
 }
 
+var reZustand = regexp.MustCompile(`"zustand":"beschädigt, nur noch (\d+) % Hülle"`)
+
 func (b *bordbuch) text(sprache string) string {
-	if len(b.schiffe) == 0 && len(b.befehle) == 0 {
+	if len(b.schiffe) == 0 && len(b.befehle) == 0 && len(b.notizen) == 0 {
 		return ""
 	}
-	titelS, titelB := "Deine Schiffe: ", "Deine letzten Befehle: "
+	titelS, titelB, titelN := "Deine Schiffe: ", "Deine letzten Befehle: ", "Das sollst du dir merken: "
 	if sprache == "en" {
-		titelS, titelB = "Your ships: ", "Your latest orders: "
+		titelS, titelB, titelN = "Your ships: ", "Your latest orders: ", "You were told to remember: "
 	}
 	var teile []string
 	if len(b.schiffe) > 0 {
@@ -117,17 +178,34 @@ func (b *bordbuch) text(sprache string) string {
 			liste = append(liste, b.schiffe[k])
 		}
 		if daten, err := json.Marshal(liste); err == nil {
-			teile = append(teile, titelS+KuerzeText(string(daten), 900))
+			liste := string(daten)
+			if sprache == "en" {
+				liste = reZustand.ReplaceAllString(liste, `"zustand":"damaged, only $1 % hull"`)
+			}
+			teile = append(teile, titelS+KuerzeText(liste, 2400))
 		}
+	}
+	if s := b.spielerText(sprache); s != "" {
+		teile = append(teile, s)
 	}
 	if len(b.befehle) > 0 {
 		teile = append(teile, titelB+strings.Join(b.befehle, "; "))
+	}
+	if len(b.notizen) > 0 {
+		teile = append(teile, titelN+strings.Join(b.notizen, " / "))
 	}
 	return strings.Join(teile, "\n")
 }
 
 // schiffsID findet die Kennung zu einem Schiffsnamen.
 func (b *bordbuch) schiffsID(name string) (any, bool) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "player", "the player", "spieler", "me", "player_ship":
+		return b.spieler["id"], b.spieler["id"] != nil
+	}
+	if n, _ := b.spieler["name"].(string); n != "" && strings.EqualFold(n, strings.TrimSpace(name)) {
+		return b.spieler["id"], true
+	}
 	for _, s := range b.schiffe {
 		if n, _ := s["name"].(string); strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(name)) {
 			id, ok := s["id"]
@@ -161,7 +239,13 @@ func (c *Controller) vorabblick(ctx context.Context, tools []mcp.Tool, frage str
 		if schema, ok := leseSchema(tool); ok && len(schema.Required) > 0 {
 			continue
 		}
-		res, err := c.host.CallTool(ctx, tool.Name, map[string]any{})
+		args := map[string]any{}
+		if v.werkzeug == "market" {
+			if args, ok = c.marktArgumente(tool); !ok {
+				continue
+			}
+		}
+		res, err := c.host.CallTool(ctx, tool.Name, args)
 		if ctx.Err() != nil {
 			return ""
 		}
@@ -180,6 +264,20 @@ func (c *Controller) vorabblick(ctx context.Context, tools []mcp.Tool, frage str
 			continue
 		}
 		c.buch.lerne(text)
+		if v.werkzeug == "state" {
+			if lage := c.lagebild(text, frage); lage != "" {
+				if lage = strings.TrimSpace(lage); lage != "" {
+					teile = append(teile, lage)
+				}
+				continue
+			}
+		}
+		if v.werkzeug == "missions" {
+			if brett := c.missionsbrett(text); brett != "" {
+				teile = append(teile, brett)
+				continue
+			}
+		}
 		if v.werkzeug == "state" && !reGefahrFrage.MatchString(frage) {
 			text = ohneUmgebung(text)
 		}
@@ -324,7 +422,7 @@ var reZusage = regexp.MustCompile(`(?i)` + strings.Join([]string{
 // Runde einen Befehl gegeben zu haben. Cloud-Modellen passiert das selten,
 // kleinen Modellen staendig. Hoechstens eine Rueckgabe pro Ereignis.
 func (c *Controller) zusageOhneTat(text string, tools []mcp.Tool) bool {
-	if text == "" || !c.aktuelleAnfrageChat || c.frage == "" || istFrage(c.frage) {
+	if text == "" || !c.aktuelleAnfrageChat || c.frage == "" || istFrage(c.frage) && !c.istBitte() {
 		return false
 	}
 	if _, ok := FindeTool(tools, "order"); !ok {
@@ -333,7 +431,7 @@ func (c *Controller) zusageOhneTat(text string, tools []mcp.Tool) bool {
 	if c.gehandelt {
 		return !c.gemahntSchiff && len(c.offeneSchiffe()) > 0
 	}
-	return !c.gemahnt && (reZusage.MatchString(text) || c.istBefehl(c.frage))
+	return !c.gemahnt && (reZusage.MatchString(text) || c.istBefehl() || c.wennSonst())
 }
 
 // ---------- Aufbau der Anfrage ----------

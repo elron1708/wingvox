@@ -239,6 +239,10 @@ type oaAntwort struct {
 		CompletionTokens int `json:"completion_tokens"`
 		InputTokens      int `json:"input_tokens"`
 		OutputTokens     int `json:"output_tokens"`
+		CacheHit         int `json:"prompt_cache_hit_tokens"` // DeepSeek
+		Details          struct {
+			Cached int `json:"cached_tokens"`
+		} `json:"prompt_tokens_details"`
 	} `json:"usage"`
 }
 
@@ -352,6 +356,7 @@ func openAIChat(ctx context.Context, hc *http.Client, url string, headers map[st
 		FinishReason: choice.FinishReason,
 		Model:        modell,
 	}
+	erg.Usage.CachedTokens = max(out.Usage.Details.Cached, out.Usage.CacheHit)
 	if out.Usage.PromptTokens > 0 {
 		erg.Usage.InputTokens = out.Usage.PromptTokens
 	} else {

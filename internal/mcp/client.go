@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"galaxyspar/internal/mitschnitt"
 	"galaxyspar/internal/startuplog"
 	"io"
 	"os"
@@ -24,7 +25,7 @@ import (
 // ClientName und ClientVersion werden beim initialize gemeldet.
 const (
 	ClientName    = "Wingvox"
-	ClientVersion = "1.2.1"
+	ClientVersion = "1.5.2"
 	// DefaultProtocolVersion wird angeboten; der Server darf eine andere nennen.
 	DefaultProtocolVersion = "2025-06-18"
 )
@@ -39,6 +40,8 @@ type Config struct {
 	OnNotification func(method string, params json.RawMessage)
 }
 
+var leitungen atomic.Int64
+
 // Client ist eine laufende stdio-Verbindung zu einem MCP-Server.
 type Client struct {
 	cfg    Config
@@ -50,6 +53,7 @@ type Client struct {
 	mu      sync.Mutex
 	pending map[int64]chan rpcAntwort
 	nextID  atomic.Int64
+	leitung int64 // laufende Nummer fuer den Mitschnitt
 
 	done      chan struct{}
 	doneOnce  sync.Once
@@ -128,6 +132,7 @@ func Start(ctx context.Context, cfg Config) (*Client, error) {
 		return nil, fmt.Errorf("Ausgabe des Spiel-Servers: %w", err)
 	}
 	c := &Client{
+		leitung:  leitungen.Add(1),
 		cfg:      cfg,
 		cmd:      cmd,
 		stdin:    stdin,
@@ -271,6 +276,13 @@ func (c *Client) stderrHinweis() string {
 }
 
 func (c *Client) request(ctx context.Context, method string, params any) (json.RawMessage, error) {
+	beginn := time.Now()
+	antwort, err := c.frage(ctx, method, params)
+	mitschnitt.Spiel(c.leitung, method, params, antwort, err, time.Since(beginn))
+	return antwort, err
+}
+
+func (c *Client) frage(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -500,6 +512,7 @@ func (c *Client) handleMessage(data []byte) {
 		return
 	}
 	// Benachrichtigung des Servers.
+	mitschnitt.Nachricht(c.leitung, env.Method, env.Params)
 	if env.Method != "" && c.cfg.OnNotification != nil {
 		func() {
 			defer func() { _ = recover() }()

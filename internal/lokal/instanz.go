@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -80,6 +79,7 @@ type Instanz struct {
 	warteDone  chan struct{}
 	eigene     bool
 	gestartet  bool
+	alteAblage bool // Umzug ging nicht, siehe ablage.go
 	Programm   string
 	LetzterLog string
 }
@@ -141,7 +141,6 @@ func umgebungBauen(basis []string, extra map[string]string) []string {
 		if ersetzen[strings.ToLower(name)] {
 			continue
 		}
-		// OLLAMA_MODELS bewusst behalten, damit dieselbe Modellablage genutzt wird.
 		out = append(out, e)
 	}
 	keys := make([]string, 0, len(extra))
@@ -156,7 +155,7 @@ func umgebungBauen(basis []string, extra map[string]string) []string {
 }
 
 // FindeOllamaProgramm sucht das Ollama-Programm: erst GALAXY_SPAR_OLLAMA,
-// dann PATH, dann Windows-Standardpfade.
+// dann den Wingvox-Ordner, dann PATH und die Windows-Standardpfade.
 func FindeOllamaProgramm() (string, error) {
 	if p := strings.TrimSpace(os.Getenv(EnvOllamaProgramm)); p != "" {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
@@ -165,26 +164,22 @@ func FindeOllamaProgramm() (string, error) {
 		return "", fehlerf("Das per "+EnvOllamaProgramm+" gesetzte Ollama-Programm wurde nicht gefunden: "+p,
 			"Setze "+EnvOllamaProgramm+" auf eine vorhandene Ollama-Programmdatei oder installiere Ollama von https://ollama.com/download.")
 	}
+	if ordner := eigenesProgramm(); ordner != "" && istDatei(ollamaDatei(ordner)) {
+		return ollamaDatei(ordner), nil
+	}
 	if p, err := exec.LookPath("ollama"); err == nil {
 		return p, nil
 	}
 	if runtime.GOOS == "windows" {
-		var kandidaten []string
-		if la := os.Getenv("LOCALAPPDATA"); la != "" {
-			kandidaten = append(kandidaten, filepath.Join(la, "Programs", "Ollama", "ollama.exe"))
-		}
-		if pf := os.Getenv("ProgramFiles"); pf != "" {
-			kandidaten = append(kandidaten, filepath.Join(pf, "Ollama", "ollama.exe"))
-		}
-		for _, k := range kandidaten {
-			if st, err := os.Stat(k); err == nil && !st.IsDir() {
+		for _, ordner := range alteProgramme() {
+			if k := ollamaDatei(ordner); istDatei(k) {
 				return k, nil
 			}
 		}
 	}
 	return "", fehlerf(
 		"Ollama ist auf diesem Computer nicht installiert bzw. nicht gefunden worden.",
-		"Installiere Ollama kostenlos von https://ollama.com/download (dieses Programm lädt Ollama nicht selbst herunter). Danach das Programm neu starten und die Einrichtung noch einmal drücken.",
+		"Installiere Ollama kostenlos von https://ollama.com/download. Danach das Programm neu starten und die Einrichtung noch einmal drücken.",
 	)
 }
 
@@ -240,7 +235,11 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 	if starter == nil {
 		starter = standardStarter
 	}
-	env := umgebungBauen(os.Environ(), OllamaUmgebung())
+	umgebung := OllamaUmgebung()
+	if ordner := eigeneModelle(); ordner != "" && !i.alteAblage {
+		umgebung["OLLAMA_MODELS"] = ordner
+	}
+	env := umgebungBauen(os.Environ(), umgebung)
 	p, err := starter(programm, []string{"serve"}, env)
 	if err != nil {
 		return false, false, fehlerfFormat("Ollama konnte nicht gestartet werden: %v", err)
@@ -289,12 +288,6 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 		case <-time.After(150 * time.Millisecond):
 		}
 	}
-}
-
-// beendeMitNachdruck bittet den Prozess hoeflich zu beenden und beendet ihn
-// nach dem Zeitlimit hart, damit weder Prozess noch Wait-Goroutine haengen.
-func beendeMitNachdruck(p Prozess, warte time.Duration) {
-	beendeMitWarten(p, nil, warte)
 }
 
 func beendeMitWarten(p Prozess, done <-chan struct{}, warte time.Duration) {
@@ -462,6 +455,39 @@ func (i *Instanz) Pull(ctx context.Context, modell string, fortschritt func(Fort
 	}
 	if !gesehen {
 		return fehlerfFormat("Ollama /api/pull lieferte keine Abschlussbestätigung fuer %s.", modell)
+	}
+	return nil
+}
+
+// Hole laedt ein Modell aus dem Katalog. Kommt es nicht aus der Bibliothek von
+// Ollama, wird es danach unter seinem kurzen Namen mit der Vorlage angelegt.
+func (i *Instanz) Hole(ctx context.Context, m Modell, fortschritt func(Fortschritt)) error {
+	if m.Quelle == "" {
+		return i.Pull(ctx, m.ID, fortschritt)
+	}
+	if err := i.Pull(ctx, m.Quelle, fortschritt); err != nil {
+		return err
+	}
+	ctx = gueltigerKontext(ctx)
+	payload, _ := json.Marshal(map[string]any{"model": m.ID, "from": m.Quelle, "renderer": m.Vorlage, "parser": m.Vorlage, "stream": false})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, i.basis()+"/api/create", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	hc := *i.client()
+	hc.Timeout = 0
+	resp, err := hc.Do(req)
+	if err != nil {
+		return fehlerf("Das Modell "+m.Anzeige+" konnte nicht angelegt werden: "+err.Error(), "Versuche es noch einmal. Der Download beginnt dabei nicht von vorn.")
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4000))
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"success"`)) {
+		return fehlerf(
+			fmt.Sprintf("Das Modell %s konnte nicht angelegt werden (HTTP %d): %s", m.Anzeige, resp.StatusCode, strings.TrimSpace(string(body))),
+			"Vermutlich ist Ollama zu alt. Installiere die neueste Version von https://ollama.com/download und versuche es noch einmal.",
+		)
 	}
 	return nil
 }

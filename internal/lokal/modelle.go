@@ -17,9 +17,14 @@ type Modell struct {
 	Warntext     string
 	Beschreibung string
 	Veraltet     bool // nur noch anzeigen, wenn es schon auf dem PC liegt
+	// Quelle ist gesetzt, wenn das Modell nicht aus der Ollama-Bibliothek kommt:
+	// Es wird von dort geladen und dann mit der Vorlage unter ID angelegt.
+	Quelle  string
+	Vorlage string // RENDERER und PARSER von Ollama
 }
 
-// Katalog der erlaubten Modelle. Kein Gemma, kein 14B, Q4_K_M als Standard.
+// Katalog der erlaubten Modelle. Alles ueber 8B ist neben dem
+// Spiel zu gross; Q4_K_M als Standard.
 var Katalog = []Modell{
 	{
 		ID:           "qwen3:4b-instruct-2507-q4_K_M",
@@ -30,6 +35,21 @@ var Katalog = []Modell{
 		Rolle:        "standard",
 		Lizenz:       "Apache-2.0",
 		Beschreibung: "Unsere Empfehlung: Führt Befehle am zuverlässigsten aus und braucht am wenigsten Grafikspeicher.",
+	},
+	{
+		// Die Fassung ohne Bildteil: In der Ollama-Bibliothek haengt er dran und
+		// kostet rund 1 GB mehr. Etwa 1,6 GB der Datei (Worttabellen je Schicht)
+		// bleiben im Arbeitsspeicher und belasten die Grafikkarte nicht.
+		ID:           "wingvox-nemotron-bolt:e4b",
+		Quelle:       "huggingface.co/lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:Q4_K_M",
+		Vorlage:      "gemma4",
+		Anzeige:      "Nemotron 3.5 Bolt (erzählt am besten)",
+		Groesse:      "4B",
+		GroesseGB:    6.2,
+		GroesseText:  "ca. 6,2 GB (ungefähr)",
+		Rolle:        "erzaehler",
+		Lizenz:       "OpenMDW-1.1",
+		Beschreibung: "Für Spielfiguren gemacht: Gespräche ergeben mehr Sinn. Braucht zusätzlich etwa 4 GB freien Arbeitsspeicher.",
 	},
 	{
 		ID:           "qwen3.5:4b-q4_K_M",

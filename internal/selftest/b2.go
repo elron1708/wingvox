@@ -261,7 +261,7 @@ func runB2(basis string, ok func(string)) error {
 		return string(b)
 	}
 	if ser(reqs[0]) != ser(reqs[1]) || reqs[0].System != reqs[1].System ||
-		reqs[0].System != companion.SystemPrompt(false) {
+		!strings.HasPrefix(reqs[0].System, companion.SystemPrompt(false)) { // dahinter steht nur noch die Lesehilfe
 		return fmt.Errorf("Cache-Praefix (System+Tools) ist zwischen zwei Anfragen nicht identisch")
 	}
 	// Nachschlage-Ergebnis War im 2. Request als Ausschnitt da, im 3. durch Notiz ersetzt.

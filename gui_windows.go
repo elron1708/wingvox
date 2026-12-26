@@ -21,6 +21,7 @@ import (
 	"galaxyspar/internal/game"
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/mitschnitt"
 	"galaxyspar/internal/protokoll"
 	"galaxyspar/internal/provider"
 	"galaxyspar/internal/spielwache"
@@ -92,7 +93,6 @@ type app struct {
 	trayStart   *walk.Action
 	trayStop    *walk.Action
 	trayExit    *walk.Action
-	trayAktiv   bool
 	trayTooltip string
 
 	// uebersetzbare Texte fuer den sofortigen Sprachwechsel
@@ -108,7 +108,6 @@ type app struct {
 	schriftGross     *walk.Font
 
 	// Einrichtung / Anbieter / Besatzung
-	startBereich      *walk.Composite
 	anbieterCombo     *walk.ComboBox
 	anbieterIDs       []string
 	anbieterHinweis   *walk.TextLabel
@@ -169,7 +168,6 @@ type app struct {
 	customModell             *walk.LineEdit
 	warteEdit                *walk.LineEdit
 	bildschirmBtn            *walk.PushButton
-	grakaLabel               *walk.Label
 	grakaCombo               *walk.ComboBox
 	spielOrdnerEdit          *walk.LineEdit
 	ordnerBtn                *walk.PushButton
@@ -181,7 +179,6 @@ type app struct {
 	storytellerCheck         *walk.CheckBox
 
 	lokalStatusLabel *walk.TextLabel
-	lokalWechselBtn  *walk.PushButton
 	testChatEdit     *walk.LineEdit
 	testChatAntwort  *walk.TextEdit
 	testChatStatus   *walk.TextLabel
@@ -287,9 +284,25 @@ func runGUIIntern(version string) int {
 			startuplog.Errorf("Spielordner konnte nicht als Umgebungsvariable gesetzt werden: %v", err)
 		}
 	}
+	frei, allein := nurEinmal(5 * time.Second)
+	if !allein {
+		startuplog.Log("GUI: Wingvox laeuft schon, dieser Start endet")
+		startuplog.ZeigeFehlerdialog("Wingvox", texte.T(cfg.Sprache, "Wingvox läuft schon. Du findest das Fenster unten in der Taskleiste oder neben der Uhr. Möchtest du eine andere Version starten, beende zuerst die laufende."))
+		return 0
+	}
+	defer frei()
 	nachUpdate := false
 	if exe, exeErr := os.Executable(); exeErr == nil {
 		nachUpdate = updater.RaeumeAlteSicherungAuf(exe, startuplog.Log)
+	}
+	if mitschneiden != "" {
+		if err := mitschnitt.Beginne(filepath.Join(filepath.Dir(pfad), mitschnitt.DateiName), version); err != nil {
+			startuplog.Errorf("Mitschnitt nicht moeglich: %v", err)
+		}
+		defer mitschnitt.Ende()
+	}
+	if err := lokal.SetzeAblage(filepath.Dir(pfad)); err != nil {
+		startuplog.Errorf("Ollama und Modelle bleiben in der alten Ablage: %v", err)
 	}
 	a := &app{
 		version:    version,
@@ -430,7 +443,7 @@ func (a *app) baueFenster() error {
 		return err
 	}
 	a.mw = mw
-	weich(mw.SetTitle(AppName))
+	weich(mw.SetTitle(fensterTitel()))
 
 	bg, err := walk.NewSolidColorBrush(farbeHintergrund)
 	if err != nil {

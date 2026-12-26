@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"galaxyspar/internal/config"
 )
 
 // Funkdisziplin: Das Programm (nicht das Modell) entscheidet, wann ein
@@ -41,9 +39,9 @@ func mindestAbstand(stufe string, k ereignisKlasse) time.Duration {
 		return nie
 	}
 	switch stufe {
-	case config.RedenAnfrage:
+	case redenAnfrage:
 		return nie
-	case config.RedenNormal:
+	case redenOft:
 		switch k {
 		case klasseGefahr:
 			return 10 * time.Second
@@ -71,7 +69,7 @@ func sprechPause(stufe string, k ereignisKlasse) time.Duration {
 	if k == klasseGefahr {
 		return 20 * time.Second
 	}
-	if stufe == config.RedenNormal {
+	if stufe == redenOft {
 		return 20 * time.Second
 	}
 	return 90 * time.Second
@@ -118,7 +116,13 @@ func istGefaehrlich(ev map[string]any) bool {
 			return true
 		}
 	}
+	if p, ok := ev["player"].(map[string]any); ok && feldGesetzt(p["hostile_ships_near"]) {
+		return true
+	}
 	ships, _ := ev["led_ships"].([]any)
+	if eigene, ok := ev["your_ships"].([]any); ok {
+		ships = eigene
+	}
 	for _, s := range ships {
 		m, ok := s.(map[string]any)
 		if !ok {
@@ -256,7 +260,8 @@ func (c *Controller) merkeAusgelassen(k ereignisKlasse, raw string) {
 }
 
 // nachtrag liefert die ausgelassenen Ereignisse kompakt und leert den Speicher.
-func (c *Controller) nachtrag(maxZeichen int) string {
+// rueckblick gilt nur fuer Cloud-Modelle.
+func (c *Controller) nachtrag(maxZeichen int) (jetzt, rueckblick string) {
 	teile := append([]string(nil), c.verpasst...)
 	if c.verpassteLage != "" {
 		teile = append(teile, c.verpassteLage)
@@ -264,16 +269,24 @@ func (c *Controller) nachtrag(maxZeichen int) string {
 	c.verpasst = nil
 	c.verpassteLage = ""
 	if len(teile) == 0 {
-		return ""
+		return "", ""
 	}
+	var spaeter []string // Fassung fuer den Verlauf eines Cloud-Modells
 	for i := range teile {
+		if !c.istLokal() {
+			// Nur, was geschehen ist. Wo die Schiffe jetzt sind, sagt die neue Meldung daneben.
+			_, kurz := c.wolkenEreignis(teile[i])
+			teile[i] = c.wolkeEben
+			spaeter = append(spaeter, kurz)
+			continue
+		}
 		teile[i] = KuerzeText(c.komprimiereEreignisDelta(teile[i]), maxZeichen/len(teile))
 	}
 	titel := "\nInzwischen passiert (nur zur Kenntnis):\n"
 	if c.spracheJetzt() == "en" {
 		titel = "\nMeanwhile (for your information only):\n"
 	}
-	return titel + strings.Join(teile, "\n")
+	return titel + strings.Join(teile, "\n"), titel + strings.Join(spaeter, "\n")
 }
 
 // ---------- Was gesprochen wird ----------
@@ -314,8 +327,12 @@ var (
 	reDenken = regexp.MustCompile(`(?is)<think>.*?(?:</think>|$)`)
 	reGesten = regexp.MustCompile(`\*[^*\n]{1,80}\*`)
 	// Kleine Modelle schreiben den Aufruf manchmal als Text: say "Verstanden."
-	reSayText = regexp.MustCompile(`(?i)^\s*say\s*(?:\(\s*(?:text\s*[=:]\s*)?|:\s*)?["„“]([^"“”]+)["“”]?\)?`)
-	reNurRest = regexp.MustCompile(`^[\s\p{P}]*$`)
+	reSayText    = regexp.MustCompile(`(?i)^\s*say\s*(?:\(\s*(?:text\s*[=:]\s*)?|:\s*)?["„“]([^"“”]+)["“”]?\)?`)
+	reSayDanach  = regexp.MustCompile(`(?i)([.!?…])\s+say\s*[(:]?\s*["„“].*$`)
+	reSayVorsatz = regexp.MustCompile(`(?i)^\s*say\s*:\s*`)
+	reSayAlsText = regexp.MustCompile(`(?i)^\s*say\b\s*[:(]?\s*["„“]`)
+	reSmiley     = regexp.MustCompile(`[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}]+`)
+	reNurRest    = regexp.MustCompile(`^[\s\p{P}]*$`)
 )
 
 func inSaetze(text string) []string {
@@ -344,8 +361,11 @@ func inSaetze(text string) []string {
 func saubererFunkspruch(text, name string, maxZeichen int) string {
 	text = reDenken.ReplaceAllString(text, " ")
 	text = strings.ReplaceAll(text, "**", "")
+	text = reSmiley.ReplaceAllString(text, "") // die Stimme des Spiels kann sie nicht sprechen
 	text = reGesten.ReplaceAllString(text, " ")
 	text = reSayText.ReplaceAllString(text, "$1 ")
+	text = reSayVorsatz.ReplaceAllString(text, "")
+	text = reSayDanach.ReplaceAllString(text, "$1")
 	text = strings.Trim(strings.TrimSpace(text), "\"„“”`")
 	if name = strings.TrimSpace(name); name != "" && len(text) > len(name) && strings.EqualFold(text[:len(name)], name) {
 		if rest := strings.TrimSpace(text[len(name):]); strings.HasPrefix(rest, ":") {
@@ -418,7 +438,14 @@ func (c *Controller) pruefeFunkspruch(roh string, jetzt time.Time) (text, grund 
 	if istStillWort(roh) {
 		roh = ""
 	}
-	text = saubererFunkspruch(roh, c.cfg.BegleiterName, 600)
+	if !c.istLokal() {
+		// Wie oft und was ein Cloud-Modell spricht, regelt allein das Spiel.
+		if text = KuerzeText(strings.TrimSpace(roh), 600); text == "" {
+			return "", "nur Floskeln"
+		}
+		return text, ""
+	}
+	text = ohneSatzUeberIhn(saubererFunkspruch(roh, c.cfg.BegleiterName, 600))
 	antwortAufSpieler := c.aktuelleAnfrageChat
 	if text == "" {
 		if !antwortAufSpieler {
@@ -431,6 +458,9 @@ func (c *Controller) pruefeFunkspruch(roh string, jetzt time.Time) (text, grund 
 			return "Go ahead.", ""
 		}
 		return "Ich höre.", ""
+	}
+	if c.dringend {
+		return text, ""
 	}
 	grenze := 1
 	if antwortAufSpieler {
@@ -455,10 +485,25 @@ func (c *Controller) pruefeFunkspruch(roh string, jetzt time.Time) (text, grund 
 	return text, ""
 }
 
+// ohneSatzUeberIhn laesst Saetze weg, die ueber statt mit dem Spieler reden.
+func ohneSatzUeberIhn(text string) string {
+	if !reUeberIhn.MatchString(text) {
+		return text
+	}
+	var gut []string
+	for _, satz := range inSaetze(text) {
+		if !reUeberIhn.MatchString(satz) {
+			gut = append(gut, satz)
+		}
+	}
+	return strings.Join(gut, " ")
+}
+
 func (c *Controller) merkeSpruch(text string, jetzt time.Time) {
 	c.sprueche++
 	c.letztesSayNorm = NormalisiereText(text)
 	c.letztesSayZeit = jetzt
+	c.merkeFloskeln(text)
 	c.letzteSprueche = append(c.letzteSprueche, spruch{text, jetzt})
 	if len(c.letzteSprueche) > 6 {
 		c.letzteSprueche = c.letzteSprueche[len(c.letzteSprueche)-6:]
@@ -519,21 +564,38 @@ func istStillWort(text string) bool {
 	return t == "STILL" || t == "SILENT"
 }
 
+// Wie oft sich Begleiter ungefragt melden.
+const (
+	redenAnfrage = "anfrage" // nur antworten, wenn der Spieler spricht
+	redenSelten  = "selten"  // Gefahr und Wichtiges, sonst still
+	redenOft     = "oft"     // gespraechig, braucht mehr Anfragen
+)
+
+// stufe: Wie oft sich ein Begleiter meldet, stellt der Spieler im Spiel ein.
 func (c *Controller) stufe() string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.cfg.Redselig
+	switch {
+	case c.nurAufAnfrage:
+		return redenAnfrage
+	case c.spielerWill:
+		return redenOft
+	}
+	return redenSelten
 }
 
-// SetzeRedseligkeit aendert im laufenden Betrieb, wie oft sich der Begleiter
-// ungefragt melden darf.
-func (c *Controller) SetzeRedseligkeit(stufe string) {
-	c.mu.Lock()
-	c.cfg.Redselig = stufe
-	c.cfg.Normalize()
-	c.stand++
-	c.mu.Unlock()
+// merkeRedewunsch uebernimmt „Meldet sich“ aus dem Spiel.
+func (c *Controller) merkeRedewunsch(raw string) {
+	low := strings.ToLower(raw)
+	if strings.Contains(low, "only when spoken to") {
+		c.nurAufAnfrage = true
+	} else if strings.Contains(low, `"how_to_talk"`) {
+		c.nurAufAnfrage = false
+	}
+	if m := reRedewunsch.FindStringSubmatch(raw); m != nil {
+		c.spielerWill = strings.EqualFold(m[1], "talkative")
+	}
 }
+
+var reRedewunsch = regexp.MustCompile(`"talk"\s*:\s*"([a-z_ ]+)"`)
 
 // merkeRolle uebernimmt eine im Spiel geaenderte Persoenlichkeit dauerhaft in
 // den System-Prompt. Im Verlauf allein wuerde sie nach wenigen Nachrichten
@@ -557,6 +619,16 @@ func (c *Controller) merkeRolle(raw string) {
 			if v, ok := ev[k]; ok {
 				nur[k] = v
 			}
+		}
+		if w := textFeld(nur, "personality"); w != "" {
+			c.wesen = w
+		}
+		if !c.istLokal() {
+			// Beim Verbinden schickt das Spiel oft noch einmal, was schon in der Anleitung steht.
+			if text := wolkenBriefing(kurzJSON(nur), false); text != "" && !strings.Contains(c.takePilotInfo, text) {
+				c.rollenNachtrag = neueZeilen(text, c.takePilotInfo)
+			}
+			continue
 		}
 		if b, err := json.Marshal(nur); err == nil {
 			if info := extrahiereTakePilotBriefing(string(b), 1200); info != "" {

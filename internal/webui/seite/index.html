@@ -12,8 +12,8 @@
   <img src="icon.png" alt="" width="34" height="34">
   <strong class="marke">Wingvox</strong>
   <nav id="nav"></nav>
-  <button id="schrift" class="neben"></button>
-  <button id="haupt" class="haupt"></button>
+  <span id="schriftwort" class="schriftwort" aria-hidden="true"></span>
+  <div id="schrift" class="schrift"></div>
 </header>
 <div id="hinweis" class="hinweis" hidden role="alert"></div>
 <main id="main">
@@ -34,18 +34,17 @@
         </svg>
         <div id="monde"></div>
       </div>
-      <div class="lage" aria-live="polite"><h1 id="lageTitel"></h1><p id="lageText"></p><button id="hilfeKnopf" class="link"></button></div>
-      <div class="reden">
-        <h2 id="redenTitel"></h2>
-        <div id="redenWahl" class="stufen" role="radiogroup"></div>
-        <p id="redenText"></p>
-      </div>
+      <div class="lage" aria-live="polite"><h1 id="lageTitel"></h1><p id="lageText"></p></div>
+      <div class="taten"><button id="haupt" class="haupt"></button><button id="hilfeKnopf" class="neben"></button><button id="mitschnitt" class="neben" hidden></button></div>
+      <ul id="ampel" class="ampel"></ul>
       <p id="bilanz" class="bilanz"></p>
     </div>
     <div class="rechts">
       <div class="funkkopf"><h2 id="funkTitel"></h2><label class="schalter klein"><input type="checkbox" id="alles"><span id="allesText"></span></label></div>
       <div id="start3" class="start3" hidden></div>
-      <ol id="funk" class="funk"></ol>
+      <div id="stimme" class="tipp" hidden></div>
+      <div id="funk" class="funk" role="log" tabindex="0"><p id="funkLeer" class="leer"></p><div id="funkListe"></div></div>
+      <button id="funkNeu" class="neben neu" hidden></button>
       <form id="probe" class="probe"><input id="probeText" autocomplete="off" maxlength="400"><button class="neben"></button></form>
     </div>
   </section>
@@ -53,7 +52,7 @@
   <section id="s-ki" class="blatt" hidden></section>
   <section id="s-optionen" class="blatt" hidden></section>
 </main>
-<dialog id="hilfe"></dialog>
+<dialog id="hilfe" aria-labelledby="hilfeTitel"></dialog>
 <script src="app.js"></script>
 </body>
 </html>

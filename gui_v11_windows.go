@@ -24,9 +24,8 @@ type textZiel interface {
 }
 
 type textEintrag struct {
-	ziel  textZiel
-	text  string
-	label string
+	ziel textZiel
+	text string
 }
 
 func (a *app) t(text string, args ...any) string {

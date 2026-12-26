@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -127,7 +128,7 @@ func (idx *Index) Einlesen(text string) int {
 	hinzu := 0
 	for _, a := range neu {
 		k := schluessel(a)
-		if k == "" || vorhanden[k] {
+		if k == "" || vorhanden[k] || istRohdaten(a) {
 			continue
 		}
 		vorhanden[k] = true
@@ -139,6 +140,12 @@ func (idx *Index) Einlesen(text string) int {
 		idx.suchCache = nil
 	}
 	return hinzu
+}
+
+// istRohdaten: Die Kapiteluebersicht des Spiels ist JSON und kein Handbuchtext.
+func istRohdaten(a Abschnitt) bool {
+	t := strings.TrimSpace(a.Titel)
+	return strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[{")
 }
 
 func schluessel(a Abschnitt) string {
@@ -155,6 +162,9 @@ func (idx *Index) Bereinigen() {
 	gesehen := map[string]bool{}
 	out := make([]Abschnitt, 0, len(idx.Abschnitte))
 	for _, a := range idx.Abschnitte {
+		if istRohdaten(a) {
+			continue
+		}
 		a.Titel = strings.TrimSpace(a.Titel)
 		a.Text = strings.TrimSpace(a.Text)
 		if a.Text == "" {
@@ -361,6 +371,91 @@ func suchWoerter(s string) []string {
 		}
 	}
 	return out
+}
+
+// PassendeStellen sucht in der Antwort des Spiels die Saetze, die zur Frage
+// gehoeren, und nennt Kapitel und Seite dazu. Leer heisst: Nichts passt.
+func PassendeStellen(raw, frage string, hoechstens int) string {
+	var doc struct {
+		Pages []struct {
+			Chapter, Title, Text string
+		} `json:"pages"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return ""
+	}
+	var staemme []string
+	for _, w := range suchWoerter(strings.ToLower(frage)) {
+		if !allgemein[w] && len([]rune(w)) > 3 {
+			staemme = append(staemme, stamm(w))
+		}
+	}
+	type satz struct{ seite, nr, note int }
+	var alle []satz
+	saetze := make([][]string, len(doc.Pages))
+	for i, s := range doc.Pages {
+		kopf := strings.ToLower(s.Title)
+		saetze[i] = reSatzende.Split(strings.Join(strings.Fields(s.Text), " "), -1)
+		for n, t := range saetze[i] {
+			klein, note := strings.ToLower(t), 0
+			for _, w := range staemme {
+				if strings.Contains(klein, w) {
+					note += 3
+				}
+				if strings.Contains(kopf, w) {
+					note += 2
+				}
+			}
+			if note > 0 {
+				alle = append(alle, satz{i, n, note*10 - i}) // die Reihenfolge des Spiels entscheidet bei Gleichstand
+			}
+		}
+	}
+	sort.SliceStable(alle, func(a, b int) bool { return alle[a].note > alle[b].note })
+	if len(alle) == 0 {
+		return ""
+	}
+	alle = alle[:min(hoechstens, len(alle))]
+	grenze := alle[0].note / 2
+	sort.SliceStable(alle, func(a, b int) bool {
+		return alle[a].seite < alle[b].seite || alle[a].seite == alle[b].seite && alle[a].nr < alle[b].nr
+	})
+	var b strings.Builder
+	letzte := -1
+	for _, s := range alle {
+		if s.note < grenze {
+			continue
+		}
+		if s.seite != letzte {
+			p := doc.Pages[s.seite]
+			titel := strings.Trim(p.Chapter+", "+p.Title, ", ")
+			if p.Chapter == p.Title {
+				titel = p.Title
+			}
+			if b.Len() > 0 {
+				b.WriteString("\n")
+			}
+			b.WriteString(titel + ":")
+			letzte = s.seite
+		}
+		b.WriteString(" " + strings.TrimRight(strings.TrimSpace(saetze[s.seite][s.nr]), ".") + ".")
+	}
+	return b.String()
+}
+
+var (
+	reSatzende = regexp.MustCompile(`[.!?] `)
+	// allgemein: Diese Woerter stehen auf fast jeder Seite.
+	allgemein = map[string]bool{"schiff": true, "schiffe": true, "schiffen": true, "ship": true, "ships": true, "spieler": true, "fragt": true, "station": true, "eigentlich": true, "gerade": true, "lassen": true, "brauche": true, "möchte": true, "frage": true, "player": true, "asks": true}
+)
+
+// stamm macht aus reparieren und Reparatur denselben Anfang.
+func stamm(w string) string {
+	r := []rune(w)
+	if len(r) > 6 {
+		return string(r[:6])
+	}
+	return w
 }
 
 // Suchbegriffe liefert die wichtigen Woerter einer Frage samt den englischen

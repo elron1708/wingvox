@@ -94,9 +94,10 @@ type gmAntwort struct {
 		BlockReason string `json:"blockReason"`
 	} `json:"promptFeedback"`
 	UsageMetadata struct {
-		PromptTokenCount     int `json:"promptTokenCount"`
-		CandidatesTokenCount int `json:"candidatesTokenCount"`
-		TotalTokenCount      int `json:"totalTokenCount"`
+		PromptTokenCount        int `json:"promptTokenCount"`
+		CandidatesTokenCount    int `json:"candidatesTokenCount"`
+		CachedContentTokenCount int `json:"cachedContentTokenCount"`
+		TotalTokenCount         int `json:"totalTokenCount"`
 	} `json:"usageMetadata"`
 	ModelVersion string `json:"modelVersion"`
 }
@@ -265,6 +266,7 @@ func (c *geminiClient) Chat(ctx context.Context, req Request) (*Response, error)
 		Usage: Usage{
 			InputTokens:  out.UsageMetadata.PromptTokenCount,
 			OutputTokens: out.UsageMetadata.CandidatesTokenCount,
+			CachedTokens: out.UsageMetadata.CachedContentTokenCount,
 		},
 	}
 	if out.ModelVersion != "" {

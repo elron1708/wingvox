@@ -28,12 +28,13 @@ func TestAnthropicProtokoll(t *testing.T) {
 		version = r.Header.Get("anthropic-version")
 		body = string(b)
 		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, `{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[{"type":"text","text":"Ich sage Hallo."},{"type":"tool_use","id":"toolu_9","name":"say","input":{"text":"Hallo"}}],"stop_reason":"tool_use","usage":{"input_tokens":12,"output_tokens":7}}`)
+		io.WriteString(w, `{"id":"msg_1","type":"message","role":"assistant","model":"claude-sonnet-4-6","content":[{"type":"text","text":"Ich sage Hallo."},{"type":"tool_use","id":"toolu_9","name":"say","input":{"text":"Hallo"}}],"stop_reason":"tool_use","usage":{"input_tokens":4,"cache_read_input_tokens":8,"output_tokens":7}}`)
 	}))
 	defer srv.Close()
 	c := &anthropicClient{baseURL: srv.URL, apiKey: "sk-ant-test", model: "claude-sonnet-4-6", hc: srv.Client(), anbieterName: "Anthropic"}
 	req := testRequest()
 	req.Messages = verlaufFuerProtokoll()
+	req.Fertig = len(req.Messages) - 1
 	resp, err := c.Chat(context.Background(), req)
 	if err != nil {
 		t.Fatalf("Anthropic Chat: %v", err)
@@ -101,9 +102,9 @@ func TestAnthropicProtokoll(t *testing.T) {
 	if anf.Messages[1].Content[0].Type != "tool_use" || anf.Messages[1].Content[0].ID != "call_1" || anf.Messages[1].Content[0].Name != "say" {
 		t.Fatalf("tool_use falsch: %+v", anf.Messages[1])
 	}
-	letzterBlock := anf.Messages[len(anf.Messages)-1].Content[len(anf.Messages[len(anf.Messages)-1].Content)-1]
-	if letzterBlock.Cache == nil || letzterBlock.Cache.Type != "ephemeral" {
-		t.Fatalf("Rollender Cache-Bruchpunkt am Verlaufsende fehlt: %+v", letzterBlock)
+	// Zwischengespeichert wird bis zum Ende des Verlaufs, der gleich bleibt, nicht die laufende Meldung.
+	if b := anf.Messages[2].Content; b[0].Cache == nil || b[len(b)-1].Cache != nil {
+		t.Fatalf("Cache-Bruchpunkt an der falschen Stelle: %+v", b)
 	}
 	if anf.Messages[2].Content[0].Type != "tool_result" || anf.Messages[2].Content[0].ToolUseID != "call_1" || anf.Messages[2].Content[1].Type != "text" {
 		t.Fatalf("tool_result/text falsch: %+v", anf.Messages[2])
@@ -111,7 +112,7 @@ func TestAnthropicProtokoll(t *testing.T) {
 	if resp.Text != "Ich sage Hallo." || len(resp.ToolCalls) != 1 || resp.ToolCalls[0].ID != "toolu_9" || resp.ToolCalls[0].Name != "say" {
 		t.Fatalf("Antwort falsch: %+v", resp)
 	}
-	if resp.Usage.InputTokens != 12 || resp.Usage.OutputTokens != 7 {
+	if resp.Usage.InputTokens != 12 || resp.Usage.CachedTokens != 8 || resp.Usage.OutputTokens != 7 {
 		t.Fatalf("Usage falsch: %+v", resp.Usage)
 	}
 }

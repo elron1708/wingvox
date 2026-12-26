@@ -243,17 +243,25 @@ func AlsProviderTools(tools []mcp.Tool) []provider.ToolDef {
 	return AlsProviderToolsMit(tools, 180)
 }
 
+// befehlsBeschreibung: In order und options erklaert das Spiel, was Schiffe
+// koennen. Gekuerzt fielen neue Befehle nach einem Spiel-Update weg.
+const befehlsBeschreibung = 1200
+
 // AlsProviderToolsMit erlaubt eine andere Laenge der Beschreibungen.
 func AlsProviderToolsMit(tools []mcp.Tool, maxZeichen int) []provider.ToolDef {
 	out := make([]provider.ToolDef, 0, len(tools))
 	for _, t := range tools {
 		schema := t.InputSchema
+		grenze := maxZeichen
+		if n := strings.TrimSpace(t.Name); strings.EqualFold(n, "order") || strings.EqualFold(n, "options") {
+			grenze = max(maxZeichen, befehlsBeschreibung)
+		}
 		if len(strings.TrimSpace(string(schema))) == 0 {
 			schema = json.RawMessage(`{"type":"object","properties":{}}`)
 		}
 		out = append(out, provider.ToolDef{
 			Name:        t.Name,
-			Description: komprimiereToolBeschreibung(t.Description, maxZeichen),
+			Description: komprimiereToolBeschreibung(t.Description, grenze),
 			Schema:      schema,
 		})
 	}

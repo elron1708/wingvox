@@ -78,13 +78,14 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 	}
 	inst := e.instanz()
 	if !inst.Erreichbar(ctx) {
+		// Was schon auf dem PC liegt, wird unten uebernommen statt geladen.
 		if _, findErr := FindeOllamaProgramm(); findErr != nil {
 			if err := InstalliereOllamaFallsNoetig(ctx, fortschritt); err != nil {
 				return config.Default(), err
 			}
 		}
 	}
-	if _, _, err := inst.StartetOderPrueft(ctx); err != nil {
+	if err := inst.StarteMit(ctx, modell.ID, fortschritt); err != nil {
 		return config.Default(), err
 	}
 	// Download ueberwachen: startet das Spiel waehrend des Downloads, wird er
@@ -118,7 +119,7 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 			}
 		}
 	}()
-	pullFehler := inst.Pull(pullCtx, modell.ID, fortschritt)
+	pullFehler := inst.Hole(pullCtx, modell, fortschritt)
 	if spielGestartet.Load() {
 		return config.Default(), fehlerf(
 			"Das Spiel läuft gerade.",

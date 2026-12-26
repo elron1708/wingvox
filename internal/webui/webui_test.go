@@ -111,3 +111,18 @@ func TestStrom(t *testing.T) {
 		t.Fatalf("Strom liefert keinen Stand: %q", zeile)
 	}
 }
+
+func TestUnterschied(t *testing.T) {
+	a, err := felder(Stand{Version: "1", Status: "wartet", Fehler: "weg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := felder(Stand{Version: "1", Status: "arbeitet"})
+	d := unterschied(a, b)
+	if len(d) != 2 || string(d["status"]) != `"arbeitet"` || string(d["fehler"]) != "null" {
+		t.Fatalf("nur Status und Fehler haben sich geaendert: %v", d)
+	}
+	if len(unterschied(b, b)) != 0 || len(unterschied(nil, b)) != len(b) {
+		t.Fatal("gleich heisst nichts senden, am Anfang alles")
+	}
+}

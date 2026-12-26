@@ -48,7 +48,18 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 			"Versuche es später erneut oder installiere Ollama von https://ollama.com/download.")
 	}
 
-	tmp, err := os.CreateTemp("", "ollama-windows-*.zip")
+	zielDir := eigenesProgramm()
+	if zielDir == "" {
+		la := strings.TrimSpace(os.Getenv("LOCALAPPDATA"))
+		if la == "" {
+			return fehlerf("LOCALAPPDATA ist nicht gesetzt.", "Installiere Ollama manuell von https://ollama.com/download.")
+		}
+		zielDir = filepath.Join(la, "Programs", "Ollama")
+	}
+	if err := os.MkdirAll(filepath.Dir(zielDir), 0o755); err != nil {
+		return fehlerfFormat("Der Ordner für Ollama konnte nicht angelegt werden: %v", err)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(zielDir), "ollama-windows-*.zip")
 	if err != nil {
 		return fehlerfFormat("Temporäre Datei für Ollama konnte nicht erstellt werden: %v", err)
 	}
@@ -94,14 +105,17 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 			"Versuche es erneut oder installiere Ollama von https://ollama.com/download.")
 	}
 
-	la := strings.TrimSpace(os.Getenv("LOCALAPPDATA"))
-	if la == "" {
-		return fehlerf("LOCALAPPDATA ist nicht gesetzt.", "Installiere Ollama manuell von https://ollama.com/download.")
-	}
-	zielDir := filepath.Join(la, "Programs", "Ollama")
 	melde("ollama_install", 0, "Schritt 2/3 – Ollama wird entpackt (ohne Zusatz-Fenster, bitte kurz warten) …")
 
-	if err := entpackeOllamaZip(tmpPfad, zielDir); err != nil {
+	// Erst fertig entpacken, dann umbenennen: Bricht es ab, bleibt kein halbes Ollama.
+	teil := zielDir + ".teil"
+	_ = os.RemoveAll(teil)
+	err = entpackeOllamaZip(tmpPfad, teil)
+	if err == nil {
+		err = fertigStellen(teil, zielDir)
+	}
+	if err != nil {
+		_ = os.RemoveAll(teil)
 		return fehlerf(
 			fmt.Sprintf("Ollama konnte nicht entpackt werden: %v", err),
 			"Prüfe den freien Speicherplatz oder installiere Ollama manuell von https://ollama.com/download.",

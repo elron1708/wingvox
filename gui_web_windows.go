@@ -25,6 +25,7 @@ import (
 	"galaxyspar/internal/hilfe"
 	"galaxyspar/internal/kitest"
 	"galaxyspar/internal/lokal"
+	"galaxyspar/internal/mitschnitt"
 	"galaxyspar/internal/provider"
 	"galaxyspar/internal/startuplog"
 	"galaxyspar/internal/texte"
@@ -161,7 +162,7 @@ func (w *webFenster) erzeuge() error {
 	if err != nil {
 		return err
 	}
-	titel, err := syscall.UTF16PtrFromString(AppName)
+	titel, err := syscall.UTF16PtrFromString(fensterTitel())
 	if err != nil {
 		return err
 	}
@@ -447,7 +448,7 @@ func (a *app) webStand() webui.Stand {
 		Anbieter:    a.webAnbieterListe(emp),
 		Empfehlung:  emp.Text(func(s string) string { return texte.T(a.aktuSprache(), s) }),
 		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testStatusLabel.Text(),
-		AktivesModell: a.cfg.Modell,
+		AktivesModell: a.cfg.Modell, Mitschnitt: mitschnitt.Pfad() != "", Testname: testName(),
 	}
 	if !a.grakaIstFertig() {
 		s.Empfehlung = a.t("Dein PC wird gerade geprüft …")
@@ -566,7 +567,6 @@ func (w *webFenster) speichere(daten json.RawMessage) error {
 			return
 		}
 		wache := neu.AutostartSpiel != a.cfg.AutostartSpiel
-		reden := neu.Redselig != a.cfg.Redselig
 		if err = a.uebernehmeWebConfig(neu); err != nil {
 			return
 		}
@@ -576,14 +576,6 @@ func (w *webFenster) speichere(daten json.RawMessage) error {
 				a.warteAufSpiel = false
 			}
 			a.starteSpielWache()
-		}
-		if reden {
-			a.mu.Lock()
-			ctrl := a.ctrl
-			a.mu.Unlock()
-			if ctrl != nil {
-				ctrl.SetzeRedseligkeit(neu.Redselig)
-			}
 		}
 	})
 	if uiErr != nil {
@@ -671,6 +663,14 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		return w.hilfe()
 	case "kitest":
 		return w.vergleicheModelle()
+	case "mitschnitt":
+		pfad := mitschnitt.Pfad()
+		if pfad == "" {
+			return nil, errors.New(a.t("Diese Version schreibt keinen Mitschnitt."))
+		}
+		cmd := exec.Command("explorer.exe")
+		cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe /select,"` + pfad + `"`}
+		return true, cmd.Start()
 	case "protokollDatei":
 		return einfach(a.oeffneProtokollDatei)
 	case "einfuegen":
@@ -1065,7 +1065,7 @@ func (w *webFenster) vergleicheModelle() (any, error) {
 			weich(client.Close())
 		}
 	}
-	if _, _, err := a.lokalInst.StartetOderPrueft(ctx); err != nil {
+	if err := a.lokalInst.StarteMit(ctx, lokalesModell(cfg), a.meldeUmzug()); err != nil {
 		return nil, err
 	}
 	da, err := a.lokalInst.Modelle(ctx)

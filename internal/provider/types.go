@@ -8,6 +8,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"time"
 )
 
 // Message ist eine Nachricht im anbieterneutralen Format.
@@ -41,14 +42,18 @@ type Request struct {
 	System      string
 	Messages    []Message
 	Tools       []ToolDef
-	Temperature float64 // 0 = Standard (Companion setzt 0.2)
-	MaxTokens   int     // 0 = Standard (800)
+	Format      json.RawMessage // JSON-Schema der Antwort, nur Ollama
+	Temperature float64         // 0 = Standard (Companion setzt 0.2)
+	Eindeutig   bool            // ohne Zufall antworten, nur Ollama
+	MaxTokens   int             // 0 = Standard (800)
+	Fertig      int             // so viele Nachrichten vorn bleiben auch naechstes Mal gleich (Prompt-Cache)
 }
 
 // Usage sind die gemeldeten Token-Zahlen (nur zur Anzeige, nie Pflicht).
 type Usage struct {
 	InputTokens  int `json:"inputTokens,omitempty"`
 	OutputTokens int `json:"outputTokens,omitempty"`
+	CachedTokens int `json:"cachedTokens,omitempty"` // Teil der Eingabe, den der Dienst guenstiger berechnet hat
 }
 
 // Response ist die Modellantwort.
@@ -58,6 +63,14 @@ type Response struct {
 	FinishReason string
 	Usage        Usage
 	Model        string // tatsaechlich benutztes Modell (bei OpenRouter nach Wechsel)
+	Messung      *Messung
+}
+
+// Messung: was ein lokales Modell ueber die eine Anfrage verraet.
+type Messung struct {
+	KontextGrenze            int
+	Laden, Lesen, Schreiben  time.Duration
+	ModellBytes, GrafikBytes int64 // 0: diesmal nicht nachgesehen
 }
 
 // ModelInfo beschreibt ein verfuegbares Modell (v. a. OpenRouter).

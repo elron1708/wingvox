@@ -31,7 +31,7 @@ func TestWebPatch(t *testing.T) {
 	if err := config.Save(pfad, zurueck); err != nil {
 		t.Fatal(err)
 	}
-	if geladen, err := config.Load(pfad); err != nil || geladen.SchluesselAblage["nvidia"] != "nvapi-x" || geladen.Redselig != config.RedenSelten {
+	if geladen, err := config.Load(pfad); err != nil || geladen.SchluesselAblage["nvidia"] != "nvapi-x" {
 		t.Fatalf("nach dem Laden: %+v %v", geladen, err)
 	}
 	lok, _ := mach(c, `{"anbieter":"ollama"}`, false)
@@ -47,9 +47,6 @@ func TestWebPatch(t *testing.T) {
 	}
 	if _, err := mach(c, `{"anbieter":"gemini"}`, true); err == nil {
 		t.Fatal("Dienst darf im Betrieb nicht wechseln")
-	}
-	if x, err := mach(c, `{"redselig":"normal"}`, true); err != nil || x.Redselig != "normal" {
-		t.Fatalf("Redseligkeit muss im Betrieb gehen: %v", err)
 	}
 }
 

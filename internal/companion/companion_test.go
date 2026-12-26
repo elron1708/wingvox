@@ -294,6 +294,12 @@ func TestVerlaufKuerzen(t *testing.T) {
 	}
 	for _, m := range gekuerzt {
 		if m.Role == "tool" {
+			if m.ToolCallID == "call-j" {
+				if m.Content != lang {
+					t.Fatal("Ergebnis zum laufenden Ereignis wurde gekuerzt")
+				}
+				continue
+			}
 			if utf8.RuneCountInString(m.Content) > ToolErgebnisMaxZeichen {
 				t.Fatalf("Werkzeug-Ergebnis nicht auf %d Zeichen gekappt: %d", ToolErgebnisMaxZeichen, utf8.RuneCountInString(m.Content))
 			}
@@ -436,8 +442,9 @@ func TestBegleiterSchleifeKomplett(t *testing.T) {
 			}
 		}
 	}
-	if len(reqs[0].Tools) != 4 {
-		t.Fatalf("Modell muss 4 Werkzeuge ohne look sehen, sind %d", len(reqs[0].Tools))
+	// look ist aus, den Sitz verwaltet Wingvox selbst.
+	if len(reqs[0].Tools) != 3 {
+		t.Fatalf("Modell muss 3 Werkzeuge ohne look und pilots sehen, sind %d", len(reqs[0].Tools))
 	}
 	// Anfrage 2: look-Aufruf wurde abgelehnt und als Tool-Ergebnis zurueckgegeben.
 	letzte1 := reqs[1].Messages[len(reqs[1].Messages)-1]
@@ -449,7 +456,7 @@ func TestBegleiterSchleifeKomplett(t *testing.T) {
 	if letzte2.Role != "user" || !strings.Contains(letzte2.Content, "Ereignis 2") {
 		t.Fatalf("zweites Ereignis fehlt im Verlauf: %+v", letzte2)
 	}
-	// Anfrage 4: langes show-Ergebnis ist auf 400 Zeichen gekappt.
+	// Anfrage 4: Ein Cloud-Modell liest das ganze show-Ergebnis.
 	var showMsg *provider.Message
 	for i := range reqs[3].Messages {
 		m := &reqs[3].Messages[i]
@@ -460,8 +467,8 @@ func TestBegleiterSchleifeKomplett(t *testing.T) {
 	if showMsg == nil {
 		t.Fatalf("show-Ergebnis fehlt im Verlauf: %+v", reqs[3].Messages)
 	}
-	if utf8.RuneCountInString(showMsg.Content) > 400 {
-		t.Fatalf("show-Ergebnis nicht auf 400 Zeichen gekappt: %d", utf8.RuneCountInString(showMsg.Content))
+	if utf8.RuneCountInString(showMsg.Content) < 600 {
+		t.Fatalf("show-Ergebnis gekappt: %d", utf8.RuneCountInString(showMsg.Content))
 	}
 	for i, r := range reqs {
 		if len(r.Messages) > VerlaufMaxNachrichten {

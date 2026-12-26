@@ -110,7 +110,7 @@ func SammelNotiz(dropped []provider.Message) string {
 }
 
 // TrimHistory liefert eine gekuerzte Kopie des Verlaufs:
-//   - Werkzeug-Ergebnisse werden gesaeubert und gekappt,
+//   - Werkzeug-Ergebnisse zu frueheren Ereignissen werden gesaeubert und gekappt,
 //   - gleiche aufeinanderfolgende Status-/Nutzernachrichten werden entdoppelt,
 //   - hoechstens maxNachrichten bleiben (gleitendes Fenster),
 //   - fuer herausgefallene Nachrichten wird EINE kurze System-Notiz im
@@ -143,7 +143,10 @@ func TrimHistory(msgs []provider.Message, maxNachrichten, maxToolZeichen int) []
 			if strings.EqualFold(m.Name, "nachschlagen") && grenze < NachschlagenMaxZeichen {
 				grenze = NachschlagenMaxZeichen
 			}
-			kopie.Content = SaubereToolErgebnis(m.Content, grenze)
+			// Was das Modell zur laufenden Frage nachgesehen hat, bleibt ganz.
+			if i < letzterUserIdx {
+				kopie.Content = SaubereToolErgebnis(m.Content, grenze)
+			}
 		}
 		if m.Role == "assistant" {
 			kopie.ToolCalls = append([]provider.ToolCall(nil), m.ToolCalls...)

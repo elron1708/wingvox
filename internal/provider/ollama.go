@@ -34,7 +34,8 @@ type OllamaClient struct {
 	leise   bool // true: num_gpu=0 (nur CPU, "Grafikkarte schonen: leise")
 	hc      *http.Client
 
-	sem chan struct{} // Semaphor: Kapazitaet 1
+	sem            chan struct{} // Semaphor: Kapazitaet 1
+	letzteBelegung time.Time
 }
 
 // NewOllamaClient baut den Lokal-Client. Die Basis-URL wird intern auf den
@@ -138,6 +139,12 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		return nil, ctx.Err()
 	}
 
+	mitPlan := gemmaArt(c.model) && len(req.Tools) > 0 && len(req.Format) == 0
+	if mitPlan {
+		req.System += planHinweis(req.Tools)
+		req.Messages = planVerlauf(req.Messages)
+		req.Format = planForm(req.Tools)
+	}
 	messages := make([]ollamaMessage, 0, len(req.Messages)+1)
 	if strings.TrimSpace(req.System) != "" {
 		messages = append(messages, ollamaMessage{Role: "system", Content: req.System})
@@ -184,6 +191,13 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		"top_p":            0.8,
 		"top_k":            20,
 	}
+	if gemmaArt(c.model) {
+		// Die Strafe fuer Wiederholungen kostet diese Modelle die Satzzeichen.
+		options["presence_penalty"], options["top_p"], options["top_k"] = 0, 0.95, 64
+	}
+	if req.Eindeutig {
+		options["temperature"] = 0
+	}
 	// Auch mit Grafikkarte: Passt nicht alles hinein, rechnet der Prozessor mit.
 	options["num_thread"] = cpuKerneNebenDemSpiel(runtime.NumCPU())
 	if c.leise {
@@ -198,7 +212,10 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		"messages":   messages,
 		"options":    options,
 	}
-	if len(req.Tools) > 0 {
+	if len(req.Format) > 0 {
+		payload["format"] = req.Format
+	}
+	if len(req.Tools) > 0 && !mitPlan {
 		tools := make([]map[string]any, 0, len(req.Tools))
 		for _, t := range req.Tools {
 			schema := schemaOderLeer(t.Schema)
@@ -252,6 +269,9 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		DoneReason    string `json:"done_reason"`
 		PromptEvalCnt int    `json:"prompt_eval_count"`
 		EvalCount     int    `json:"eval_count"`
+		LoadDauer     int64  `json:"load_duration"`
+		LeseDauer     int64  `json:"prompt_eval_duration"`
+		SchreibDauer  int64  `json:"eval_duration"`
 	}
 	if err := json.Unmarshal(body, &antwort); err != nil {
 		return nil, c.stoerung("parse", "Ollama lieferte keine gueltige Antwort: "+err.Error())
@@ -261,6 +281,12 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		Model:        antwort.Model,
 		FinishReason: antwort.DoneReason,
 		Usage:        Usage{InputTokens: antwort.PromptEvalCnt, OutputTokens: antwort.EvalCount},
+		Messung:      &Messung{KontextGrenze: numCtx, Laden: time.Duration(antwort.LoadDauer), Lesen: time.Duration(antwort.LeseDauer), Schreiben: time.Duration(antwort.SchreibDauer)},
+	}
+	// Die Semaphore schuetzt letzteBelegung mit.
+	if time.Since(c.letzteBelegung) > belegungsTakt {
+		c.letzteBelegung = time.Now()
+		out.Messung.ModellBytes, out.Messung.GrafikBytes = c.belegung(aussen)
 	}
 	if out.Model == "" {
 		out.Model = c.model
@@ -279,6 +305,11 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 			Name:      name,
 			Arguments: args,
 		})
+	}
+	if mitPlan {
+		if rufe := planRufe(out.Text); len(rufe) > 0 {
+			out.ToolCalls, out.Text = rufe, ""
+		}
 	}
 	// Kleine Modelle schreiben Aufrufe manchmal als Text statt als Aufruf.
 	if len(out.ToolCalls) == 0 && len(req.Tools) > 0 {
@@ -315,6 +346,39 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 		}
 	}
 	return out, nil
+}
+
+const belegungsTakt = 5 * time.Minute
+
+// belegung fragt, wie viel vom Modell auf der Grafikkarte liegt.
+func (c *OllamaClient) belegung(ctx context.Context) (gesamt, grafik int64) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/ps", nil)
+	if err != nil {
+		return 0, 0
+	}
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return 0, 0
+	}
+	defer resp.Body.Close()
+	var ps struct {
+		Models []struct {
+			Name     string `json:"name"`
+			Size     int64  `json:"size"`
+			SizeVRAM int64  `json:"size_vram"`
+		} `json:"models"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&ps) != nil {
+		return 0, 0
+	}
+	for _, m := range ps.Models {
+		if m.Name == c.model {
+			return m.Size, m.SizeVRAM
+		}
+	}
+	return 0, 0
 }
 
 func (c *OllamaClient) lesefehler(aussen, innen context.Context, err error) error {
@@ -447,3 +511,9 @@ func (c *OllamaClient) Entlade(ctx context.Context) error {
 }
 
 var _ ChatModel = (*OllamaClient)(nil)
+
+// gemmaArt erkennt Gemma und die daraus entstandenen Nemotron-Bolt-Modelle.
+func gemmaArt(modell string) bool {
+	m := strings.ToLower(modell)
+	return strings.Contains(m, "gemma") || strings.Contains(m, "bolt")
+}

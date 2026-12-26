@@ -17,9 +17,21 @@ type drehbuchModell struct {
 	antworten []*provider.Response
 	fehler    []error
 	anfragen  []provider.Request
+	deutungen []string // Antworten des Verstehens-Schritts; ohne sie gilt der alte Weg
 }
 
 func (m *drehbuchModell) Chat(_ context.Context, r provider.Request) (*provider.Response, error) {
+	if strings.Contains(string(r.Format), `"thema"`) {
+		if len(m.deutungen) == 0 {
+			return &provider.Response{}, nil
+		}
+		d := m.deutungen[0]
+		m.deutungen = m.deutungen[1:]
+		return &provider.Response{Text: d}, nil
+	}
+	if strings.HasPrefix(r.System, "Beschreibe in drei") {
+		return &provider.Response{Text: "trocken, knapp"}, nil
+	}
 	i := len(m.anfragen)
 	r.Messages = append([]provider.Message(nil), r.Messages...)
 	m.anfragen = append(m.anfragen, r)
@@ -43,7 +55,7 @@ func antwort(rufe ...provider.ToolCall) *provider.Response {
 }
 
 var orderTool = mcp.Tool{Name: "order", InputSchema: json.RawMessage(`{"type":"object","properties":{
-	"ship":{"type":"integer"},"action":{"type":"string","enum":["follow_player","attack","dock"]}},"required":["ship","action"]}`)}
+	"ship":{"type":"integer"},"action":{"type":"string","enum":["follow_player","attack","dock","stop"]}},"required":["ship","action"]}`)}
 
 // spiele laesst eine Schleife ueber die Ereignisse laufen und liefert alle
 // Werkzeugaufrufe, die das Spiel erreicht haben.
@@ -95,7 +107,6 @@ const (
 // passieren, was ein Cloud-Modell tut: Befehl, dann Bestaetigung.
 func TestLokalHaeltWort(t *testing.T) {
 	m := &drehbuchModell{antworten: []*provider.Response{
-		{Text: "STILL"},
 		antwort(ruf("say", `{"text":"Verstanden, ich folge dir."}`)),
 		antwort(ruf("order", `{"Ship":"magpie","action":"fly_away"}`)),
 		antwort(ruf("order", `{"Ship":"magpie","action":"Follow Player"}`), ruf("say", `{"text":"Ich folge dir. Kann ich sonst noch helfen?"}`)),
@@ -105,10 +116,10 @@ func TestLokalHaeltWort(t *testing.T) {
 	if got := strings.Join(rufe, "|"); got != soll {
 		t.Fatalf("Aufrufe im Spiel:\n ist  %s\n soll %s", got, soll)
 	}
-	if len(m.anfragen) != 4 {
-		t.Fatalf("%d Anfragen, erwartet 4", len(m.anfragen))
+	if len(m.anfragen) != 3 {
+		t.Fatalf("%d Anfragen, erwartet 3", len(m.anfragen))
 	}
-	letzte := m.anfragen[1].Messages
+	letzte := m.anfragen[0].Messages
 	text := letzte[len(letzte)-1].Content
 	for _, s := range []string{"Magpie", "Quelinos", "credits"} {
 		if !strings.Contains(text, s) {
@@ -118,7 +129,7 @@ func TestLokalHaeltWort(t *testing.T) {
 	if !strings.Contains(letzte[0].Content, "Nova") || !strings.Contains(letzte[0].Content, "trocken") {
 		t.Errorf("Rolle fehlt am Anfang: %s", letzte[0].Content)
 	}
-	if strings.Contains(m.anfragen[1].System, "Nova") {
+	if strings.Contains(m.anfragen[0].System, "Nova") {
 		t.Error("der System-Text muss fuer die ganze Crew gleich sein")
 	}
 	if len(c.buch.befehle) != 1 {

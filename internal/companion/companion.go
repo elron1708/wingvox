@@ -19,6 +19,7 @@ import (
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/game"
 	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/mitschnitt"
 	"galaxyspar/internal/protokoll"
 	"galaxyspar/internal/provider"
 	"galaxyspar/internal/texte"
@@ -137,26 +138,56 @@ type Controller struct {
 	sitzungToken        int
 
 	// Funkdisziplin (siehe funk.go); nur im Schleifen-Goroutine benutzt
-	kollegen       []string
-	klasse         ereignisKlasse
-	letzteAnfrage  time.Time
-	letzteSignatur string
-	verpasst       []string
-	verpassteLage  string
-	letzteSprueche []spruch
-	sprueche       int
-	sayErsatz      string
-	rollenNachtrag string
+	kollegen          []string
+	klasse            ereignisKlasse
+	letzteAnfrage     time.Time
+	letzteSignatur    string
+	verpasst          []string
+	verpassteLage     string
+	letzteSprueche    []spruch
+	seiten            []wissen.Seite    // das ganze Handbuch des Spiels, siehe handbuch.go
+	gelesen           []wissen.Seite    // Seiten, die zu dieser Frage schon vorlagen
+	notierteAnleitung map[string]string // Zweck -> Anleitung, die schon im Mitschnitt steht
+	gefallen          map[string]bool   // Satzanfaenge dieser Sitzung, siehe abgenutzt
+	sprueche          int
+	sayErsatz         string
+	rollenNachtrag    string
 
 	// Gefuehrter Betrieb lokaler Modelle (siehe gefuehrt.go)
-	buch          bordbuch
-	frage         string // Text des Spielers im aktuellen Ereignis
-	gehandelt     bool
-	gemahnt       bool
-	gemahntSchiff bool            // schon an ein vergessenes Schiff erinnert
-	befohlen      map[string]bool // Schiffe mit Befehl in dieser Runde
-	vorabAus      map[string]bool
-	gefragt       map[string]bool // schon im Handbuch des Spiels gesucht
+	buch            bordbuch
+	deut            *deutung          // was der Spieler im aktuellen Satz will
+	lern            lernstand         // aus Korrekturen Gelerntes, siehe lernen.go
+	zuvor           string            // Satz davor und was daraus wurde
+	wolkeDanach     string            // Satz, den das Spiel an jede Meldung haengt
+	wolkeEben       string            // letzte Meldung ohne die Lage, fuer den Nachtrag
+	wolkeLog        []string          // Logbuchzeilen, die das Cloud-Modell schon kennt
+	wesen           string            // Charakter, den der Spieler festgelegt hat
+	angebot         []befehlsart      // Befehle, die das Spiel gerade anbietet
+	unbewaffnet     map[string]bool   // Schiffe, die im Kampf nicht helfen koennen
+	absagen         map[string]string // je Schiff der Grund, warum es zuletzt nicht konnte
+	erz             erzaehler         // siehe erzaehler.go
+	spielerWill     bool              // im Spiel steht „Meldet sich: Oft“
+	frage           string            // Text des Spielers im aktuellen Ereignis
+	gehandelt       bool
+	gemahnt         bool
+	besprochen      string          // Kennung des Schiffs, um das es zuletzt ging
+	uebergangen     bool            // Befehl fuer ein ausgenommenes Schiff ausgelassen
+	gemahntSchiff   bool            // schon an ein vergessenes Schiff erinnert
+	befohlen        map[string]bool // Schiffe mit Befehl in dieser Runde
+	gegeben         map[string]bool // Befehle dieser Runde, damit keiner doppelt laeuft
+	neuGedacht      bool
+	markt           bool // Preise fuer diesen Funkspruch schon nachgesehen
+	kampf           beschuss
+	erwaehnt        map[string]time.Time // Tatsachen, die der Spieler schon gehoert hat
+	offen           neuigkeit            // wartet auf das Ende einer Sprechpause
+	beschossen      string               // Kennung des beschossenen Spielerschiffs
+	dringend        bool                 // Warnung, die keine Sprechpause abwartet
+	spielFehler     string               // Begruendung der letzten Absage des Spiels
+	laufend         map[string]string    // letzter Befehl je Schiff
+	zuletztBefohlen map[string]any
+	vorabAus        map[string]bool
+	handbuchAntwort map[string]string // Seiten, die das Spiel auf eine Frage nannte
+	gefragt         map[string]bool   // schon im Handbuch des Spiels gesucht
 
 	// Einteilung und Aussetzer des KI-Dienstes (siehe haushalt.go)
 	haushalt    *Haushalt
@@ -393,6 +424,9 @@ func (c *Controller) protokoll(art, text string) {
 		text = string(r[:maxProtokollText]) + " …"
 	}
 	entry := LogEntry{Zeit: time.Now(), Art: art, Text: text}
+	if art != "ereignis" { // Ereignisse stehen schon ungekuerzt drin
+		c.notiere("wingvox", map[string]any{"was": art, "text": text})
+	}
 	c.mu.Lock()
 	konfig := c.configPfad
 	c.logs = append(c.logs, entry)
@@ -405,6 +439,15 @@ func (c *Controller) protokoll(art, text string) {
 	if strings.TrimSpace(konfig) != "" {
 		_ = protokoll.Neu(protokoll.Pfad(filepath.Dir(konfig))).Schreibe(text)
 	}
+}
+
+// notiere ergaenzt den Mitschnitt der Testversion, aber nur am echten Spiel.
+func (c *Controller) notiere(art string, felder map[string]any) {
+	if _, echt := c.host.(*mcp.Client); !echt {
+		return
+	}
+	felder["begleiter"] = c.cfg.BegleiterName
+	mitschnitt.Notiz(art, felder)
 }
 
 func (c *Controller) schluessel() string {
@@ -546,14 +589,23 @@ func (c *Controller) schleife(ctx context.Context) error {
 		sichtbar = KompakteTools(sichtbar)
 	}
 	modellTools := AlsProviderTools(sichtbar)
+	if !c.istLokal() {
+		sichtbar = ohneSitzwechsel(sichtbar)
+		modellTools = wolkenWerkzeuge(sichtbar, c.kompakt())
+	}
 	if c.istLokal() {
 		// Lokal kosten Beschreibungen kein Geld und werden nur einmal eingelesen.
 		modellTools = AlsProviderToolsMit(sichtbar, 420)
 	}
-	if c.cfg.BildschirmAnsehen {
+	if IstStorytellerName(c.cfg.BegleiterName) {
+		// Der Storyteller schaut nie auf den Bildschirm.
+	} else if c.cfg.BildschirmAnsehen {
 		c.protokoll("info", c.t("Bildschirm ansehen ist erlaubt: das Werkzeug look ist für das Modell verfügbar."))
 	} else {
 		c.protokoll("info", c.t("Bildschirm ansehen ist aus: das Werkzeug look wird dem Modell nicht angeboten."))
+	}
+	if c.gefuehrterErzaehler() {
+		modellTools = erzaehlWerkzeug()
 	}
 	c.protokoll("info", c.t("Werkzeuge für das Modell: %s", strings.Join(ToolNamen(sichtbar), ", ")))
 
@@ -601,15 +653,14 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.setzeLetztesEreignis(time.Now())
 		c.protokoll("ereignis", c.t("Ereignis aus dem Spiel: %s", kurzText(ereignis, 300)))
 
-		// Wenn im laufenden Spiel "Nur auf Anfrage" umgestellt wird:
-		if strings.Contains(strings.ToLower(ereignis), "only when spoken to") {
-			c.nurAufAnfrage = true
-		} else if strings.Contains(strings.ToLower(ereignis), `"how_to_talk"`) {
-			c.nurAufAnfrage = false
-		}
 		c.buch.lerne(ereignis)
+		c.merkeRedewunsch(ereignis)
+		if IstStorytellerName(c.cfg.BegleiterName) {
+			c.erz.lerne(ereignis)
+		}
 		c.klasse = c.klassifiziere(ereignis)
 		c.frage, c.gehandelt, c.gemahnt, c.gemahntSchiff, c.befohlen = "", false, false, false, nil
+		c.gegeben, c.zuletztBefohlen, c.neuGedacht, c.deut = nil, nil, false, nil
 		c.aktuelleAnfrageChat = c.klasse == klasseSpieler || c.klasse == klasseUnbekannt && istSpielerChatEreignis(ereignis)
 		c.sprueche = 0
 		jetzt := time.Now()
@@ -617,6 +668,29 @@ func (c *Controller) schleife(ctx context.Context) error {
 		darf := !(ungefragt && jetzt.Before(c.pauseBis)) &&
 			!(ungefragt && !c.haushalt.darfUngefragt(c.klasse == klasseGefahr, jetzt)) &&
 			c.darfAnfragen(c.klasse, ereignis, jetzt)
+		if c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName) && c.warneBeiBeschuss(ctx, tools, ereignis, jetzt) {
+			continue
+		}
+		gefuehrt := c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName)
+		if gefuehrt && !c.aktuelleAnfrageChat {
+			// Diese Meldungen kosten keine Anfrage und halten ihre eigenen Pausen ein.
+			if c.meldeBeobachtung(ctx, tools, ereignis, jetzt) {
+				if c.sprueche == 0 && !darf {
+					c.mu.Lock()
+					c.geschwiegen++
+					c.stand++
+					c.mu.Unlock()
+				}
+				continue
+			}
+			if c.klasse == klasseRolle {
+				c.merkeRolle(ereignis) // ein neuer Charakter ist kein Gespraechsthema
+				continue
+			}
+			if nurMitgehoert(ereignis) {
+				continue // sonst spricht er die Nachricht nur nach
+			}
+		}
 		if !darf {
 			c.merkeAusgelassen(c.klasse, ereignis)
 			c.mu.Lock()
@@ -625,15 +699,47 @@ func (c *Controller) schleife(ctx context.Context) error {
 			c.mu.Unlock()
 			continue
 		}
+		if c.gefuehrterErzaehler() {
+			// Ist die gewaehlte Figur tot, spricht gleich eine andere.
+			for versuch := 0; versuch < 3; versuch++ {
+				auftrag := c.erzaehlauftrag(ctx, tools, ereignis, jetzt)
+				if auftrag == "" {
+					break
+				}
+				c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
+				// Jede Szene steht fuer sich: Was zaehlt, steht im Auftrag. Ein Verlauf
+				// liesse das Modell nur seine letzten Aufrufe nachahmen.
+				if _, err = c.modellTurn(ctx, []provider.Message{{Role: "user", Content: auftrag}}, modellTools, tools); err != nil {
+					if ctx.Err() != nil {
+						return nil
+					}
+					return err
+				}
+				if !c.erz.verstummt {
+					break
+				}
+			}
+			continue
+		}
 		c.letzteAnfrage = jetzt
 		if c.klasse == klasseRolle {
 			c.merkeRolle(ereignis)
 		}
-		nachtrag := ""
+		nachtrag, nachtragAlt := "", ""
 		if !IstStorytellerName(c.cfg.BegleiterName) {
-			nachtrag = c.nachtrag(600)
+			nachtrag, nachtragAlt = c.nachtrag(600)
 		}
-		kompaktEreignis := c.komprimiereEreignisDelta(ereignis)
+		zuKuerzen := ereignis
+		if gefuehrt {
+			zuKuerzen = c.schlankesFunkereignis(ereignis)
+		}
+		kompaktEreignis, rueckblick := "", ""
+		if c.istLokal() {
+			kompaktEreignis = c.komprimiereEreignisDelta(zuKuerzen)
+		} else {
+			kompaktEreignis, rueckblick = c.wolkenEreignis(ereignis)
+			rueckblick = EreignisNachrichtSprache(c.spracheJetzt(), rueckblick) + nachtragAlt
+		}
 		if gespart := len(ereignis) - len(kompaktEreignis); gespart > 0 {
 			c.gespartZeichen += gespart
 			if len(ereignis) >= 200 && gespart*100/len(ereignis) >= 20 {
@@ -644,20 +750,41 @@ func (c *Controller) schleife(ctx context.Context) error {
 		// Kleine Modelle vergessen gern das Nachschlagen: passenden Abschnitt
 		// aus dem lokalen Handbuch gleich mitgeben (spart auch eine Runde).
 		if c.aktuelleAnfrageChat {
+			c.spielFehler, c.markt = "", false
 			c.frage = c.spielerText(ereignis)
+			c.lern.gehoert++
+		}
+		if gefuehrt && c.frage != "" {
+			antwort, erledigt := c.fuehreKlartextAus(ctx, tools, ereignis, false)
+			if erledigt {
+				c.zuvor = KuerzeText("„"+c.frage+"“", 200)
+			} else if !c.fuerJemandAnderen(ereignis) {
+				if antwort, erledigt = c.beantworte(ctx, tools, ereignis); !erledigt && c.deut == nil {
+					antwort, erledigt = c.fuehreKlartextAus(ctx, tools, ereignis, true)
+				}
+			}
+			if erledigt {
+				c.merkeGespraech()
+				history = append(history, provider.Message{Role: "user", Content: "Spieler: " + c.frage}, provider.Message{Role: "assistant", Content: antwort})
+				continue
+			}
 		}
 		if c.frage != "" && (c.istLokal() || c.knapp()) && !IstStorytellerName(c.cfg.BegleiterName) {
 			nachricht += c.vorabblick(ctx, tools, c.frage)
 			if c.istLokal() {
-				nachricht += c.absicht()
+				c.merkeGespraech()
+				nachricht += c.moeglichkeiten(ctx, tools) + c.preise(ctx, tools) + c.absicht()
 			}
 		}
-		if c.frage != "" && (c.kompakt() || c.istLokal() || c.knapp()) && c.handbuch != nil {
-			if istFrage(c.frage) {
+		if c.frage != "" && (c.kompakt() || c.istLokal() || c.knapp()) && c.handbuch != nil && len(c.ziele()) == 0 {
+			if istFrage(c.frage) && (c.deut == nil || c.deut.thema == "game") {
 				if treffer := c.handbuchFuer(ctx, c.frage, tools); treffer != "" {
-					nachricht += "\n" + c.t("Aus dem Handbuch (nur nutzen, wenn es zur Frage passt):") + "\n" + KuerzeText(treffer, 600)
+					nachricht += "\n" + c.t("Aus dem Handbuch. Steht die Antwort hier, gib sie genau so in einfachen Worten wieder, ohne Scherz. Sonst sag, dass du es nicht weißt:") + "\n" + KuerzeText(treffer, 900)
 				}
 			}
+		}
+		if gefuehrt && !c.aktuelleAnfrageChat && c.klasse != klasseRolle && !c.nurAufAnfrage {
+			nachricht += "\n" + c.t("Niemand hat dich gefragt. Sag mit say höchstens einen kurzen Satz zu dem, was gerade passiert ist. Nur Tatsachen von hier, kein Witz, kein Befehl.")
 		}
 		if c.nurAufAnfrage && !c.aktuelleAnfrageChat {
 			nachricht += "\n(Hinweis: Der Spieler hat 'Nur auf Anfrage' eingestellt – rufe say NICHT auf, solange er dich nicht anspricht.)"
@@ -666,6 +793,11 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
 		history = append(history, provider.Message{Role: "user", Content: nachricht})
 		history, err = c.modellTurn(ctx, history, modellTools, tools)
+		if gefuehrt {
+			history = vergissLage(history, nachricht, c.frage, c.sprueche > 0 || c.gehandelt)
+		} else if !c.istLokal() {
+			history = wolkenRueckblick(history, nachricht, rueckblick)
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
@@ -673,6 +805,28 @@ func (c *Controller) schleife(ctx context.Context) error {
 			return err
 		}
 	}
+}
+
+// vergissLage laesst vom beantworteten Ereignis nur stehen, was gesagt wurde.
+// Die Lage steht beim naechsten Mal neu dabei, alte Lagen fuellten sonst das
+// Gedaechtnis eines lokalen Modells schon nach wenigen Minuten. Hat niemand
+// etwas gehoert und ist nichts geschehen, faellt die ganze Runde weg.
+func vergissLage(history []provider.Message, nachricht, frage string, geschehen bool) []provider.Message {
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].Role != "user" || history[i].Content != nachricht {
+			continue
+		}
+		if !geschehen {
+			return history[:i]
+		}
+		if frage != "" {
+			history[i].Content = "Spieler: " + frage
+		} else {
+			history[i].Content = KuerzeText(nachricht, 240)
+		}
+		return history
+	}
+	return history
 }
 
 // uebernehme ruft take_pilot mit dem Begleiter-Namen auf.
@@ -737,16 +891,33 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		// bzw. Storyteller-Anweisungen aus take_pilot fuer das Modell merken.
 		c.uebernommen = true
 		c.buch.lerne(res.Text())
+		c.merkeRedewunsch(res.Text())
+		if IstStorytellerName(name) {
+			c.erz.lerne(res.Text())
+		}
 		maxBriefing := 2800
 		if c.kompakt() {
 			maxBriefing = 1600
 		}
 		istStory := IstStorytellerName(name)
 		if istStory {
-			maxBriefing = 5000
+			maxBriefing = 11000 // Figuren und Aktionen, siehe erzaehlerBriefing
+		}
+		if !istStory {
+			c.merkeBefehlsarten(res.Text())
 		}
 		if c.takePilotInfo == "" {
-			if briefing := extrahiereTakePilotBriefing(res.Text(), maxBriefing); briefing != "" {
+			briefing := ""
+			if c.istLokal() && !istStory {
+				briefing = begleiterBriefing(res.Text(), sprache)
+			}
+			if !c.istLokal() {
+				briefing = wolkenBriefing(res.Text(), c.kompakt())
+			}
+			if briefing == "" {
+				briefing = extrahiereTakePilotBriefing(res.Text(), maxBriefing)
+			}
+			if briefing != "" {
 				c.takePilotInfo = briefing
 				c.hatSpielBriefing = true
 				c.istAssistent = strings.Contains(strings.ToLower(res.Text()), `"how_to_help"`)
@@ -765,6 +936,11 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		}
 	}
 	return nil
+}
+
+func istAbsage(ergebnis string) bool {
+	_, absage := mcpFehlerAusText(ergebnis)
+	return absage
 }
 
 // mcpFehlerAusText erkennt JSON-Antworten wie {"ok":false,"error":"..."},
@@ -860,25 +1036,48 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 	istLokal := c.istLokal()
 	istStory := IstStorytellerName(c.cfg.BegleiterName)
 	systemPrompt := ""
+	var format json.RawMessage
 	gefuehrt := istLokal && !istStory
 	if gefuehrt {
 		systemPrompt = SystemPromptKompakt(c.spracheJetzt(), "")
+	} else if istLokal && istStory {
+		systemPrompt = c.systemPromptErzaehler()
+		if c.erz.schreibtBuch {
+			systemPrompt, modellTools = c.systemPromptBuch(), nil
+		} else if c.erz.ziel != "" {
+			systemPrompt, modellTools, format = c.systemPromptFigur(), nil, redeForm
+		} else {
+			// Festes JSON statt Werkzeugaufruf: Das kann jedes Modell.
+			format, modellTools = erzaehlWerkzeug()[0].Schema, nil
+		}
 	} else if c.kompakt() && !istStory {
 		systemPrompt = SystemPromptKompakt(c.spracheJetzt(), c.cfg.BegleiterName)
 	} else {
 		systemPrompt = SystemPromptFuerRolle(c.spracheJetzt(), c.cfg.BildschirmAnsehen, istLokal, istStory)
+		if !istLokal && !istStory && c.hatSpielBriefing {
+			systemPrompt = wolkenRegeln(c.spracheJetzt(), c.cfg.BildschirmAnsehen)
+		}
 	}
-	if !gefuehrt && strings.TrimSpace(c.takePilotInfo) != "" {
+	eigenerPrompt := gefuehrt || istLokal && istStory
+	if !eigenerPrompt && strings.TrimSpace(c.takePilotInfo) != "" {
 		systemPrompt += "\n\nSpiel-Briefing (aus take_pilot – Charakter, BRAIN & Regeln):\n" + c.takePilotInfo
 	}
-	if !gefuehrt && c.rollenNachtrag != "" {
+	if !eigenerPrompt && c.rollenNachtrag != "" {
 		systemPrompt += "\n\nNeue Vorgaben des Spielers (gelten vor dem Briefing):\n" + c.rollenNachtrag
+	}
+	fertig := 0 // so viele Nachrichten vorn aendern sich nicht mehr
+	if !istLokal {
+		systemPrompt += c.wolkenZusatz()
 	}
 	var image *provider.Message
 	nachschlagenStichwort := map[string]string{}
+	letzterFehlversuch := ""
 	maxRunden, maxToken := MaxModellRunden, provider.StandardMaxTokens
 	if istLokal && !istStory {
 		maxToken = provider.OllamaNumPredict
+	}
+	if istLokal && istStory {
+		maxRunden = 3 // eine Szene und hoechstens zwei Verbesserungen
 	}
 	for runde := 0; runde < maxRunden; runde++ {
 		if ctx.Err() != nil {
@@ -893,7 +1092,17 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			maxMsg, maxZ = 6, 280
 		}
 		vorherZeichen := gesamtZeichen(history)
-		if !gefuehrt {
+		if !istLokal {
+			// Gekuerzt wird nur vor der ersten Runde und dann gleich auf einmal: Jeder
+			// Schnitt am Anfang kostet den Rabatt fuer das schon Gelesene.
+			if runde == 0 && len(history) > maxMsg+6 {
+				history = TrimHistory(history, max(maxMsg-4, 4), maxZ)
+				c.wolkeLog = nil // die weggefallenen Zeilen darf das Spiel wieder nennen
+			}
+			if runde == 0 {
+				fertig = len(history) - 1
+			}
+		} else if !gefuehrt {
 			history = TrimHistory(history, maxMsg, maxZ)
 		} else if len(history) > VerlaufMaxNachrichten+6 {
 			// In grossen Schritten kuerzen: Bei jedem Schnitt liest ein lokales
@@ -917,13 +1126,18 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			image = nil
 		}
 		c.protokoll("info", c.t("Anfrage an Anbieter %s geschickt (Modell %s).", c.cfg.Anbieter, c.aktuellesModell()))
-		antwort, err := c.model.Chat(ctx, provider.Request{
+		gefragt := time.Now()
+		req := provider.Request{
 			System:      systemPrompt,
 			Messages:    messages,
 			Tools:       modellTools,
+			Format:      format,
 			Temperature: provider.StandardTemperatur,
 			MaxTokens:   maxToken,
-		})
+			Fertig:      fertig,
+		}
+		antwort, err := c.model.Chat(ctx, req)
+		c.notiereKI(zweckDerRunde(istStory, c.erz.ziel), runde+1, req, antwort, err, gefragt)
 		if err != nil {
 			if ctx.Err() != nil {
 				return history, nil
@@ -955,6 +1169,22 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		c.anzeigeGespart = c.gespartZeichen / 4
 		c.stand++
 		c.mu.Unlock()
+		if istStory && istLokal && len(antwort.ToolCalls) == 0 {
+			if tc, ok := c.alsFunkspruch(antwort.Text); ok {
+				antwort.Text, antwort.ToolCalls = "", []provider.ToolCall{tc}
+			}
+		}
+		if gefuehrt && c.nachgeplappert(antwort) {
+			// Ohne den alten Verlauf hat das Modell nichts mehr zum Abschreiben.
+			c.protokoll("info", c.t("Der Begleiter hat nur einen alten Spruch wiederholt und denkt noch einmal neu nach."))
+			for i := len(history) - 1; i >= 0; i-- {
+				if history[i].Role == "user" {
+					history = history[i : i+1 : i+1]
+					break
+				}
+			}
+			continue
+		}
 		sparHinweis := ""
 		if c.gespartZeichen >= 400 {
 			sparHinweis = c.t(" · Sitzung: %d Token (~%d Token gespart)", c.sitzungToken, c.gespartZeichen/4)
@@ -1000,6 +1230,12 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				} else {
 					c.protokoll("gedanke", c.t("Text des Modells ohne say (wird nicht gesagt, nur protokolliert): %s", kurzText(text, 600)))
 				}
+			} else if gefuehrt && !c.nurAufAnfrage && reSayAlsText.MatchString(text) {
+				// Das Modell wollte funken und hat den Aufruf nur als Text geschrieben.
+				if _, hatSay := FindeTool(mcpTools, "say"); hatSay {
+					argJSON, _ := json.Marshal(map[string]string{"text": KuerzeText(text, 600)})
+					_ = c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-say", Name: "say", Arguments: string(argJSON)}, mcpTools, &image)
+				}
 			} else if text != "" {
 				c.protokoll("gedanke", c.t("Text des Modells ohne say (wird nicht gesagt, nur protokolliert): %s", kurzText(text, 600)))
 			} else {
@@ -1010,7 +1246,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 
 		nurSay := true
 		// Befehl und Bestaetigung in einer Antwort: fertig, keine weitere Anfrage.
-		hatSay, sonstiges := false, false
+		hatSay, sonstiges, gescheitert := false, false, false
 		nurAct := istStory && len(antwort.ToolCalls) > 0
 		assistent := len(history) - 1
 		for tcIdx, tc := range antwort.ToolCalls {
@@ -1018,6 +1254,11 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			tName := strings.TrimSpace(tc.Name)
 			if !strings.EqualFold(tName, "say") {
 				nurSay = false
+			} else if gefuehrt && gescheitert {
+				// Die Bestaetigung waere falsch, der Befehl davor kam nicht an.
+				history = append(history, provider.Message{Role: "tool", ToolCallID: tc.ID, Name: tc.Name,
+					Content: c.t("Noch nicht gesprochen: Der Befehl davor ging nicht. Versuche es noch einmal oder sag ehrlich, warum es nicht geht.")})
+				continue
 			} else if gefuehrt {
 				if gesagt := sayRohtext(tc.Arguments); c.zusageOhneTat(gesagt, mcpTools) {
 					c.gemahnt, c.gemahntSchiff = true, c.gehandelt
@@ -1050,8 +1291,10 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			case "say":
 				hatSay = true
 			case "order":
-				if strings.HasPrefix(ergebnis, "Fehler") || strings.HasPrefix(ergebnis, "Error") || strings.HasPrefix(ergebnis, c.t("Nicht ausgeführt.")) {
-					sonstiges = true
+				if c.uebergangen {
+					c.uebergangen = false // ausgenommenes Schiff, der Rest zaehlt
+				} else if c.befehlGescheitert(ergebnis) {
+					sonstiges, gescheitert = true, true
 				}
 			default:
 				sonstiges = true
@@ -1068,6 +1311,37 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			if ctx.Err() != nil {
 				return history, nil
 			}
+		}
+		if gefuehrt && gescheitert {
+			// Wer zweimal genau dasselbe Unmoegliche versucht, versucht es auch ein drittes Mal.
+			dieser := fmt.Sprint(antwort.ToolCalls)
+			if dieser == letzterFehlversuch {
+				c.protokoll("info", c.t("Derselbe Befehl ging zweimal nicht, der Begleiter gibt auf."))
+				if _, da := FindeTool(mcpTools, "say"); da && c.aktuelleAnfrageChat {
+					c.sprich(ctx, mcpTools, c.t("Das bekomme ich gerade nicht hin. Sag es mir bitte noch einmal anders."))
+				}
+				return history[:assistent], nil
+			}
+			letzterFehlversuch = dieser
+		}
+		if gefuehrt && !gescheitert {
+			c.ergaenzeFlotte(ctx, mcpTools)
+			// Befehl gegeben und den Satz dazu gleich mitgeschrieben: Den Satz
+			// funken und fertig, statt dieselbe Frage noch einmal zu stellen.
+			if text := strings.TrimSpace(antwort.Text); text != "" && c.gehandelt && !hatSay && !sonstiges && c.aktuelleAnfrageChat &&
+				!c.nurAufAnfrage && len(c.offeneSchiffe()) == 0 && !strings.ContainsAny(text, "{}[]") && !istStillWort(text) {
+				if _, da := FindeTool(mcpTools, "say"); da {
+					argJSON, _ := json.Marshal(map[string]string{"text": KuerzeText(text, 600)})
+					_ = c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-say", Name: "say", Arguments: string(argJSON)}, mcpTools, &image)
+					ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
+					return history, nil
+				}
+			}
+		}
+		if istStory && c.erz.festgefahren {
+			c.protokoll("info", c.t("Dieselbe Szene ging zweimal nicht. Der Storyteller wartet auf das nächste Ereignis."))
+			c.erz.festgefahren = false
+			return history, nil
 		}
 		if nurSay || nurAct || (hatSay && !sonstiges) {
 			ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
@@ -1137,7 +1411,15 @@ func (c *Controller) handbuchVorbereiten(ctx context.Context, tools []mcp.Tool) 
 		}
 	}
 
-	if tool, ok := FindeTool(tools, "handbook"); ok && len(idx.Abschnitte) == 0 {
+	tool, ok := FindeTool(tools, "handbook")
+	if ok && !IstStorytellerName(c.cfg.BegleiterName) {
+		if c.seiten = c.liesHandbuch(ctx, tool); len(c.seiten) > 0 {
+			idx.Ersetzen(c.seiten)
+			geaendert = true
+			c.protokoll("info", c.t("Handbuch des Spiels gelesen: %d Seiten.", len(c.seiten)))
+		}
+	}
+	if ok && len(idx.Abschnitte) == 0 {
 		args := wissen.HandbuchUebersichtsArgumente(tool.InputSchema)
 		res, err := c.host.CallTool(ctx, tool.Name, args)
 		if err == nil && res != nil && !res.IsError {
@@ -1169,20 +1451,51 @@ func (c *Controller) handbuchFuer(ctx context.Context, frage string, tools []mcp
 	begriffe := wissen.Suchbegriffe(frage)
 	tool, ok := FindeTool(tools, "handbook")
 	if !ok || begriffe == "" || c.gefragt[begriffe] {
-		return ""
+		return c.handbuchAntwort[begriffe]
 	}
 	if c.gefragt == nil {
-		c.gefragt = map[string]bool{}
+		c.gefragt, c.handbuchAntwort = map[string]bool{}, map[string]string{}
 	}
 	c.gefragt[begriffe] = true
 	res, err := c.host.CallTool(ctx, tool.Name, wissen.HandbuchSuchArgumente(tool.InputSchema, begriffe))
-	if err != nil || res == nil || res.IsError || c.handbuch.Einlesen(res.Text()) == 0 {
+	if err != nil || res == nil || res.IsError {
 		return ""
+	}
+	// Das Spiel sucht ueber alle Seiten und kennt die besten Treffer selbst.
+	seiten := handbuchSeiten(res.Text())
+	c.handbuchAntwort[begriffe] = seiten
+	if c.handbuch.Einlesen(res.Text()) == 0 {
+		return seiten
 	}
 	if err := c.handbuch.Speichern(c.handbuchPfad); err != nil {
 		c.protokoll("info", c.t("Handbuch konnte nicht gespeichert werden: %s", err.Error()))
 	}
-	return c.handbuch.Durchsuchen(frage)
+	if treffer := c.handbuch.Durchsuchen(frage); treffer != "" {
+		return treffer
+	}
+	return seiten
+}
+
+// handbuchSeiten nimmt die zwei besten Seiten aus der Antwort des Spiels.
+func handbuchSeiten(raw string) string {
+	var doc struct {
+		Controls []string                       `json:"controls"`
+		Pages    []struct{ Title, Text string } `json:"pages"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &doc) != nil {
+		return ""
+	}
+	var teile []string
+	for _, s := range doc.Pages[:min(2, len(doc.Pages))] {
+		teile = append(teile, s.Title+": "+KuerzeText(s.Text, 280))
+	}
+	n := 0
+	for _, taste := range doc.Controls {
+		if n < 4 && !strings.Contains(taste, "Alternativ") {
+			teile, n = append(teile, taste), n+1
+		}
+	}
+	return strings.Join(teile, "\n")
 }
 
 // nachschlagen sucht zuerst lokal. Ist der Index leer, wird ausnahmsweise das
@@ -1264,6 +1577,9 @@ func tokenHinweis(u provider.Usage, sprache string) string {
 	if u.InputTokens == 0 && u.OutputTokens == 0 {
 		return ""
 	}
+	if u.CachedTokens > 0 {
+		return texte.T(sprache, " (%d Eingabe-Token, davon %d vergünstigt, %d Ausgabe-Token)", u.InputTokens, u.CachedTokens, u.OutputTokens)
+	}
 	return texte.T(sprache, " (%d Eingabe-, %d Ausgabe-Token)", u.InputTokens, u.OutputTokens)
 }
 
@@ -1300,6 +1616,15 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		return ergebnis
 	}
 	istSay := strings.EqualFold(tool.Name, "say")
+	istAct := istStory && strings.EqualFold(tool.Name, "act")
+	if istAct {
+		if problem := c.richteAktionen(args); problem != "" {
+			c.erz.festgefahren = c.erz.letzterFehler == problem
+			c.erz.letzterFehler = problem
+			c.protokoll("info", c.t("Der Storyteller verbessert seine Szene: %s", problem))
+			return c.t("Fehler: %s", problem)
+		}
+	}
 	if c.istLokal() && !istStory {
 		if strings.EqualFold(tool.Name, "look") && !c.aktuelleAnfrageChat {
 			return c.t("Schau nur auf den Bildschirm, wenn der Spieler dich darum bittet.")
@@ -1310,6 +1635,15 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		}
 		if halt := c.pruefeBefehl(tool, args); halt != "" {
 			return halt
+		}
+		if halt := c.verkaufe(ctx, tool, args, mcpTools); halt != "" {
+			return halt
+		}
+		if strings.EqualFold(tool.Name, "order") && (c.gegeben[befehlsKennung(args)] ||
+			!c.aktuelleAnfrageChat && c.laufend[fmt.Sprint(args["ship"])] == befehlsKennung(args)) {
+			// Das Spiel stellt jeden gleichen Befehl hinten an, statt ihn zu ersetzen.
+			c.protokoll("info", c.t("Gleicher Befehl wie zuvor, er wird nicht doppelt gegeben."))
+			return c.t("Dieser Befehl läuft schon. Bestätige ihn nur noch mit einem kurzen say.")
 		}
 	}
 	if istSay {
@@ -1342,7 +1676,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 				c.protokoll("info", c.t("Nicht gesprochen (%s): %s", c.t(grund), kurzText(sayRaw, 160)))
 				return c.t("Nicht gesprochen. Sage jetzt nichts mehr.")
 			}
-			if c.istLokal() && !istStory {
+			if c.istLokal() && !istStory && tc.ID != eigenerSpruch {
 				spruchText = c.knappeAntwort(spruchText)
 			}
 			args[feld] = spruchText
@@ -1414,6 +1748,13 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		if text == "" {
 			text = c.t("unbekannter Fehler")
 		}
+		c.spielFehler = text
+		if strings.EqualFold(tool.Name, "order") && args["ship"] != nil {
+			if c.absagen == nil {
+				c.absagen = map[string]string{}
+			}
+			c.absagen[fmt.Sprint(args["ship"])] = KuerzeText(text, 160)
+		}
 		if istSay && strings.Contains(strings.ToLower(text), "spoke on your own") {
 			c.protokoll("info", c.t("say wegen 20-Sekunden-Pause übersprungen: %s", kurzText(text, 160)))
 			return c.t("say wurde wegen der 20-Sekunden-Pause abgelehnt. Wiederhole say jetzt nicht; führe nur falls nötig Befehle aus oder beende die Runde.")
@@ -1428,7 +1769,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			return c.t("Der Spieler spricht gerade im Funk. Wiederhole say jetzt nicht und beende die Runde.")
 		}
 		c.protokoll("fehler", c.t("Werkzeug %s hat einen Fehler gemeldet: %s Was du jetzt tust: Prüfe die Eingabe des Modells oder drücke Stopp und Start.", tool.Name, kurzText(text, 200)))
-		return c.t("Fehler: %s", SaubereToolErgebnis(text, ToolErgebnisMaxZeichen))
+		return c.t("Fehler: %s", c.ergebnisFuersModell(text))
 	}
 
 	if istSay {
@@ -1447,9 +1788,24 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		c.protokoll("antwort", c.t("Begleiter sagt: %s", kurzText(gesagt, 800)))
 		return text
 	}
+	if istAct {
+		if rueck := c.merkeSzene(args, text); rueck != "" {
+			return rueck
+		}
+	}
 	if strings.EqualFold(tool.Name, "order") {
+		delete(c.absagen, fmt.Sprint(args["ship"]))
 		c.gehandelt = true
 		c.merkeBefohlen(args)
+		if c.gegeben == nil {
+			c.gegeben = map[string]bool{}
+		}
+		c.gegeben[befehlsKennung(args)] = true
+		if c.laufend == nil {
+			c.laufend = map[string]string{}
+		}
+		c.laufend[fmt.Sprint(args["ship"])] = befehlsKennung(args)
+		c.zuletztBefohlen = args
 		c.buch.befehl(args, time.Now())
 	}
 	if text == "" {
@@ -1457,8 +1813,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	} else {
 		c.protokoll("aktion", c.t("Werkzeug %s benutzt – Ergebnis: %s", tool.Name, kurzText(text, 160)))
 	}
-	// Spar-Trick: erst Formatierung/Leerraum saeubern, dann auf 400 Zeichen kappen.
-	return SaubereToolErgebnis(text, ToolErgebnisMaxZeichen)
+	return c.ergebnisFuersModell(text)
 }
 
 // sayRohtext liest den Text eines say-Aufrufs, egal wie das Feld heisst.
@@ -1504,11 +1859,6 @@ func sayText(tool mcp.Tool, args map[string]any) string {
 		}
 	}
 	return ""
-}
-
-// anbieterFehler uebersetzt Anbieter-Fehler in einfache Sprache mit Tipp.
-func anbieterFehler(err error) error {
-	return anbieterFehlerSprache(err, "de")
 }
 
 // AnbieterFehlerFuer liefert eine sprachabhaengige Klartext-Meldung mit Tipp.
@@ -1629,6 +1979,9 @@ func extrahiereTakePilotBriefing(raw string, maxZeichen int) string {
 		}
 		if !hatRelevantes {
 			return ""
+		}
+		if b := erzaehlerBriefing(doc); b != "" {
+			return KuerzeText(b, maxZeichen)
 		}
 		delete(doc, "ok")
 		delete(doc, "then")

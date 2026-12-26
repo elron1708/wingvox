@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"galaxyspar/internal/game"
@@ -33,7 +34,26 @@ var VerantwortungsSaetze = []string{
 }
 
 // version wird beim Windows-Build gesetzt (kann leer bleiben).
-var version = "1.5.1"
+var version = "1.5.2"
+
+// mitschneiden ist nur in Testversionen gesetzt, am besten auf deren Namen:
+// -ldflags "-X main.mitschneiden=test7". Er steht dann auch im Fenster.
+// Dann schreibt Wingvox mit, was es vom Spiel bekommt (internal/mitschnitt).
+var mitschneiden = ""
+
+func testName() string {
+	if strings.HasPrefix(mitschneiden, "test") {
+		return mitschneiden
+	}
+	return ""
+}
+
+func fensterTitel() string {
+	if t := testName(); t != "" {
+		return AppName + " " + version + " (" + t + ")"
+	}
+	return AppName
+}
 
 func main() {
 	selftestFlag := flag.Bool("selftest", false, "Linux-Selbsttest mit Fake-Spielordner und Test-MCP-Server ausfuehren")
