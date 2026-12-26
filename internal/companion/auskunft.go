@@ -67,7 +67,7 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 			return text + "\n" + strings.TrimSpace(c.schiffsbericht())
 		}
 	case "game":
-		return c.ausDemHandbuch(ctx, tools)
+		return c.gemeinteSchiffe() + c.ausDemHandbuch(ctx, tools)
 	case "other":
 		switch {
 		case reGeschaeft.MatchString(c.frage):
@@ -157,6 +157,23 @@ func (c *Controller) eigenesSchiff() string {
 var reLadung = regexp.MustCompile(`(?i)gelad|ladung|an bord|\b(?:cargo|loaded|carry(?:ing)?|aboard)\b`)
 
 var reLaderaum = regexp.MustCompile(`(?i)laden|lade ?raum|platz|passt|passen|kapazität|fracht|\b(?:cargo|hold|load|fit|space|capacity|carry)\b`)
+
+// gemeinteSchiffe: „die Autohändler“ sind keine Sache aus dem Handbuch, sondern
+// Schiffe des Spielers.
+func (c *Controller) gemeinteSchiffe() string {
+	var namen []string
+	frage := strings.ToLower(c.frage)
+	for _, s := range c.gefuehrteListe() {
+		name := textFeld(s, "name")
+		if erstes, _, _ := strings.Cut(strings.ToLower(name), " "); len(erstes) > 4 && strings.Contains(frage, erstes) {
+			namen = append(namen, name)
+		}
+	}
+	if len(namen) == 0 {
+		return ""
+	}
+	return c.t("Diese Schiffe gehören dem Spieler, du führst sie für ihn: %s.", strings.Join(namen, ", ")) + "\n"
+}
 
 // faehigkeiten: was der Begleiter selbst tun kann.
 func (c *Controller) faehigkeiten(tools []mcp.Tool) string {

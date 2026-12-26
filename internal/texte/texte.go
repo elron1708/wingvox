@@ -41,9 +41,10 @@ func Hat(deutsch string) bool {
 }
 
 var englisch = map[string]string{
-	"widerspricht den Tatsachen":          "contradicts the facts",
-	"Wie viele Credits habe ich?":         "How many credits do I have?",
-	"Zur Einordnung, was gerade los ist:": "For context, what is going on right now:",
+	"Diese Schiffe gehören dem Spieler, du führst sie für ihn: %s.": "These ships belong to the player, you lead them for them: %s.",
+	"widerspricht den Tatsachen":                                    "contradicts the facts",
+	"Wie viele Credits habe ich?":                                   "How many credits do I have?",
+	"Zur Einordnung, was gerade los ist:":                           "For context, what is going on right now:",
 	"Ja, das kannst du. Die KI-Schiffe, die du steuerst und aufrüsten kannst: %s. Das Schiff muss dafür an einer Station mit Modulhändler angedockt sein. Der Spieler sagt dir nur, welches Schiff welches Modul bekommen soll.": "Yes, you can do that. The AI ships you steer and can upgrade: %s. The ship has to be docked at a station with a module dealer. The player just tells you which ship gets which module.",
 	"Im Sektor des Spielers gibt es gerade keinen freien Auftrag. Die lohnendsten anderswo:": "There is no free mission in the player's sector right now. The best paid ones elsewhere:",
 	"Freie Aufträge im Sektor des Spielers, der beste zuerst:":                               "Free missions in the player's sector, the best one first:",

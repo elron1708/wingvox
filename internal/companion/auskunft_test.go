@@ -320,3 +320,10 @@ func TestNeinTrotzJaFaelltAuf(t *testing.T) {
 		t.Error("Widerspruch nicht erkannt")
 	}
 }
+
+func TestAutohaendlerSindSchiffeDesSpielers(t *testing.T) {
+	c, _ := verkaufsCrew(t, "Ich dachte, die Autohändler sind meine Schiffe?")
+	if got := c.gemeinteSchiffe(); !strings.Contains(got, "Autohändler 1, Autohändler 2") {
+		t.Error(got)
+	}
+}
