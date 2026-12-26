@@ -312,6 +312,14 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	if d.art == artBefehl && reMerken.MatchString(c.frage) && !istFrage(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema} // „Merk dir den Treffpunkt“ ist kein Flugbefehl
 	}
+	if d.art == artBefehl && reSollenWir.MatchString(c.frage) {
+		// „Sollen wir angreifen?“ will einen Rat. Erst danach wird geschossen.
+		thema := "ships"
+		if reAngriffsfrage.MatchString(c.frage) {
+			thema = "enemies"
+		}
+		return &deutung{sinn: d.sinn, art: artFrage, thema: thema}
+	}
 	if d.art == artBefehl && reIchTue.MatchString(c.frage) && !reAuchIhr.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
 		// „Ich fliege mal zur Station“: Er erzaehlt, was er selbst tut.
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}
@@ -369,6 +377,16 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		if id := fmt.Sprint(s["id"]); !bedacht[id+wort] {
 			bedacht[id+wort] = true
 			d.auftraege = append(d.auftraege, auftrag{s, wort, strings.TrimSpace(was)})
+		}
+	}
+	if reEinbauen.MatchString(c.frage) && !reReparieren.MatchString(c.frage) {
+		for i, o := range roh.Orders {
+			if o.Order == "repair_modules" && slices.Contains(worte, "fit_module") {
+				roh.Orders[i].Order = "fit_module" // „Bau einen besseren Schild ein“
+				if o.What == "" {
+					roh.Orders[i].What = c.frage
+				}
+			}
 		}
 	}
 	for _, o := range roh.Orders {
@@ -634,6 +652,13 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	}
 	return c.sprich(ctx, tools, c.redeInRolle(ctx, "", auftragText)), true
 }
+
+var (
+	reSollenWir     = regexp.MustCompile(`(?i)^\W*(?:[\p{L}\d]+, )?(?:soll(?:en|ten|te)? (?:wir|ich)|should (?:we|i))\b`)
+	reAngriffsfrage = regexp.MustCompile(`(?i)angr[ei]|attack|schie[ßs]|fight|kämpf|pirat|feind|gegner|enem`)
+	reEinbauen      = regexp.MustCompile(`(?i)\bein(?:zu)?bau\w*|\bbau\w*\b.*\bein\b|\btausch\w*|\baustausch\w*|\binstall\w*|\b(?:swap|fit|replace)\b`)
+	reReparieren    = regexp.MustCompile(`(?i)repar|repair|\bfix`)
+)
 
 var (
 	rePlauschTadel  = regexp.MustCompile(`(?i)\b(?:falsch|unsinn|quatsch|stuss|blödsinn|nerv\w*|dumm\w*|versteh\w* (?:mich|du|gar) \w*|hör\w* (?:mir )?(?:mal )?zu|kapier\w*|wrong|nonsense|stupid|annoying|listen to me)\b`)

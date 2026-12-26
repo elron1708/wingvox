@@ -198,3 +198,19 @@ func TestTastenlisteWirdNieVorgelesen(t *testing.T) {
 		t.Errorf("zu viel weggelassen: %s", got)
 	}
 }
+
+func TestRatIstKeinBefehl(t *testing.T) {
+	for satz, rat := range map[string]bool{
+		"Sollen wir den Piraten angreifen?": true, "Nova, soll ich verkaufen?": true, "Should we attack?": true,
+		"Sollen die Händler anhalten?": false, "Magpie soll angreifen": false, "Greif den Piraten an": false,
+	} {
+		if got := reSollenWir.MatchString(satz); got != rat {
+			t.Errorf("%q als Rat erkannt: %v", satz, got)
+		}
+	}
+	for satz, einbau := range map[string]bool{"Bau bei Magpie einen besseren Schild ein": true, "Tausch das Triebwerk aus": true, "Kestrel, reparier dein Triebwerk": false} {
+		if got := reEinbauen.MatchString(satz) && !reReparieren.MatchString(satz); got != einbau {
+			t.Errorf("%q als Einbau erkannt: %v", satz, got)
+		}
+	}
+}
