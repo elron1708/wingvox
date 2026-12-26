@@ -260,7 +260,8 @@ func (c *Controller) merkeAusgelassen(k ereignisKlasse, raw string) {
 }
 
 // nachtrag liefert die ausgelassenen Ereignisse kompakt und leert den Speicher.
-func (c *Controller) nachtrag(maxZeichen int) string {
+// rueckblick gilt nur fuer Cloud-Modelle.
+func (c *Controller) nachtrag(maxZeichen int) (jetzt, rueckblick string) {
 	teile := append([]string(nil), c.verpasst...)
 	if c.verpassteLage != "" {
 		teile = append(teile, c.verpassteLage)
@@ -268,16 +269,24 @@ func (c *Controller) nachtrag(maxZeichen int) string {
 	c.verpasst = nil
 	c.verpassteLage = ""
 	if len(teile) == 0 {
-		return ""
+		return "", ""
 	}
+	var spaeter []string // Fassung fuer den Verlauf eines Cloud-Modells
 	for i := range teile {
+		if !c.istLokal() {
+			// Nur, was geschehen ist. Wo die Schiffe jetzt sind, sagt die neue Meldung daneben.
+			_, kurz := c.wolkenEreignis(teile[i])
+			teile[i] = c.wolkeEben
+			spaeter = append(spaeter, kurz)
+			continue
+		}
 		teile[i] = KuerzeText(c.komprimiereEreignisDelta(teile[i]), maxZeichen/len(teile))
 	}
 	titel := "\nInzwischen passiert (nur zur Kenntnis):\n"
 	if c.spracheJetzt() == "en" {
 		titel = "\nMeanwhile (for your information only):\n"
 	}
-	return titel + strings.Join(teile, "\n")
+	return titel + strings.Join(teile, "\n"), titel + strings.Join(spaeter, "\n")
 }
 
 // ---------- Was gesprochen wird ----------
@@ -613,6 +622,13 @@ func (c *Controller) merkeRolle(raw string) {
 		}
 		if w := textFeld(nur, "personality"); w != "" {
 			c.wesen = w
+		}
+		if !c.istLokal() {
+			// Beim Verbinden schickt das Spiel oft noch einmal, was schon in der Anleitung steht.
+			if text := wolkenBriefing(kurzJSON(nur), false); text != "" && !strings.Contains(c.takePilotInfo, text) {
+				c.rollenNachtrag = neueZeilen(text, c.takePilotInfo)
+			}
+			continue
 		}
 		if b, err := json.Marshal(nur); err == nil {
 			if info := extrahiereTakePilotBriefing(string(b), 1200); info != "" {

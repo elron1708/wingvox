@@ -46,12 +46,14 @@ type Request struct {
 	Temperature float64         // 0 = Standard (Companion setzt 0.2)
 	Eindeutig   bool            // ohne Zufall antworten, nur Ollama
 	MaxTokens   int             // 0 = Standard (800)
+	Fertig      int             // so viele Nachrichten vorn bleiben auch naechstes Mal gleich (Prompt-Cache)
 }
 
 // Usage sind die gemeldeten Token-Zahlen (nur zur Anzeige, nie Pflicht).
 type Usage struct {
 	InputTokens  int `json:"inputTokens,omitempty"`
 	OutputTokens int `json:"outputTokens,omitempty"`
+	CachedTokens int `json:"cachedTokens,omitempty"` // Teil der Eingabe, den der Dienst guenstiger berechnet hat
 }
 
 // Response ist die Modellantwort.

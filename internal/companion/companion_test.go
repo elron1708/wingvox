@@ -442,8 +442,9 @@ func TestBegleiterSchleifeKomplett(t *testing.T) {
 			}
 		}
 	}
-	if len(reqs[0].Tools) != 4 {
-		t.Fatalf("Modell muss 4 Werkzeuge ohne look sehen, sind %d", len(reqs[0].Tools))
+	// look ist aus, den Sitz verwaltet Wingvox selbst.
+	if len(reqs[0].Tools) != 3 {
+		t.Fatalf("Modell muss 3 Werkzeuge ohne look und pilots sehen, sind %d", len(reqs[0].Tools))
 	}
 	// Anfrage 2: look-Aufruf wurde abgelehnt und als Tool-Ergebnis zurueckgegeben.
 	letzte1 := reqs[1].Messages[len(reqs[1].Messages)-1]

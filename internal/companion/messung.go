@@ -49,6 +49,9 @@ func (c *Controller) notiereKI(zweck string, runde int, req provider.Request, an
 		ein, aus := antwort.Usage.InputTokens, antwort.Usage.OutputTokens
 		z["text"], z["aufrufe"] = provider.Redact(antwort.Text, c.schluessel()), antwort.ToolCalls
 		z["token"], z["ende"] = []int{ein, aus}, antwort.FinishReason
+		if n := antwort.Usage.CachedTokens; n > 0 {
+			z["token_verguenstigt"] = n
+		}
 		if antwort.FinishReason == "length" {
 			z["abgeschnitten"] = true
 			c.protokoll("info", c.t("Die Antwort der KI wurde abgeschnitten (%s).", zweck))

@@ -81,8 +81,10 @@ type anAntwort struct {
 	} `json:"content"`
 	StopReason string `json:"stop_reason"`
 	Usage      struct {
-		InputTokens  int `json:"input_tokens"`
+		InputTokens  int `json:"input_tokens"` // ohne den Cache
 		OutputTokens int `json:"output_tokens"`
+		CacheRead    int `json:"cache_read_input_tokens"`
+		CacheWrite   int `json:"cache_creation_input_tokens"`
 	} `json:"usage"`
 }
 
@@ -92,6 +94,19 @@ func messagesURL(base string) string {
 		return b + "/messages"
 	}
 	return b + "/v1/messages"
+}
+
+// merkeBisHier setzt den Bruchpunkt fuer den Prompt-Cache hinter den Verlauf, der
+// gleich bleibt. Die laufende Meldung kommt nicht hinein: Sie wird danach gekuerzt,
+// und Schreiben in den Cache kostet mehr als normales Lesen.
+func merkeBisHier(msgs []anMsg) {
+	if len(msgs) == 0 {
+		return
+	}
+	bloecke := msgs[len(msgs)-1].Content
+	if b := &bloecke[len(bloecke)-1]; b.Type == "text" || b.Type == "tool_result" || b.Type == "tool_use" {
+		b.CacheControl = &anCacheControl{Type: "ephemeral"}
+	}
 }
 
 // Chat fuehrt einen Messages-API-Aufruf aus.
@@ -125,7 +140,10 @@ func (c *anthropicClient) Chat(ctx context.Context, req Request) (*Response, err
 		body.Messages = append(body.Messages, anMsg{Role: rolle, Content: bloecke})
 	}
 
-	for _, m := range req.Messages {
+	for i, m := range req.Messages {
+		if i > 0 && i == req.Fertig {
+			merkeBisHier(body.Messages)
+		}
 		switch m.Role {
 		case "system":
 			if strings.TrimSpace(m.Content) != "" {
@@ -168,19 +186,6 @@ func (c *anthropicClient) Chat(ctx context.Context, req Request) (*Response, err
 	if len(body.Messages) == 0 {
 		return nil, &APIError{Anbieter: c.anbieterName, Art: "bad_request", Nachricht: "Keine Nachrichten fuer das Modell vorhanden."}
 	}
-	// Rollender Cache-Bruchpunkt am Ende des Gespraechs: der stabile Prefix
-	// (System, Werkzeuge, bisheriger Verlauf) wird beim naechsten Aufruf
-	// guenstiger aus dem Prompt-Cache gelesen (Spar-Hebel Anthropic).
-	if n := len(body.Messages); n > 0 {
-		letzte := &body.Messages[n-1]
-		if m := len(letzte.Content); m > 0 {
-			block := &letzte.Content[m-1]
-			if (block.Type == "text" || block.Type == "tool_result") && block.CacheControl == nil {
-				block.CacheControl = &anCacheControl{Type: "ephemeral"}
-			}
-		}
-	}
-
 	for _, t := range req.Tools {
 		body.Tools = append(body.Tools, anTool{
 			Name:        t.Name,
@@ -231,8 +236,9 @@ func (c *anthropicClient) Chat(ctx context.Context, req Request) (*Response, err
 		FinishReason: out.StopReason,
 		Model:        c.model,
 		Usage: Usage{
-			InputTokens:  out.Usage.InputTokens,
+			InputTokens:  out.Usage.InputTokens + out.Usage.CacheRead + out.Usage.CacheWrite,
 			OutputTokens: out.Usage.OutputTokens,
+			CachedTokens: out.Usage.CacheRead,
 		},
 	}
 	var text strings.Builder

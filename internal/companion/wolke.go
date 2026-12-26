@@ -36,18 +36,15 @@ func (c *Controller) ergebnisFuersModell(text string) string {
 	return KuerzeText(schlankesJSON(text), c.ergebnisGrenze())
 }
 
-// schlankesJSON laesst Einrueckungen, leere Felder und Nachkommastellen weg.
+// schlankesJSON laesst Einrueckungen, leere Felder und Nachkommastellen weg und
+// schreibt gleichartige Eintraege als Tabelle.
 func schlankesJSON(raw string) string {
 	t := strings.TrimSpace(raw)
 	var v any
 	if !strings.HasPrefix(t, "{") && !strings.HasPrefix(t, "[") || json.Unmarshal([]byte(t), &v) != nil {
 		return t
 	}
-	b, err := json.Marshal(ohneLeeres(v))
-	if err != nil {
-		return t
-	}
-	return string(b)
+	return wolkenJSON(v)
 }
 
 func ohneLeeres(v any) any {
@@ -83,6 +80,9 @@ func wolkenBriefing(raw string, spar bool) string {
 	if len(befehle) == 0 && textFeld(doc, "how_to_tell", "how_to_talk", "how_to_think", "personality") == "" {
 		return ""
 	}
+	if l := alsListe(doc["chat_so_far"]); len(l) == 0 {
+		delete(doc, "chat_so_far")
+	}
 	for _, k := range []string{"ok", "then", "state", "situation", "idle_disconnect_seconds", "listening", "mode", "pilot"} {
 		delete(doc, k)
 	}
@@ -95,16 +95,12 @@ func wolkenBriefing(raw string, spar bool) string {
 		}
 		s, ok := v.(string)
 		if !ok {
-			roh, err := json.Marshal(ohneLeeres(v))
-			if err != nil {
-				return
-			}
-			s = string(roh)
+			s = wolkenJSON(v)
 		}
 		b.WriteString(titel + ": " + strings.TrimSpace(s) + "\n")
 	}
-	teil("personality", "DEIN CHARAKTER")
-	teil("how_to_talk", "SPRECHSTIL")
+	// Was nur diesen Begleiter ausmacht, steht hinten. Bis dahin ist die Anleitung
+	// bei der ganzen Crew gleich, und die Dienste berechnen sie guenstiger.
 	teil("how_to_answer", "ANTWORTEN")
 	teil("limits", "GRENZEN")
 	teil("how_to_think", "BRAIN")
@@ -136,10 +132,13 @@ func wolkenBriefing(raw string, spar bool) string {
 			b.WriteString("\n")
 		}
 	}
+	teil("personality_is", "ZUM CHARAKTER")
+	teil("personality", "DEIN CHARAKTER")
+	teil("how_to_talk", "SPRECHSTIL")
 	teil("book", "DAS BUCH DER GESCHICHTE")
 	if len(doc) > 0 {
-		if rest, err := json.Marshal(ohneLeeres(doc)); err == nil && string(rest) != "{}" {
-			b.Write(rest)
+		if rest := wolkenJSON(doc); rest != "{}" {
+			b.WriteString(rest)
 		}
 	}
 	return KuerzeText(strings.TrimSpace(b.String()), wolkeAnleitung)

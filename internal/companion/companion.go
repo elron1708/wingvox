@@ -158,6 +158,9 @@ type Controller struct {
 	deut            *deutung          // was der Spieler im aktuellen Satz will
 	lern            lernstand         // aus Korrekturen Gelerntes, siehe lernen.go
 	zuvor           string            // Satz davor und was daraus wurde
+	wolkeDanach     string            // Satz, den das Spiel an jede Meldung haengt
+	wolkeEben       string            // letzte Meldung ohne die Lage, fuer den Nachtrag
+	wolkeLog        []string          // Logbuchzeilen, die das Cloud-Modell schon kennt
 	wesen           string            // Charakter, den der Spieler festgelegt hat
 	angebot         []befehlsart      // Befehle, die das Spiel gerade anbietet
 	unbewaffnet     map[string]bool   // Schiffe, die im Kampf nicht helfen koennen
@@ -585,6 +588,10 @@ func (c *Controller) schleife(ctx context.Context) error {
 		sichtbar = KompakteTools(sichtbar)
 	}
 	modellTools := AlsProviderTools(sichtbar)
+	if !c.istLokal() {
+		sichtbar = ohneSitzwechsel(sichtbar)
+		modellTools = wolkenWerkzeuge(sichtbar, c.kompakt())
+	}
 	if c.istLokal() {
 		// Lokal kosten Beschreibungen kein Geld und werden nur einmal eingelesen.
 		modellTools = AlsProviderToolsMit(sichtbar, 420)
@@ -689,9 +696,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if c.klasse == klasseRolle {
 			c.merkeRolle(ereignis)
 		}
-		nachtrag := ""
+		nachtrag, nachtragAlt := "", ""
 		if !IstStorytellerName(c.cfg.BegleiterName) {
-			nachtrag = c.nachtrag(600)
+			nachtrag, nachtragAlt = c.nachtrag(600)
 		}
 		zuKuerzen := ereignis
 		gefuehrt := c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName)
@@ -701,7 +708,13 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if gefuehrt {
 			zuKuerzen = c.schlankesFunkereignis(ereignis)
 		}
-		kompaktEreignis := c.komprimiereEreignisDelta(zuKuerzen)
+		kompaktEreignis, rueckblick := "", ""
+		if c.istLokal() {
+			kompaktEreignis = c.komprimiereEreignisDelta(zuKuerzen)
+		} else {
+			kompaktEreignis, rueckblick = c.wolkenEreignis(ereignis)
+			rueckblick = EreignisNachrichtSprache(c.spracheJetzt(), rueckblick) + nachtragAlt
+		}
 		if gespart := len(ereignis) - len(kompaktEreignis); gespart > 0 {
 			c.gespartZeichen += gespart
 			if len(ereignis) >= 200 && gespart*100/len(ereignis) >= 20 {
@@ -757,6 +770,8 @@ func (c *Controller) schleife(ctx context.Context) error {
 		history, err = c.modellTurn(ctx, history, modellTools, tools)
 		if gefuehrt {
 			history = vergissLage(history, nachricht, c.frage, c.sprueche > 0 || c.gehandelt)
+		} else if !c.istLokal() {
+			history = wolkenRueckblick(history, nachricht, rueckblick)
 		}
 		if err != nil {
 			if ctx.Err() != nil {
@@ -1014,6 +1029,9 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		systemPrompt = SystemPromptKompakt(c.spracheJetzt(), c.cfg.BegleiterName)
 	} else {
 		systemPrompt = SystemPromptFuerRolle(c.spracheJetzt(), c.cfg.BildschirmAnsehen, istLokal, istStory)
+		if !istLokal && !istStory && c.hatSpielBriefing {
+			systemPrompt = wolkenRegeln(c.spracheJetzt(), c.cfg.BildschirmAnsehen)
+		}
 	}
 	eigenerPrompt := gefuehrt || istLokal && istStory
 	if !eigenerPrompt && strings.TrimSpace(c.takePilotInfo) != "" {
@@ -1021,6 +1039,10 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 	}
 	if !eigenerPrompt && c.rollenNachtrag != "" {
 		systemPrompt += "\n\nNeue Vorgaben des Spielers (gelten vor dem Briefing):\n" + c.rollenNachtrag
+	}
+	fertig := 0 // so viele Nachrichten vorn aendern sich nicht mehr
+	if !istLokal {
+		systemPrompt += c.wolkenZusatz()
 	}
 	var image *provider.Message
 	nachschlagenStichwort := map[string]string{}
@@ -1045,7 +1067,17 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			maxMsg, maxZ = 6, 280
 		}
 		vorherZeichen := gesamtZeichen(history)
-		if !gefuehrt {
+		if !istLokal {
+			// Gekuerzt wird nur vor der ersten Runde und dann gleich auf einmal: Jeder
+			// Schnitt am Anfang kostet den Rabatt fuer das schon Gelesene.
+			if runde == 0 && len(history) > maxMsg+6 {
+				history = TrimHistory(history, max(maxMsg-4, 4), maxZ)
+				c.wolkeLog = nil // die weggefallenen Zeilen darf das Spiel wieder nennen
+			}
+			if runde == 0 {
+				fertig = len(history) - 1
+			}
+		} else if !gefuehrt {
 			history = TrimHistory(history, maxMsg, maxZ)
 		} else if len(history) > VerlaufMaxNachrichten+6 {
 			// In grossen Schritten kuerzen: Bei jedem Schnitt liest ein lokales
@@ -1077,6 +1109,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			Format:      format,
 			Temperature: provider.StandardTemperatur,
 			MaxTokens:   maxToken,
+			Fertig:      fertig,
 		}
 		antwort, err := c.model.Chat(ctx, req)
 		c.notiereKI(zweckDerRunde(istStory, c.erz.ziel), runde+1, req, antwort, err, gefragt)
@@ -1518,6 +1551,9 @@ func (c *Controller) aktuellesModell() string {
 func tokenHinweis(u provider.Usage, sprache string) string {
 	if u.InputTokens == 0 && u.OutputTokens == 0 {
 		return ""
+	}
+	if u.CachedTokens > 0 {
+		return texte.T(sprache, " (%d Eingabe-Token, davon %d vergünstigt, %d Ausgabe-Token)", u.InputTokens, u.CachedTokens, u.OutputTokens)
 	}
 	return texte.T(sprache, " (%d Eingabe-, %d Ausgabe-Token)", u.InputTokens, u.OutputTokens)
 }

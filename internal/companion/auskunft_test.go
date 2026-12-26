@@ -101,10 +101,10 @@ func TestLiesHandbuchHoltJedesKapitel(t *testing.T) {
 func TestWolkeBekommtAlles(t *testing.T) {
 	raw := `{"personality":"ruhig","how_to_talk":"` + strings.Repeat("Rede knapp. ", 60) + `","orders":[{"order":"hold","does":"Stop"},{"order":"sell","needs":"ware","does":"Sell goods"}],"limits":"No cheating at the end."}`
 	nennt(t, wolkenBriefing(raw, false), "ruhig", "hold", "sell", "No cheating at the end.", strings.TrimSpace(strings.Repeat("Rede knapp. ", 60)))
-	lang := `{"ships":[` + strings.TrimSuffix(strings.Repeat(`{"name":"Biene","note":null},`, 200), ",") + `],"ende":"da"}`
+	lang := `{"ships":[` + strings.TrimSuffix(strings.Repeat(`{"name":"Biene","note":null},{"name":"Karl","hull":40},`, 100), ",") + `],"ende":"da"}`
 	got := schlankesJSON(lang)
 	nennt(t, got, `"ende":"da"`)
-	if strings.Contains(got, "null") || strings.Count(got, "Biene") != 200 {
+	if strings.Contains(got, "note") || strings.Count(got, "Biene") != 100 || strings.Count(got, `40`) != 100 {
 		t.Error("falsch gespart")
 	}
 }
