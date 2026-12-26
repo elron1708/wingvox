@@ -208,6 +208,41 @@ func Stellen(seiten []Seite, frage string, anzahl int) (out []string) {
 	return out
 }
 
+// Stichworte nennt zu jeder Seite die Hauptwoerter, die sonst kaum vorkommen. Neben
+// der Ueberschrift im Inhaltsverzeichnis zeigen sie, was wirklich auf der Seite steht.
+func Stichworte(seiten []Seite, anzahl int) []string {
+	haeufig := map[string]int{}
+	for _, s := range seiten {
+		da := map[string]bool{}
+		for _, w := range inWorte(s.Titel + " " + s.Text) {
+			if w = stamm(w); !da[w] {
+				da[w] = true
+				haeufig[w]++
+			}
+		}
+	}
+	out := make([]string, len(seiten))
+	for i, s := range seiten {
+		var worte []string
+		da := map[string]bool{}
+		for _, w := range inWorte(s.Name()) {
+			da[stamm(w)] = true
+		}
+		for _, w := range strings.FieldsFunc(s.Text, func(r rune) bool { return !unicode.IsLetter(r) }) {
+			r := []rune(w)
+			if k := stamm(strings.ToLower(w)); len(r) > 4 && unicode.IsUpper(r[0]) && !unicode.IsUpper(r[1]) && !da[k] {
+				da[k] = true
+				worte = append(worte, w)
+			}
+		}
+		slices.SortStableFunc(worte, func(a, b string) int {
+			return haeufig[stamm(strings.ToLower(a))] - haeufig[stamm(strings.ToLower(b))]
+		})
+		out[i] = strings.Join(worte[:min(len(worte), anzahl)], ", ")
+	}
+	return out
+}
+
 // Tasten sammelt die Tastenzeilen aller Seiten, jede einmal.
 func Tasten(seiten []Seite) (out []string) {
 	for _, s := range seiten {

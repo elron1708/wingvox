@@ -240,6 +240,15 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 
 var reFrageUndBefehl = regexp.MustCompile(`(?i)\b(?:oder|und|or|and)\s+(?:dann |bitte |then |please )?((?:hol|schick|bring|ruf|send|call)e?\b.*(?:schiff|händler|\bships?\b))`)
 
+var reWasTun = regexp.MustCompile(`(?i)\bwas (?:mach|tu)\w* ich\b|\bwas (?:nun|tun)\b|\bwhat (?:now|do i do|should i do)\b`)
+
+// rohBefehl ist ein Befehl, wie ihn das Modell aufschreibt.
+type rohBefehl struct {
+	Ship  string `json:"ship"`
+	Order string `json:"order"`
+	What  string `json:"what"`
+}
+
 func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	arten := c.befehlsarten(tools)
 	system := deutungDe
@@ -293,14 +302,10 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	text += "\n" + c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400))
 	antwort := c.kurzeAnfrage(ctx, "verstehen", system, text, schema, 160+45*len(auswahl)) // je Schiff eine Zeile
 	var roh struct {
-		Sinn   string `json:"sinn"`
-		Art    string `json:"art"`
-		Thema  string `json:"thema"`
-		Orders []struct {
-			Ship  string `json:"ship"`
-			Order string `json:"order"`
-			What  string `json:"what"`
-		} `json:"orders"`
+		Sinn   string      `json:"sinn"`
+		Art    string      `json:"art"`
+		Thema  string      `json:"thema"`
+		Orders []rohBefehl `json:"orders"`
 	}
 	if json.Unmarshal([]byte(antwort), &roh) != nil || roh.Art == "" {
 		return nil
@@ -311,6 +316,16 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	}
 	if d.art == artBefehl && reMerken.MatchString(c.frage) && !istFrage(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema} // „Merk dir den Treffpunkt“ ist kein Flugbefehl
+	}
+	if d.art == artBefehl && reKlappt.MatchString(c.frage) && !reReparieren.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 &&
+		!slices.ContainsFunc(roh.Orders, func(o rohBefehl) bool { return o.Order != "repair_modules" }) {
+		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"} // „Die Türme schießen nicht“ ist eine Beschwerde, kein Reparaturauftrag
+	}
+	if d.art == artPlausch && istFrage(c.frage) && reSpielregel.MatchString(c.frage) && !reAnDich.MatchString(c.frage) {
+		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"} // „Wozu ist die Ehre gut?“
+	}
+	if d.art == artBefehl && reWasTun.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"} // „Meine Raketen sind alle, was mach ich?“
 	}
 	if d.art == artBefehl && reSollenWir.MatchString(c.frage) {
 		// „Sollen wir angreifen?“ will einen Rat. Erst danach wird geschossen.
@@ -654,6 +669,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 }
 
 var (
+	reKlappt        = regexp.MustCompile(`(?i)\b(?:nicht|nix|not|won't|don't)\b`)
 	reSollenWir     = regexp.MustCompile(`(?i)^\W*(?:[\p{L}\d]+, )?(?:soll(?:en|ten|te)? (?:wir|ich)|should (?:we|i))\b`)
 	reAngriffsfrage = regexp.MustCompile(`(?i)angr[ei]|attack|schie[ßs]|fight|kämpf|pirat|feind|gegner|enem`)
 	reEinbauen      = regexp.MustCompile(`(?i)\bein(?:zu)?bau\w*|\bbau\w*\b.*\bein\b|\btausch\w*|\baustausch\w*|\binstall\w*|\b(?:swap|fit|replace)\b`)

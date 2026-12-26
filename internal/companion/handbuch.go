@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/wissen"
@@ -66,7 +67,7 @@ func (c *Controller) handbuchText(ctx context.Context, tools []mcp.Tool) string 
 		offen := slices.DeleteFunc(slices.Clone(c.seiten), func(s wissen.Seite) bool { return slices.Contains(c.gelesen, s) })
 		seiten := c.waehleSeiten(ctx, offen, frage)
 		for _, s := range wissen.Stichwortseiten(offen, frage) {
-			if !slices.Contains(seiten, s) {
+			if len(seiten) < 3 && !slices.Contains(seiten, s) {
 				seiten = append(seiten, s)
 			}
 		}
@@ -106,8 +107,13 @@ func (c *Controller) handbuchText(ctx context.Context, tools []mcp.Tool) string 
 // waehleSeiten laesst das Modell im Inhaltsverzeichnis nachsehen.
 func (c *Controller) waehleSeiten(ctx context.Context, seiten []wissen.Seite, frage string) (out []wissen.Seite) {
 	var liste strings.Builder
+	worte := wissen.Stichworte(seiten, 5)
 	for i, s := range seiten {
-		fmt.Fprintf(&liste, "%d. %s\n", i+1, s.Name())
+		fmt.Fprintf(&liste, "%d. %s", i+1, s.Name())
+		if worte[i] != "" {
+			fmt.Fprintf(&liste, " (%s)", worte[i])
+		}
+		liste.WriteString("\n")
 	}
 	system := c.t("Das ist das Inhaltsverzeichnis des Handbuchs zum Weltraumspiel Galaxy Unwritten. Nenne die Nummer der Seite, auf der die Antwort auf die Frage des Spielers steht, die beste zuerst, höchstens zwei. Passt keine, nenne 0.") + "\n\n" + liste.String()
 	schema := json.RawMessage(fmt.Sprintf(`{"type":"object","properties":{"seiten":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"integer","minimum":0,"maximum":%d}}},"required":["seiten"]}`, len(seiten)))
@@ -130,8 +136,29 @@ func (c *Controller) waehleSeiten(ctx context.Context, seiten []wissen.Seite, fr
 
 var reEinstellen = regexp.MustCompile(`(?i)(?:änder|anpass|festleg|leg\w* ich|\bchange\b|\bset\b)|einstell|\bstell\w*\b|festleg|\bset\b`)
 
+// nenntSache: Wenigstens eines der Hauptwoerter aus der Frage muss im Text stehen.
+func nenntSache(text, frage string) bool {
+	text = strings.ToLower(text)
+	sachen := 0
+	for i, w := range strings.Fields(frage) {
+		w = strings.Trim(w, ".,!?„“\"")
+		r := []rune(w)
+		if i == 0 || len(r) < 4 || !unicode.IsUpper(r[0]) {
+			continue
+		}
+		sachen++
+		if strings.Contains(text, strings.ToLower(string(r[:min(len(r), 7)]))) {
+			return true
+		}
+	}
+	return sachen == 0
+}
+
 // belegt fragt nach, ob ein „Nein“ wirklich im Text steht.
 func (c *Controller) belegt(ctx context.Context, fakten, antwort string) bool {
+	if !nenntSache(fakten, c.frage) {
+		return false // „Kann ich auf Planeten landen?“, und im Text steht nichts von Planeten
+	}
 	schema := json.RawMessage(`{"type":"object","properties":{"stelle":{"type":"string"},"belegt":{"type":"boolean"}},"required":["stelle","belegt"]}`)
 	var urteil struct {
 		Belegt bool `json:"belegt"`

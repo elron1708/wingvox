@@ -2,6 +2,7 @@ package companion
 
 import (
 	"context"
+	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/wissen"
 	"os"
 	"strings"
@@ -221,5 +222,40 @@ func TestFrageWasDasSpielErlaubt(t *testing.T) {
 		if got := c.themaZu("own"); got != thema {
 			t.Errorf("%s: %s", frage, got)
 		}
+	}
+}
+
+func TestSacheStehtImText(t *testing.T) {
+	text := "Drücke 1, um Andockerlaubnis zu bekommen. Fracht wirfst du im All ab."
+	for frage, da := range map[string]bool{"Kann ich auf Planeten landen?": false, "Kann ich Fracht abwerfen?": true, "Can i drop it?": true} {
+		if nenntSache(text, frage) != da {
+			t.Errorf("%s: %v", frage, !da)
+		}
+	}
+}
+
+func TestBeschwerdeIstKeinReparaturauftrag(t *testing.T) {
+	deutung := `{"sinn":"Waffe geht nicht","art":"order","thema":"ships","orders":[{"ship":"DU Magpie 1","order":"repair_modules","what":"Waffe"}]}`
+	for frage, art := range map[string]string{"Die Türme an meiner Fregatte ballern einfach nicht los": artFrage, "Der Antrieb geht nicht, reparier ihn": artBefehl} {
+		c, _ := verkaufsCrew(t, frage)
+		c.model = &drehbuchModell{deutungen: []string{deutung}}
+		if d := c.deute(context.Background(), []mcp.Tool{spielOrderGanz}); d == nil || d.art != art {
+			t.Errorf("%s: %+v", frage, d)
+		}
+	}
+}
+
+func TestWozuFrageIstKeinePlauderei(t *testing.T) {
+	c := &Controller{frage: "Wozu ist die Ehre gut?"}
+	if thema := c.themaZu("other"); thema != "game" {
+		t.Errorf("Thema = %q, erwartet game", thema)
+	}
+	for _, satz := range []string{"Meine Raketen sind alle, was mach ich?", "Der Laser ist aus, was nun?"} {
+		if !reWasTun.MatchString(satz) {
+			t.Errorf("nicht als Bitte um Rat erkannt: %s", satz)
+		}
+	}
+	if reWasTun.MatchString("Magpie, mach was ich sage") {
+		t.Error("Befehl als Bitte um Rat gelesen")
 	}
 }
