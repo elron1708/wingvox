@@ -47,7 +47,7 @@ func (c *Controller) mitAuswahl(ctx context.Context, tools []mcp.Tool, wort, was
 		if grund != "" {
 			return nil, []string{grund}, true
 		}
-		name := fmt.Sprint(schiffe[0]["name"])
+		name := c.t("Schiff %v", args["ship"])
 		for _, s := range c.buch.mitKennung() {
 			if fmt.Sprint(s["id"]) == fmt.Sprint(args["ship"]) {
 				name = textFeld(s, "name")

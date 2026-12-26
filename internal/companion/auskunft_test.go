@@ -187,3 +187,27 @@ func TestPreislisteOrdnetNachPreis(t *testing.T) {
 		}
 	}
 }
+
+func TestFrageMitBefehlUndHandelsroute(t *testing.T) {
+	deute := func(frage string, deutungen ...string) *deutung {
+		c, _ := verkaufsCrew(t, frage)
+		c.model = &drehbuchModell{deutungen: deutungen}
+		d := c.deute(context.Background(), []mcp.Tool{spielOrderGanz})
+		if c.frage != frage {
+			t.Errorf("Frage veraendert: %q", c.frage)
+		}
+		return d
+	}
+	frage := `{"sinn":"fragt nach der Dauer","art":"question","thema":"ships","orders":[]}`
+	her := `{"sinn":"alle kommen","art":"order","thema":"other","orders":[{"ship":"Autohändler 1","order":"hold"}]}`
+	if d := deute("Sag mir, wie lang du brauchst, oder hol mal alle meine Schiffe her", frage, her); d == nil || d.art != artBefehl {
+		t.Errorf("Befehl hinter der Frage verloren: %+v", d)
+	}
+	if d := deute("Wie lang brauchst du?", frage); d == nil || d.art != artFrage {
+		t.Errorf("reine Frage: %+v", d)
+	}
+	route := `{"sinn":"zurück auf die Route","art":"order","thema":"other","orders":[{"ship":"Autohändler 1","order":"fly_to","what":"Merialis"}]}`
+	if d := deute("Schick Autohändler 1 wieder auf die Handelsroute", route); d == nil || len(d.auftraege) != 1 || d.auftraege[0].befehl != "arbeit" {
+		t.Errorf("Handelsroute: %+v", d)
+	}
+}

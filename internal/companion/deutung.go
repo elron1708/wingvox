@@ -186,6 +186,8 @@ var (
 
 var reAuftragAnnehmen = regexp.MustCompile(`(?i)\b(?:nimm|nehmt|übernimm|übernehmt|annehmen|take|accept)\b.*(?:auftr[aä]g|mission|job|patrouille)|(?:auftr[aä]g|mission)\S*.*\bannehmen\b`)
 
+var reArbeitsweg = regexp.MustCompile(`(?i)\b(?:handels|bergbau|abbau)[- ]?route\b|\b(?:trade|trading|mining) route\b`)
+
 var reStation = regexp.MustCompile(`(?i)\b(?:station|außenposten|raumhafen|outpost|spaceport)\b`)
 
 var reNurEiner = regexp.MustCompile(`(?i)\b(?:einen|einer|eine|eins|irgendeinen?) (?:der|von|meiner|deiner)\b|\bone of\b`)
@@ -205,6 +207,29 @@ var reFragtSinn = regexp.MustCompile(`(?i)\b(?:fragt|frage|wie ?viele?|wissen|as
 // deute fragt das Modell, was der Spieler will. nil heisst: keine brauchbare
 // Antwort, dann gilt der alte Weg.
 func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
+	d := c.deuteSatz(ctx, tools)
+	if d == nil || d.art != artFrage {
+		return d
+	}
+	// „Wie lange brauchst du, oder hol mal alle Schiffe her“: Neben der Frage
+	// geht der Befehl unter. Darum wird der hintere Teil noch einmal allein gelesen.
+	i := reFrageUndBefehl.FindStringSubmatchIndex(c.frage)
+	if i == nil {
+		return d
+	}
+	ganz := c.frage
+	c.frage = ganz[i[2]:]
+	befehl := c.deuteSatz(ctx, tools)
+	c.frage = ganz
+	if befehl != nil && befehl.art == artBefehl && len(befehl.auftraege) > 0 {
+		return befehl
+	}
+	return d
+}
+
+var reFrageUndBefehl = regexp.MustCompile(`(?i)\b(?:oder|und|or|and)\s+(?:dann |bitte |then |please )?((?:hol|schick|bring|ruf|send|call)e?\b.*(?:schiff|händler|\bships?\b))`)
+
+func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	arten := c.befehlsarten(tools)
 	system := deutungDe
 	if c.spracheJetzt() == "en" {
@@ -302,6 +327,9 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	dazu := func(s map[string]any, wort, was string) {
 		if (wort == "dock" || wort == "fly_to") && reHierher.MatchString(was) {
 			wort, was = kommHer, "" // „hier andocken“ heisst: beim Spieler
+		}
+		if (wort == "fly_to" || wort == "dock") && reArbeitsweg.MatchString(c.frage) {
+			wort, was = "arbeit", "" // „wieder auf die Handelsroute“ ist kein Ort
 		}
 		if wort == "fly_to" && reStation.MatchString(was) {
 			wort = "dock" // fly_to kennt nur Sektoren
@@ -661,7 +689,7 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 }
 
 // reAnIhn: „Mach das jetzt“ sagt der Spieler zum Begleiter, nicht umgekehrt.
-var reAnIhn = regexp.MustCompile(`(?i)^(?:(?:na )?(?:klar|gut|okay|ok|los)[,.!]? )?(?:mach|geh|hau|flieg|schick|fahr|do it|go)\b`)
+var reAnIhn = regexp.MustCompile(`(?i)^(?:(?:na )?(?:klar|gut|okay|ok|los)[,.!]? )?(?:mach|geh|hau|flieg|schick|fahr|do it|go|ihr)\b`)
 
 var reAufzaehlung = regexp.MustCompile(`(?m)\s*^- `)
 

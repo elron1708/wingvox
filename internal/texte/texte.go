@@ -41,6 +41,7 @@ func Hat(deutsch string) bool {
 }
 
 var englisch = map[string]string{
+	"Schiff %v": "Ship %v",
 	"Dort gibt es %s zu kaufen, das Günstigste zuerst:":     "%s can be bought there, the cheapest first:",
 	"Dort lässt sich %s verkaufen, der beste Preis zuerst:": "%s can be sold there, the best price first:",
 	"%s Credits je Stück":                                   "%s credits each",
