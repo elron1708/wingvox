@@ -26,6 +26,12 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 	if reLadung.MatchString(c.frage) && len(c.ziele()) > 0 {
 		thema = "ships" // „Karl, was hast du geladen?“
 	}
+	if thema != "me" && reKannstDu.MatchString(c.frage) && reAufruesten.MatchString(c.frage) {
+		thema = "me" // „Kannst du die Händler aufrüsten?“ fragt nach ihm, nicht nach dem Handbuch
+	}
+	if thema == "missions" && reGeschaeft.MatchString(c.frage) {
+		thema = "ships" // „Wie viele Energiezellen hat er gekauft?“
+	}
 	switch thema {
 	case "ships", "own":
 		c.frischeLage(ctx, tools)
@@ -82,8 +88,14 @@ var (
 	reSchiffswort = regexp.MustCompile(`(?i)schiffe?s?\b|\bships?\b`)
 	reMeinSchiff  = regexp.MustCompile(`(?i)\b(?:mein|meine[mns]|eigene[smn]?) (?:eigenes |eigenen |eigenem )?(?:raum)?schiffs?\b|\bmy (?:own )?ship\b`)
 	reWoWie       = regexp.MustCompile(`(?i)^(?:\S+ ){0,2}(?:wo|wie|where|how)\b`)
+	reLaufender   = regexp.MustCompile(`(?i)\b(?:meine[rn]?|my) (?:\S+ )?(?:mission|auftrag|job)|\bzeit\b|minuten|liefern|time left|how long`)
 	reAuchAndere  = regexp.MustCompile(`(?i)\b(?:deine?|eure|die anderen|die übrigen|alle|your|the others|all)\b`)
 	reNeuerJob    = regexp.MustCompile(`(?i)neue|annehm|\bgib(?:t|ts|t's)\b|\bhier\b|\bjobs?\b|für mich|empfiehl|lohn|\b(?:new|available|accept|any|offer)`)
+)
+
+var (
+	reKannstDu   = regexp.MustCompile(`(?i)\b(?:kannst du|könn(?:t|test) (?:du|ihr)|ob du|can you|could you)\b`)
+	reAufruesten = regexp.MustCompile(`(?i)aufr[üi]st|umrüst|\bmodule?\b|\bupgrad|\brefit`)
 )
 
 var reKennung = regexp.MustCompile(` \(id [^)]*\)`)
@@ -159,6 +171,9 @@ func (c *Controller) faehigkeiten(tools []mcp.Tool) string {
 	for _, a := range c.befehlsarten(tools) {
 		kann = append(kann, c.befehlKurz(a.wort))
 	}
+	if reAufruesten.MatchString(c.frage) && slices.ContainsFunc(c.befehlsarten(tools), func(a befehlsart) bool { return a.wort == "fit_module" }) {
+		return c.t("Ja, das kannst du bei den Schiffen, die du führst: %s. Das Schiff muss dafür an einer Station mit Modulhändler angedockt sein. Der Spieler sagt dir nur, welches Schiff welches Modul bekommen soll.", strings.Join(namen, ", "))
+	}
 	return c.t("Du führst diese Schiffe des Spielers: %s. Das kannst du ihnen befehlen: %s. Das Schiff, in dem der Spieler sitzt, fliegt nur er selbst.", strings.Join(namen, ", "), strings.Join(kann, "; "))
 }
 
@@ -193,6 +208,9 @@ func (c *Controller) missionslage(ctx context.Context, tools []mcp.Tool) string 
 			zeilen = append(zeilen, c.laufenderAuftrag(a))
 		}
 		return c.t("Angenommene Aufträge des Spielers:") + "\n" + strings.Join(zeilen, "\n")
+	}
+	if len(doc.Missions.Active) == 0 && reLaufender.MatchString(c.frage) && !reNeuerJob.MatchString(c.frage) {
+		return c.t("Der Spieler hat gerade keinen Auftrag angenommen.")
 	}
 	if text := c.besteAuftraege(doc.Missions.Boards, doc.Missions.Offers); text != "" {
 		return text

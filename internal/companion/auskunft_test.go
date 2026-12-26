@@ -268,3 +268,24 @@ func TestAuftraegeBeimSpielerUndGanzeSaetze(t *testing.T) {
 		t.Errorf("%+v", d.auftraege)
 	}
 }
+
+func TestFrageNachAufruesten(t *testing.T) {
+	tools := []mcp.Tool{spielOrderGanz}
+	for _, thema := range []string{"game", "me"} {
+		c, _ := verkaufsCrew(t, "Kannst du eigentlich auch die Autohändlerschiffe aufristen?")
+		c.angebot = []befehlsart{{"fit_module", ""}, {"hold", ""}}
+		nennt(t, c.auskunft(context.Background(), tools, thema), "Ja, das kannst du", "Autohändler 1")
+	}
+}
+
+func TestZeitOhneAuftragUndGekaufteWare(t *testing.T) {
+	host := &customCallHost{callFn: func(string, map[string]any) (*mcp.ToolResult, error) {
+		return textErgebnis(`{"missions":{"active":[],"boards":[{"station":1,"name":"Posten"}],"offers":[{"board":1,"title":"Patrouille","reward":"5 Cr","reward_credits":5}]}}`), nil
+	}}
+	tools := []mcp.Tool{{Name: "missions"}}
+	c, _ := verkaufsCrew(t, "Wie viel Zeit habe ich noch für meine Mission?")
+	c.host = host
+	nennt(t, c.auskunft(context.Background(), tools, "missions"), "keinen Auftrag angenommen")
+	c.frage = "Wie viele Energiezellen hat er gekauft?"
+	nennt(t, c.auskunft(context.Background(), tools, "missions"), "Autohändler 1", "Stückzahlen")
+}
