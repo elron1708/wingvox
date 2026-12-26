@@ -186,6 +186,8 @@ var (
 
 var reAuftragAnnehmen = regexp.MustCompile(`(?i)\b(?:nimm|nehmt|übernimm|übernehmt|annehmen|take|accept)\b.*(?:auftr[aä]g|mission|job|patrouille)|(?:auftr[aä]g|mission)\S*.*\bannehmen\b`)
 
+var ohneZiel = map[string]bool{anDieArbeit: true, kommHer: true, "auto_trade": true, "auto_mine": true, "hold": true, "retreat": true, "repair": true, "rearm": true, "continue": true}
+
 var reNichts = regexp.MustCompile(`(?i)\b(?:nichts?|niemand|nothing|don't|do not)\b`)
 
 var reArbeitsweg = regexp.MustCompile(`(?i)\b(?:handels|bergbau|abbau)[- ]?route\b|\b(?:trade|trading|mining) route\b`)
@@ -342,6 +344,9 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		if wort == "dock" && reWerft.MatchString(was) {
 			wort, was = "repair", ""
+		}
+		if ohneZiel[wort] {
+			was = "" // sonst meldet er „Sie handeln jetzt, Merialis“
 		}
 		if id := fmt.Sprint(s["id"]); !bedacht[id+wort] {
 			bedacht[id+wort] = true
