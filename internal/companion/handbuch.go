@@ -67,9 +67,16 @@ func (c *Controller) handbuchText(ctx context.Context, tools []mcp.Tool) string 
 				seiten = append(seiten, s)
 			}
 		}
+		// „Siehe nächste Seite“: Die gehoert dann dazu.
+		for _, s := range slices.Clone(seiten) {
+			i := slices.Index(c.seiten, s) + 1
+			if reNaechsteSeite.MatchString(s.Text) && i < len(c.seiten) && !slices.Contains(seiten, c.seiten[i]) {
+				seiten = append(seiten, c.seiten[i])
+			}
+		}
 		c.gelesen = append(c.gelesen, seiten...)
 		for _, s := range seiten {
-			teile = append(teile, s.Name()+":\n"+s.Zeilen(frage, maxSeitenText))
+			teile = append(teile, s.Titel+":\n"+reNaechsteSeite.ReplaceAllString(s.Zeilen(frage, maxSeitenText), ""))
 		}
 		text = strings.Join(teile, "\n")
 	} else if tool, ok := FindeTool(tools, "handbook"); ok {
@@ -112,6 +119,8 @@ func (c *Controller) waehleSeiten(ctx context.Context, seiten []wissen.Seite, fr
 }
 
 var reEinstellen = regexp.MustCompile(`(?i)einstell|\bstell\w*\b|festleg|\bset\b`)
+
+var reNaechsteSeite = regexp.MustCompile(`(?i)[:,;]?\s*\(?(?:siehe|see)(?: die| the)? (?:nächste|next) (?:seite|page)\)?`)
 
 var reStehtNicht = regexp.MustCompile(`(?i)\bsteh\w* (?:\w+ ){0,3}nicht|nicht (?:angegeben|beschrieben|genannt|erwähnt|drin)|weiß ich (?:leider )?nicht|\b(?:not|isn't) (?:listed|described|mentioned|there|in here)\b`)
 

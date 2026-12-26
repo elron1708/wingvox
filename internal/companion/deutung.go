@@ -788,6 +788,9 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 		}
 		spruch, grund = pruefe(zusatz)
 	}
+	if grund != "" && sicher == "" {
+		spruch, grund = pruefe(" " + c.t("Sag es mit anderen Worten als vorher.")) // meist hat er sich nur wiederholt
+	}
 	if grund == "" {
 		return spruch
 	}

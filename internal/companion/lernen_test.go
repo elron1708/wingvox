@@ -1,6 +1,8 @@
 package companion
 
 import (
+	"context"
+	"galaxyspar/internal/wissen"
 	"os"
 	"strings"
 	"testing"
@@ -157,5 +159,16 @@ func TestOhneKorrekturwort(t *testing.T) {
 		if got := ohneKorrekturwort(satz); got != soll {
 			t.Errorf("%q: %q", satz, got)
 		}
+	}
+}
+
+func TestSiehNaechsteSeite(t *testing.T) {
+	c, _ := verkaufsCrew(t, "Wie kapere ich ein Schiff?")
+	c.model = &drehbuchModell{antworten: antwortenSatz(`{"seiten":[1]}`)}
+	c.seiten = []wissen.Seite{{Kapitel: "Crew", Titel: "Kapern", Text: "Größere Schiffe nimmst du durch Entern: siehe nächste Seite."}, {Kapitel: "Crew", Titel: "Entern", Text: "Schalte den Schild aus und schicke Marines."}}
+	got := c.handbuchText(context.Background(), nil)
+	nennt(t, got, "durch Entern.", "Marines")
+	if strings.Contains(got, "nächste Seite") {
+		t.Errorf("Verweis steht noch da: %s", got)
 	}
 }
