@@ -172,3 +172,29 @@ func TestSiehNaechsteSeite(t *testing.T) {
 		t.Errorf("Verweis steht noch da: %s", got)
 	}
 }
+
+func TestErfundeneVerneinungWirdWiederholt(t *testing.T) {
+	c, _ := verkaufsCrew(t, "Wo stelle ich den Preis ein?")
+	c.gelesen = []wissen.Seite{{Titel: "Preise"}}
+	runden := 0
+	antwort, _ := c.beantworteSpielfrage(context.Background(), nil, "Auf dem Handelsreiter legst du den Preis fest.", func(string) string {
+		runden++
+		if runden == 1 {
+			return "Der Preis ist nicht einstellbar."
+		}
+		return "Auf dem Handelsreiter."
+	})
+	if runden != 2 || antwort != "Auf dem Handelsreiter." {
+		t.Errorf("%d Runden: %s", runden, antwort)
+	}
+}
+
+func TestTastenlisteWirdNieVorgelesen(t *testing.T) {
+	liste := "Überblick:\nmap: \"Karte\", key [M] missions: \"Missionen\", key [J] empire: \"Imperium\", key [P]"
+	if got := gesprochen(liste); got != "" {
+		t.Errorf("vorgelesen: %s", got)
+	}
+	if got := gesprochen("Karte:\nDrücke [M]."); got != "Drücke [M]." {
+		t.Errorf("zu viel weggelassen: %s", got)
+	}
+}

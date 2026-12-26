@@ -128,6 +128,10 @@ var reStehtNicht = regexp.MustCompile(`(?i)\bsteh\w* (?:\w+ ){0,3}nicht|nicht (?
 // ersten Seiten stand.
 func (c *Controller) beantworteSpielfrage(ctx context.Context, tools []mcp.Tool, fakten string, antworte func(string) string) (string, string) {
 	antwort := antworte(fakten)
+	if len(c.gelesen) > 0 && !reStehtNicht.MatchString(antwort) && reVerneint.MatchString(antwort) && !reVerneint.MatchString(fakten) {
+		// Ein „geht nicht“, das auf der Seite nirgends steht, ist meist erfunden.
+		antwort = antworte(fakten + "\n" + c.t("Auf der Seite wird nichts verneint. Sag, was dort steht, und behaupte nicht, dass etwas nicht geht."))
+	}
 	if len(c.gelesen) == 0 || !reStehtNicht.MatchString(antwort) {
 		return antwort, fakten
 	}
@@ -136,7 +140,7 @@ func (c *Controller) beantworteSpielfrage(ctx context.Context, tools []mcp.Tool,
 		return antwort, fakten
 	}
 	c.protokoll("info", c.t("Stand nicht auf der ersten Seite, Wingvox schlägt noch einmal nach."))
-	if zweite := antworte(mehr); !reStehtNicht.MatchString(zweite) {
+	if zweite := antworte(mehr); !reStehtNicht.MatchString(zweite) && zweite != vorgelesen(gesprochen(mehr)) {
 		return zweite, mehr
 	}
 	return antwort, fakten

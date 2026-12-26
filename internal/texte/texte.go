@@ -41,6 +41,8 @@ func Hat(deutsch string) bool {
 }
 
 var englisch = map[string]string{
+	"Das finde ich im Handbuch nicht.": "I can't find that in the handbook.",
+	"Auf der Seite wird nichts verneint. Sag, was dort steht, und behaupte nicht, dass etwas nicht geht.": "The page denies nothing. Say what it says and do not claim that something is impossible.",
 	"Sag es mit anderen Worten als vorher.":                                                                                       "Say it in other words than before.",
 	"Seine Frage war: „%s“":                                                                                                       "Their question was: “%s”",
 	"Stand nicht auf der ersten Seite, Wingvox schlägt noch einmal nach.":                                                         "Not on the first page, Wingvox looks it up again.",

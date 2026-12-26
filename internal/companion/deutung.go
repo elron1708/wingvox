@@ -619,7 +619,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 				// Hinter langen Tatsachen hat ein kleines Modell die Frage schon vergessen.
 				auftrag += " " + c.t("Seine Frage war: „%s“", KuerzeText(c.frage, 200))
 			}
-			return c.redeInRolle(ctx, gesprochen(fakten), auftrag)
+			sicher := gesprochen(fakten)
+			if sicher == "" {
+				sicher = c.t("Das finde ich im Handbuch nicht.")
+			}
+			return c.redeInRolle(ctx, sicher, auftrag)
 		})
 		tatsachen = belegt
 		return c.sprich(ctx, tools, text), true
@@ -798,7 +802,7 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 		return c.t("Ich höre dich.")
 	}
 	c.protokoll("info", c.t("Der Satz des Modells passte nicht (%s), Wingvox sagt die Tatsachen selbst.", grund))
-	return ganzeSaetze(reZeilenende.ReplaceAllString(reAufzaehlung.ReplaceAllString(sicher, " "), " "), 300)
+	return vorgelesen(sicher)
 }
 
 // reAnIhn: „Mach das jetzt“ sagt der Spieler zum Begleiter, nicht umgekehrt.

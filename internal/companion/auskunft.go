@@ -194,8 +194,15 @@ var (
 )
 
 // gesprochen macht aus Tatsachen den sicheren Text: Ueberschriften liest niemand vor.
+// Das Verzeichnis der Tasten auch nicht.
 func gesprochen(fakten string) string {
-	return strings.TrimSpace(reUeberzeile.ReplaceAllString(fakten, ""))
+	zeilen := slices.DeleteFunc(strings.Split(reUeberzeile.ReplaceAllString(fakten, ""), "\n"), func(z string) bool { return strings.Count(z, "[") > 2 })
+	return strings.TrimSpace(strings.Join(zeilen, "\n"))
+}
+
+// vorgelesen ist, was der Begleiter sagt, wenn dem Modell kein brauchbarer Satz gelingt.
+func vorgelesen(sicher string) string {
+	return ganzeSaetze(reZeilenende.ReplaceAllString(reAufzaehlung.ReplaceAllString(sicher, " "), " "), 300)
 }
 
 // faehigkeiten: was der Begleiter selbst tun kann.
