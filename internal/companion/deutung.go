@@ -308,6 +308,9 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	if len(roh.Orders) > 0 && d.art == artPlausch {
 		d.art, d.umgedeutet = artBefehl, true // „Macht mal Pause“: Befehl erkannt, nur falsch einsortiert
 	}
+	if d.art == artBefehl && reMerken.MatchString(c.frage) && !istFrage(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema} // „Merk dir den Treffpunkt“ ist kein Flugbefehl
+	}
 	if d.art == artBefehl && reIchTue.MatchString(c.frage) && !reAuchIhr.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
 		// „Ich fliege mal zur Station“: Er erzaehlt, was er selbst tut.
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}

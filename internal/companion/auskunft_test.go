@@ -182,7 +182,7 @@ func TestAchtSchiffeUndUngenaueSaetze(t *testing.T) {
 func TestPreislisteOrdnetNachPreis(t *testing.T) {
 	c, _ := verkaufsCrew(t, "")
 	raw := `{"market":{"sold_at":[{"name":"Mine","sector_name":"Ostukar","price":20},{"name":"Dock","price":12}],"bought_at":[{"name":"Werk","price":44},{"name":"Skyhook","price":61}]}}`
-	for kauft, soll := range map[bool]string{false: "\n- Skyhook: 61 Credits je Stück\n- Werk: 44 Credits je Stück", true: "\n- Dock: 12 Credits je Stück\n- Mine, Sektor Ostukar: 20 Credits je Stück"} {
+	for kauft, soll := range map[bool]string{false: " Skyhook, 61 Credits je Stück.\nSchlechter ist der Preis dort:\n- Werk: 44 Credits je Stück", true: " Dock, 12 Credits je Stück.\nSchlechter ist der Preis dort:\n- Mine, Sektor Ostukar: 20 Credits je Stück"} {
 		if got := c.preisliste(raw, kauft); got != soll {
 			t.Errorf("%v: %q", kauft, got)
 		}
@@ -234,7 +234,7 @@ func TestUnbekannterOrtUndVerbot(t *testing.T) {
 	}
 	c, _ = verkaufsCrew(t, "Verkauft bloß nichts")
 	c.model = &drehbuchModell{deutungen: []string{`{"sinn":"nichts verkaufen","art":"order","thema":"other","orders":[]}`}}
-	if d := c.deute(context.Background(), tools); d == nil || d.art != artPlausch {
+	if d := c.deute(context.Background(), []mcp.Tool{spielOrderGanz}); d == nil || d.art != artPlausch {
 		t.Errorf("%+v", d)
 	}
 }
@@ -325,5 +325,19 @@ func TestAutohaendlerSindSchiffeDesSpielers(t *testing.T) {
 	c, _ := verkaufsCrew(t, "Ich dachte, die Autohändler sind meine Schiffe?")
 	if got := c.gemeinteSchiffe(); !strings.Contains(got, "Autohändler 1, Autohändler 2") {
 		t.Error(got)
+	}
+}
+
+func TestAuftragsnummerUndMerken(t *testing.T) {
+	c, rufe := verkaufsCrew(t, "Autohändler 1 soll den Auftrag mit der Nummer 79 übernehmen")
+	tools := []mcp.Tool{{Name: "order"}, {Name: "missions"}}
+	gut, absagen, _ := c.mitAuswahl(context.Background(), tools, "do_mission", "", c.buch.beimNamen("Autohändler 1"))
+	if len(gut) != 1 || !strings.Contains(fmt.Sprint(*rufe), "id:79") {
+		t.Errorf("%v %v %v", gut, absagen, *rufe)
+	}
+	c, _ = verkaufsCrew(t, "Merk dir bitte: Unser Treffpunkt heute ist Port Ossian.")
+	c.model = &drehbuchModell{deutungen: []string{`{"sinn":"x","art":"order","thema":"other","orders":[{"ship":"Autohändler 1","order":"fly_to","what":"Port Ossian"}]}`}}
+	if d := c.deute(context.Background(), []mcp.Tool{spielOrderGanz}); d == nil || d.art != artPlausch {
+		t.Errorf("%+v", d)
 	}
 }

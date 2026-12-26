@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"galaxyspar/internal/mcp"
@@ -96,6 +97,8 @@ func (c *Controller) waehleModul(ctx context.Context, tools []mcp.Tool, schiff m
 	return map[string]any{"order": "fit_module", "ship": schiff["id"], "slot": wahl.Slot, "module": wahl.Module}, ""
 }
 
+var reAuftragsnummer = regexp.MustCompile(`(?i)\b(?:nummer|nr\.?|number|no\.?|id) ?(\d+)\b`)
+
 func (c *Controller) waehleAuftrag(ctx context.Context, tools []mcp.Tool, wort, was string, schiffe []map[string]any) (args map[string]any, titel, grund string) {
 	tool, ok := FindeTool(tools, "missions")
 	if !ok {
@@ -111,6 +114,19 @@ func (c *Controller) waehleAuftrag(ctx context.Context, tools []mcp.Tool, wort, 
 		} `json:"missions"`
 	}
 	_ = json.Unmarshal([]byte(res.Text()), &doc)
+	if n := reAuftragsnummer.FindStringSubmatch(c.frage); n != nil {
+		nummer, _ := strconv.Atoi(n[1])
+		args = map[string]any{"order": wort, "id": nummer, "ship": schiffe[0]["id"]}
+		titel = c.t("Auftrag %d", nummer)
+		for art, menge := range map[string][]map[string]any{"take_mission": doc.Missions.Offers, "do_mission": doc.Missions.Active} {
+			for _, m := range menge {
+				if fmt.Sprint(m["id"]) == n[1] {
+					args["order"], titel = art, KuerzeText(textFeld(m, "title"), 80)
+				}
+			}
+		}
+		return args, titel, "" // ob es geht, sagt das Spiel
+	}
 	liste := doc.Missions.Offers
 	if wort == "do_mission" {
 		liste = doc.Missions.Active
@@ -188,9 +204,9 @@ func (c *Controller) marktlage(ctx context.Context, tools []mcp.Tool) string {
 		return ""
 	}
 	if kauft {
-		return c.t("Dort gibt es %s zu kaufen, das Günstigste zuerst:", c.wareName(ware)) + liste
+		return c.t("Am billigsten kauft der Spieler %s hier:", c.wareName(ware)) + liste
 	}
-	return c.t("Dort lässt sich %s verkaufen, der beste Preis zuerst:", c.wareName(ware)) + liste
+	return c.t("Am meisten Geld bekommt der Spieler für %s hier:", c.wareName(ware)) + liste
 }
 
 var (
@@ -252,8 +268,15 @@ func (c *Controller) preisliste(raw string, kauft bool) string {
 		}
 		return cmp.Compare(b.preis, a.preis)
 	})
-	text := ""
-	for _, a := range alle[:min(3, len(alle))] {
+	if len(alle) == 0 {
+		return ""
+	}
+	// Der Beste steht ausdruecklich da, sonst nennt das Modell manchmal den letzten.
+	text := " " + alle[0].ort + ", " + c.t("%s Credits je Stück", c.tausender(alle[0].preis)) + "."
+	if len(alle) > 1 {
+		text += "\n" + c.t("Schlechter ist der Preis dort:")
+	}
+	for _, a := range alle[1:min(3, len(alle))] {
 		text += "\n- " + a.ort + ": " + c.t("%s Credits je Stück", c.tausender(a.preis))
 	}
 	return text
