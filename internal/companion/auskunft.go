@@ -29,7 +29,7 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 	if thema != "me" && reKannstDu.MatchString(c.frage) && reAufruesten.MatchString(c.frage) {
 		thema = "me" // „Kannst du die Händler aufrüsten?“ fragt nach ihm, nicht nach dem Handbuch
 	}
-	if thema == "missions" && reGeschaeft.MatchString(c.frage) {
+	if thema == "missions" && (reGeschaeft.MatchString(c.frage) || len(c.buch.beimNamen(c.frage)) > 0 && !reAuftragswort.MatchString(c.frage)) {
 		thema = "ships" // „Wie viele Energiezellen hat er gekauft?“
 	}
 	switch thema {
@@ -82,15 +82,16 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 }
 
 var (
-	reMarktfrage  = regexp.MustCompile(`(?i)kauf|preis|kost|los ?werd|teuer|billig|\b(?:sell|buy|price)`)
-	reGeschaeft   = regexp.MustCompile(`(?i)gebracht|eingenommen|einnahme|umsatz|letzte[rn]? (?:handel|verkauf|geschäft)|verdient|gewinn|erlös|\b(?:ge|ver|ein)kauft\b|\beingekauft\b|earned|\b(?:sold|bought|profit)\b`)
-	rePreisfrage  = regexp.MustCompile(`(?i)kost|preis|teuer|billig|\b(?:cost|price|expensive|cheap)`)
-	reSchiffswort = regexp.MustCompile(`(?i)schiffe?s?\b|\bships?\b`)
-	reMeinSchiff  = regexp.MustCompile(`(?i)\b(?:mein|meine[mns]|eigene[smn]?) (?:eigenes |eigenen |eigenem )?(?:raum)?schiffs?\b|\bmy (?:own )?ship\b`)
-	reWoWie       = regexp.MustCompile(`(?i)^(?:\S+ ){0,2}(?:wo|wie|where|how)\b`)
-	reLaufender   = regexp.MustCompile(`(?i)\b(?:meine[rn]?|my) (?:\S+ )?(?:mission|auftrag|job)|\bzeit\b|minuten|liefern|time left|how long`)
-	reAuchAndere  = regexp.MustCompile(`(?i)\b(?:deine?|eure|die anderen|die übrigen|alle|your|the others|all)\b`)
-	reNeuerJob    = regexp.MustCompile(`(?i)neue|annehm|\bgib(?:t|ts|t's)\b|\bhier\b|\bjobs?\b|für mich|empfiehl|lohn|\b(?:new|available|accept|any|offer)`)
+	reMarktfrage   = regexp.MustCompile(`(?i)kauf|preis|kost|los ?werd|teuer|billig|\b(?:sell|buy|price)`)
+	reGeschaeft    = regexp.MustCompile(`(?i)gebracht|eingenommen|einnahme|umsatz|letzte[rn]? (?:handel|verkauf|geschäft)|verdient|gewinn|erlös|\b(?:ge|ver|ein)kauft\b|\beingekauft\b|earned|\b(?:sold|bought|profit)\b`)
+	rePreisfrage   = regexp.MustCompile(`(?i)kost|preis|teuer|billig|\b(?:cost|price|expensive|cheap)`)
+	reSchiffswort  = regexp.MustCompile(`(?i)schiffe?s?\b|\bships?\b`)
+	reMeinSchiff   = regexp.MustCompile(`(?i)\b(?:mein|meine[mns]|eigene[smn]?) (?:eigenes |eigenen |eigenem )?(?:raum)?schiffs?\b|\bmy (?:own )?ship\b`)
+	reWoWie        = regexp.MustCompile(`(?i)^(?:\S+ ){0,2}(?:wo|wie|where|how)\b`)
+	reLaufender    = regexp.MustCompile(`(?i)\b(?:meine[rn]?|my) (?:\S+ )?(?:mission|auftrag|job)|\bzeit\b|minuten|liefern|time left|how long`)
+	reAuftragswort = regexp.MustCompile(`(?i)mission|auftr[aä]g|\bjobs?\b|patrouille`)
+	reAuchAndere   = regexp.MustCompile(`(?i)\b(?:deine?|eure|die anderen|die übrigen|alle|your|the others|all)\b`)
+	reNeuerJob     = regexp.MustCompile(`(?i)neue|annehm|\bgib(?:t|ts|t's)\b|\bhier\b|\bjobs?\b|für mich|empfiehl|lohn|\b(?:new|available|accept|any|offer)`)
 )
 
 var (

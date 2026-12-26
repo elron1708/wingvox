@@ -288,6 +288,8 @@ func TestZeitOhneAuftragUndGekaufteWare(t *testing.T) {
 	nennt(t, c.auskunft(context.Background(), tools, "missions"), "keinen Auftrag angenommen")
 	c.frage = "Wie viele Energiezellen hat er gekauft?"
 	nennt(t, c.auskunft(context.Background(), tools, "missions"), "Autohändler 1", "Stückzahlen")
+	c.frage = "Wieso macht Autohändler 1 nichts?"
+	nennt(t, c.auskunft(context.Background(), tools, "missions"), "Autohändler 1")
 }
 
 func TestSpielerRedetVonSichSelbst(t *testing.T) {
