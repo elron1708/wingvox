@@ -26,11 +26,13 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Übersichtlicher:** Die Brücke zeigt auf einen Blick, ob Spiel, KI und Crew bereit sind. Jeder Begleiter hat eine eigene Farbe, im Orbit und im Funk, und unter dem Namen steht, was er gerade tut.
 - **Leichter zu bedienen:** Drei Schriftgrößen, größere Knöpfe, stärkere Kontraste. Alles geht auch nur mit der Tastatur und mit Vorleseprogrammen. „Etwas klappt nicht?“ hilft jetzt auch, während die Crew verbunden ist.
 - **Die lokale KI versteht mehr:** „Schick sie zur Reparatur“, „Der Jäger soll angreifen“, „Alle außer Kestrel folgen mir“, verschriebene Namen, Verbote und Bedingungen. Mit „Merk dir …“ behält deine Crew etwas für den ganzen Abend.
+- **Lernt aus deinen Korrekturen (lokale KI):** Sagst du „Nein, die sollen handeln“, merkt sich Wingvox, was du mit dem Satz davor gemeint hast, auch nach einem Neustart. Das steht nur auf deinem PC in `gelernt.json`. „Vergiss, was du gelernt hast“ löscht es wieder.
 - **Weniger Last neben dem Spiel:** Animationen ruhen, sobald das Spiel vorn ist, und das Fenster zeichnet nur neu, was sich ändert.
 - **Crew mit Stimme:** Wingvox zeigt dir, dass deine Begleiter im Spiel laut sprechen können, und wo du das einschaltest.
 
 **English**
 
+- **Learns from your corrections (local AI):** say “No, they should trade” and Wingvox remembers what you meant by the sentence before, even after a restart. It is kept only on your PC in `gelernt.json`. “Forget what you learned” deletes it.
 - **New orders:** before every order Wingvox asks the game what the named ship can do right now and passes that on to the local AI. This is meant to let your crew repair and swap modules and collect floating containers.
 - **Clearer:** the bridge shows at a glance whether game, AI and crew are ready. Every companion has a colour of its own, in orbit and on the radio, and the name tells you what they are doing.
 - **Easier to use:** three text sizes, larger buttons, stronger contrast. Everything also works with the keyboard alone and with screen readers. “Something not working?” now helps while the crew is connected, too.

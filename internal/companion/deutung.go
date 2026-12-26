@@ -505,12 +505,18 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	if text, gemeint := c.vergissGelerntes(); gemeint {
 		return c.sprich(ctx, tools, text), true
 	}
+	ganz := c.frage
+	c.frage = ohneKorrekturwort(ganz)
 	d := c.wendeGelerntesAn(c.deute(ctx, tools))
+	if d != nil && d.art == artBefehl && nurVerbot(c.frage) {
+		d.art, d.auftraege = artPlausch, nil
+	}
+	c.frage = ganz
+	if d == nil && ctx.Err() == nil {
+		c.lerneAusKorrektur(&deutung{}, time.Now()) // gerade das nicht Verstandene wird oft korrigiert
+	}
 	if d == nil || ctx.Err() != nil {
 		return "", ctx.Err() != nil
-	}
-	if d.art == artBefehl && nurVerbot(c.frage) {
-		d.art, d.auftraege = artPlausch, nil
 	}
 	c.deut = d
 	if d.art != artBefehl && hoerSchleife(c.frage) {
@@ -599,12 +605,24 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		}
 		return c.sprich(ctx, tools, c.redeInRolle(ctx, text, bericht, namen...)), true
 	case artFrage:
+		c.gelesen = nil
 		fakten := c.auskunft(ctx, tools, d.thema)
 		if fakten == "" {
 			return "", false
 		}
-		tatsachen = fakten
-		return c.sprich(ctx, tools, c.redeInRolle(ctx, gesprochen(fakten), c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier. Steht die Antwort nicht da, sag ihm das. Nur die Antwort, kein Spruch danach.", fakten))), true
+		text, belegt := c.beantworteSpielfrage(ctx, tools, fakten, func(fakten string) string {
+			auftrag := c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier. Steht die Antwort nicht da, sag ihm das. Nur die Antwort, kein Spruch danach.", fakten)
+			if reTastenzeile.MatchString(fakten) {
+				auftrag += " " + c.t("Braucht er eine Taste, nenne sie so, wie sie in der Tastenzeile steht, zum Beispiel „F“.")
+			}
+			if strings.Count(fakten, "\n") > 3 {
+				// Hinter langen Tatsachen hat ein kleines Modell die Frage schon vergessen.
+				auftrag += " " + c.t("Seine Frage war: „%s“", KuerzeText(c.frage, 200))
+			}
+			return c.redeInRolle(ctx, gesprochen(fakten), auftrag)
+		})
+		tatsachen = belegt
+		return c.sprich(ctx, tools, text), true
 	}
 	auftragText := c.t(plauschAbsicht(c.frage)) + " " + c.t("Kündige keine Taten an und erfinde keine Neuigkeiten.")
 	if len(c.buch.beimNamen(c.frage)) > 0 || reSchiffswort.MatchString(c.frage) {
@@ -656,6 +674,9 @@ func (d *deutung) text() string {
 	}
 	return strings.TrimSpace(d.art + " " + strings.Join(teile, ", "))
 }
+
+// reTastenzeile: So nennt das Handbuch die Tasten, etwa „SHIFT + A: Autopilot“.
+var reTastenzeile = regexp.MustCompile(`(?m)^(?:[A-Z]|[A-Z]{2,}[A-Z0-9 +]*|F\d+): `)
 
 type gruppe struct {
 	befehl, was string

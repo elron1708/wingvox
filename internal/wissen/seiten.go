@@ -109,29 +109,31 @@ func (idx *Index) Ersetzen(seiten []Seite) {
 
 // Zeilen kuerzt eine lange Seite auf die Zeilen, die zur Frage passen.
 func (s Seite) Zeilen(frage string, laenge int) string {
-	if len([]rune(s.Text)) <= laenge {
-		return s.Text
-	}
-	var gut []string
+	var gut, rest []string
 	for _, z := range strings.Split(s.Text, "\n") {
 		klein := strings.ToLower(z)
-		for _, w := range suchWoerter(strings.ToLower(frage)) {
-			if len([]rune(w)) > 3 && strings.Contains(klein, stamm(w)) {
-				gut = append(gut, z)
-				break
-			}
+		if slices.ContainsFunc(suchWoerter(strings.ToLower(frage)), func(w string) bool {
+			return len([]rune(w)) > 3 && strings.Contains(klein, stamm(w))
+		}) {
+			gut = append(gut, z)
+		} else {
+			rest = append(rest, z)
 		}
 	}
-	if len(gut) == 0 {
+	switch {
+	case len(gut) == 1:
+		// Genau eine Zeile handelt davon: Die steht vorn, sonst liest ein
+		// kleines Modell die Antwort aus dem Satz davor.
+		return Kuerzen(strings.Join(append(gut, rest...), "\n"), laenge)
+	case len(gut) == 0 || len([]rune(s.Text)) <= laenge:
 		return Kuerzen(s.Text, laenge)
 	}
 	return Kuerzen(strings.Join(gut, "\n"), laenge)
 }
 
-// Stichwortseite sucht die Seite, auf der die seltenen Woerter der Frage stehen,
+// Stichwortseiten sucht bis zu zwei Seiten, auf denen die seltenen Woerter der Frage stehen,
 // etwa „Radar“ oder „Farbe“. Aus der Ueberschrift allein sieht man das nicht.
-// -1 heisst: Keine Seite sticht heraus.
-func Stichwortseite(seiten []Seite, frage string) int {
+func Stichwortseiten(seiten []Seite, frage string) (out []Seite) {
 	texte := make([][]string, len(seiten))
 	for i, s := range seiten {
 		texte[i] = inWorte(s.Titel + " " + s.Text)
@@ -152,13 +154,15 @@ func Stichwortseite(seiten []Seite, frage string) int {
 			noten[i] += math.Log(float64(len(seiten)) / float64(len(drin)))
 		}
 	}
-	beste := -1
-	for i, n := range noten {
-		if n >= stichwortNote && (beste < 0 || n > noten[beste]) {
-			beste = i
+	for len(out) < 2 {
+		beste := slices.Index(noten, slices.Max(append(noten, 0)))
+		if beste < 0 || noten[beste] < stichwortNote {
+			break
 		}
+		out = append(out, seiten[beste])
+		noten[beste] = 0
 	}
-	return beste
+	return out
 }
 
 const stichwortNote = 4.2 // etwa ein Wort, das im ganzen Handbuch nur auf einer Seite steht

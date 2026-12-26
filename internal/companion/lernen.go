@@ -39,11 +39,14 @@ type lernstand struct {
 	liste   []gelerntes
 	satz    string // zuletzt verstandener Satz, auf den sich eine Korrektur bezieht
 	gemeint gelerntes
+	gehoert int // Saetze des Spielers bisher
+	nr      int // der wievielte davon satz war: Nur der direkt davor ist gemeint
 	wann    time.Time
 }
 
 var (
-	reKorrektur = regexp.MustCompile(`(?i)^\W*(?:(?:nein|nee|nö|ne|falsch|quatsch|das war falsch|das ist falsch|falsch verstanden|nicht das|das mein\w* ich nicht|ich mein\w*|du hast mich falsch verstanden|no|nope|wrong|not that|i mean\w*|that's wrong)\b[\s,.!:–-]*)+`)
+	reKorrektur = regexp.MustCompile(`(?i)^\W*(?:(?:nein|nee|nö|ne|falsch|quatsch|das war falsch|das ist falsch|falsch verstanden|nicht das|das mein\w* ich nicht|ich mein\w*|du hast mich falsch verstanden|no[,.!]|nope|wrong|not that|i mean\w*|that's wrong)(?:[\s,.!:–-]+|$))+`)
+	reIchMeine  = regexp.MustCompile(`(?i)\bich mein|\bi mean`)
 	// Wer es sich anders ueberlegt, korrigiert nicht.
 	reUmentschieden = regexp.MustCompile(`(?i)\b(?:doch|lieber|stattdessen|jetzt|erst\s?mal|warte|vorher|danach|noch|instead|rather|now|first)\b`)
 	reVergiss       = regexp.MustCompile(`(?i)\b(?:vergiss|verlern\w*|lösch\w*|forget|unlearn)\b.*\b(?:gelernt\w*|gemerkt\w*|learned|learnt)\b`)
@@ -156,8 +159,11 @@ func (c *Controller) lernHinweis(satz string) string {
 // wendeGelerntesAn setzt sich bei fast gleichem Satz gegen das Modell durch.
 func (c *Controller) wendeGelerntesAn(d *deutung) *deutung {
 	g, note := c.gelerntZu(c.frage)
-	if note < fastGleich || d == nil {
+	if note < fastGleich {
 		return d
+	}
+	if d == nil {
+		d = &deutung{}
 	}
 	if g.Art == artFrage {
 		if d.art != artFrage || d.thema != g.Thema {
@@ -182,7 +188,7 @@ func (c *Controller) wendeGelerntesAn(d *deutung) *deutung {
 		}
 	}
 	if len(neu.auftraege) == 0 {
-		return d
+		return nil // das Modell mit Werkzeugen sieht es sich an
 	}
 	return neu
 }
@@ -194,6 +200,17 @@ func ohneRueckfrage(befehl string) bool {
 		return true
 	}
 	return ohneZiel[befehl]
+}
+
+// ohneKorrekturwort: Von „Das meinte ich nicht, ihr sollt abhauen“ bleibt der Teil,
+// der den Befehl nennt. Sonst liest sich das „nicht“ wie ein Verbot.
+func ohneKorrekturwort(satz string) string {
+	kopf := reKorrektur.FindString(satz)
+	rest := strings.TrimSpace(satz[len(kopf):])
+	if kopf == "" || len(strings.Fields(rest)) < 2 || !strings.ContainsAny(strings.TrimSpace(kopf), ",.!:") && !reIchMeine.MatchString(kopf) {
+		return satz
+	}
+	return rest
 }
 
 func lernbar(d *deutung) (g gelerntes, ok bool) {
@@ -211,10 +228,10 @@ func (c *Controller) lerneAusKorrektur(d *deutung, jetzt time.Time) {
 	l := &c.lern
 	neu, klar := lernbar(d)
 	korrektur := reKorrektur.MatchString(c.frage)
-	if korrektur && l.satz != "" && jetzt.Sub(l.wann) <= korrekturZeit {
+	if korrektur && l.satz != "" && l.gehoert == l.nr+1 && jetzt.Sub(l.wann) <= korrekturZeit {
 		rest := reKorrektur.ReplaceAllString(c.frage, "")
 		if !klar || len(strings.Fields(rest)) < 2 {
-			l.wann = jetzt // „Nein, falsch.“ Die Erklaerung kommt noch.
+			l.wann, l.nr = jetzt, l.gehoert // „Nein, falsch.“ Die Erklaerung kommt noch.
 			return
 		}
 		if !reUmentschieden.MatchString(rest) && !neu.gleicherSinn(l.gemeint) {
@@ -223,7 +240,7 @@ func (c *Controller) lerneAusKorrektur(d *deutung, jetzt time.Time) {
 		l.satz = ""
 		return
 	}
-	l.satz, l.gemeint, l.wann = "", gelerntes{}, jetzt
+	l.satz, l.gemeint, l.wann, l.nr = "", gelerntes{}, jetzt, l.gehoert
 	if n := len(inWorte(c.frage)); !korrektur && n >= 2 && n <= 25 {
 		l.satz = KuerzeText(strings.TrimSpace(c.frage), 200)
 		l.gemeint = gelerntes{Art: d.art, Thema: d.thema}
@@ -266,7 +283,7 @@ func (c *Controller) vergissGelerntes() (antwort string, gemeint bool) {
 	}
 	c.ladeGelerntes()
 	n := len(c.lern.liste)
-	c.lern = lernstand{geladen: true}
+	c.lern = lernstand{geladen: true, gehoert: c.lern.gehoert}
 	c.speichereGelerntes()
 	if n == 0 {
 		return c.t("Ich hatte mir noch keine Korrektur von dir gemerkt."), true

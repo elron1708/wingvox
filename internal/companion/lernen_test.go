@@ -16,6 +16,7 @@ func lernCrew(t *testing.T) *Controller {
 
 func (c *Controller) hoere(satz, art, befehl, thema string, jetzt time.Time) {
 	c.frage = satz
+	c.lern.gehoert++
 	d := &deutung{art: art, thema: thema}
 	if befehl != "" {
 		d.auftraege = []auftrag{{schiff: c.gefuehrteListe()[0], befehl: befehl}}
@@ -46,6 +47,10 @@ func TestLerntAusKorrektur(t *testing.T) {
 		}
 	}
 
+	if got := d.wendeGelerntesAn(nil); got == nil || got.art != artBefehl {
+		t.Error("auch was das Modell nicht versteht, gilt nach dem Lernen")
+	}
+
 	d.frage = "Vergiss alles, was du gelernt hast"
 	if _, gemeint := d.vergissGelerntes(); !gemeint || len(d.lern.liste) != 0 {
 		t.Error("nicht vergessen")
@@ -65,6 +70,11 @@ func TestLerntNurBeiKlarerKorrektur(t *testing.T) {
 		"zu spaet": func(c *Controller) {
 			c.hoere("Schick die Händler los", artBefehl, "hold", "", jetzt)
 			c.hoere("Nein, die sollen handeln", artBefehl, "auto_trade", "", jetzt.Add(5*time.Minute))
+		},
+		"anderer Satz dazwischen": func(c *Controller) {
+			c.hoere("Schick die Händler los", artBefehl, "hold", "", jetzt)
+			c.lern.gehoert++ // ein Knopf, den Wingvox ohne die KI ausgefuehrt hat
+			c.hoere("Nein, die sollen handeln", artBefehl, "auto_trade", "", jetzt)
 		},
 		"kein Widerspruch": func(c *Controller) {
 			c.hoere("Schick die Händler los", artBefehl, "hold", "", jetzt)
@@ -132,5 +142,20 @@ func TestSpielregelOderLage(t *testing.T) {
 	}
 	if got := gesprochen("Stationen: Abdocken:\nKlicke auf Abdocken.\nFertig: Du fliegst."); got != "Klicke auf Abdocken.\nFertig: Du fliegst." {
 		t.Errorf("Ueberschrift bleibt stehen: %q", got)
+	}
+}
+
+func TestOhneKorrekturwort(t *testing.T) {
+	for satz, soll := range map[string]string{
+		"Das meinte ich nicht, ihr sollt euch zurückziehen": "ihr sollt euch zurückziehen",
+		"Nein, die sollen handeln":                          "die sollen handeln",
+		"Nein, falsch":                                      "Nein, falsch",
+		"No trading today please":                           "No trading today please",
+		"Ich meinte ihr sollt anhalten":                     "ihr sollt anhalten",
+		"Nebel zieht auf, Leute":                            "Nebel zieht auf, Leute",
+	} {
+		if got := ohneKorrekturwort(satz); got != soll {
+			t.Errorf("%q: %q", satz, got)
+		}
 	}
 }

@@ -41,6 +41,9 @@ func Hat(deutsch string) bool {
 }
 
 var englisch = map[string]string{
+	"Seine Frage war: „%s“": "Their question was: “%s”",
+	"Stand nicht auf der ersten Seite, Wingvox schlägt noch einmal nach.":                                                         "Not on the first page, Wingvox looks it up again.",
+	"Braucht er eine Taste, nenne sie so, wie sie in der Tastenzeile steht, zum Beispiel „F“.":                                    "If they need a key, name it as written in the key line, for example “F”.",
 	"Kündige keine Taten an und erfinde keine Neuigkeiten.":                                                                       "Do not announce any deeds and do not invent news.",
 	"Bestätige ihm in einem Satz, dass ihr das nicht macht.":                                                                      "Confirm in one sentence that you will not do that.",
 	"Erzähl ihm einen kurzen, harmlosen Witz.":                                                                                    "Tell them a short, harmless joke.",

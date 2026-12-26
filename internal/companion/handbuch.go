@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -59,10 +60,14 @@ func (c *Controller) handbuchText(ctx context.Context, tools []mcp.Tool) string 
 	text := ""
 	if len(c.seiten) > 0 {
 		var teile []string
-		seiten := c.waehleSeiten(ctx, frage)
-		if i := wissen.Stichwortseite(c.seiten, frage); i >= 0 && !slices.Contains(seiten, c.seiten[i]) {
-			seiten = append(seiten, c.seiten[i])
+		offen := slices.DeleteFunc(slices.Clone(c.seiten), func(s wissen.Seite) bool { return slices.Contains(c.gelesen, s) })
+		seiten := c.waehleSeiten(ctx, offen, frage)
+		for _, s := range wissen.Stichwortseiten(offen, frage) {
+			if !slices.Contains(seiten, s) {
+				seiten = append(seiten, s)
+			}
 		}
+		c.gelesen = append(c.gelesen, seiten...)
 		for _, s := range seiten {
 			teile = append(teile, s.Name()+":\n"+s.Zeilen(frage, maxSeitenText))
 		}
@@ -75,20 +80,20 @@ func (c *Controller) handbuchText(ctx context.Context, tools []mcp.Tool) string 
 	if text == "" {
 		return ""
 	}
-	if rePreisfrage.MatchString(c.frage) {
+	if rePreisfrage.MatchString(c.frage) && !reEinstellen.MatchString(c.frage) {
 		text += "\n" + c.t("Preise zeigt das Spiel den Begleitern hier nicht, sie stehen an der Station auf der jeweiligen Seite.")
 	}
 	return text
 }
 
 // waehleSeiten laesst das Modell im Inhaltsverzeichnis nachsehen.
-func (c *Controller) waehleSeiten(ctx context.Context, frage string) (out []wissen.Seite) {
+func (c *Controller) waehleSeiten(ctx context.Context, seiten []wissen.Seite, frage string) (out []wissen.Seite) {
 	var liste strings.Builder
-	for i, s := range c.seiten {
+	for i, s := range seiten {
 		fmt.Fprintf(&liste, "%d. %s\n", i+1, s.Name())
 	}
 	system := c.t("Das ist das Inhaltsverzeichnis des Handbuchs zum Weltraumspiel Galaxy Unwritten. Nenne die Nummer der Seite, auf der die Antwort auf die Frage des Spielers steht, die beste zuerst, höchstens zwei. Passt keine, nenne 0.") + "\n\n" + liste.String()
-	schema := json.RawMessage(fmt.Sprintf(`{"type":"object","properties":{"seiten":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"integer","minimum":0,"maximum":%d}}},"required":["seiten"]}`, len(c.seiten)))
+	schema := json.RawMessage(fmt.Sprintf(`{"type":"object","properties":{"seiten":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"integer","minimum":0,"maximum":%d}}},"required":["seiten"]}`, len(seiten)))
 	var wahl struct {
 		Seiten []int `json:"seiten"`
 	}
@@ -97,11 +102,33 @@ func (c *Controller) waehleSeiten(ctx context.Context, frage string) (out []wiss
 	}
 	da := map[int]bool{0: true}
 	for _, n := range wahl.Seiten {
-		if n > len(c.seiten) || n < 0 || da[n] {
+		if n > len(seiten) || n < 0 || da[n] {
 			continue
 		}
 		da[n] = true
-		out = append(out, c.seiten[n-1])
+		out = append(out, seiten[n-1])
 	}
 	return out
+}
+
+var reEinstellen = regexp.MustCompile(`(?i)einstell|\bstell\w*\b|festleg|\bset\b`)
+
+var reStehtNicht = regexp.MustCompile(`(?i)\bsteh\w* (?:\w+ ){0,3}nicht|nicht (?:angegeben|beschrieben|genannt|erwähnt|drin)|weiß ich (?:leider )?nicht|\b(?:not|isn't) (?:listed|described|mentioned|there|in here)\b`)
+
+// beantworteSpielfrage schlaegt noch einmal nach, wenn die Antwort nicht auf den
+// ersten Seiten stand.
+func (c *Controller) beantworteSpielfrage(ctx context.Context, tools []mcp.Tool, fakten string, antworte func(string) string) (string, string) {
+	antwort := antworte(fakten)
+	if len(c.gelesen) == 0 || !reStehtNicht.MatchString(antwort) {
+		return antwort, fakten
+	}
+	mehr := c.handbuchText(ctx, tools)
+	if mehr == "" {
+		return antwort, fakten
+	}
+	c.protokoll("info", c.t("Stand nicht auf der ersten Seite, Wingvox schlägt noch einmal nach."))
+	if zweite := antworte(mehr); !reStehtNicht.MatchString(zweite) {
+		return zweite, mehr
+	}
+	return antwort, fakten
 }

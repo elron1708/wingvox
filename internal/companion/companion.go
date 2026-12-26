@@ -146,6 +146,7 @@ type Controller struct {
 	verpassteLage     string
 	letzteSprueche    []spruch
 	seiten            []wissen.Seite    // das ganze Handbuch des Spiels, siehe handbuch.go
+	gelesen           []wissen.Seite    // Seiten, die zu dieser Frage schon vorlagen
 	notierteAnleitung map[string]string // Zweck -> Anleitung, die schon im Mitschnitt steht
 	gefallen          map[string]bool   // Satzanfaenge dieser Sitzung, siehe abgenutzt
 	sprueche          int
@@ -713,6 +714,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if c.aktuelleAnfrageChat {
 			c.spielFehler, c.markt = "", false
 			c.frage = c.spielerText(ereignis)
+			c.lern.gehoert++
 		}
 		if gefuehrt && c.frage != "" {
 			antwort, erledigt := c.fuehreKlartextAus(ctx, tools, ereignis, false)
