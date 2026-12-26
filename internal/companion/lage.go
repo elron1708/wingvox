@@ -434,7 +434,7 @@ func (c *Controller) missionsbrett(raw string) string {
 				continue
 			}
 			n++
-			z := fmt.Sprintf("- %s (id %v): %s, %s, %s", KuerzeText(textFeld(o, "title"), 70), o["id"], textFeld(o, "kind"), textFeld(o, "difficulty"), textFeld(o, "reward"))
+			z := fmt.Sprintf("- %s (id %v): %s, %s, %s", KuerzeText(textFeld(o, "title"), 110), o["id"], textFeld(o, "kind"), textFeld(o, "difficulty"), textFeld(o, "reward"))
 			if o["can_take_now"] == false {
 				z += c.t(", gerade nicht verfügbar")
 			}

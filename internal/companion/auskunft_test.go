@@ -151,3 +151,29 @@ func TestAuftragUndModulWerdenAusgewaehlt(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestAchtSchiffeUndUngenaueSaetze(t *testing.T) {
+	befehl := func(frage, deutung string) *deutung {
+		c, _ := verkaufsCrew(t, frage)
+		c.model = &drehbuchModell{deutungen: []string{deutung}}
+		return c.deute(context.Background(), []mcp.Tool{spielOrderGanz})
+	}
+	if d := befehl("Nimm den Patrouillenauftrag an", `{"sinn":"Auftrag annehmen","art":"order","thema":"missions","orders":[]}`); d == nil || d.text() != "order DU Magpie 1: take_mission" {
+		t.Errorf("Auftrag: %+v", d)
+	}
+	zwei := `{"sinn":"Händler sollen handeln","art":"order","thema":"other","orders":[{"ship":"Autohändler 1","order":"auto_trade"},{"ship":"Autohändler 2","order":"auto_trade"}]}`
+	if d := befehl("Schick einen der beiden Händler wieder los", zwei); d == nil || len(d.auftraege) != 1 {
+		t.Errorf("einer der beiden: %+v", d)
+	}
+	if d := befehl("Schick alle drei Raumschiffe an die Arbeit", zwei); d == nil || len(d.auftraege) != 3 {
+		t.Errorf("alle drei: %+v", d)
+	}
+	for _, w := range []string{"Mach das jetzt.", "Klar, hau ab und mach Kohle."} {
+		if !reAnIhn.MatchString(w) {
+			t.Errorf("gilt nicht als Befehl an den Spieler: %s", w)
+		}
+	}
+	if reAnIhn.MatchString("Magpie fliegt los.") {
+		t.Error("zu streng")
+	}
+}

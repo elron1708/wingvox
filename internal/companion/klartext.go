@@ -409,6 +409,13 @@ func alsListe(v any) []any {
 // zielDesSpielers: das Ziel, das das Spiel nennt, sonst der naechste Feind im
 // Sektor des Spielers.
 func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, ereignis, was string) any {
+	ziel, _ := c.feind(ctx, tools, ereignis, was)
+	return ziel
+}
+
+// feind liefert das gemeinte feindliche Schiff, sonst das naechste. genannt
+// heisst: Sein Name kam vor, auch nur zum Teil („den Reaver“).
+func (c *Controller) feind(ctx context.Context, tools []mcp.Tool, ereignis, was string) (gemeint any, genannt bool) {
 	raw := ""
 	if tool, ok := FindeTool(tools, "state"); ok {
 		if res, err := c.host.CallTool(ctx, tool.Name, map[string]any{}); err == nil && res != nil && !res.IsError {
@@ -420,7 +427,7 @@ func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, erei
 		name = strings.ToLower(strings.TrimSpace(m[1]))
 	}
 	worte := " " + strings.Join(inWorte(was+" "+c.frage), " ") + " "
-	var ziel, naechster any
+	var ziel, naechster, teils any
 	abstandKm := 0.0
 	var suche func(v any)
 	suche = func(v any) {
@@ -440,6 +447,11 @@ func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, erei
 				if name != "" && feind == name || feind != "" && strings.Contains(worte, " "+feind+" ") || strings.Contains(worte, fmt.Sprintf(" %v ", x["id"])) {
 					ziel = x["id"]
 				}
+				for _, w := range inWorte(feind) {
+					if teils == nil && len([]rune(w)) > 3 && strings.Contains(worte, " "+w+" ") {
+						teils = x["id"]
+					}
+				}
 				if km, ok := x["distance"].(float64); ok && (naechster == nil || km < abstandKm) {
 					naechster, abstandKm = x["id"], km
 				}
@@ -456,9 +468,12 @@ func (c *Controller) zielDesSpielers(ctx context.Context, tools []mcp.Tool, erei
 		}
 	}
 	if ziel != nil {
-		return ziel
+		return ziel, true
 	}
-	return naechster
+	if teils != nil {
+		return teils, true
+	}
+	return naechster, false
 }
 
 func kennung(v any) any {

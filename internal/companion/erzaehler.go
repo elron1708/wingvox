@@ -971,9 +971,9 @@ func (c *Controller) antwortPlan(ev map[string]any, f *figur, worte string) stri
 			continue
 		}
 		f.erzaehlt = append(f.erzaehlt, n)
-		return c.t("Sie erzählt %s jetzt genau diese Neuigkeit in eigenen Worten: „%s“ Sie kündigt nichts weiter an.", e.nameDesSpielers(), KuerzeText(n, 200))
+		return c.t("Sie erzählt %s jetzt genau diese Neuigkeit in eigenen Worten: „%s“", e.nameDesSpielers(), KuerzeText(n, 200))
 	}
-	return c.t("Sie gibt offen zu, dass sie nichts Neues weiß, und verspricht nichts.")
+	return c.t("Sie gibt offen zu, dass sie nichts Neues weiß.")
 }
 
 var reWillWissen = regexp.MustCompile(`(?i)\binfos?\b|\binformation|neuigkeit|\bwas (?:weißt|hast) du\b|anzubieten|\berzähl|was gibt'?s neues|geheimnis|what do you know|\bnews\b|tell me|offer`)

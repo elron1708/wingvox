@@ -52,7 +52,7 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 		}
 		return c.t("Auf dem Konto des Spielers sind %s Credits.", c.tausender(c.buch.geld)) + c.rechnung()
 	case "missions":
-		return c.missionslage(ctx, tools)
+		return reKennung.ReplaceAllString(c.missionslage(ctx, tools), "") // Nummern sagt niemand am Funk
 	case "enemies":
 		if text := strings.TrimSpace(c.vorabblick(ctx, tools, c.frage+" enemy")); text != "" {
 			return text + "\n" + strings.TrimSpace(c.schiffsbericht())
@@ -82,6 +82,8 @@ var (
 	reAuchAndere  = regexp.MustCompile(`(?i)\b(?:deine?|eure|die anderen|die übrigen|alle|your|the others|all)\b`)
 	reNeuerJob    = regexp.MustCompile(`(?i)neue|annehm|\bgib(?:t|ts|t's)\b|\bhier\b|\bjobs?\b|für mich|empfiehl|lohn|\b(?:new|available|accept|any|offer)`)
 )
+
+var reKennung = regexp.MustCompile(` \(id [^)]*\)`)
 
 // handelsnotiz verhindert, dass aus „kauft 167 Energiezellen“ ein Preis wird.
 func (c *Controller) handelsnotiz() string {
@@ -254,6 +256,8 @@ func (c *Controller) schiffsbericht() string {
 		schiffe = nachKennung(c.buch.mitKennung())
 	}
 	schiffe = slices.DeleteFunc(slices.Clone(schiffe), c.istEigenes)
+	// Beschaedigte zuerst: Bei acht Schiffen nennt das Modell nur die ersten.
+	sort.SliceStable(schiffe, func(i, j int) bool { return schiffe[i]["zustand"] != nil && schiffe[j]["zustand"] == nil })
 	var zeilen []string
 	for _, s := range schiffe[:min(8, len(schiffe))] {
 		z := fmt.Sprintf("%v %s", s["name"], c.taetigkeit(s))
