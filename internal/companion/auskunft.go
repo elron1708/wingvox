@@ -83,7 +83,7 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 
 var (
 	reMarktfrage  = regexp.MustCompile(`(?i)kauf|preis|kost|los ?werd|teuer|billig|\b(?:sell|buy|price)`)
-	reGeschaeft   = regexp.MustCompile(`(?i)eingebracht|verdient|gewinn|erlös|\b(?:ge|ver|ein)kauft\b|\beingekauft\b|earned|\b(?:sold|bought|profit)\b`)
+	reGeschaeft   = regexp.MustCompile(`(?i)gebracht|eingenommen|einnahme|umsatz|letzte[rn]? (?:handel|verkauf|geschäft)|verdient|gewinn|erlös|\b(?:ge|ver|ein)kauft\b|\beingekauft\b|earned|\b(?:sold|bought|profit)\b`)
 	rePreisfrage  = regexp.MustCompile(`(?i)kost|preis|teuer|billig|\b(?:cost|price|expensive|cheap)`)
 	reSchiffswort = regexp.MustCompile(`(?i)schiffe?s?\b|\bships?\b`)
 	reMeinSchiff  = regexp.MustCompile(`(?i)\b(?:mein|meine[mns]|eigene[smn]?) (?:eigenes |eigenen |eigenem )?(?:raum)?schiffs?\b|\bmy (?:own )?ship\b`)

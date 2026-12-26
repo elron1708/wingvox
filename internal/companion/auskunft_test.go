@@ -289,3 +289,25 @@ func TestZeitOhneAuftragUndGekaufteWare(t *testing.T) {
 	c.frage = "Wie viele Energiezellen hat er gekauft?"
 	nennt(t, c.auskunft(context.Background(), tools, "missions"), "Autohändler 1", "Stückzahlen")
 }
+
+func TestSpielerRedetVonSichSelbst(t *testing.T) {
+	alle := `{"sinn":"x","art":"order","thema":"other","orders":[{"ship":"Autohändler 1","order":"rearm"},{"ship":"Autohändler 2","order":"rearm"}]}`
+	for frage, art := range map[string]string{
+		"Ich fliege zu einer Handelsstation und schaue mal, was es dazu gibt.": artPlausch,
+		"Ich brauche aber neue Raketen.":                                       artFrage,
+		"Ich brauche Hilfe, meine Schilde sind weg":                            artBefehl,
+		"Ich fliege los, ihr ladet nach":                                       artBefehl,
+		"Ich brauche Autohändler 1 mit neuen Raketen":                          artBefehl,
+	} {
+		c, _ := verkaufsCrew(t, frage)
+		c.model = &drehbuchModell{deutungen: []string{alle}}
+		if d := c.deute(context.Background(), []mcp.Tool{spielOrderGanz}); d == nil || d.art != art {
+			t.Errorf("%s: %+v", frage, d)
+		}
+	}
+	for _, f := range []string{"Wie viel hat der letzte Handel gebracht?", "Und wie viel Credits hat er dabei eingenommen?"} {
+		if !reGeschaeft.MatchString(f) {
+			t.Error(f)
+		}
+	}
+}

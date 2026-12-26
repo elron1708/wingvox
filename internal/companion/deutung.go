@@ -188,6 +188,13 @@ var reAuftragAnnehmen = regexp.MustCompile(`(?i)\b(?:nimm|nehmt|übernimm|übern
 
 var ohneZiel = map[string]bool{anDieArbeit: true, kommHer: true, "auto_trade": true, "auto_mine": true, "hold": true, "retreat": true, "repair": true, "rearm": true, "continue": true}
 
+// Der Spieler redet von sich selbst, die gefuehrten Schiffe sind nicht gemeint.
+var (
+	reIchTue     = regexp.MustCompile(`(?i)^\W*(?:(?:ok|okay|gut|also|dann|so|na)\b[\s,]*)*ich (?:fliege?|gehe?|docke?|lande|schaue?|fahre?|kaufe?|hole?|bin)\b|^\W*(?:i'm|i am|i'll|i will) `)
+	reIchBrauche = regexp.MustCompile(`(?i)^\W*(?:(?:ok|okay|gut|also|dann|so|na|aber)\b[\s,]*)*(?:ich brauche?|i need)\b.*(?:raket|munition|torpedo|schild|modul|waffe|treibstoff|reparatur|schiff|missile|ammo|shield|module|weapon|fuel|ship)`)
+	reAuchIhr    = regexp.MustCompile(`(?i)\b(?:ihr|euch|eure?r?|du|dich|dir|sie|die sollen|alle|schiffe|hilfe|deckung|schutz|you|your|ships|help|cover|they|them|all)\b`)
+)
+
 var reNichts = regexp.MustCompile(`(?i)\b(?:nichts?|niemand|nothing|don't|do not)\b`)
 
 var reArbeitsweg = regexp.MustCompile(`(?i)\b(?:handels|bergbau|abbau)[- ]?route\b|\b(?:trade|trading|mining) route\b`)
@@ -300,6 +307,13 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	d := &deutung{sinn: roh.Sinn, art: roh.Art, thema: roh.Thema}
 	if len(roh.Orders) > 0 && d.art == artPlausch {
 		d.art, d.umgedeutet = artBefehl, true // „Macht mal Pause“: Befehl erkannt, nur falsch einsortiert
+	}
+	if d.art == artBefehl && reIchTue.MatchString(c.frage) && !reAuchIhr.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+		// „Ich fliege mal zur Station“: Er erzaehlt, was er selbst tut.
+		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}
+	}
+	if d.art == artBefehl && reIchBrauche.MatchString(c.frage) && !reAuchIhr.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"}
 	}
 	if d.art == artBefehl && reIchSelbst.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
 		// „… muss ich noch liefern“: Er redet von sich, kein Schiff soll losfliegen.
@@ -565,6 +579,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		}
 		text := strings.Join(fakten, " ")
 		tatsachen = text
+		if len(macht) == 0 && slices.ContainsFunc(d.auftraege, func(a auftrag) bool { return a.befehl == "fly_to" || a.befehl == "dock" }) {
+			return c.sprich(ctx, tools, text), true // zu einem unbekannten Ort erfindet das Modell sonst einen Namen
+		}
 		// Nur sagen, was gilt: Ein kleines Modell liest auch das „falls“ vor.
 		bericht := c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nMelde ihm in einem kurzen Satz, dass sie das jetzt tun.", strings.Join(macht, "; "))
 		if len(macht) == 0 {
@@ -581,7 +598,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		tatsachen = fakten
 		return c.sprich(ctx, tools, c.redeInRolle(ctx, fakten, c.t("Das sind die Tatsachen dazu:\n%s\nBeantworte damit genau seine Frage, mit Namen und Zahlen von hier. Steht die Antwort nicht da, sag ihm das. Nur die Antwort, kein Spruch danach.", fakten))), true
 	}
-	return c.sprich(ctx, tools, c.redeInRolle(ctx, "", c.t("Antworte darauf. Kündige keine Taten an und erfinde keine Neuigkeiten."))), true
+	auftragText := c.t("Antworte darauf. Kündige keine Taten an und erfinde keine Neuigkeiten.")
+	if len(c.buch.beimNamen(c.frage)) > 0 || reSchiffswort.MatchString(c.frage) {
+		auftragText = c.t("Zur Einordnung, was gerade los ist:") + "\n" + c.schiffsbericht() + "\n" + auftragText
+	}
+	return c.sprich(ctx, tools, c.redeInRolle(ctx, "", auftragText)), true
 }
 
 func (d *deutung) text() string {
