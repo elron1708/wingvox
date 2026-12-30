@@ -11,12 +11,12 @@ import (
 func resetFuerTest(t *testing.T) {
 	t.Helper()
 	mu.Lock()
-	altLog, altErr, altVer, altDiag := logPfad, errPfad, version, diagnose
-	logPfad, errPfad, version, diagnose = "", "", "", false
+	altLog, altErr, altDiag := logPfad, errPfad, diagnose
+	logPfad, errPfad, diagnose = "", "", false
 	mu.Unlock()
 	t.Cleanup(func() {
 		mu.Lock()
-		logPfad, errPfad, version, diagnose = altLog, altErr, altVer, altDiag
+		logPfad, errPfad, diagnose = altLog, altErr, altDiag
 		mu.Unlock()
 	})
 }
@@ -42,7 +42,7 @@ func TestRedactEntferntSchluessel(t *testing.T) {
 func TestLogPfadUndDiagnose(t *testing.T) {
 	resetFuerTest(t)
 	t.Setenv("LOCALAPPDATA", t.TempDir())
-	Init("1.1.0")
+	Init()
 	Log("Start mit Token sk-1234567890abcdefghijklmnop")
 	Diagnosef("Schritt nur im Diagnosemodus")
 	SetDiagnose(true)
@@ -74,7 +74,7 @@ func TestLogPfadUndDiagnose(t *testing.T) {
 
 func TestLogSystemUndFallbackName(t *testing.T) {
 	resetFuerTest(t)
-	Init("1.1.0")
+	Init()
 	LogSystem("1.1.0", time.Now())
 	p := Path()
 	if p == "" {

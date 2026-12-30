@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"galaxyspar/internal/game"
+	"galaxyspar/internal/protokoll"
 	"galaxyspar/internal/selftest"
 	"galaxyspar/internal/startuplog"
 )
@@ -25,7 +26,7 @@ const (
 )
 
 // version wird beim Windows-Build gesetzt (kann leer bleiben).
-var version = "1.5.21"
+var version = "1.5.22"
 
 // mitschneiden ist nur in Testversionen gesetzt, am besten auf deren Namen:
 // -ldflags "-X main.mitschneiden=test7". Er steht dann auch im Fenster.
@@ -51,7 +52,7 @@ func main() {
 	leerlaufFlag := flag.Bool("leerlauf", false, "Messmodus: begleiter wartet blockierend am Fake-MCP-Server (fuer Leerlauf-Messung)")
 	gameFlag := flag.String("game", "", "Spielordner von Hand angeben (ueberschreibt die automatische Suche)")
 	logDatei := flag.String("selftest-log", "selbsttest.log", "Logdatei fuer den Selbsttest")
-	diagnose := flag.Bool("diagnose", false, "Ausfuehrliche Startdiagnose in startup.log schreiben")
+	diagnose := flag.Bool("diagnose", false, "Ausfuehrliche Startdiagnose, nur in Testversionen")
 
 	// Test-MCP-Server fuer den Selbsttest (wird von der eigenen .exe gestartet).
 	// Muss VOR flag.Parse stehen, weil --fake-mcp kein regulaeres Flag ist.
@@ -97,7 +98,12 @@ func main() {
 	}
 
 	startzeit := time.Now()
-	startuplog.Init(version)
+	// Bei Nutzern schreibt Wingvox keine Protokolldateien. Nur Testversionen und
+	// der Starttest auf GitHub schalten sie ein.
+	if mitschneiden != "" || os.Getenv("WINGVOX_STARTTEST") == "1" {
+		protokoll.Einschalten()
+		startuplog.Init()
+	}
 	startuplog.SetDiagnose(*diagnose)
 	startuplog.LogSystem(version, startzeit)
 	if *diagnose {

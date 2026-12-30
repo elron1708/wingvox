@@ -101,7 +101,7 @@ func berichtLokal(c config.Config, e kitest.Bericht, lage lokal.Speicherlage, ke
 	if lage.GesamtGB > 0 && c.GrakaSchonen != "leise" {
 		b.Zeilen = append(b.Zeilen, webui.Befund{Gut: true, Text: b.t("Neben dem Spiel ist auf der Grafikkarte genug Platz.")})
 	}
-	b.Zeilen = append(b.Zeilen, webui.Befund{Gut: true, Text: b.t("Kostenlos, ohne Konto, ohne Abo und ohne Tageslimit.")})
+	b.Zeilen = append(b.Zeilen, webui.Befund{Gut: true, Text: b.t("Läuft auf deinem PC, ohne Konto und ohne Abo. Es fallen Stromkosten an.")})
 	return b.KiPruefung
 }
 

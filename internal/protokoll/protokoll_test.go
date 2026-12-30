@@ -90,3 +90,11 @@ func TestBereinigeZuweisungenUndUnicode(t *testing.T) {
 		t.Fatal("Protokoll enthaelt ungueltiges UTF-8")
 	}
 }
+
+func TestBereinigeWeitereDienste(t *testing.T) {
+	for _, key := range []string{"nvapi-abcDEF123456789", "csk-abcdef123456789", "sk-or-v1-abcdef123456"} {
+		if got := Bereinige("Fehler bei " + key + " im Dienst"); strings.Contains(got, key) {
+			t.Errorf("Schluessel steht noch im Protokoll: %q", got)
+		}
+	}
+}

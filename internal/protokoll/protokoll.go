@@ -1,6 +1,7 @@
 // Package protokoll schreibt die Protokolleintraege zusaetzlich in eine Datei
 // neben dem Programm (wingvox-protokoll.txt) und rotiert sie bei 1 MB.
 // Zugangsdaten (API-Schluessel, Tokens) werden vor dem Schreiben entfernt.
+// Das geschieht nur in Testversionen: Bei Nutzern schreibt Wingvox keine Protokolle.
 package protokoll
 
 import (
@@ -10,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -26,11 +28,25 @@ const (
 
 var (
 	mu             sync.Mutex
-	geheimMuster   = regexp.MustCompile(`(?i)(sk-[a-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,}|gsk_[a-z0-9_-]{8,}|xai-[a-z0-9_-]{8,}|hf_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,})`)
+	geheimMuster   = regexp.MustCompile(`(?i)(sk-[a-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,}|gsk_[a-z0-9_-]{8,}|nvapi-[a-z0-9_-]{8,}|csk-[a-z0-9_-]{8,}|xai-[a-z0-9_-]{8,}|hf_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,})`)
 	zuweisMuster   = regexp.MustCompile(`(?i)\b(api[_-]?key|authorization|schluessel|schlüssel|token|secret)\b(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)`)
 	geheimErsatz   = "[bewusst nicht protokolliert]"
 	rotationSuffix = ".alt"
 )
+
+var an atomic.Bool
+
+// Einschalten erlaubt das Schreiben, nur fuer Testversionen und den Starttest.
+func Einschalten() { an.Store(true) }
+
+// Datei liefert den Logger fuer den Ordner. Ohne Einschalten ist er nil, und
+// jedes Schreiben verpufft.
+func Datei(ordner string) *Logger {
+	if !an.Load() {
+		return nil
+	}
+	return Neu(Pfad(ordner))
+}
 
 // Pfad liefert den Standardpfad der Protokolldatei neben der Programmdatei.
 func Pfad(programmOrdner string) string {

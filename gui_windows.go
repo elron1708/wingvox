@@ -160,6 +160,9 @@ func runGUIIntern(version string) int {
 	nachUpdate := false
 	if exe, exeErr := os.Executable(); exeErr == nil {
 		nachUpdate = updater.RaeumeAlteSicherungAuf(exe, startuplog.Log)
+		if startuplog.Path() == "" { // nur wo Wingvox selbst nichts mitschreibt
+			startuplog.LoescheAlteProtokolle(filepath.Dir(exe), filepath.Dir(pfad))
+		}
 	}
 	if mitschneiden != "" {
 		if err := mitschnitt.Beginne(filepath.Join(filepath.Dir(pfad), mitschnitt.DateiName), version); err != nil {
@@ -180,7 +183,7 @@ func runGUIIntern(version string) int {
 		cfgPath:    pfad,
 		cfg:        cfg,
 		lokalInst:  lokal.NeueInstanz(),
-		logDatei:   protokoll.Neu(protokoll.Pfad(filepath.Dir(pfad))),
+		logDatei:   protokoll.Datei(filepath.Dir(pfad)),
 		stopTicker: make(chan struct{}),
 	}
 	if !webAnzeigeVorhanden() {

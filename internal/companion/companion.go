@@ -468,7 +468,7 @@ func (c *Controller) protokoll(art, text string) {
 	c.stand++
 	c.mu.Unlock()
 	if strings.TrimSpace(konfig) != "" {
-		_ = protokoll.Neu(protokoll.Pfad(filepath.Dir(konfig))).Schreibe(text)
+		_ = protokoll.Datei(filepath.Dir(konfig)).Schreibe(text)
 	}
 }
 
@@ -575,7 +575,7 @@ func (c *Controller) lauf(ctx context.Context) {
 	}
 	titel, was, technik := fehlerZerlegenSprache(err, c.spracheJetzt())
 	c.setzeFehler(titel, was, technik)
-	c.setzeStatus(StatusGetrennt, c.t("Fehler – siehe Protokoll."))
+	c.setzeStatus(StatusGetrennt, c.t("Fehler – siehe Meldung auf der Brücke."))
 	text := titel
 	if was != "" {
 		text += " " + c.t("Was du jetzt tust:") + " " + was

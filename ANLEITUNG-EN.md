@@ -2,7 +2,7 @@ Wingvox – Step by step
 
 **Quick start**
 
-1. **AI:** choose between “AI on this PC” (no account, no limit, see section 4) and “Service on the internet” (needs your own account). Wingvox shows what your graphics card can handle, and the limit and rules of each service.
+1. **AI:** choose between “AI on this PC” (no account needed, see section 4) and “Service on the internet” (needs your own account, with the limits of the provider). Wingvox shows what your graphics card can handle, and the limit and rules of each service.
 2. **Game:** start Galaxy Unwritten and load your save. Wingvox notices by itself.
 3. **Companions:** invite one or more in the game under “AI companions”. Wingvox finds the names.
 4. **Take off:** click the button or wait 45 seconds. From then on Wingvox connects by itself whenever the game runs.
@@ -13,12 +13,12 @@ Who is Wingvox for? For players who can set up an AI service themselves. You dec
 
 Important: Wingvox is an unofficial hobby project and is not affiliated with the game developer or the AI providers. You use your own key and your own account at your own risk. All product, company and brand names mentioned belong to their respective owners and are used for description only.
 
-Data and costs: if you use an AI service on the internet, your radio messages, game data and, when the crew looks at it, pictures of the game screen go to that service. Paid services bill your own account. Wingvox names no prices, you find them on the provider’s website. With the AI on your PC the conversations with helper and companions stay there. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. Details are under Settings, “Show privacy notice”.
+Data and costs: if you use an AI service on the internet, your radio messages, game data and, when the crew looks at it, pictures of the game screen go to that service. Paid services bill your own account. Wingvox names no prices, you find them on the provider’s website. With the AI on your PC the conversations with helper and companions stay there, as long as no service on the internet steps in as a backup (see the privacy notice). The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. Details are under Settings, “Show privacy notice”.
 
 1. Choosing an AI service
 1. Open “AI” on the left. There you find “On your own PC” (no account, see section 4), “Sign in with OpenRouter” (age 18 and over) and the other services.
 2. All other services are under “All services and details”: open the web page, copy the key and click “Paste copied key”. For Cloudflare Workers AI (10,000 neurons per day free) enter ACCOUNT_ID:API_TOKEN as the key.
-3. OpenRouter offers free models with a daily limit of about 50 requests per day. With credit in your account the limit is higher. Wingvox asks OpenRouter for your real limit by itself. With “OpenRouter (free models only)”, Wingvox automatically selects only free models – no token costs are incurred. Paid models: choose the service “OpenRouter (paid models)”. The same key works, usage is billed to your OpenRouter credit. The window shows which free model is active and how many requests you have used today.
+3. OpenRouter offers free models with a daily limit of about 50 requests per day. With credit in your account the limit is higher. Wingvox asks OpenRouter for your real limit by itself. With “OpenRouter (free models only)”, Wingvox only selects models that OpenRouter reports with a price of 0. OpenRouter decides what applies and what is billed. Paid models: choose the service “OpenRouter (paid models)”. The same key works, usage is billed to your OpenRouter credit. The window shows which free model is active and how many requests you have used today.
 4. LiteRouter is one of the services for the storyteller when your crew runs on your PC: under “AI”, “Step 2”, click “Set up now”, open the web page, create a free account, copy a key under “API Keys” and paste it. Your texts may be used to train AI, so do not enter anything personal. Every player needs their own account.
 5. Any other service: open Settings, “Add your own AI”, and enter the address, model and key from your provider’s website. The model has to be able to use tools. You use services you enter yourself at your own risk; Wingvox does not check them.
 
@@ -59,14 +59,14 @@ Checklist before starting:
 • Budget slider misconception clarified: the budget slider in the game only limits game credits, not your AI provider's tokens. Your API costs are shown at the provider.
 
 4. Local mode (optional) – Guide to your local AI
-In local mode helper and companions run on your own PC – no account, no key, no cloud. Only the storyteller needs access to a service on the internet. Wingvox uses its own Ollama instance on 127.0.0.1:11435; you do not need to enter anything in another Ollama app.
+In local mode helper and companions run on your own PC – no account, no key, no cloud. Only the storyteller needs access to a service on the internet. With the storyteller, your conversations with the characters and game data go to that service, even if your crew runs locally. Wingvox uses its own Ollama instance on 127.0.0.1:11435; you do not need to enter anything in another Ollama app.
 
 How it works (one-click setup):
 1. Open “AI” and find the card “On your own PC”.
 2. Close the game and click “Download”. Wingvox downloads Ollama and the model that fits your graphics card and shows the progress.
 3. Afterwards the card says the local AI is in use. “Check now” tests whether everything works.
 4. The game and the AI share the graphics card. From 8 GB of video memory the AI runs on the graphics card, below that on the processor.
-Important: the first download is 2.5 to 6.2 GB depending on the model. You need internet and free disk space. After that helper and companions run offline.
+Important: the first download is 2.5 to 6.2 GB depending on the model. You need internet and free disk space. After that helper and companions can run without internet.
 Everything in one folder: Ollama and the models live next to Wingvox in the KI folder. If you already have a local AI, Wingvox copies it there on first connect, which can take a few minutes.
 
 Models by video memory:
@@ -88,9 +88,9 @@ Honest limits: Local mode is practical and free, but weaker than a cloud model f
 Optional tip for quiet graphics cards: if your graphics card gets loud under load, you can lower its power limit (open a terminal as administrator): nvidia-smi -pl <watts>. This requires admin rights, lowers consumption and costs some speed. Which wattage your card allows is shown by nvidia-smi -q -d POWER.
 
 Speak freely, storyteller and learning (local AI):
-• Speak freely: you do not need fixed voice commands. Just say what you mean in the game – the AI first works out what you intend and then gives the order. Wingvox recognises whether you give an order, ask a question or say thanks.
-• Answers from real data: the crew names mission target and time left, market prices and the state of every ship, and looks things up in the game's help texts instead of guessing.
-• The storyteller talks back: characters in the game answer your radio calls in short, complete sentences. Turn on “Bring the storyteller” under Crew for this.
+• Speak freely: you do not need fixed voice commands. Just say what you mean in the game – the AI first works out what you intend and then gives the order. Wingvox tries to recognise whether you give an order, ask a question or say thanks.
+• Answers from real data: the crew names mission target and time left, market prices and the state of every ship, and looks things up in the game's help texts. AI can be wrong: answers, tips and orders of the crew may be incorrect.
+• The storyteller talks back: characters in the game answer your radio calls in short, complete sentences. Turn on “Bring the storyteller” under Crew for this. The story itself needs API access, and the conversations with the characters then go to that service on the internet, even with local AI.
 • Calmer radio: how often the crew speaks up is decided by the game alone (its Speaks up setting).
 • Learns from your corrections: say “No, they should trade” and Wingvox remembers what you meant by the sentence before, even after a restart. It is kept only on your PC in gelernt.json. “Forget what you learned” deletes it.
 
@@ -99,12 +99,12 @@ Speak freely, storyteller and learning (local AI):
 | --- | --- | --- | --- |
 | OpenRouter (free models only) | about 50 requests/day free; more with credit | many models, sign-in with one click | Wingvox filters to free models; watch the daily display in the window |
 | LiteRouter (free models only) | up to 200 requests/hour according to the provider, plus a daily limit per model | many free models | 7 second pause per request; texts may be used for training |
-| Cloudflare Workers AI | 10,000 neurons/day free | servers in Germany too | key field: ACCOUNT_ID:API_TOKEN |
-| Cerebras | trial credit only, payment method needed | extremely fast inference | paid afterwards |
+| Cloudflare Workers AI | 10,000 neurons/day free | allowance restarts daily | some models require a payment method; key field: ACCOUNT_ID:API_TOKEN |
+| Cerebras | trial credit only, payment method needed | fast answers | paid afterwards |
 | Hugging Face | credit or PRO subscription needed | many open models | free accounts get no credit |
 | ChatGPT plan | paid plan (Plus or Pro) | sign-in without a key | counts towards your plan limit |
 | DeepSeek | paid, see the provider’s website | fast answers | cheaper at some times; key shown only once |
-| Local (Ollama) | free, only electricity | offline, private, no account, unlimited | needs about 2.5–6.2 GB disk space and is weaker on complex tasks |
+| Local (Ollama) | free, only electricity | no account needed | speed depends on your PC; the storyteller needs a service on the internet with its limits; needs about 2.5–6.2 GB disk space and is weaker on complex tasks |
 | Your own AI | depends on the provider | full freedom | at your own risk; Settings, “Add your own AI” |
 
 You decide which service you use. The table only lists the differences. If you set up two services, the second one takes over when the first one pauses.
@@ -113,10 +113,10 @@ Tips to save quota:
 • In the game under Speaks up choose “Only when asked” so the companion does not talk unasked.
 • On 429/rate limit wait briefly, switch model or top up credit.
 • The budget slider in the game only limits game credits, not your AI provider's tokens.
-• Only use official provider pages and never expose your key publicly. The key is stored only in your config.json and never in the log file.
+• Only use official provider pages and never expose your key publicly. The key is stored only in your config.json (a ChatGPT login in chatgpt-zugang.txt).
 
-6. Log file – what Wingvox is doing
-On the bridge you see your crew's radio messages. “Show details” adds the technical messages. Everything is also written with a timestamp to wingvox-protokoll.txt next to Wingvox (without API keys). At 1 MB the old file becomes wingvox-protokoll.alt. “Open log file” under Settings opens it.
+6. Watching the radio
+On the bridge you see your crew's radio messages. “Show details” adds the technical messages. Both are gone when you quit Wingvox. Wingvox writes nothing to a log file.
 
 7. Test call without the game
 At the bottom of the bridge you can write a question to your AI even when the game is not running. It counts like any other request to your AI service.
@@ -127,7 +127,7 @@ Under Settings you turn “Connect automatically” on or off. When on, the crew
 9. Something not working?
 The button “Something not working?” on the bridge checks in order: game found, key valid (small test request), AI reachable, local AI running (restarted if needed) and connection to the game. At the end it says “Everything ready.” or names the missing step. You also find help there with the settings in the game. “Check now” on the AI page shows whether your AI works properly.
 
-If Wingvox does not start: `%LOCALAPPDATA%\WingVox\startup.log` records the start, errors also go to `wingvox-fehler.txt`, and `Wingvox.exe -diagnose` adds detailed steps.
+If Wingvox does not start: restart the PC and try again. If that does not help, describe the problem on Discord, ideally with a picture of the error window.
 
 10. Licence and responsibility
 Wingvox is free software under the GNU GPLv3. The notes on liability and responsibility are under Settings and in the README. What is new in each version is listed in the README.

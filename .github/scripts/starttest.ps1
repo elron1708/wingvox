@@ -123,6 +123,7 @@ function Invoke-Szenario {
     $psi.EnvironmentVariables["APPDATA"] = $appDataDir
     $psi.EnvironmentVariables["GALAXY_SPAR_OLLAMA"] = (Join-Path $root "gibt-es-nicht\ollama.exe")
     $psi.EnvironmentVariables["GALAXY_SPAR_SPIEL_LAEUFT"] = "0"
+    $psi.EnvironmentVariables["WINGVOX_STARTTEST"] = "1"
     $psi.EnvironmentVariables["HTTPS_PROXY"] = "http://127.0.0.1:9"
     $psi.EnvironmentVariables["HTTP_PROXY"] = "http://127.0.0.1:9"
     $psi.EnvironmentVariables["NO_PROXY"] = ""
@@ -173,7 +174,7 @@ function Invoke-Szenario {
     if (-not [WVWin]::Responsive($main)) { $p.Kill(); Fail "Nachrichtenschleife antwortet nicht (SendMessageTimeout)" $logPath }
     if (-not (Test-Path -LiteralPath $logPath)) { $p.Kill(); Fail "startup.log wurde nicht angelegt: $logPath" "" }
     $logText = Get-Content -LiteralPath $logPath -Raw -Encoding UTF8
-    foreach ($needle in @("=== Wingvox Start ===", "GUI: Konfigurationspfad=", "GUI: Oberflaeche verbunden", "GUI: Nachrichtenschleife gestartet", "Version=1.5.21")) {
+    foreach ($needle in @("=== Wingvox Start ===", "GUI: Konfigurationspfad=", "GUI: Oberflaeche verbunden", "GUI: Nachrichtenschleife gestartet", "Version=1.5.22")) {
         if ($logText -notmatch [regex]::Escape($needle)) { $p.Kill(); Fail "startup.log enthaelt nicht: $needle" $logPath }
     }
     if ($ExpectError) {
@@ -223,5 +224,49 @@ Invoke-Szenario -Name "defekte-config" -ConfigContent "{ das ist kein json" -Exp
 Invoke-Szenario -Name "wiederholter-start" -ConfigContent "__DELETE__" -RunIndex 2
 # 5) Start mit -diagnose: ausfuehrliche Startschritte im Protokoll
 Invoke-Szenario -Name "diagnose-flag" -ConfigContent "__DELETE__" -RunIndex 1 -AppArgs @("-diagnose") -ExpectDiagnose
+
+# 6) So startet es bei Nutzern: Fenster da, aber keine einzige Protokolldatei
+$stillDir = Join-Path $root "ohne-protokoll"
+$stillLocal = Join-Path $root "LocalOhne"
+New-Item -ItemType Directory -Force -Path $stillDir, $stillLocal | Out-Null
+$stillExe = Join-Path $stillDir "Wingvox.exe"
+Copy-Item -LiteralPath $exePath -Destination $stillExe
+# Alte Protokolle muessen beim Start verschwinden, anderes bleibt
+New-Item -ItemType Directory -Force -Path (Join-Path $stillLocal "WingVox") | Out-Null
+foreach ($n in "wingvox-protokoll.txt", "wingvox-protokoll.alt", "wingvox-fehler.txt", "spielmitschnitt-20261230-122500.123.txt", "notiz.txt") {
+    Set-Content -LiteralPath (Join-Path $stillDir $n) -Value "alt"
+}
+Set-Content -LiteralPath (Join-Path $stillLocal "WingVox\startup.log") -Value "alt"
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = $stillExe
+$psi.WorkingDirectory = $stillDir
+$psi.UseShellExecute = $false
+$psi.Arguments = "-diagnose"
+$psi.EnvironmentVariables["LOCALAPPDATA"] = $stillLocal
+$psi.EnvironmentVariables["APPDATA"] = $appDataDir
+$psi.EnvironmentVariables["GALAXY_SPAR_OLLAMA"] = (Join-Path $root "gibt-es-nicht\ollama.exe")
+$psi.EnvironmentVariables["GALAXY_SPAR_SPIEL_LAEUFT"] = "0"
+$psi.EnvironmentVariables["HTTPS_PROXY"] = "http://127.0.0.1:9"
+$psi.EnvironmentVariables["HTTP_PROXY"] = "http://127.0.0.1:9"
+$psi.EnvironmentVariables.Remove("WINGVOX_STARTTEST")
+$p = [System.Diagnostics.Process]::Start($psi)
+$main = [IntPtr]::Zero
+$deadline = (Get-Date).AddSeconds(60)
+while ((Get-Date) -lt $deadline -and $main -eq [IntPtr]::Zero) {
+    if ($p.HasExited) { Fail "Ohne Protokoll: Prozess endete vor dem Fenster (ExitCode=$($p.ExitCode))" "" }
+    foreach ($h in [WVWin]::VisibleForPid([uint32]$p.Id)) {
+        if ([WVWin]::Class($h) -eq "WingvoxFenster") { $main = $h; break }
+    }
+    Start-Sleep -Milliseconds 150
+}
+if ($main -eq [IntPtr]::Zero) { $p.Kill(); Fail "Ohne Protokoll: kein Fenster innerhalb von 60 s" "" }
+Start-Sleep -Seconds 5
+[void][WVWin]::PostMessage($main, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+if (-not $p.WaitForExit(15000)) { $p.Kill(); Fail "Ohne Protokoll: Programm liess sich nicht schliessen" "" }
+$logs = @(Get-ChildItem -LiteralPath $stillDir, $stillLocal -Recurse -File -Include "startup.log*", "wingvox-protokoll*", "wingvox-fehler*", "spielmitschnitt*" -ErrorAction SilentlyContinue)
+if ($logs.Count -gt 0) { Fail "Ohne Protokoll: Dateien vorhanden: $($logs.FullName -join ', ')" "" }
+if (-not (Test-Path -LiteralPath (Join-Path $stillDir "notiz.txt"))) { Fail "Ohne Protokoll: fremde Datei geloescht" "" }
+$script:ScenarioNr++
+Write-Host "OK: ohne-protokoll"
 
 Write-Host "STARTTEST BESTANDEN: $Label ($($script:ScenarioNr) Szenarien)"
