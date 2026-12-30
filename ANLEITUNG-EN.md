@@ -59,7 +59,7 @@ Checklist before starting:
 • Budget slider misconception clarified: the budget slider in the game only limits game credits, not your AI provider's tokens. Your API costs are shown at the provider.
 
 4. Local mode (optional) – Guide to your local AI
-In local mode helper and companions run on your own PC – no account, no key, no cloud. Only the storyteller needs access to a service on the internet. Wingvox uses its own Ollama instance on 127.0.0.1:11435; you do not need to enter anything in another Ollama app.
+In local mode helper and companions run on your own PC – no account, no key, no cloud. Only the storyteller needs access to a service on the internet. With the storyteller, your conversations with the characters and game data go to that service, even if your crew runs locally. Wingvox uses its own Ollama instance on 127.0.0.1:11435; you do not need to enter anything in another Ollama app.
 
 How it works (one-click setup):
 1. Open “AI” and find the card “On your own PC”.
@@ -90,7 +90,7 @@ Optional tip for quiet graphics cards: if your graphics card gets loud under loa
 Speak freely, storyteller and learning (local AI):
 • Speak freely: you do not need fixed voice commands. Just say what you mean in the game – the AI first works out what you intend and then gives the order. Wingvox tries to recognise whether you give an order, ask a question or say thanks.
 • Answers from real data: the crew names mission target and time left, market prices and the state of every ship, and looks things up in the game's help texts. AI can be wrong: answers, tips and orders of the crew may be incorrect.
-• The storyteller talks back: characters in the game answer your radio calls in short, complete sentences. Turn on “Bring the storyteller” under Crew for this.
+• The storyteller talks back: characters in the game answer your radio calls in short, complete sentences. Turn on “Bring the storyteller” under Crew for this. The story itself needs API access, and the conversations with the characters then go to that service on the internet, even with local AI.
 • Calmer radio: how often the crew speaks up is decided by the game alone (its Speaks up setting).
 • Learns from your corrections: say “No, they should trade” and Wingvox remembers what you meant by the sentence before, even after a restart. It is kept only on your PC in gelernt.json. “Forget what you learned” deletes it.
 
@@ -113,10 +113,10 @@ Tips to save quota:
 • In the game under Speaks up choose “Only when asked” so the companion does not talk unasked.
 • On 429/rate limit wait briefly, switch model or top up credit.
 • The budget slider in the game only limits game credits, not your AI provider's tokens.
-• Only use official provider pages and never expose your key publicly. The key is stored only in your config.json (a ChatGPT login in chatgpt-zugang.txt). Wingvox removes keys it recognises from the log. Still, look into it before you send it to anybody.
+• Only use official provider pages and never expose your key publicly. The key is stored only in your config.json (a ChatGPT login in chatgpt-zugang.txt).
 
-6. Log file – what Wingvox is doing
-On the bridge you see your crew's radio messages. “Show details” adds the technical messages. Everything is also written with a timestamp to wingvox-protokoll.txt next to Wingvox. Recognised API keys are removed. At 1 MB the old file becomes wingvox-protokoll.alt. “Open log file” under Settings opens it.
+6. Watching the radio
+On the bridge you see your crew's radio messages. “Show details” adds the technical messages. Both are gone when you quit Wingvox. Wingvox writes nothing to a log file.
 
 7. Test call without the game
 At the bottom of the bridge you can write a question to your AI even when the game is not running. It counts like any other request to your AI service.
@@ -127,7 +127,7 @@ Under Settings you turn “Connect automatically” on or off. When on, the crew
 9. Something not working?
 The button “Something not working?” on the bridge checks in order: game found, key valid (small test request), AI reachable, local AI running (restarted if needed) and connection to the game. At the end it says “Everything ready.” or names the missing step. You also find help there with the settings in the game. “Check now” on the AI page shows whether your AI works properly.
 
-If Wingvox does not start: `%LOCALAPPDATA%\WingVox\startup.log` records the start, errors also go to `wingvox-fehler.txt`, and `Wingvox.exe -diagnose` adds detailed steps.
+If Wingvox does not start: restart the PC and try again. If that does not help, describe the problem on Discord, ideally with a picture of the error window.
 
 10. Licence and responsibility
 Wingvox is free software under the GNU GPLv3. The notes on liability and responsibility are under Settings and in the README. What is new in each version is listed in the README.

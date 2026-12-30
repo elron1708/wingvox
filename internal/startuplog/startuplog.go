@@ -1,6 +1,7 @@
 // Package startuplog schreibt ein fruehes, dauerhaftes Start- und
 // Fehlerprotokoll. Hauptpfad unter Windows ist %LOCALAPPDATA%\WingVox\startup.log;
 // Fehler landen zusaetzlich in wingvox-fehler.txt neben der Programmdatei.
+// Ohne Init schreibt es nichts. Init rufen nur Testversionen und der Starttest auf.
 package startuplog
 
 import (
@@ -22,17 +23,15 @@ var (
 	dateiMu  sync.Mutex
 	logPfad  string
 	errPfad  string
-	version  string
 	diagnose bool
 )
 
 // Init richtet das Protokoll ein. Es ist mehrfach aufrufbar; der erste
 // erfolgreiche Aufruf bestimmt die Pfade. Fehler werden immer auf stderr
 // gespiegelt und nie als Panik nach oben getragen.
-func Init(ver string) {
+func Init() {
 	mu.Lock()
 	defer mu.Unlock()
-	version = ver
 	if logPfad != "" {
 		return
 	}
@@ -142,7 +141,6 @@ func schreibe(level, format string, args ...any) {
 	mu.Lock()
 	lp := logPfad
 	ep := errPfad
-	ver := version
 	diag := diagnose
 	mu.Unlock()
 
@@ -154,9 +152,6 @@ func schreibe(level, format string, args ...any) {
 	}
 	zeile := fmt.Sprintf("%s [%s] %s\n", time.Now().Format("2006-01-02 15:04:05.000"), level, text)
 	if lp == "" {
-		if ver == "" {
-			fmt.Fprint(os.Stderr, zeile)
-		}
 		return
 	}
 	if err := schreibeZeile(lp, zeile); err != nil {
@@ -175,7 +170,6 @@ func Error(format string, args ...any) { schreibe("ERROR", format, args...) }
 
 // LogSystem schreibt Version, Betriebssystem und Startzeit.
 func LogSystem(ver string, start time.Time) {
-	Init(ver)
 	Log("=== Wingvox Start === Version=%s OS=%s/%s Go=%s Zeit=%s PID=%d",
 		ver, runtime.GOOS, runtime.GOARCH, runtime.Version(), start.Format(time.RFC3339), os.Getpid())
 	Log("Protokollpfad=%s Fehlerdatei=%s Diagnose=%v", Path(), ErrorPath(), DiagnoseAktiv())
@@ -189,7 +183,7 @@ func SafeGo(name string, fn func()) {
 				buf := make([]byte, 16*1024)
 				n := runtime.Stack(buf, true)
 				LogPanic(name, r, buf[:n])
-				FehlerDialog("Wingvox hat einen internen Fehler festgestellt und ein Protokoll geschrieben.", fmt.Errorf("%v", r))
+				FehlerDialog("Wingvox hat einen internen Fehler festgestellt.", fmt.Errorf("%v", r))
 			}
 		}()
 		fn()
@@ -203,7 +197,7 @@ func Recover(name string, dialog bool) {
 		n := runtime.Stack(buf, true)
 		LogPanic(name, r, buf[:n])
 		if dialog {
-			FehlerDialog("Wingvox hat einen internen Fehler festgestellt und ein Protokoll geschrieben.", fmt.Errorf("%v", r))
+			FehlerDialog("Wingvox hat einen internen Fehler festgestellt.", fmt.Errorf("%v", r))
 		}
 	}
 }
@@ -218,3 +212,9 @@ func Errorf(format string, args ...any) { schreibe("ERROR", format, args...) }
 
 // Diagnosef schreibt eine ausfuehrliche Schrittmeldung (nur mit -diagnose).
 func Diagnosef(format string, args ...any) { schreibe("STEP", format, args...) }
+
+// dialogText sagt, was passiert ist und wo man es melden kann. Ein Protokoll gibt
+// es bei Nutzern nicht, darum muss die Ursache im Dialog stehen.
+func dialogText(kurz string, err error) string {
+	return Redact(fmt.Sprintf("%s\n\nUrsache: %v\n\nBeschreibe den Fehler gern im Discord, am besten mit einem Bild von diesem Fenster.", kurz, err))
+}

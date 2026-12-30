@@ -19,7 +19,7 @@ With OpenRouter, Wingvox also uses your key to ask how many free requests you ha
 What the service does with it is explained in its own privacy rules. Many services are based outside the EU. Some free models may store inputs or use them for training. So do not say anything personal on the radio, such as addresses, passwords or health details.
 
 AI ON YOUR OWN PC
-Your conversations with the helper and companions stay on the PC. The storyteller uses a service on the internet as soon as you set up access for it. Then your conversations with the characters of the game and game data go to this service. Wingvox also needs the internet to download Ollama and the models. Exception: if you have set up another service on the internet besides the access for the storyteller, it can take over when the AI on your PC takes too long.
+Your conversations with the helper and companions stay on the PC. This does not apply to the storyteller (“Bring the storyteller”): if it is turned on and has access, your conversations with the characters of the game and game data go to the service you chose on the internet, even if your crew thinks on your PC. If you do not want that, turn it off under Crew. Wingvox also needs the internet to download Ollama and the models. Exception: if you have set up another service on the internet besides the access for the storyteller, it can take over when the AI on your PC takes too long.
 
 WHAT ELSE WINGVOX CONNECTS TO
 - GitHub: at startup to look for a new version, and to download updates and Ollama. You can switch off the download of new versions under Settings with “Update automatically”.
@@ -29,11 +29,10 @@ Both see your IP address. They receive no conversations or game data.
 WHAT IS STORED ON YOUR PC
 - config.json: your settings and keys. Windows encrypts the keys for your user account.
 - chatgpt-zugang.txt: only if you use your ChatGPT plan. It contains the access, an account number and a random identifier for this PC. Windows encrypts the file for your user account.
-- wingvox-protokoll.txt: what Wingvox did, including radio messages. Keys that Wingvox recognises are removed.
 - gelernt.json: what Wingvox remembered from your corrections.
 - gedaechtnis.json: what you tell the crew with the AI on your PC, so that it remembers. Delete it in the settings with “Delete memory”. If a service on the internet steps in, it may get the parts that fit your sentence.
-- startup.log and wingvox-fehler.txt: startup steps and errors.
-You can delete these files at any time. Look into a log before you send it to anybody.
+You can delete these files at any time.
+Since version 1.5.22 Wingvox no longer writes log files. Older versions created wingvox-protokoll.txt (including radio messages), wingvox-fehler.txt and startup.log. Wingvox deletes them at startup, along with recordings from test versions (spielmitschnitt). Only test versions write a log and a recording on your PC, and their window says so.
 
 AGE
 Many AI services are only allowed from the age of 18, including OpenRouter. The terms of the service apply. The AI on your PC needs no account.

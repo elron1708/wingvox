@@ -4,7 +4,7 @@
 
 [![Downloads](https://img.shields.io/github/downloads/elron1708/wingvox/total)](https://github.com/elron1708/wingvox/releases)
 
-Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein kleiner Begleiter, der dir während des Spielens Fragen zu Galaxy Unwritten beantwortet, dir Stellen zeigt und auf den Spielbildschirm schauen kann (ab Werk an, abschaltbar). Das Programm verbindet sich dafür direkt mit dem KI-Anbieter deiner Wahl (mit deinem eigenen Schlüssel) oder läuft lokal mit Ollama auf deinem PC. Nur der Storyteller braucht immer einen Dienst im Internet.
+Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein kleiner Begleiter, der dir während des Spielens Fragen zu Galaxy Unwritten beantwortet, dir Stellen zeigt und auf den Spielbildschirm schauen kann (ab Werk an, abschaltbar). Das Programm verbindet sich dafür direkt mit dem KI-Anbieter deiner Wahl (mit deinem eigenen Schlüssel) oder läuft lokal mit Ollama auf deinem PC. Nur der Storyteller braucht immer einen Dienst im Internet: Gespräche mit den Figuren gehen dann dorthin, auch bei lokaler KI.
 
 > **Hinweis:** Wingvox ist ein Hobby-Projekt in Entwicklung und kann noch Fehler enthalten. Keine Gewähr auf Vollständigkeit, Richtigkeit und fehlerfreie Funktion.
 >
@@ -55,13 +55,15 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 - **Keine zu festen Versprechen mehr:** Aussagen wie „kein Limit“ oder „nie“ sind gestrichen oder nennen jetzt die Ausnahmen. Für Dienste im Internet gelten immer die Limits des Anbieters.
 - **Hinweis: KI kann sich irren:** Er steht jetzt in den Einstellungen und in der Anleitung.
-- **Protokoll:** Wingvox erkennt und entfernt mehr Arten von Schlüsseln. Schau trotzdem hinein, bevor du ein Protokoll verschickst.
+- **Keine Protokolldateien mehr:** Wingvox schreibt nicht mehr mit, was passiert. Alte Protokolle und Mitschnitte aus Testversionen löscht das Update beim ersten Start. Fehler beschreibst du am besten im Discord.
+- **Storyteller und Internet:** Wingvox sagt jetzt klar, dass Gespräche mit den Figuren an den gewählten Dienst im Internet gehen, auch wenn deine Crew auf deinem PC läuft.
 
 **English**
 
 - **No more overly firm promises:** statements such as “no limit” or “never” are gone or now name the exceptions. Services on the internet always have the limits of the provider.
 - **Note: AI can be wrong:** it is now shown in the settings and in the manual.
-- **Log:** Wingvox recognises and removes more kinds of keys. Still, look into a log before you send it to anybody.
+- **No more log files:** Wingvox no longer writes down what happens. The update deletes old logs and recordings from test versions at the first start. Errors are best described on Discord.
+- **Storyteller and internet:** Wingvox now says clearly that conversations with the characters go to the service you chose on the internet, even if your crew runs on your PC.
 
 ## Neu in v1.5.21
 
@@ -164,9 +166,9 @@ Ausführlich: [Datenschutzhinweis](internal/webui/seite/DATENSCHUTZ.txt) · [Pri
 
 Wingvox ist ein kostenloses, unsigniertes Hobby-Projekt. Die Release-EXE enthält saubere Windows-Versionsinformationen und wird in der Release-Prüfsumme (`pruefsumme.txt` bzw. `.sha256` beim Release) veröffentlicht; vergleiche die SHA-256 nach dem Download. Windows SmartScreen kann bei unsignierten Programmen trotzdem eine Warnung anzeigen – diese verschwindet ohne gültige Codesignatur nicht garantiert. Schalte Defender oder andere Sicherheitsfunktionen niemals ab und trage keine Ausnahmen ein. Falls Defender einen Fehlalarm meldet, melde ihn bitte bei Microsoft; die Prüfsumme und der vollständige Quellcode helfen beim Nachprüfen.
 
-## Startprotokoll und Diagnose
+## Fehler melden
 
-Wingvox schreibt früh und dauerhaft nach `%LOCALAPPDATA%\WingVox\startup.log` (falls nicht beschreibbar, in einen Ausweichpfad unter `%TEMP%`). Fehler landen zusätzlich in `wingvox-fehler.txt` neben der Programmdatei. Mit `Wingvox.exe -diagnose` werden ausführliche Startschritte protokolliert; Wingvox entfernt API-Schlüssel und Tokens, die es erkennt, vor dem Schreiben. Bei einem Startfehler erscheint ein sichtbarer Fehlerdialog. Bitte beim Melden eines Problems die `startup.log` beilegen (vorher auf Schlüssel prüfen).
+Wingvox schreibt keine Protokolldateien. Klappt etwas nicht, beschreibe den Fehler im Discord oder unter [Issues](https://github.com/elron1708/wingvox/issues): Was hast du gemacht, was ist passiert, was stand auf dem Bildschirm? Bei einem Startfehler zeigt Wingvox ein Fenster mit der Ursache, ein Bild davon hilft. Nur Testversionen schreiben ein Protokoll, das steht dann im Fenster.
 
 ## Verantwortung und Rechtliches
 
@@ -191,7 +193,7 @@ Lizenzen der verwendeten Fremdkomponenten und Modelle stehen in [THIRD-PARTY-NOT
 
 ## English (short overview)
 
-Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs locally with Ollama. Only the storyteller always needs a service on the internet. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. AI can be wrong: answers, tips and orders of the crew may be incorrect. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
+Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs locally with Ollama. Only the storyteller always needs a service on the internet: conversations with the characters then go there, even with local AI. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. AI can be wrong: answers, tips and orders of the crew may be incorrect. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
 
 - **Interface language:** choose Deutsch or English under Settings; it switches immediately.
 - **Updates:** Wingvox checks once at startup for a newer GitHub release. With automatic updates enabled (default), it downloads `Wingvox.exe` and `pruefsumme.txt`, verifies the SHA-256 checksum, swaps the running exe via `Wingvox.exe.alt` and restarts itself; failures roll back and are shown in plain text. The switch is in the settings. If disabled, a visible notice with a download button remains. Offline means no message and no delay.
@@ -199,7 +201,7 @@ Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Window
 - **Plain-language errors:** invalid key, rate limit, missing internet connection and empty balance are shown as clear messages with a concrete next step; the technical original text appears below in small type.
 - **Tray:** while the crew is connected or “Connect automatically” is on, closing the window leaves Wingvox running in the notification area. The tray menu offers Open, Start, Stop and Quit.
 - **Full English manual:** [ANLEITUNG-EN.md](ANLEITUNG-EN.md)
-- **Startup log:** `%LOCALAPPDATA%\WingVox\startup.log` (fallback under `%TEMP%`), errors also in `wingvox-fehler.txt` next to the exe; `-diagnose` adds detailed startup steps; secrets that Wingvox recognises are redacted. A visible error dialog appears on startup failures.
+- **Reporting errors:** Wingvox writes no log files. Describe the problem on Discord or under [Issues](https://github.com/elron1708/wingvox/issues). If Wingvox cannot start, a window shows the cause. Only test versions write a log, and their window says so.
 - **SmartScreen / Defender:** this is a free unsigned hobby build. Clean Windows version info is embedded and the SHA-256 is published with each release, but SmartScreen may still warn without a code signature. Never disable Defender or add exclusions; report false positives to Microsoft.
 
 Wingvox is licensed under the **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas, see [LICENSE](LICENSE)).

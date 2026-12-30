@@ -44,12 +44,10 @@ func ZeigeFehlerdialog(titel, text string) {
 	)
 }
 
-// FehlerDialog zeigt einen Standarddialog mit Ursache und Protokollpfad.
+// FehlerDialog zeigt einen Standarddialog mit der Ursache.
 func FehlerDialog(kurz string, err error) {
 	if err == nil {
 		err = fmt.Errorf("%s", kurz)
 	}
-	text := fmt.Sprintf("%s\n\nUrsache: %v\n\nProtokoll: %s\nFehlerdatei: %s",
-		kurz, err, Path(), ErrorPath())
-	ZeigeFehlerdialog("Wingvox – Fehler", text)
+	ZeigeFehlerdialog("Wingvox – Fehler", dialogText(kurz, err))
 }

@@ -112,7 +112,7 @@ Das Modell muss Werkzeuge benutzen können („Tools“ oder „Function Calling
 
 ## 4. Lokal-Modus (ohne Konto, ohne Schlüssel, ohne Cloud) – Anleitung für deine lokale KI
 
-Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Konto, ohne Schlüssel, ohne Cloud. Nur der **Storyteller** braucht einen API-Zugang zu einem Dienst im Internet, denn eine gute Geschichte schreibt nur ein großes Modell. Ohne diesen Zugang antworten Figuren, wenn du sie anfunkst, aber es gibt keine Geschichte. Wingvox nutzt dafür eine **eigene Ollama-Instanz** auf `127.0.0.1:11435` – du musst nichts in einer anderen Ollama-App eintragen.
+Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Konto, ohne Schlüssel, ohne Cloud. Nur der **Storyteller** braucht einen API-Zugang zu einem Dienst im Internet, denn eine gute Geschichte schreibt nur ein großes Modell. **Mit dem Storyteller gehen deine Gespräche mit den Figuren und Spieldaten an diesen Dienst, auch wenn deine Crew lokal läuft.** Ohne diesen Zugang antworten Figuren, wenn du sie anfunkst, aber es gibt keine Geschichte. Wingvox nutzt dafür eine **eigene Ollama-Instanz** auf `127.0.0.1:11435` – du musst nichts in einer anderen Ollama-App eintragen.
 
 ### So einfach geht's (1-Klick-Einrichtung)
 
@@ -173,7 +173,7 @@ Das **braucht Admin-Rechte**, senkt den Verbrauch und kostet etwas Tempo. Welche
 
 - **Sprich frei:** Du brauchst keine festen Sprachbefehle. Sage im Spiel ganz normal, was du meinst – die KI überlegt zuerst, was du vorhast, und gibt dann den Befehl. Wingvox versucht dabei zu erkennen, ob du befiehlst, etwas fragst oder dich bedankst.
 - **Antworten mit echten Daten:** Die Crew nennt Missionsziel und Restzeit, Marktpreise und den Zustand jedes Schiffs und schlägt in den Hilfetexten des Spiels nach. KI kann sich irren: Antworten, Tipps und Befehle der Crew können falsch sein.
-- **Der Storyteller spricht mit:** Figuren des Spiels antworten auf deine Funksprüche – in kurzen, ganzen Sätzen. Schalte dafür unter **Crew** **„Erzähler mitnehmen“** ein. Die Geschichte selbst braucht einen API-Zugang (**KI → „Schritt 2“**).
+- **Der Storyteller spricht mit:** Figuren des Spiels antworten auf deine Funksprüche – in kurzen, ganzen Sätzen. Schalte dafür unter **Crew** **„Erzähler mitnehmen“** ein. Die Geschichte selbst braucht einen API-Zugang (**KI → „Schritt 2“**), und die Gespräche mit den Figuren gehen dann an diesen Dienst im Internet, auch bei lokaler KI.
 - **Ruhiger Funk:** Wie oft sich die Crew meldet, bestimmt das Spiel (Einstellung **Speaks up** dort). Wingvox redet nicht dazwischen.
 - **Lernen aus Korrekturen:** Sagst du „Nein, die sollen handeln“, merkt sich Wingvox, was du mit dem Satz davor gemeint hast – auch nach einem Neustart. Das Gelernte steht nur auf deinem PC in der Datei `gelernt.json`. Mit „Vergiss, was du gelernt hast“ löschst du es wieder.
 
@@ -199,13 +199,13 @@ Welchen Dienst du nimmst, entscheidest du selbst. Die Tabelle zeigt nur die Unte
 - Im Spiel unter **Speaks up** **Only when asked** wählen, damit der Begleiter nicht ungefragt redet.
 - Bei **„429“** oder **„Rate-Limit“** kurz warten, Modell wechseln oder Guthaben aufladen.
 - Der **Budget-Regler** im Spiel begrenzt nur Spiel-Credits, nicht die Token deines KI-Anbieters.
-- Nutze nur offizielle Anbieter-Seiten und lege deinen Schlüssel nie öffentlich ab. Der Schlüssel steht nur in deiner `config.json` (ein ChatGPT-Zugang in `chatgpt-zugang.txt`). Aus dem Protokoll entfernt Wingvox Schlüssel, die es erkennt. Schau trotzdem hinein, bevor du es verschickst.
+- Nutze nur offizielle Anbieter-Seiten und lege deinen Schlüssel nie öffentlich ab. Der Schlüssel steht nur in deiner `config.json` (ein ChatGPT-Zugang in `chatgpt-zugang.txt`).
 
 ---
 
-## 4c. Protokoll – was Wingvox tut
+## 4c. Funk ansehen
 
-Auf der **Brücke** siehst du den Funk deiner Crew. Mit **„Technik zeigen“** kommen die technischen Meldungen dazu. Alles steht zusätzlich mit Uhrzeit in der Datei `wingvox-protokoll.txt` neben Wingvox. Erkannte API-Schlüssel werden entfernt. Bei 1 MB wird die alte Datei zu `wingvox-protokoll.alt`. Unter **Einstellungen** öffnet **„Protokolldatei öffnen“** die Datei.
+Auf der **Brücke** siehst du den Funk deiner Crew. Mit **„Technik zeigen“** kommen die technischen Meldungen dazu. Beides ist weg, wenn du Wingvox beendest. In eine Protokolldatei schreibt Wingvox nichts.
 
 ## 4d. Probefunk (ohne Spiel)
 
@@ -252,7 +252,7 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 | **Spiel nicht gefunden** | Trage unter **Einstellungen** bei **„Spielordner“** den Ordner von Galaxy Unwritten (dort liegt die Spiel-EXE bzw. die `.mcpb`-Datei) ein. |
 | **Lokale KI läuft nicht** | Klicke auf **„Etwas klappt nicht?“**. Hilft das nicht, klicke unter **KI → „Alle Dienste und Feinheiten“** auf **„Prüfen und reparieren“**. |
 | **Windows meldet, dass „WebView2 Runtime“ fehlt** | Das ist eine kostenlose Komponente von Microsoft, mit der Wingvox sein Fenster zeigt. Klicke auf **Ja**, öffne die geladene Datei und starte Wingvox neu. |
-| **Wingvox startet nicht / schließt sich** | Öffne `%LOCALAPPDATA%\WingVox\startup.log` und `wingvox-fehler.txt` neben der Programmdatei; starte zur genaueren Diagnose `Wingvox.exe -diagnose`. Schau hinein, bevor du ein Protokoll verschickst. |
+| **Wingvox startet nicht / schließt sich** | Starte den PC neu und versuche es noch einmal. Klappt es nicht, beschreibe den Fehler im Discord, am besten mit einem Bild des Fehlerfensters. |
 
 ---
 
@@ -261,7 +261,7 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 - **Datenschutz:** Der Autor bekommt keine Daten, es gibt keine Telemetrie. Ein KI-Dienst im Internet bekommt deine Funksprüche, Spieldaten und, wenn die Crew hinschaut, Inhalte des Spielbildschirms. Alles Genaue steht unter **Einstellungen → „Datenschutz ansehen“** und im [Datenschutzhinweis](internal/webui/seite/DATENSCHUTZ.txt).
 - **Alter:** Viele KI-Dienste sind erst ab 18 Jahren erlaubt, auch OpenRouter.
 - **Schlüssel bleibt lokal:** Dein API-Schlüssel wird nur in `config.json` auf deinem PC gespeichert und nur an den von dir gewählten Anbieter geschickt. Im Lokal-Modus brauchst du nur für den Storyteller einen Schlüssel.
-- **Protokolldatei:** Jeder Protokolleintrag wird zusätzlich in `wingvox-protokoll.txt` geschrieben; erkannte Zugangsdaten werden entfernt. Schau hinein, bevor du sie verschickst.
+- **Keine Protokolldateien:** Wingvox schreibt nicht mit, was passiert. Nur Testversionen tun das, das steht dann im Fenster.
 - **Direkte Verbindungen:** Wingvox spricht mit dem Spiel auf deinem PC (lokaler MCP-Server), mit deinem KI-Dienst bzw. deiner lokalen Ollama-Instanz, mit GitHub (Updates, Ollama) und mit Hugging Face (nur beim Laden eines Modells).
 - **Quellcode liegt bei:** Der vollständige Quellcode ist offen einsehbar und kann in [BUILD.md](BUILD.md) selbst gebaut werden.
 - **Lizenz:** Wingvox ist freie/Open-Source-Software unter der **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas, siehe [LICENSE](LICENSE)). Wer Wingvox verändert und weitergibt, muss den Quellcode offen und unter der GNU GPLv3 lassen.

@@ -404,7 +404,7 @@ async function hilfeZeigen() {
   if (gesperrt()) return ersteHilfe();
   const d = $("hilfe"), text = el("p", { class: "ergebnis", role: "status" }, L("Wingvox prüft KI und Spiel. Das dauert bis zu einer Minute …", "Wingvox is checking the AI and the game. This takes up to a minute …"));
   d.replaceChildren(el("h2", { id: "hilfeTitel" }, L("Prüfung", "Check")), text, spielEinstellungen(), el("div", { class: "reihe" }, el("button", { class: "haupt", onclick: () => d.close() }, L("Schließen", "Close")),
-    el("button", { class: "neben", onclick: () => aktion("protokollDatei") }, L("Protokolldatei öffnen", "Open log file"))));
+    S.mitschnitt ? el("button", { class: "neben", onclick: () => aktion("protokollDatei") }, L("Protokolldatei öffnen", "Open log file")) : ""));
   d.showModal();
   text.textContent = await aktion("hilfe") || (meldung ? meldung.text : L("Die Prüfung wurde abgebrochen.", "The check was stopped."));
 }
@@ -474,7 +474,7 @@ function sparKarte() {
 function orLimit() {
   const e = S.einstellungen, wert = e.openrouterLimit || 0, echt = e.openrouterEcht;
   if (!e.verbunden.includes("openrouter")) return null;
-  const wahl = [[0, echt ? L(`Automatisch: ${echt} am Tag laut OpenRouter`, `Automatic: ${echt} a day according to OpenRouter`) : L("Automatisch (sonst 50 am Tag)", "Automatic (otherwise 50 a day)")], [1000, L("1000 am Tag (Guthaben gekauft)", "1000 a day (credits purchased)")], [-1, L("Wingvox bremst nicht, nur OpenRouter", "Wingvox does not slow down, only OpenRouter's own")]];
+  const wahl = [[0, echt ? L(`Automatisch: ${echt} am Tag laut OpenRouter`, `Automatic: ${echt} a day according to OpenRouter`) : L("Automatisch (sonst 50 am Tag)", "Automatic (otherwise 50 a day)")], [1000, L("1000 am Tag (Guthaben gekauft)", "1000 a day (credits purchased)")], [-1, L("Wingvox bremst nicht, nur OpenRouter", "Wingvox sets no limit, only OpenRouter does")]];
   if (!wahl.some(w => w[0] === wert)) wahl.push([wert, L(`${wert} am Tag (eigener Wert)`, `${wert} a day (custom value)`)]);
   return el("div", { class: "abstand" }, zeile(L("OpenRouter-Tageslimit", "OpenRouter daily limit"),
     el("select", { id: "orLimit", disabled: gesperrt(), onchange: ev => speichere({ openrouterLimit: Number(ev.target.value) }) }, ...wahl.map(([w, t]) => el("option", { value: w, selected: w === wert }, t))),
@@ -497,7 +497,7 @@ function crewSeite() {
       el("h2", {}, belegt ? L("Deine Crew", "Your crew") : L("Noch ist niemand dabei", "Nobody is here yet")),
       el("div", { class: "plaetze" }, ...Array.from({ length: plaetze }, (_, i) => platz(i))),
       zeile(L("Einladung", "Invitation"), el("input", { id: "einladung", disabled: zu, placeholder: L("Hier einfügen (Strg+V)", "Paste here (Ctrl+V)"), onpaste: einladung }), L("Nur nötig, wenn die Suche niemanden findet: Kopiere im Spiel den Einladungstext.", "Only needed if the search finds nobody: copy the invitation text in the game.")),
-      el("div", { class: "gruppen" }, schalter("storyteller", L("Erzähler mitnehmen", "Bring the storyteller"), L("Steuert die Living Story im Spiel. Er läuft immer über einen KI-Dienst im Internet, auch wenn deine Crew auf deinem PC denkt. Den Zugang richtest du unter KI ein.", "Runs the Living Story in game. It always uses an AI service on the internet, even if your crew thinks on your PC. Set up the access under AI.")))];
+      el("div", { class: "gruppen" }, schalter("storyteller", L("Erzähler mitnehmen", "Bring the storyteller"), L("Steuert die Living Story im Spiel. Er braucht einen KI-Dienst im Internet. Schaltest du ihn ein, gehen Gespräche mit den Figuren an diesen Dienst, auch wenn deine Crew auf deinem PC denkt. Den Zugang richtest du unter KI ein.", "Runs the Living Story in game. It needs an AI service on the internet. If you turn it on, conversations with the characters go to that service, even if your crew thinks on your PC. Set up the access under AI.")))];
   });
 }
 
@@ -526,8 +526,9 @@ function erzaehlerTeil() {
   const knopf = a => el("button", { role: "radio", "aria-checked": String(a.id === id), disabled: zu, onclick: () => nimm(a.id) }, el("strong", {}, a.id.startsWith("openrouter") ? a.name : a.name.replace(/ \(.*\)$/, "")), el("small", {}, dienstKurz(a.id)));
   return [el("h2", { class: "schritt" }, L("Schritt 2: API-Zugang für den Storyteller", "Step 2: API access for the storyteller")),
     el("p", {}, L("Die KI auf deinem PC reicht für die Crew, aber nicht für eine gute Geschichte. Darum bekommt der Storyteller einen eigenen API-Zugang zu einem großen Modell im Internet.", "The AI on your PC is enough for the crew, but not for a good story. So the storyteller gets its own API access to a large model on the internet.")),
+    el("p", {}, el("strong", {}, L("Mit dem Storyteller gehen deine Gespräche mit den Figuren und Spieldaten ins Internet, auch bei lokaler KI. ", "With the storyteller, your conversations with the characters and game data go to the internet, even with local AI. ")), L("Der gewählte Dienst bekommt sie. Willst du das nicht, schalte unter Crew den Erzähler aus.", "The service you choose receives them. If you do not want that, turn off the storyteller under Crew.")),
     el("ul", { class: "aufgaben" },
-      el("li", {}, el("strong", {}, L("Auf deinem PC: ", "On your PC: ")), L("Helfer, Begleiter und Schiffe, die du wegen eines Auftrags anfunkst.", "helper, companions and ships you call about a job.")),
+      el("li", {}, el("strong", {}, L("Auf deinem PC: ", "On your PC: ")), L("Helfer und Begleiter. Auch Schiffe, die du wegen eines Auftrags anfunkst, antworten meist von hier. Der Dienst des Storytellers erfährt aber, was sie gesagt haben.", "helper and companions. Ships you call about a job usually answer from here too, but the storyteller's service is told what they said.")),
       el("li", {}, el("strong", {}, L("Über den API-Zugang: ", "Through the API access: ")), L("die Geschichte mit ihren Figuren, Anrufen, Briefen und Missionen.", "the story with its characters, calls, letters and missions.")),
       el("li", {}, el("strong", {}, L("Ohne API-Zugang: ", "Without API access: ")), L("Figuren antworten, wenn du sie anfunkst, aber es gibt keine Geschichte.", "characters answer when you call them, but there is no story."))),
     bereit && !S.fehler ? el("p", { class: "ergebnis gut" }, L("Der Storyteller ist eingerichtet: ", "The storyteller is set up: ") + d.name + (S.erzGrenze ? L(`, heute ${S.erzHeute} von etwa ${S.erzGrenze} Anfragen`, `, ${S.erzHeute} of about ${S.erzGrenze} requests today`) : "")) : null,
@@ -726,7 +727,7 @@ function optionenSeite() {
       [L("Nach Updates suchen", "Check for updates"), async () => { const t = await aktion("updateSuchen"); if (t) melde(t, true); }, L("Du hast Version ", "You have version ") + S.version + "."],
       [L("Was ist neu?", "What is new?"), neuerungenZeigen, L("Zeigt, was diese Version besser macht.", "Shows what this version does better.")],
       [L("Gedächtnis löschen", "Delete memory"), async () => { const t = await aktion("vergessen"); if (t) melde(t, true); }, L("Die lokale KI merkt sich auf deinem PC, was du der Crew erzählst. Hier löschst du es.", "The local AI remembers on your PC what you tell the crew. Delete it here.")],
-      [L("Protokolldatei öffnen", "Open log file"), () => aktion("protokollDatei"), L("Zum Mitschicken, wenn dir jemand hilft.", "To send along when somebody helps you.")],
+      ...(S.mitschnitt ? [[L("Protokolldatei öffnen", "Open log file"), () => aktion("protokollDatei"), L("Nur in Testversionen.", "Only in test versions.")]] : []),
       [L("Lizenzen ansehen", "Show licences"), lizenzenZeigen, L("Wingvox, eingebaute Teile und KI-Modelle.", "Wingvox, built-in components and AI models.")],
       [L("Datenschutz ansehen", "Show privacy notice"), datenschutzZeigen, L("Welche Daten wohin gehen.", "Which data goes where.")],
       [L("Wingvox beenden", "Quit Wingvox"), () => aktion("beenden"), L("Trennt auch die Crew.", "Also disconnects the crew.")]

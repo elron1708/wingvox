@@ -12,7 +12,7 @@ func ZeigeFehlerdialog(titel, text string) {
 	fmt.Fprintf(os.Stderr, "%s: %s\n", titel, text)
 }
 
-// FehlerDialog gibt einen Text mit Ursache und Pfaden aus.
+// FehlerDialog gibt einen Text mit der Ursache aus.
 func FehlerDialog(kurz string, err error) {
-	ZeigeFehlerdialog("Wingvox – Fehler", fmt.Sprintf("%s\n\nUrsache: %v\n\nProtokoll: %s\nFehlerdatei: %s", kurz, err, Path(), ErrorPath()))
+	ZeigeFehlerdialog("Wingvox – Fehler", dialogText(kurz, err))
 }

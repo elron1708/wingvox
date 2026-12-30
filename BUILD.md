@@ -76,4 +76,4 @@ Der Starttest (`.github/scripts/starttest.ps1`) prüft u. a.: frischer Start ohn
 
 ## 7. Startdiagnose
 
-Wingvox schreibt früh und dauerhaft nach `%LOCALAPPDATA%\WingVox\startup.log` (falls nicht beschreibbar, Ausweichpfad in `%TEMP%`). Fehler landen zusätzlich in `wingvox-fehler.txt` neben der Programmdatei. Mit `Wingvox.exe -diagnose` werden ausführliche Schrittmeldungen in `startup.log` ergänzt. Zugangsdaten/Schlüssel werden vor dem Schreiben redigiert. Nach einem Absturz erscheint zusätzlich ein sichtbarer Fehlerdialog.
+Veröffentlichte Versionen schreiben keine Protokolldateien. Testversionen (`-X main.mitschneiden=…`) und Starts mit der Umgebungsvariable `WINGVOX_STARTTEST=1` (nur für den Starttest) schreiben `wingvox-protokoll.txt`, `%LOCALAPPDATA%\WingVox\startup.log` und `wingvox-fehler.txt`, mit `-diagnose` ausführlicher. Schlüssel werden vor dem Schreiben entfernt. Nach einem Absturz erscheint immer ein Fenster mit der Ursache.
