@@ -285,6 +285,7 @@ func (a *app) ticker() {
 					snap.AnfragenHeute = a.cfg.AnfragenHeute
 				}
 				a.uebernehmeSnapshot(snap)
+				a.nimmEntlasseneHeraus(c)
 				if !snap.Laeuft && !a.stopping {
 					a.mu.Lock()
 					same := a.ctrl == c
@@ -348,6 +349,21 @@ func (a *app) setzeStatus(detail string) {
 		a.statusDetail = detail
 	}
 	a.aktualisiereTrayStatus()
+}
+
+// nimmEntlasseneHeraus: Wen der Spieler im Spiel entlaesst, den sucht Wingvox
+// beim naechsten Start nicht mehr.
+func (a *app) nimmEntlasseneHeraus(c *crewGroup) {
+	geaendert := false
+	for _, n := range c.Entlassene() {
+		geaendert = a.cfg.OhneBegleiter(n) || geaendert
+	}
+	if !geaendert {
+		return
+	}
+	if err := a.sichere(); err != nil {
+		startuplog.Errorf("GUI: Crew ohne entlassenen Begleiter nicht gespeichert: %v", err)
+	}
 }
 
 func (a *app) uebernehmeSnapshot(snap companion.Snapshot) {

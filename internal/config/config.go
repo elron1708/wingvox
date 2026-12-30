@@ -454,6 +454,29 @@ func (c Config) Crew() ([]string, error) {
 	return names, nil
 }
 
+// OhneBegleiter nimmt einen entlassenen Begleiter aus der Crew. Der letzte
+// bleibt stehen, sonst waere Wingvox nicht mehr eingerichtet.
+func (c *Config) OhneBegleiter(name string) bool {
+	var bleibt []string
+	weg := false
+	for _, n := range append([]string{c.BegleiterName}, c.Weitere[:]...) {
+		if n = strings.TrimSpace(n); n == "" {
+			continue
+		}
+		if strings.EqualFold(n, strings.TrimSpace(name)) {
+			weg = true
+			continue
+		}
+		bleibt = append(bleibt, n)
+	}
+	if !weg || len(bleibt) == 0 {
+		return false
+	}
+	c.BegleiterName, c.Weitere = bleibt[0], [7]string{}
+	copy(c.Weitere[:], bleibt[1:])
+	return true
+}
+
 // OnboardingNoetig meldet, ob beim Start noch das Onboarding-Fenster faellig ist.
 func (c Config) OnboardingNoetig() bool { return !c.OnboardingAbgeschlossen }
 

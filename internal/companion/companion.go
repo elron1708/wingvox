@@ -12,6 +12,7 @@ import (
 	"galaxyspar/internal/startuplog"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -79,6 +80,7 @@ type Snapshot struct {
 	Geschwiegen       int        `json:"geschwiegen"`   // Ereignisse ohne Modellanfrage
 	LetzterSpruch     string     `json:"letzterSpruch"` // zuletzt gesprochener Text
 	LetzterSpruchAm   time.Time  `json:"letzterSpruchAm"`
+	Entlassen         bool       `json:"entlassen,omitempty"` // es gibt ihn im Spiel nicht mehr
 }
 
 // Fehler ist ein uebersetzter Fehler mit einfacher Erklaerung und Tipp.
@@ -207,6 +209,7 @@ type Controller struct {
 	dringend        bool                 // Warnung, die keine Sprechpause abwartet
 	verlust         schiffsverlust       // noch nicht gemeldet
 	getrennt        bool                 // der Spieler hat ihn im Spiel getrennt
+	entlassen       bool                 // waehrend der Sitzung entlassen, geschuetzt durch mu
 	spielFehler     string               // Begruendung der letzten Absage des Spiels
 	laufend         map[string]string    // letzter Befehl je Schiff
 	rueckrufe       map[string]rueckruf  // zurueckgerufene Schiffe, bis sie wirklich kommen
@@ -346,7 +349,7 @@ func (c *Controller) Start(ctx context.Context) error {
 	c.status = StatusVerbinde
 	c.statusText = c.t("Verbindung zum Spiel wird aufgebaut.")
 	c.dauerWartenAus = false
-	c.getrennt = false
+	c.getrennt, c.entlassen = false, false
 	c.stand++
 	name := cfg.BegleiterName
 	c.mu.Unlock()
@@ -434,6 +437,7 @@ func (c *Controller) Snapshot() Snapshot {
 		Geschwiegen:       c.geschwiegen,
 		LetzterSpruch:     c.letzterSpruch,
 		LetzterSpruchAm:   c.letzterSpruchAm,
+		Entlassen:         c.entlassen,
 	}
 	if s.Protokoll == nil {
 		s.Protokoll = []LogEntry{}
@@ -547,6 +551,19 @@ func (c *Controller) lauf(ctx context.Context) {
 		c.protokoll("info", c.t("Begleiter gestoppt."))
 		return
 	}
+	if c.getrennt && c.fehltImSpiel() {
+		c.setzeStatus(StatusGetrennt, c.t("Im Spiel entlassen."))
+		if c.uebernommen {
+			c.protokoll("info", c.t("Begleiter %q wurde im Spiel entlassen und ist nicht mehr in der Crew. Lädst du ihn wieder ein, findet ihn „Im Spiel suchen“.", c.cfg.BegleiterName))
+			c.mu.Lock()
+			c.entlassen = true
+			c.stand++
+			c.mu.Unlock()
+		} else {
+			c.protokoll("info", c.t("Begleiter %q gibt es in diesem Spielstand nicht. Die übrige Crew fliegt ohne ihn.", c.cfg.BegleiterName))
+		}
+		return
+	}
 	if c.getrennt {
 		c.setzeStatus(StatusGetrennt, c.t("Im Spiel getrennt."))
 		c.protokoll("info", c.t("Begleiter %q wurde im Spiel getrennt. Soll er zurückkommen, klicke auf „Crew trennen“ und danach auf „Crew verbinden“.", c.cfg.BegleiterName))
@@ -603,7 +620,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 	// take_pilot mit dem Namen aus der Konfiguration (Argumentname aus dem Schema).
 	c.setzeStatus(StatusVerbinde, c.t("Begleiter %q wird übernommen.", c.cfg.BegleiterName))
 	if err := c.uebernehmeGeduldig(ctx, tools); err != nil {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || c.getrennt {
 			return nil
 		}
 		return err
@@ -666,6 +683,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 
 	var history []provider.Message
 	letztesEreignisNorm := ""
+	var sitzGeholt time.Time
 	for {
 		if ctx.Err() != nil || c.getrennt {
 			return nil
@@ -678,6 +696,17 @@ func (c *Controller) schleife(ctx context.Context) error {
 			}
 			if spielZu(err.Error()) {
 				return ohneSpielstand(sprache)
+			}
+			if sitzVerloren(err.Error()) && time.Since(sitzGeholt) > time.Minute {
+				sitzGeholt = time.Now()
+				c.protokoll("info", c.t("Verbindung zum Begleiter %q wird erneuert …", c.cfg.BegleiterName))
+				if err := c.uebernehmeGeduldig(ctx, tools); err == nil {
+					continue
+				} else if ctx.Err() != nil || c.getrennt {
+					return nil
+				} else {
+					return err
+				}
 			}
 			return &Fehler{
 				Titel:   c.t("Das Warten auf ein Ereignis hat nicht geklappt."),
@@ -705,6 +734,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		c.merkeRedewunsch(ereignis)
 		if IstStorytellerName(c.cfg.BegleiterName) {
 			c.erz.lerne(ereignis)
+			c.erz.missionen.merkeMissionen(ereignis)
 		}
 		c.klasse = c.klassifiziere(ereignis)
 		c.frage, c.gehandelt, c.gemahnt, c.gemahntSchiff, c.befohlen = "", false, false, false, nil
@@ -808,7 +838,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), kompaktEreignis) + nachtrag + c.funkbericht()
 		if !c.istLokal() && IstStorytellerName(c.cfg.BegleiterName) {
-			nachricht += c.wessenSchiffe()
+			nachricht += c.wessenSchiffe() + c.missionsLage(ereignis)
 		}
 		// Kleine Modelle vergessen gern das Nachschlagen: passenden Abschnitt
 		// aus dem lokalen Handbuch gleich mitgeben (spart auch eine Runde).
@@ -962,7 +992,46 @@ func spielZu(text string) bool {
 // istTrennung: Der Spieler hat im Spiel auf „Disconnect“ geklickt. Das gilt,
 // Wingvox holt sich den Sitz nicht von selbst zurueck.
 func istTrennung(text string) bool {
-	return strings.Contains(strings.ToLower(text), "disconnected this companion")
+	low := strings.ToLower(text)
+	return strings.Contains(low, "disconnected this companion") || strings.Contains(low, "sent you away")
+}
+
+func sitzVerloren(text string) bool {
+	return strings.Contains(strings.ToLower(text), "take a pilot first")
+}
+
+// begleiterListe liest die Antwort von pilots. ok heisst: Es ist diese Liste.
+func begleiterListe(text string) (namen []string, ok bool) {
+	var doc struct {
+		OK      *bool                    `json:"ok"`
+		Pilots  *[]struct{ Name string } `json:"pilots"`
+		Galaxie string                   `json:"galaxy"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(text)), &doc) != nil || doc.Pilots == nil || doc.OK != nil && !*doc.OK || doc.Galaxie == "" {
+		return nil, false
+	}
+	for _, p := range *doc.Pilots {
+		namen = append(namen, p.Name)
+	}
+	return namen, true
+}
+
+// fehltImSpiel fragt nach, ob es den Begleiter noch gibt. „Disconnect“ trennt
+// ihn nur, entlassen steht er nicht mehr in der Liste. Im Zweifel gibt es ihn.
+func (c *Controller) fehltImSpiel() bool {
+	if IstStorytellerName(c.cfg.BegleiterName) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	res, err := c.host.CallTool(ctx, "pilots", map[string]any{})
+	if err != nil || res == nil || res.IsError {
+		return false
+	}
+	namen, ok := begleiterListe(res.Text())
+	return ok && !slices.ContainsFunc(namen, func(n string) bool {
+		return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(c.cfg.BegleiterName))
+	})
 }
 
 // sitzTakt und sitzGeduld: Nach einem Neustart haelt das Spiel den alten Sitz
@@ -976,6 +1045,9 @@ func (c *Controller) uebernehmeGeduldig(ctx context.Context, tools []mcp.Tool) e
 		err := c.uebernehme(ctx, tools)
 		var f *Fehler
 		if !errors.As(err, &f) || !f.Belegt || time.Now().After(ende) {
+			if f != nil && !f.Belegt && !f.Ruhig && c.fehltImSpiel() {
+				c.getrennt = true // entlassen, als Wingvox nicht lief
+			}
 			return err
 		}
 		if !gemeldet {
@@ -1157,6 +1229,13 @@ func (c *Controller) warten(ctx context.Context, waitTool mcp.Tool) (string, err
 			c.getrennt = c.getrennt || istTrennung(grund)
 			return "", errors.New(grund)
 		}
+		if namen, liste := begleiterListe(text); liste && !strings.Contains(text, `"events"`) {
+			// Ohne Sitz antwortet das Spiel auf wait mit der Liste der Begleiter.
+			if !slices.ContainsFunc(namen, func(n string) bool { return strings.EqualFold(n, c.cfg.BegleiterName) }) {
+				c.getrennt = true
+			}
+			return "", errors.New("take a pilot first")
+		}
 		return text, nil
 	}
 	ergebnis := func(text string) string {
@@ -1175,7 +1254,7 @@ func (c *Controller) warten(ctx context.Context, waitTool mcp.Tool) (string, err
 			if ctx.Err() != nil {
 				return "", ctx.Err()
 			}
-			if c.getrennt || spielZu(err.Error()) {
+			if c.getrennt || spielZu(err.Error()) || sitzVerloren(err.Error()) {
 				return "", err
 			}
 			c.dauerWartenAus = true
@@ -1473,6 +1552,10 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		wartet, actGescheitert := false, false
 		for tcIdx, tc := range antwort.ToolCalls {
 			c.sayErsatz = ""
+			if istStory && !istLokal {
+				tc = c.alsAct(tc)
+				history[assistent].ToolCalls[tcIdx] = tc
+			}
 			tName := strings.TrimSpace(tc.Name)
 			if !istLokal && (strings.EqualFold(tName, "wait") || istStory && leererAkt(tc)) {
 				hinweis := "Wingvox wartet. Das nächste Ereignis kommt als neue Nachricht."
@@ -1886,6 +1969,12 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			c.protokoll("info", c.t("Der Storyteller verbessert seine Szene: %s", problem))
 			return c.t("Fehler: %s", problem)
 		}
+		if !c.istLokal() {
+			if problem := c.richteRegie(ctx, mcpTools, args); problem != "" {
+				c.protokoll("info", c.t("Der Storyteller verbessert seine Szene: %s", kurzText(problem, 240)))
+				return c.t("Fehler: %s", problem)
+			}
+		}
 	}
 	if c.istLokal() && !istStory {
 		if strings.EqualFold(tool.Name, "look") && !c.aktuelleAnfrageChat {
@@ -2062,7 +2151,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			// Eine Absage gehoert zum Erzaehlen: Das Modell liest den Grund und macht es
 			// anders. Rot erschien sie wie ein Fehler, den der Spieler beheben muss.
 			c.protokoll("info", c.t("Das Spiel hat eine Szene abgelehnt: %s", kurzText(text, 240)))
-			return c.t("Fehler: %s", c.ergebnisFuersModell(text)) + c.regieHinweis(args, text)
+			return c.t("Fehler: %s", c.ergebnisFuersModell(text)) + c.regieHinweis(args, text) + c.missionsHinweis(text)
 		}
 		c.protokoll("fehler", c.t("Werkzeug %s hat einen Fehler gemeldet: %s Was du jetzt tust: Prüfe die Eingabe des Modells oder drücke Stopp und Start.", tool.Name, kurzText(text, 200)))
 		return c.t("Fehler: %s", c.ergebnisFuersModell(text))
@@ -2089,7 +2178,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 	if istAct {
 		if rueck := c.merkeSzene(args, text); rueck != "" {
-			return rueck
+			return rueck + c.missionsHinweis(text)
 		}
 	}
 	if strings.EqualFold(tool.Name, "order") {
@@ -2116,7 +2205,10 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		c.protokoll("aktion", c.t("Werkzeug %s benutzt – Ergebnis: %s", tool.Name, kurzText(text, 160)))
 	}
 	if istAct {
-		return c.ergebnisFuersModell(text) + c.regieHinweis(args, text)
+		return c.ergebnisFuersModell(text) + c.regieHinweis(args, text) + c.missionsHinweis(text)
+	}
+	if istStory && !c.istLokal() {
+		c.erz.missionen.merkeMissionen(text) // see nennt Orte mit Namen und Nummer
 	}
 	return c.ergebnisFuersModell(text)
 }

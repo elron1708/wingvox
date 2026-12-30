@@ -275,7 +275,10 @@ var reFragtSinn = regexp.MustCompile(`(?i)\b(?:fragt|frage|wie ?viele?|wissen|as
 // Antwort, dann gilt der alte Weg.
 func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	d := c.deuteSatz(ctx, tools)
-	if d == nil || d.art != artFrage {
+	if d == nil {
+		return c.nurAngriff(tools)
+	}
+	if d.art != artFrage {
 		return d
 	}
 	// „Wie lange brauchst du, oder hol mal alle Schiffe her“: Neben der Frage
@@ -290,6 +293,34 @@ func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	c.frage = ganz
 	if befehl != nil && befehl.art == artBefehl && len(befehl.auftraege) > 0 {
 		return befehl
+	}
+	return d
+}
+
+var (
+	reGeleit     = regexp.MustCompile(`(?i)geleit|begleitschutz|eskort|\bescort`)
+	reFolgen     = regexp.MustCompile(`(?i)\bfolg|\bfollow`)
+	reNurAngriff = regexp.MustCompile(`(?i)^(?:angriff|angreifen|attacke|feuer(?: frei)?|attack|open fire|fire)$`)
+)
+
+// nurAngriff: Bei „Nova, Angriff.“ gab das Modell keinen Befehl an, und danach
+// probierte es mit Werkzeugen wahllos Handel und Bergbau aus.
+func (c *Controller) nurAngriff(tools []mcp.Tool) *deutung {
+	worte := strings.Trim(c.frage, " .!,")
+	if len(worte) >= len(c.cfg.BegleiterName) && strings.EqualFold(worte[:len(c.cfg.BegleiterName)], c.cfg.BegleiterName) {
+		worte = strings.Trim(worte[len(c.cfg.BegleiterName):], " .!,")
+	}
+	if !reNurAngriff.MatchString(worte) || !slices.ContainsFunc(c.befehlsarten(tools), func(a befehlsart) bool { return a.wort == "attack" }) {
+		return nil
+	}
+	d := &deutung{sinn: worte, art: artBefehl}
+	for _, s := range nachKennung(c.buch.mitKennung()) {
+		if id := fmt.Sprint(s["id"]); id != fmt.Sprint(c.buch.spieler["id"]) && !c.unbewaffnet[id] {
+			d.auftraege = append(d.auftraege, auftrag{s, "attack", ""})
+		}
+	}
+	if len(d.auftraege) == 0 {
+		return nil
 	}
 	return d
 }
@@ -482,6 +513,17 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 				if o.What == "" {
 					roh.Orders[i].What = c.frage
 				}
+			}
+		}
+	}
+	if reGeleit.MatchString(c.frage) && !reFolgen.MatchString(c.frage) && slices.Contains(worte, "protect") {
+		for i, o := range roh.Orders {
+			if o.Order != "follow" {
+				continue
+			}
+			roh.Orders[i].Order = "protect" // „Gib mir Begleitschutz“: Mitfliegen allein schuetzt nicht
+			if strings.EqualFold(strings.TrimSpace(o.What), strings.TrimSpace(c.cfg.BegleiterName)) {
+				roh.Orders[i].What = ""
 			}
 		}
 	}

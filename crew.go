@@ -199,11 +199,24 @@ type PilotStatus struct {
 	Wann   time.Time
 }
 
+// Entlassene nennt, wen der Spieler waehrend der Sitzung im Spiel entlassen hat.
+func (g *crewGroup) Entlassene() (namen []string) {
+	for _, p := range g.pilots {
+		if s := p.Snapshot(); s.Entlassen {
+			namen = append(namen, s.BegleiterName)
+		}
+	}
+	return
+}
+
 // StatusListe liefert den Zustand jedes Begleiters in der konfigurierten Reihenfolge.
 func (g *crewGroup) StatusListe() []PilotStatus {
 	out := make([]PilotStatus, 0, len(g.pilots))
 	for _, p := range g.pilots {
 		s := p.Snapshot()
+		if s.Entlassen {
+			continue
+		}
 		out = append(out, PilotStatus{
 			Name:   s.BegleiterName,
 			Status: s.Status,
@@ -220,7 +233,7 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 	var out companion.Snapshot
 	var logs []companion.LogEntry
 	var version uint64
-	active, token, gespart, still := 0, 0, 0, 0
+	active, token, gespart, still, crew := 0, 0, 0, 0, len(g.pilots)
 	var failed companion.Snapshot
 	for i, p := range g.pilots {
 		s := p.Snapshot()
@@ -229,6 +242,9 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 		}
 		if s.Laeuft {
 			active++
+		}
+		if s.Entlassen {
+			crew--
 		}
 		if s.Fehler != "" {
 			failed = s
@@ -247,7 +263,7 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 	out.LogVersion = version
 	out.SitzungToken, out.GespartToken, out.Geschwiegen = token, gespart, still
 	if len(g.pilots) > 1 {
-		out.StatusText = fmt.Sprintf("%d/%d  ·  %s  ·  %s", active, len(g.pilots), out.BegleiterName, out.StatusText)
+		out.StatusText = fmt.Sprintf("%d/%d  ·  %s  ·  %s", active, crew, out.BegleiterName, out.StatusText)
 	}
 	if failed.Fehler != "" {
 		out.Fehler = failed.BegleiterName + ": " + failed.Fehler
