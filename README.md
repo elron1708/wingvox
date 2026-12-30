@@ -36,7 +36,7 @@ Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen �
 
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto, kein Anfragelimit eines Anbieters; nur der Storyteller braucht zusätzlich einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig).
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; nur der Storyteller braucht zusätzlich einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
 2. **Spiel:** Galaxy Unwritten starten und den Spielstand laden.
 3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
 4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.
@@ -53,13 +53,13 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **Deutsch**
 
-- **Keine zu festen Versprechen mehr:** Texte wie „kein Limit“ oder „nie“ sagen jetzt genauer, was gilt und wo es Ausnahmen gibt.
+- **Keine zu festen Versprechen mehr:** Aussagen wie „kein Limit“ oder „nie“ sind gestrichen oder nennen jetzt die Ausnahmen. Für Dienste im Internet gelten immer die Limits des Anbieters.
 - **Hinweis: KI kann sich irren:** Er steht jetzt in den Einstellungen und in der Anleitung.
 - **Protokoll:** Wingvox erkennt und entfernt mehr Arten von Schlüsseln. Schau trotzdem hinein, bevor du ein Protokoll verschickst.
 
 **English**
 
-- **No more overly firm promises:** texts such as “no limit” or “never” now say more precisely what applies and where there are exceptions.
+- **No more overly firm promises:** statements such as “no limit” or “never” are gone or now name the exceptions. Services on the internet always have the limits of the provider.
 - **Note: AI can be wrong:** it is now shown in the settings and in the manual.
 - **Log:** Wingvox recognises and removes more kinds of keys. Still, look into a log before you send it to anybody.
 

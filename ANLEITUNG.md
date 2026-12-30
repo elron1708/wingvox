@@ -18,7 +18,7 @@ Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen 
 
 ### Der geführte Start – Schritt für Schritt
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto, kein Anfragelimit eines Anbieters, siehe Abschnitt 4) und **„Dienst im Internet“** (eigenes Konto nötig). Wingvox zeigt dazu, was deine Grafikkarte schafft, und bei jedem Dienst Limit und Regeln.
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig, siehe Abschnitt 4) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters). Wingvox zeigt dazu, was deine Grafikkarte schafft, und bei jedem Dienst Limit und Regeln.
 2. **Spiel:** Starte Galaxy Unwritten und lade deinen Spielstand. Wingvox merkt das selbst.
 3. **Begleiter:** Lade im Spiel unter **„AI companions“** einen oder mehrere Begleiter ein. Wingvox findet die Namen selbst.
 4. **Losfliegen:** Klicke auf **„Losfliegen“** oder warte 45 Sekunden. Beim nächsten Mal verbindet sich Wingvox von selbst, sobald das Spiel läuft. Abschalten kannst du das unter **Einstellungen**.
@@ -183,12 +183,12 @@ Das **braucht Admin-Rechte**, senkt den Verbrauch und kostet etwas Tempo. Welche
 | --- | --- | --- | --- |
 | **OpenRouter** (nur kostenlose Modelle) | ca. 50 Anfragen/Tag gratis; mit Guthaben mehr | viele Modelle, Anmeldung mit einem Klick | Wingvox filtert auf kostenlose Modelle; Tagesanzeige im Fenster beachten |
 | **LiteRouter** (nur kostenlose Modelle) | laut Anbieter bis 200 Anfragen/Stunde, dazu ein Tageslimit je Modell | viele kostenlose Modelle | 7 Sekunden Pause je Anfrage; Texte können zum Trainieren genutzt werden |
-| **Cloudflare Workers AI** | 10.000 Neurons/Tag gratis | keine Kreditkarte nötig | Schlüssel-Feld: `ACCOUNT_ID:API_TOKEN` |
+| **Cloudflare Workers AI** | 10.000 Neurons/Tag gratis | Limit startet täglich neu | manche Modelle verlangen eine Zahlungsart; Schlüssel-Feld: `ACCOUNT_ID:API_TOKEN` |
 | **Cerebras** | nur Probeguthaben, Zahlungsmittel nötig | schnelle Antworten | danach kostenpflichtig |
 | **Hugging Face** | Guthaben oder PRO-Abo nötig | viele offene Modelle | freie Konten bekommen kein Guthaben |
 | **ChatGPT-Abo** | bezahltes Abo (Plus oder Pro) | Anmeldung ohne Schlüssel | zählt auf das Limit deines Abos |
 | **DeepSeek** | kostenpflichtig, siehe Webseite des Anbieters | schnelle Antworten | zu manchen Zeiten günstiger; Schlüssel nur einmal sichtbar |
-| **Lokal (Ollama)** | kostenlos, nur Strom | kein Konto, kein Anfragelimit eines Anbieters | Modelle 2,5–6,2 GB im Ordner `KI`; leistet bei komplexen Aufgaben weniger als die Cloud |
+| **Lokal (Ollama)** | kostenlos, nur Strom | kein Konto nötig | Tempo hängt von deinem PC ab; der Storyteller braucht einen Dienst im Internet mit dessen Limits; Modelle 2,5–6,2 GB im Ordner `KI`; leistet bei komplexen Aufgaben weniger als die Cloud |
 | **Eigene KI** | je nach Anbieter | volle Freiheit | auf eigenes Risiko; Einstellungen, „Eigene KI einbinden“ |
 
 Welchen Dienst du nimmst, entscheidest du selbst. Die Tabelle zeigt nur die Unterschiede. Richtest du zwei Dienste ein, springt der zweite ein, wenn der erste Pause macht.

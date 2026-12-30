@@ -474,7 +474,7 @@ function sparKarte() {
 function orLimit() {
   const e = S.einstellungen, wert = e.openrouterLimit || 0, echt = e.openrouterEcht;
   if (!e.verbunden.includes("openrouter")) return null;
-  const wahl = [[0, echt ? L(`Automatisch: ${echt} am Tag laut OpenRouter`, `Automatic: ${echt} a day according to OpenRouter`) : L("Automatisch (sonst 50 am Tag)", "Automatic (otherwise 50 a day)")], [1000, L("1000 am Tag (Guthaben gekauft)", "1000 a day (credits purchased)")], [-1, L("Wingvox bremst nicht, nur OpenRouter", "No limit in Wingvox, only OpenRouter's own")]];
+  const wahl = [[0, echt ? L(`Automatisch: ${echt} am Tag laut OpenRouter`, `Automatic: ${echt} a day according to OpenRouter`) : L("Automatisch (sonst 50 am Tag)", "Automatic (otherwise 50 a day)")], [1000, L("1000 am Tag (Guthaben gekauft)", "1000 a day (credits purchased)")], [-1, L("Wingvox bremst nicht, nur OpenRouter", "Wingvox does not slow down, only OpenRouter's own")]];
   if (!wahl.some(w => w[0] === wert)) wahl.push([wert, L(`${wert} am Tag (eigener Wert)`, `${wert} a day (custom value)`)]);
   return el("div", { class: "abstand" }, zeile(L("OpenRouter-Tageslimit", "OpenRouter daily limit"),
     el("select", { id: "orLimit", disabled: gesperrt(), onchange: ev => speichere({ openrouterLimit: Number(ev.target.value) }) }, ...wahl.map(([w, t]) => el("option", { value: w, selected: w === wert }, t))),
@@ -546,7 +546,7 @@ function erzaehlerTeil() {
 
 // Ein Satz je Dienst, damit niemand erst jede Webseite oeffnen muss.
 const dienstKurz = id => ({
-  cloudflare: L("Jeden Tag ein kostenloses Kontingent, keine Kreditkarte", "A free allowance every day, no credit card"),
+  cloudflare: L("Jeden Tag ein begrenztes kostenloses Kontingent", "A limited free allowance every day"),
   literouter: L("Viele kostenlose Anfragen pro Stunde, Texte können zum Trainieren genutzt werden", "Many free requests per hour, texts may be used for training"),
   cerebras: L("Testguthaben für 30 Tage, braucht eine Zahlungsart", "Trial credit for 30 days, needs a payment method"),
   "openrouter-guthaben": L("Kostet Guthaben, größte Auswahl an Modellen", "Uses paid credits, largest choice of models"),
@@ -643,7 +643,7 @@ function kiSeite() {
     const wege = [
       weg("openrouter", L("Mit OpenRouter anmelden", "Sign in with OpenRouter"), L("Es öffnet sich eine Webseite. Melde dich dort mit Google oder deiner E-Mail an und bestätige. Den Rest macht Wingvox. ", "A web page opens. Sign in there with Google or your email and confirm. Wingvox does the rest. ") + orReicht(),
         wartet === "openrouter" ? el("button", { class: "neben", onclick: () => aktion("abbrechen") }, L("Wartet auf dich, abbrechen", "Waiting for you, cancel")) : aktivOder("openrouter", el("button", { class: "haupt", disabled: zu, onclick: () => { melde(null); aktion("anmelden"); } }, L("Jetzt anmelden", "Sign in now")))),
-      weg("ollama", L("Auf deinem eigenen PC", "On your own PC"), L("Nur für Helfer und Begleiter: kein Konto, keine Kosten bei einem Anbieter und kein Anfragelimit. Es fallen nur deine Stromkosten an. Willst du auch den Storyteller, braucht er zusätzlich einen API-Zugang. Den richtest du danach in Schritt 2 ein. ", "Only for helper and companions: no account, no provider costs and no request limit. You only pay for your electricity. If you also want the storyteller, it needs API access as well. You set that up afterwards in step 2. ") + S.empfehlung,
+      weg("ollama", L("Auf deinem eigenen PC", "On your own PC"), L("Nur für Helfer und Begleiter: kein Konto nötig. Wie schnell die KI antwortet, hängt von deinem PC ab, dazu kommen deine Stromkosten. Willst du auch den Storyteller, braucht er zusätzlich einen API-Zugang, und dort gelten die Limits des Anbieters. Den richtest du danach in Schritt 2 ein. ", "Only for helper and companions: no account needed. How fast the AI answers depends on your PC, and you pay for your electricity. If you also want the storyteller, it needs API access as well, with the limits of that provider. You set that up afterwards in step 2. ") + S.empfehlung,
         S.lokalLaeuft ? el("div", {}, balken(), el("p", {}, S.lokalText)) : lokal && lokalDa ? el("strong", { class: "aktiv" }, L("In Benutzung", "In use"))
           : el("button", { class: "haupt", disabled: zu, onclick: lokalNehmen }, lokalDa ? L("Benutzen", "Use") : L("Herunterladen", "Download")))];
     wege.unshift(wege.pop());

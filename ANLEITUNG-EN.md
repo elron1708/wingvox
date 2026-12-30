@@ -2,7 +2,7 @@ Wingvox – Step by step
 
 **Quick start**
 
-1. **AI:** choose between “AI on this PC” (no account, no request limit of a provider, see section 4) and “Service on the internet” (needs your own account). Wingvox shows what your graphics card can handle, and the limit and rules of each service.
+1. **AI:** choose between “AI on this PC” (no account needed, see section 4) and “Service on the internet” (needs your own account, with the limits of the provider). Wingvox shows what your graphics card can handle, and the limit and rules of each service.
 2. **Game:** start Galaxy Unwritten and load your save. Wingvox notices by itself.
 3. **Companions:** invite one or more in the game under “AI companions”. Wingvox finds the names.
 4. **Take off:** click the button or wait 45 seconds. From then on Wingvox connects by itself whenever the game runs.
@@ -99,12 +99,12 @@ Speak freely, storyteller and learning (local AI):
 | --- | --- | --- | --- |
 | OpenRouter (free models only) | about 50 requests/day free; more with credit | many models, sign-in with one click | Wingvox filters to free models; watch the daily display in the window |
 | LiteRouter (free models only) | up to 200 requests/hour according to the provider, plus a daily limit per model | many free models | 7 second pause per request; texts may be used for training |
-| Cloudflare Workers AI | 10,000 neurons/day free | no credit card needed | key field: ACCOUNT_ID:API_TOKEN |
+| Cloudflare Workers AI | 10,000 neurons/day free | allowance restarts daily | some models require a payment method; key field: ACCOUNT_ID:API_TOKEN |
 | Cerebras | trial credit only, payment method needed | fast answers | paid afterwards |
 | Hugging Face | credit or PRO subscription needed | many open models | free accounts get no credit |
 | ChatGPT plan | paid plan (Plus or Pro) | sign-in without a key | counts towards your plan limit |
 | DeepSeek | paid, see the provider’s website | fast answers | cheaper at some times; key shown only once |
-| Local (Ollama) | free, only electricity | no account, no request limit of a provider | needs about 2.5–6.2 GB disk space and is weaker on complex tasks |
+| Local (Ollama) | free, only electricity | no account needed | speed depends on your PC; the storyteller needs a service on the internet with its limits; needs about 2.5–6.2 GB disk space and is weaker on complex tasks |
 | Your own AI | depends on the provider | full freedom | at your own risk; Settings, “Add your own AI” |
 
 You decide which service you use. The table only lists the differences. If you set up two services, the second one takes over when the first one pauses.
