@@ -83,7 +83,7 @@ If the game has already filled the graphics card, Wingvox warns before it loads 
 
 Automatic optimisations: Wingvox tunes the local model automatically, fine-tuned for the game (short answers, low memory use, unloads the model after 30 minutes of inactivity and immediately when you disconnect the crew).
 
-Honest limits: Local mode is practical and free, but weaker than a cloud model for BRAIN autonomy. For game questions and simple commands the small model is sufficient; complex multi-step tasks are better solved by cloud models.
+Honest limits: Local mode is practical and costs only electricity, but weaker than a cloud model for BRAIN autonomy. For game questions and simple commands the small model is sufficient; complex multi-step tasks are better solved by cloud models.
 
 Optional tip for quiet graphics cards: if your graphics card gets loud under load, you can lower its power limit (open a terminal as administrator): nvidia-smi -pl <watts>. This requires admin rights, lowers consumption and costs some speed. Which wattage your card allows is shown by nvidia-smi -q -d POWER.
 
