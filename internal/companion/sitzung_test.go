@@ -251,11 +251,12 @@ func TestNurEinerSprichtZurZeit(t *testing.T) {
 }
 
 // sitzung spielt einen ganzen Ablauf vom Verbinden bis zum Ende durch.
-func sitzung(t *testing.T, antworte func(name string) string) (*Controller, map[string]int) {
+func sitzung(t *testing.T, antworte func(name string) string, kollegen ...string) (*Controller, map[string]int) {
 	t.Helper()
 	rufe := map[string]int{}
 	c, _ := verkaufsCrew(t, "")
 	c.SetzeKonfigurationspfad(t.TempDir() + "/config.json")
+	c.SetzeKollegen(kollegen)
 	c.model = &drehbuchModell{antworten: []*provider.Response{{ToolCalls: []provider.ToolCall{{ID: "1", Name: "say", Arguments: `{"text":"Miner 1 gehört jetzt zu mir."}`}}}}}
 	c.host = &sitzungHost{&customCallHost{callFn: func(name string, _ map[string]any) (*mcp.ToolResult, error) {
 		rufe[name]++

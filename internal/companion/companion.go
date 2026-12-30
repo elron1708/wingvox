@@ -551,9 +551,13 @@ func (c *Controller) lauf(ctx context.Context) {
 		c.protokoll("info", c.t("Begleiter gestoppt."))
 		return
 	}
-	if c.getrennt && c.fehltImSpiel() {
+	fehlt, crewDa := false, false
+	if c.getrennt {
+		fehlt, crewDa = c.fehltImSpiel()
+	}
+	if fehlt {
 		c.setzeStatus(StatusGetrennt, c.t("Im Spiel entlassen."))
-		if c.uebernommen {
+		if c.uebernommen || crewDa {
 			c.protokoll("info", c.t("Begleiter %q wurde im Spiel entlassen und ist nicht mehr in der Crew. Lädst du ihn wieder ein, findet ihn „Im Spiel suchen“.", c.cfg.BegleiterName))
 			c.mu.Lock()
 			c.entlassen = true
@@ -1026,20 +1030,28 @@ func begleiterListe(text string) (namen []string, ok bool) {
 
 // fehltImSpiel fragt nach, ob es den Begleiter noch gibt. „Disconnect“ trennt
 // ihn nur, entlassen steht er nicht mehr in der Liste. Im Zweifel gibt es ihn.
-func (c *Controller) fehltImSpiel() bool {
+// crewDa heisst: Ein anderer aus der Crew steht in der Liste, es ist also
+// derselbe Spielstand und kein fremder, in dem die ganze Crew fehlt.
+func (c *Controller) fehltImSpiel() (fehlt, crewDa bool) {
 	if IstStorytellerName(c.cfg.BegleiterName) {
-		return false
+		return false, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	res, err := c.host.CallTool(ctx, "pilots", map[string]any{})
 	if err != nil || res == nil || res.IsError {
-		return false
+		return false, false
 	}
 	namen, ok := begleiterListe(res.Text())
-	return ok && !slices.ContainsFunc(namen, func(n string) bool {
-		return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(c.cfg.BegleiterName))
-	})
+	steht := func(name string) bool {
+		return slices.ContainsFunc(namen, func(n string) bool {
+			return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(name))
+		})
+	}
+	if !ok || steht(c.cfg.BegleiterName) {
+		return false, false
+	}
+	return true, slices.ContainsFunc(c.kollegen, func(n string) bool { return !IstStorytellerName(n) && steht(n) })
 }
 
 // sitzTakt und sitzGeduld: Nach einem Neustart haelt das Spiel den alten Sitz
@@ -1053,8 +1065,10 @@ func (c *Controller) uebernehmeGeduldig(ctx context.Context, tools []mcp.Tool) e
 		err := c.uebernehme(ctx, tools)
 		var f *Fehler
 		if !errors.As(err, &f) || !f.Belegt || time.Now().After(ende) {
-			if f != nil && !f.Belegt && !f.Ruhig && c.fehltImSpiel() {
-				c.getrennt = true // entlassen, als Wingvox nicht lief
+			if f != nil && !f.Belegt && !f.Ruhig {
+				if fehlt, _ := c.fehltImSpiel(); fehlt {
+					c.getrennt = true // entlassen, als Wingvox nicht lief
+				}
 			}
 			return err
 		}
