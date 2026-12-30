@@ -117,7 +117,7 @@ func (a *app) pruefeUpdate() {
 	}
 	a.ui(func() {
 		a.updateInfo = h
-		if a.cfg.AutoUpdate {
+		if a.cfg.AutoUpdate && mitschneiden == "" { // sonst ersetzt sich die Testversion und loescht ihren Mitschnitt
 			startuplog.SafeGo("Update-Einspielen", func() { a.spieleUpdateEin(h) })
 		}
 	})

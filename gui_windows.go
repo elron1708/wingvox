@@ -191,7 +191,7 @@ func runGUIIntern(version string) int {
 		return 1
 	}
 	if ladefehler == "" && a.cfg.OnboardingNoetig() {
-		if res := updater.VorStartPruefen(context.Background(), a.version, a.cfg.AutoUpdate, os.Args[1:], startuplog.Log); res.Aktualisiert {
+		if res := updater.VorStartPruefen(context.Background(), a.version, a.cfg.AutoUpdate && mitschneiden == "", os.Args[1:], startuplog.Log); res.Aktualisiert {
 			startuplog.Log("GUI: Vor-Start-Update auf %s installiert; beende alte Instanz", res.Version)
 			return 0
 		}

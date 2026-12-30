@@ -113,11 +113,15 @@ func TestStorytellerErfaehrtWasGalt(t *testing.T) {
 		`note|{"text":"Buch"}`, `{"actions":[{"do":"mission","title":"Bericht","steps":[{"task":"Berichte dem Captain"}]}]}`, `{"actions":[{"do":"news","text":"b"}]}`)
 	nennt(t, alleNachrichten(anfragen[0]), "abgebrochen: „Rhakhar-Anomalie in Tyoris“")
 	nennt(t, alleNachrichten(anfragen[1]), "mission_step")
-	nennt(t, alleNachrichten(anfragen[2]), "hat keinen Ort")
+	nennt(t, alleNachrichten(anfragen[2]), "bekam gerade erst einen Auftrag") // er hat eben einen abgebrochen
 	if len(s.akte) != 2 {
 		t.Fatalf("%q", s.akte)
 	}
 	nennt(t, s.akte[0], `"do":"note"`, "Buch")
+
+	_, anfragen, _ = spieleMissionen(t, true, []string{schrittGeschafft},
+		`{"actions":[{"do":"mission","title":"Bericht","steps":[{"task":"Berichte dem Captain"}]}]}`, `{"actions":[{"do":"news","text":"b"}]}`)
+	nennt(t, alleNachrichten(anfragen[1]), "hat keinen Ort")
 }
 
 // Lokale Begleiter und andere Auftraege bleiben, wie sie sind.
@@ -134,6 +138,7 @@ func TestEntlassenerBegleiter(t *testing.T) {
 	const entlassen = `{"ok":false,"error":"The player has sent you away","released":true,"events":[]}`
 	const ohneRED = `{"ok":true,"galaxy":"single player","player":"the player","pilots":[{"seat":11,"name":"Storyteller","status":"x"}]}`
 	const mitNova = `{"ok":true,"galaxy":"single player","player":"the player","pilots":[{"seat":11,"name":"Nova","status":"x"}]}`
+	const nurRED = `{"ok":true,"galaxy":"single player","player":"the player","pilots":[{"seat":11,"name":"Storyteller","status":"x"},{"seat":12,"name":"RED","status":"x"}]}`
 	for _, f := range []struct {
 		warten, uebernahme, liste, status string
 		entlassen                         bool
@@ -141,7 +146,8 @@ func TestEntlassenerBegleiter(t *testing.T) {
 		{entlassen, `{"ok":true}`, ohneRED, "Im Spiel entlassen.", true},
 		{entlassen, `{"ok":true}`, mitNova, "Im Spiel getrennt.", false},
 		{ohneRED, `{"ok":true}`, ohneRED, "Im Spiel entlassen.", true},
-		{entlassen, `{"ok":false,"error":"no pilot called Nova"}`, ohneRED, "Im Spiel entlassen.", false},
+		{entlassen, `{"ok":false,"error":"no pilot called Nova"}`, ohneRED, "Im Spiel entlassen.", false}, // fremder Spielstand: niemand aus der Crew ist da
+		{entlassen, `{"ok":false,"error":"no pilot called Nova"}`, nurRED, "Im Spiel entlassen.", true},
 	} {
 		c, rufe := sitzung(t, func(name string) string {
 			switch name {
@@ -153,7 +159,7 @@ func TestEntlassenerBegleiter(t *testing.T) {
 				return f.liste
 			}
 			return `{"ok":true}`
-		})
+		}, "Nova", "RED", "Storyteller")
 		s := c.Snapshot()
 		if s.StatusText != f.status || s.Entlassen != f.entlassen || s.Fehler != "" || rufe["take_pilot"] != 1 || rufe["say"] > 0 {
 			t.Errorf("%+v: %q entlassen=%v fehler=%q %v", f, s.StatusText, s.Entlassen, s.Fehler, rufe)

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
@@ -28,6 +29,7 @@ type missionsbuch struct {
 	karte   bool                      // Karte und Auftraege sind einmal nachgesehen
 	bemerkt []string                  // was Wingvox an der letzten Szene geaendert hat
 	gefragt bool                      // schon einmal nach dem fehlenden Ort gefragt
+	takt    missionstakt              // siehe missionstakt.go
 }
 
 type spielauftrag struct{ id, titel, schiff string }
@@ -159,6 +161,9 @@ func (b *missionsbuch) liesAuftraege(v any) {
 			id = x["id"]
 		}
 		if titel := textFeld(x, "title"); titel != "" && id != nil {
+			if eigeneMission(x) && x["ended"] == nil {
+				b.takt.beginnt(titel, time.Time{}) // lief schon vor dem Verbinden
+			}
 			if !eigeneMission(x) && x["script_id"] == nil && x["ended"] == nil && x["tag"] == nil {
 				b.nimmAuf(x, fmt.Sprint(id), titel)
 			}
@@ -361,6 +366,11 @@ func (c *Controller) richteMission(ctx context.Context, tools []mcp.Tool, a map[
 	if len(schritte) == 0 {
 		return true, ""
 	}
+	if warum := c.zuViel(titel, time.Now()); warum != "" && titel != "" {
+		c.protokoll("info", c.t("Weiterer Auftrag des Storytellers zurückgehalten: „%s“.", titel))
+		b.bemerkt = append(b.bemerkt, warum)
+		return false, ""
+	}
 	neu := make([]any, 0, len(schritte)+1)
 	amOrt := false
 	for _, s := range schritte {
@@ -497,6 +507,10 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 		case "call", "message":
 			c.anredeRichten(a)
 		case "mission":
+			if neueMission(a) && slices.ContainsFunc(gut, func(el any) bool { m, _ := el.(map[string]any); return m != nil && neueMission(m) }) {
+				b.bemerkt = append(b.bemerkt, c.t("„%s“ wurde nicht angelegt: Es läuft immer nur ein Auftrag von dir.", textFeld(a, "title")))
+				continue
+			}
 			behalten, fehlt := c.richteMission(ctx, tools, a)
 			if fehlt != "" {
 				return fehlt
