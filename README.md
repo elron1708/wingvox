@@ -1,0 +1,146 @@
+# Wingvox
+
+**KI-Begleiter für Galaxy Unwritten (inoffiziell)**
+
+[![Downloads](https://img.shields.io/github/downloads/elron1708/wingvox/total)](https://github.com/elron1708/wingvox/releases)
+
+Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein kleiner Begleiter, der dir während des Spielens Fragen zu Galaxy Unwritten beantwortet, dir Stellen zeigt und auf Wunsch auf deinen Bildschirm schaut. Das Programm verbindet sich dafür direkt mit dem KI-Anbieter deiner Wahl (mit deinem eigenen Schlüssel) oder läuft komplett lokal mit Ollama auf deinem PC.
+
+> **Hinweis:** Wingvox ist ein Hobby-Projekt in Entwicklung und kann noch Fehler enthalten. Keine Gewähr auf Vollständigkeit, Richtigkeit und fehlerfreie Funktion.
+>
+> **Note:** Wingvox is a hobby project in development and may still contain bugs. No guarantee of completeness, accuracy or error-free operation.
+
+> **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox empfiehlt keine. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
+>
+> **Who is Wingvox for?** For players who can set up an AI service themselves. You decide which AI you use, Wingvox does not recommend any. The list only contains services where we found no rule against private use in a game (as of December 2026, no guarantee). You can enter anything else yourself at your own risk.
+
+> **Kostenlose KI-Dienste sind stark eingeschränkt:** Sie erlauben meist nur wenige Anfragen am Tag oder pro Stunde. Je nach Dienst ist nach kurzer Spielzeit Schluss, bis das Limit neu startet. Wer länger spielen will, braucht Guthaben beim Dienst oder die KI auf dem eigenen PC. Die Limits legt der Anbieter fest und kann sie jederzeit ändern.
+>
+> **Free AI services are heavily limited:** most allow only a few requests per day or hour. Depending on the service, you may have to stop after a short time until the limit resets. To play longer you need credit with the service or the AI on your own PC. The provider sets the limits and can change them at any time.
+
+## So startest du (geführter Start)
+
+Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
+
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto, kein Limit; nur der Storyteller braucht zusätzlich einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig).
+2. **Spiel:** Galaxy Unwritten starten und den Spielstand laden.
+3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
+4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.
+
+Die **Brücke** zeigt jederzeit, ob Spiel, KI und Crew bereit sind; **„Etwas klappt nicht?“** hilft bei der Fehlersuche. Du sprichst im Spiel einfach frei mit deiner Crew, feste Sprachbefehle gibt es nicht. Die ausführliche Anleitung steht in [ANLEITUNG.md](ANLEITUNG.md).
+
+Jeder Begleiter hat einen eigenen Verlauf und eine eigene MCP-Verbindung. Alle teilen sich ein Modell. Die Crew fragt es nacheinander an. Mehr aktive Begleiter können Wartezeiten und Kosten erhöhen. Wingvox begrenzt die kostenlosen OpenRouter-Modelle auf das Tageslimit, das OpenRouter für dein Konto meldet (ohne Auskunft 50 Chatversuche), einschließlich Tests und Ausweichmodellen. Nur eine Wingvox-Instanz pro Konfiguration verwenden. Für andere Anbieter gilt diese Sperre nicht.
+
+Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI für das aktuelle Benutzerkonto. Auf einem anderen PC den Schlüssel neu einrichten. Bei aktivierter Bildschirmfreigabe können alle Begleiter Spielbilder an den gewählten Anbieter senden. Dafür ist ein bildfähiges Modell nötig.
+
+**English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
+
+## Neu in v1.5.19
+
+**Deutsch**
+
+- **Mit ChatGPT-Abo spielen:** Hast du ChatGPT Plus oder Pro, kannst du dich unter KI mit „Weiter mit ChatGPT“ anmelden, für die Crew oder nur für den Storyteller. Einen Schlüssel brauchst du nicht. Mit dem kostenlosen Konto geht es nicht.
+- **Vorher wissen, was passiert:** Vor der Anmeldung steht, dass jede Anfrage auf dein Abo-Limit zählt, dass die Crew auch von selbst fragt und welche Daten an OpenAI gehen. Erst wenn du zustimmst, geht es weiter.
+- **Jederzeit abmelden:** Unter KI löschst du den Zugang mit einem Klick.
+
+**English**
+
+- **Play with your ChatGPT plan:** if you have ChatGPT Plus or Pro, you can sign in under AI with “Continue with ChatGPT”, for the crew or only for the storyteller. You need no key. It does not work with the free account.
+- **Know what happens first:** before you sign in, Wingvox tells you that every request counts towards your plan limit, that the crew also asks by itself, and which data goes to OpenAI. It only continues once you agree.
+- **Sign out at any time:** under AI you delete the access with one click.
+
+## Neu in v1.5.18
+
+**Deutsch**
+
+- **Code aufgeräumt:** Für dich ändert sich nichts.
+
+**English**
+
+- **Code cleaned up:** nothing changes for you.
+
+## Neu in v1.5.17
+
+**Deutsch**
+
+- **Manche Online-Dienste musst du neu einrichten:** Dienste, deren Bedingungen private Nutzung im Spiel nicht oder nicht klar erlauben, sind jetzt ganz aus Wingvox entfernt, auch wenn du sie schon benutzt hast. Der gespeicherte Zugang wird beim Update gelöscht, und Wingvox zeigt dir einen Hinweis. Wähle dann unter KI einen anderen Weg.
+- **Deinen bisherigen Dienst weiter nutzen:** Das geht nur noch auf eigenes Risiko. Trage ihn unter Einstellungen bei „Eigene KI einbinden“ mit Adresse, Modell und Schlüssel selbst ein und prüfe vorher, was der Anbieter erlaubt.
+- **Alles andere bleibt:** Nutzt du einen Dienst, der weiter zur Auswahl steht, oder die KI auf deinem PC, ändert sich nichts.
+
+**English**
+
+- **Some online services have to be set up again:** services whose terms do not, or not clearly, allow private use in a game are now completely removed from Wingvox, even if you already used them. The saved access is deleted with the update and Wingvox shows you a note. Then choose another way under AI.
+- **Keep using your previous service:** this is only possible at your own risk. Enter it yourself under Settings with “Add your own AI” with address, model and key, and check first what the provider allows.
+- **Everything else stays:** if you use a service that is still listed, or the AI on your PC, nothing changes.
+
+## Was Wingvox ist und was es tut
+
+- Verbindet sich mit dem eingebauten MCP-Server des Spiels auf deinem PC (kein offener Port, keine Cloud dazwischen).
+- Nimmt den von dir gewählten KI-Anbieter mit **deinem eigenen API-Schlüssel** als Gehirn.
+- Hat das Spiel-Handbuch eingebaut und schlägt nur nach, wenn es nötig ist – das spart viele Tokens.
+- Hört mit `wait(continuous=true)` zu, statt dauernd neue Anfragen zu schicken.
+- Hat `look` (Bildschirm ansehen) standardmäßig **an**, damit die Crew dir Stellen zeigen kann – in den Einstellungen abschaltbar.
+- Kann eine lokale KI mit eigener Ollama-Instanz einrichten (kein Konto, kein Schlüssel; braucht einen passenden PC). Ollama und die Modelle liegen im Unterordner `KI` neben der Wingvox.exe. In einem OneDrive-Ordner oder ohne Schreibrecht bleiben sie im Windows-Benutzerordner.
+- Speichert alle Einstellungen und deinen Schlüssel nur lokal in `config.json` neben der Programmdatei.
+
+## Verbindungen – wohin gehen Daten?
+
+Wingvox verbindet sich nur mit diesen Stellen:
+
+1. **Dem Spiel auf deinem eigenen PC** – über den lokalen MCP-Server im Spielordner (stdio, also nur ein lokaler Kindprozess, kein Netzwerk).
+2. **Dem von dir gewählten KI-Anbieter** – direkt an dessen offizielle Adresse, mit deinem eigenen API-Schlüssel und deinem eigenen Konto. Er bekommt deine Funksprüche, Spieldaten und, wenn die Crew hinschaut, Inhalte des Spielbildschirms. Im Lokal-Modus geht das stattdessen nur an deine eigene Ollama-Instanz auf `127.0.0.1`. Macht ein Dienst Pause, kann ein anderer von dir eingerichteter einspringen.
+3. **GitHub** – beim Start für die Suche nach neuen Versionen, außerdem für Updates und den Download von Ollama.
+4. **Hugging Face** – nur wenn du ein lokales Modell herunterlädst.
+
+Es gibt **keine Telemetrie und kein Tracking**, und der Autor bekommt keine Daten. Dein Schlüssel liegt auf deinem PC und geht nur an den Dienst, zu dem er gehört.
+
+Ausführlich: [Datenschutzhinweis](internal/webui/seite/DATENSCHUTZ.txt) · [Privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)
+
+## Download und Bauen
+
+- **Download:** Die fertige `Wingvox.exe` liegt bei den GitHub-Releases dieses Projekts (einfach herunterladen und per Doppelklick starten, keine Installation nötig).
+- **Selbst bauen:** Der vollständige Quellcode liegt bei. Wie du daraus `Wingvox.exe` baust, steht Schritt für Schritt in [BUILD.md](BUILD.md).
+- **Bedienung:** Die Anleitung steht in [ANLEITUNG.md](ANLEITUNG.md).
+
+## Windows-Warnungen (SmartScreen und Defender)
+
+Wingvox ist ein kostenloses, unsigniertes Hobby-Projekt. Die Release-EXE enthält saubere Windows-Versionsinformationen und wird in der Release-Prüfsumme (`pruefsumme.txt` bzw. `.sha256` beim Release) veröffentlicht; vergleiche die SHA-256 nach dem Download. Windows SmartScreen kann bei unsignierten Programmen trotzdem eine Warnung anzeigen – diese verschwindet ohne gültige Codesignatur nicht garantiert. Schalte Defender oder andere Sicherheitsfunktionen niemals ab und trage keine Ausnahmen ein. Falls Defender einen Fehlalarm meldet, melde ihn bitte bei Microsoft; die Prüfsumme und der vollständige Quellcode helfen beim Nachprüfen.
+
+## Startprotokoll und Diagnose
+
+Wingvox schreibt früh und dauerhaft nach `%LOCALAPPDATA%\WingVox\startup.log` (falls nicht beschreibbar, in einen Ausweichpfad unter `%TEMP%`). Fehler landen zusätzlich in `wingvox-fehler.txt` neben der Programmdatei. Mit `Wingvox.exe -diagnose` werden ausführliche Startschritte protokolliert; API-Schlüssel und Tokens werden vor dem Schreiben entfernt. Bei einem Startfehler erscheint ein sichtbarer Fehlerdialog. Bitte beim Melden eines Problems die `startup.log` beilegen (vorher auf Schlüssel prüfen).
+
+## Verantwortung und Rechtliches
+
+1. Dieses Programm ist ein inoffizielles, kostenloses Hobby-Projekt. Es steht in keiner Verbindung zum Entwickler von Galaxy Unwritten oder zu den genannten KI-Anbietern und wird von diesen weder unterstuetzt noch empfohlen.
+2. Du nutzt das Programm auf eigene Verantwortung und verwendest ausschliesslich deinen eigenen API-Schluessel und dein eigenes Konto beim jeweiligen Anbieter.
+3. Es gelten die Nutzungsbedingungen des Spiels und des von dir gewaehlten KI-Anbieters. Bitte lies sie vor der Nutzung und halte sie ein.
+4. Alle Kosten und jeder Verbrauch von Guthaben oder Anfragen entstehen auf deinem eigenen Konto und gehen zu deinen Lasten. Der Autor erhaelt davon nichts und erstattet nichts.
+5. Das Programm wird ohne jede Gewaehrleistung bereitgestellt (siehe GNU-GPLv3-Lizenz). Der Autor haftet nur für Vorsatz und darüber hinaus nur, wo das Gesetz es zwingend vorschreibt. Für dein Handeln mit dem Programm und deinem KI-Konto bist du selbst verantwortlich. Den Vertrag mit dem KI-Anbieter schließt du, nicht der Autor.
+6. Nutzt du einen KI-Dienst im Internet, gehen Gespräche, Spieldaten und, wenn die Crew hinschaut, Bildschirminhalte an diesen Dienst. Viele Dienste sind erst ab 18 Jahren erlaubt.
+7. Alle genannten Produkt-, Firmen- und Markennamen gehören ihren jeweiligen Inhabern und dienen nur der Beschreibung.
+
+## Lizenz
+
+Wingvox ist freie/Open-Source-Software unter der **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas). Der vollständige Lizenztext liegt in [LICENSE](LICENSE).
+
+> **Hinweis:** Wer Wingvox verändert und weitergibt, muss den Quellcode offen und unter der GNU GPLv3 lassen.
+
+Lizenzen der verwendeten Fremdkomponenten und Modelle stehen in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+---
+
+## English (short overview)
+
+Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs completely locally with Ollama. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
+
+- **Interface language:** choose Deutsch or English under Settings; it switches immediately.
+- **Updates:** Wingvox checks once at startup for a newer GitHub release. With automatic updates enabled (default), it downloads `Wingvox.exe` and `pruefsumme.txt`, verifies the SHA-256 checksum, swaps the running exe via `Wingvox.exe.alt` and restarts itself; failures roll back and are shown in plain text. The switch is in the settings. If disabled, a visible notice with a download button remains. Offline means no message and no delay.
+- **Free limits:** for services with a daily limit the window shows how many requests you have used today.
+- **Plain-language errors:** invalid key, rate limit, missing internet connection and empty balance are shown as clear messages with a concrete next step; the technical original text appears below in small type.
+- **Tray:** while the crew is connected or “Connect automatically” is on, closing the window leaves Wingvox running in the notification area. The tray menu offers Open, Start, Stop and Quit.
+- **Full English manual:** [ANLEITUNG-EN.md](ANLEITUNG-EN.md)
+- **Startup log:** `%LOCALAPPDATA%\WingVox\startup.log` (fallback under `%TEMP%`), errors also in `wingvox-fehler.txt` next to the exe; `-diagnose` adds detailed startup steps; secrets are redacted. A visible error dialog appears on startup failures.
+- **SmartScreen / Defender:** this is a free unsigned hobby build. Clean Windows version info is embedded and the SHA-256 is published with each release, but SmartScreen may still warn without a code signature. Never disable Defender or add exclusions; report false positives to Microsoft.
+
+Wingvox is licensed under the **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas, see [LICENSE](LICENSE)).

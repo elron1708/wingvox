@@ -1,0 +1,43 @@
+Datenschutz in Wingvox
+Stand: Dezember 2026
+
+KURZ GESAGT
+Wingvox hat keine Werbung, keine Statistik und kein Benutzerkonto. Der Autor bekommt keine Daten von dir. Nutzt du einen KI-Dienst im Internet, gehen deine Gespräche mit der Crew an diesen Dienst. Mit der KI auf deinem eigenen PC bleiben sie dort.
+
+WAS EIN KI-DIENST IM INTERNET BEKOMMT
+Wählst du zum Beispiel OpenRouter oder trägst eine eigene KI ein, schickt Wingvox direkt dorthin:
+- was du im Funk sagst oder schreibst und was die Crew antwortet,
+- Namen und Beschreibungen deiner Begleiter,
+- Daten aus dem Spiel, zum Beispiel Schiffe, Ladung, Missionen und Ereignisse,
+- Inhalte des Spielbildschirms, wenn die Crew hinschaut. Das kannst du unter KI, „Alle Dienste und Feinheiten“, mit „Crew darf auf den Bildschirm schauen“ abschalten,
+- deinen Schlüssel für diesen Dienst. Wie bei jeder Internetverbindung sieht der Dienst auch deine IP-Adresse.
+Hast du mehrere Dienste eingerichtet und einer macht Pause, springt ein anderer ein und bekommt dann dieselben Daten.
+Trägst du unter „Eigene KI einbinden“ selbst einen Dienst ein, gehen die Daten an die Adresse, die du dort angibst. Wingvox prüft diesen Dienst nicht.
+Bei LiteRouter ist nicht klar geregelt, was die Anbieter der Modelle mit deinen Texten machen. Rechne damit, dass sie gespeichert und zum Trainieren genutzt werden.
+Nutzt du dein ChatGPT-Abo, meldest du dich bei OpenAI im Browser an. OpenAI schickt Wingvox dann einen Zugang zu deinem Abo, deinen Namen, deine E-Mail-Adresse und eine Kontonummer. Name und E-Mail speichert Wingvox nicht. Solange die Crew verbunden ist, schickt sie auch von selbst Anfragen an OpenAI. Wingvox bittet OpenAI bei jeder Anfrage, die Antwort nicht zu speichern. Was OpenAI sonst mit den Daten macht, regeln OpenAI und deine Datenschutz-Einstellungen bei ChatGPT. Mit „Abmelden“ unter KI löscht Wingvox den Zugang und meldet ihn bei OpenAI ab. Trennen kannst du Wingvox auch in den Einstellungen von ChatGPT.
+Bei OpenRouter fragt Wingvox außerdem mit deinem Schlüssel ab, wie viele kostenlose Anfragen du heute noch hast.
+Was der Dienst damit macht, steht in seinen eigenen Datenschutzregeln. Viele Dienste sitzen außerhalb der EU. Manche kostenlosen Modelle dürfen Eingaben speichern oder zum Training verwenden. Sag im Funk deshalb nichts Persönliches wie Adressen, Passwörter oder Angaben zur Gesundheit.
+
+KI AUF DEINEM EIGENEN PC
+Deine Gespräche mit Helfer und Begleitern bleiben auf dem PC. Der Storyteller läuft über einen Dienst im Internet, sobald du ihm dafür einen Zugang einrichtest. Dann gehen deine Gespräche mit den Figuren des Spiels und Spieldaten an diesen Dienst. Zum Herunterladen von Ollama und den Modellen braucht Wingvox ebenfalls das Internet. Ausnahme: Hast du außer dem Zugang für den Storyteller noch einen Dienst im Internet eingerichtet, kann er einspringen, wenn die KI auf deinem PC zu lange braucht.
+
+WOMIT SICH WINGVOX SONST VERBINDET
+- GitHub: beim Start, um nach einer neuen Version zu sehen, und zum Herunterladen von Updates und Ollama. Das Herunterladen neuer Versionen schaltest du unter Einstellungen mit „Automatisch aktualisieren“ ab.
+- Hugging Face: nur wenn du ein Modell für deinen PC herunterlädst.
+Beide sehen dabei deine IP-Adresse. Gespräche oder Spieldaten bekommen sie nicht.
+
+WAS AUF DEINEM PC GESPEICHERT WIRD
+- config.json: deine Einstellungen und Schlüssel. Windows verschlüsselt die Schlüssel für dein Benutzerkonto.
+- chatgpt-zugang.txt: nur wenn du dein ChatGPT-Abo nutzt. Darin stehen der Zugang, eine Kontonummer und eine zufällige Kennung für diesen PC. Windows verschlüsselt die Datei für dein Benutzerkonto.
+- wingvox-protokoll.txt: was Wingvox getan hat, auch Funksprüche. Schlüssel werden entfernt.
+- gelernt.json: was sich Wingvox aus deinen Korrekturen gemerkt hat.
+- gedaechtnis.json: was du der Crew mit der KI auf deinem PC erzählst, damit sie sich daran erinnert. Löschen kannst du es unter Einstellungen mit „Gedächtnis löschen“. Springt ein Dienst im Internet ein, kann er daraus bekommen, was zu deinem Satz passt.
+- startup.log und wingvox-fehler.txt: Startablauf und Fehler.
+Du kannst diese Dateien jederzeit löschen. Schau in ein Protokoll hinein, bevor du es jemandem schickst.
+
+ALTER
+Viele KI-Dienste sind erst ab 18 Jahren erlaubt, auch OpenRouter. Es gelten die Bedingungen des Dienstes. Die KI auf deinem PC braucht kein Konto.
+
+FRAGEN
+https://github.com/elron1708/wingvox/issues
+Schreib dort nichts Vertrauliches hinein, die Seite ist öffentlich.

@@ -1,0 +1,43 @@
+Privacy in Wingvox
+As of December 2026
+
+IN SHORT
+Wingvox has no ads, no statistics and no user account. The author receives no data from you. If you use an AI service on the internet, your conversations with the crew go to that service. With the AI on your own PC they stay there.
+
+WHAT AN AI SERVICE ON THE INTERNET RECEIVES
+If you choose OpenRouter, for example, or enter your own AI, Wingvox sends directly to it:
+- what you say or write on the radio and what the crew answers,
+- names and descriptions of your companions,
+- data from the game, such as ships, cargo, missions and events,
+- contents of the game screen when the crew looks at it. You can switch this off under AI, “All services and details”, with “Crew may look at the screen”,
+- your key for this service. As with every internet connection, the service also sees your IP address.
+If you have set up several services and one pauses, another one takes over and then receives the same data.
+If you enter a service yourself under “Add your own AI”, the data goes to the address you give there. Wingvox does not check that service.
+With LiteRouter it is not clearly regulated what the providers of the models do with your texts. Assume they are stored and used for training.
+If you use your ChatGPT plan, you sign in at OpenAI in your browser. OpenAI then sends Wingvox access to your plan, your name, your email address and an account number. Wingvox does not store name and email. While the crew is connected, it also sends requests to OpenAI by itself. With every request Wingvox asks OpenAI not to store the answer. What else OpenAI does with the data is governed by OpenAI and your privacy settings at ChatGPT. With “Sign out” under AI, Wingvox deletes the access and revokes it at OpenAI. You can also disconnect Wingvox in your ChatGPT settings.
+With OpenRouter, Wingvox also uses your key to ask how many free requests you have left today.
+What the service does with it is explained in its own privacy rules. Many services are based outside the EU. Some free models may store inputs or use them for training. So do not say anything personal on the radio, such as addresses, passwords or health details.
+
+AI ON YOUR OWN PC
+Your conversations with the helper and companions stay on the PC. The storyteller uses a service on the internet as soon as you set up access for it. Then your conversations with the characters of the game and game data go to this service. Wingvox also needs the internet to download Ollama and the models. Exception: if you have set up another service on the internet besides the access for the storyteller, it can take over when the AI on your PC takes too long.
+
+WHAT ELSE WINGVOX CONNECTS TO
+- GitHub: at startup to look for a new version, and to download updates and Ollama. You can switch off the download of new versions under Settings with “Update automatically”.
+- Hugging Face: only when you download a model for your PC.
+Both see your IP address. They receive no conversations or game data.
+
+WHAT IS STORED ON YOUR PC
+- config.json: your settings and keys. Windows encrypts the keys for your user account.
+- chatgpt-zugang.txt: only if you use your ChatGPT plan. It contains the access, an account number and a random identifier for this PC. Windows encrypts the file for your user account.
+- wingvox-protokoll.txt: what Wingvox did, including radio messages. Keys are removed.
+- gelernt.json: what Wingvox remembered from your corrections.
+- gedaechtnis.json: what you tell the crew with the AI on your PC, so that it remembers. Delete it in the settings with “Delete memory”. If a service on the internet steps in, it may get the parts that fit your sentence.
+- startup.log and wingvox-fehler.txt: startup steps and errors.
+You can delete these files at any time. Look into a log before you send it to anybody.
+
+AGE
+Many AI services are only allowed from the age of 18, including OpenRouter. The terms of the service apply. The AI on your PC needs no account.
+
+QUESTIONS
+https://github.com/elron1708/wingvox/issues
+Do not post anything confidential there, the page is public.
