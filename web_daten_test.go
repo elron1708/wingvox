@@ -102,8 +102,9 @@ func TestReservenUndFreieAnfragen(t *testing.T) {
 		t.Fatalf("ohne Limit: %d", n)
 	}
 	c.OpenRouterLimit = 0
+	// Cerebras kostet nach dem Testguthaben und springt darum nie von selbst ein.
 	c.SchluesselAblage = map[string]string{"cloudflare": "x", "cerebras": "y"}
-	if r := reserveDienste(c); len(r) != 2 || r[0] != "cerebras" || freieAnfragen(c, c, jetzt) != 0 {
+	if r := reserveDienste(c); len(r) != 1 || r[0] != "cloudflare" || freieAnfragen(c, c, jetzt) != 0 {
 		t.Fatalf("Reserven: %v", r)
 	}
 }

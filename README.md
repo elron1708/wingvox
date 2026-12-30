@@ -4,7 +4,7 @@
 
 [![Downloads](https://img.shields.io/github/downloads/elron1708/wingvox/total)](https://github.com/elron1708/wingvox/releases)
 
-Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein kleiner Begleiter, der dir während des Spielens Fragen zu Galaxy Unwritten beantwortet, dir Stellen zeigt und auf Wunsch auf deinen Bildschirm schaut. Das Programm verbindet sich dafür direkt mit dem KI-Anbieter deiner Wahl (mit deinem eigenen Schlüssel) oder läuft komplett lokal mit Ollama auf deinem PC.
+Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein kleiner Begleiter, der dir während des Spielens Fragen zu Galaxy Unwritten beantwortet, dir Stellen zeigt und auf den Spielbildschirm schauen kann (ab Werk an, abschaltbar). Das Programm verbindet sich dafür direkt mit dem KI-Anbieter deiner Wahl (mit deinem eigenen Schlüssel) oder läuft lokal mit Ollama auf deinem PC. Nur der Storyteller braucht immer einen Dienst im Internet.
 
 > **Hinweis:** Wingvox ist ein Hobby-Projekt in Entwicklung und kann noch Fehler enthalten. Keine Gewähr auf Vollständigkeit, Richtigkeit und fehlerfreie Funktion.
 >
@@ -28,9 +28,9 @@ Ich habe lange gesucht und vieles ausprobiert, aber ehrlich: Es gibt kaum noch M
 
 Die Anbieter, bei denen das nicht eindeutig erlaubt war, sind zu eurem und meinem Schutz aus Wingvox rausgeflogen. Ihr könnt sie aber weiterhin unter Einstellungen → „Eigene KI einbinden" selbst eintragen, wenn ihr sie nutzen wollt – dann allerdings auf eigene Gefahr und auf eigene Kosten. Und falls ihr nicht wisst, wie das geht: Fragt einfach eure bevorzugte KI – die kann euch bei der Einrichtung sicherlich helfen.
 
-Neben dem Spiel braucht die lokale KI nach meiner Erfahrung eine Grafikkarte mit mindestens 16 GB.
+Neben dem Spiel braucht die lokale KI nach meiner Erfahrung eine Grafikkarte mit mindestens 16 GB. Ab 8 GB lässt sie sich einrichten, das Spiel kann dann aber ruckeln.
 
-Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen – lokal oder mit einem selbst eingetragenen Dienst.
+Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen – lokal, mit einem Dienst aus der Auswahl oder mit einem selbst eingetragenen.
 
 ## So startest du (geführter Start)
 
@@ -48,6 +48,20 @@ Jeder Begleiter hat einen eigenen Verlauf und eine eigene MCP-Verbindung. Alle t
 Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI für das aktuelle Benutzerkonto. Auf einem anderen PC den Schlüssel neu einrichten. Bei aktivierter Bildschirmfreigabe können alle Begleiter Spielbilder an den gewählten Anbieter senden. Dafür ist ein bildfähiges Modell nötig.
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
+
+## Neu in v1.5.21
+
+**Deutsch**
+
+- **Ehrlichere Texte:** Einige Angaben in Programm und Anleitung waren falsch oder widersprüchlich, zum Beispiel zu Grafikkarten, zum Token-Sparen und zum Blick auf den Bildschirm. Sie sind berichtigt.
+- **Cerebras ist nicht dauerhaft kostenlos:** Es gibt nur ein Testguthaben für 30 Tage. Darum steht der Dienst nicht mehr unter „Kostenlos“ und springt nicht mehr von selbst als Reserve ein, damit kein gekauftes Guthaben verbraucht wird.
+- **Keine Empfehlung:** Meldungen raten nicht mehr zu einem bestimmten KI-Dienst.
+
+**English**
+
+- **More honest texts:** some statements in the program and the manual were wrong or contradictory, for example about graphics cards, saving tokens and looking at the screen. They are corrected.
+- **Cerebras is not permanently free:** there is only a trial credit for 30 days. The service is therefore no longer listed under “Free” and no longer steps in as a backup by itself, so that no purchased credit is used up.
+- **No recommendation:** messages no longer steer you to a particular AI service.
 
 ## Neu in v1.5.20
 
@@ -107,9 +121,9 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 - Verbindet sich mit dem eingebauten MCP-Server des Spiels auf deinem PC (kein offener Port, keine Cloud dazwischen).
 - Nimmt den von dir gewählten KI-Anbieter mit **deinem eigenen API-Schlüssel** als Gehirn.
-- Hat das Spiel-Handbuch eingebaut und schlägt nur nach, wenn es nötig ist – das spart viele Tokens.
+- Liest das Handbuch aus deinem installierten Spiel, speichert es nur auf deinem PC und schlägt bei Bedarf darin nach. Spielinhalte liegen Wingvox nicht bei.
 - Hört mit `wait(continuous=true)` zu, statt dauernd neue Anfragen zu schicken.
-- Hat `look` (Bildschirm ansehen) standardmäßig **an**, damit die Crew dir Stellen zeigen kann – in den Einstellungen abschaltbar.
+- Hat `look` (Bildschirm ansehen) standardmäßig **an**, damit die Crew dir Stellen zeigen kann. Abschalten: **KI → „Alle Dienste und Feinheiten“ → „Crew darf auf den Bildschirm schauen“**.
 - Kann eine lokale KI mit eigener Ollama-Instanz einrichten (kein Konto, kein Schlüssel; braucht einen passenden PC). Ollama und die Modelle liegen im Unterordner `KI` neben der Wingvox.exe. In einem OneDrive-Ordner oder ohne Schreibrecht bleiben sie im Windows-Benutzerordner.
 - Speichert alle Einstellungen und deinen Schlüssel nur lokal in `config.json` neben der Programmdatei.
 
@@ -118,7 +132,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 Wingvox verbindet sich nur mit diesen Stellen:
 
 1. **Dem Spiel auf deinem eigenen PC** – über den lokalen MCP-Server im Spielordner (stdio, also nur ein lokaler Kindprozess, kein Netzwerk).
-2. **Dem von dir gewählten KI-Anbieter** – direkt an dessen offizielle Adresse, mit deinem eigenen API-Schlüssel und deinem eigenen Konto. Er bekommt deine Funksprüche, Spieldaten und, wenn die Crew hinschaut, Inhalte des Spielbildschirms. Im Lokal-Modus geht das stattdessen nur an deine eigene Ollama-Instanz auf `127.0.0.1`. Macht ein Dienst Pause, kann ein anderer von dir eingerichteter einspringen.
+2. **Dem von dir gewählten KI-Anbieter** – direkt an dessen offizielle Adresse, mit deinem eigenen Konto (Schlüssel oder Anmeldung). Trägst du selbst eine KI ein, an die Adresse, die du angibst. Er bekommt deine Funksprüche, Spieldaten und, wenn die Crew hinschaut, Inhalte des Spielbildschirms. Im Lokal-Modus geht das stattdessen nur an deine eigene Ollama-Instanz auf `127.0.0.1`. Macht ein Dienst Pause, kann ein anderer von dir eingerichteter einspringen.
 3. **GitHub** – beim Start für die Suche nach neuen Versionen, außerdem für Updates und den Download von Ollama.
 4. **Hugging Face** – nur wenn du ein lokales Modell herunterlädst.
 
@@ -162,7 +176,7 @@ Lizenzen der verwendeten Fremdkomponenten und Modelle stehen in [THIRD-PARTY-NOT
 
 ## English (short overview)
 
-Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs completely locally with Ollama. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
+Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs locally with Ollama. Only the storyteller always needs a service on the internet. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
 
 - **Interface language:** choose Deutsch or English under Settings; it switches immediately.
 - **Updates:** Wingvox checks once at startup for a newer GitHub release. With automatic updates enabled (default), it downloads `Wingvox.exe` and `pruefsumme.txt`, verifies the SHA-256 checksum, swaps the running exe via `Wingvox.exe.alt` and restarts itself; failures roll back and are shown in plain text. The switch is in the settings. If disabled, a visible notice with a download button remains. Offline means no message and no delay.
@@ -181,6 +195,6 @@ I searched for a long time and tried a lot of things, but honestly: there are ha
 
 The providers where this was not clearly allowed have been removed from Wingvox for your protection and mine. You can still add them yourself under Settings → "Add your own AI" if you want to use them – but then at your own risk and at your own cost. And if you don't know how to do that: just ask your preferred AI – it can surely help you with the setup.
 
-Alongside the game, the local AI needs a graphics card with at least 16 GB, in my experience.
+Alongside the game, the local AI needs a graphics card with at least 16 GB, in my experience. You can set it up from 8 GB, but the game may stutter then.
 
-I'm honestly sorry about that. But Wingvox can still be used – locally or with a service you add yourself.
+I'm honestly sorry about that. But Wingvox can still be used – locally, with a listed service or with one you add yourself.

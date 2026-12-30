@@ -2,7 +2,7 @@
 
 **KI-Begleiter für Galaxy Unwritten (inoffiziell)**
 
-Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen zeigen lassen und – wenn du willst – den Begleiter auf deinen Bildschirm schauen lassen. Mit der KI auf deinem PC bleiben die Gespräche dort. Nutzt du einen KI-Dienst im Internet, gehen Funksprüche, Spieldaten und, wenn die Crew hinschaut, Bilder vom Spielbildschirm an diesen Dienst (siehe Abschnitt 7). Bezahlte Dienste rechnen über dein eigenes Konto ab. Preise nennt Wingvox nicht, sie stehen auf der Webseite des Anbieters.
+Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen zeigen lassen und den Begleiter auf den Spielbildschirm schauen lassen (ab Werk an, abschaltbar). Mit der KI auf deinem PC bleiben die Gespräche mit Helfer und Begleitern dort. Nutzt du einen KI-Dienst im Internet, gehen Funksprüche, Spieldaten und, wenn die Crew hinschaut, Bilder vom Spielbildschirm an diesen Dienst (siehe Abschnitt 7). Bezahlte Dienste rechnen über dein eigenes Konto ab. Preise nennt Wingvox nicht, sie stehen auf der Webseite des Anbieters.
 
 ---
 
@@ -37,14 +37,14 @@ Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen 
 
 ## 2. Warum das spart (und wie es arbeitet)
 
-Wingvox ist absichtlich sparsam gebaut:
+Mit der KI auf deinem PC und mit dem Schalter **„Token sparen“** arbeitet Wingvox sparsam. Ohne den Schalter bekommt ein Dienst im Internet alles im Wortlaut, so wie das Spiel es schickt. Das verbraucht mehr.
 
 - **Zuhören mit `continuous`:** Der Begleiter wartet mit `wait(continuous=true)` auf Ereignisse, statt ständig neue Anfragen zu schicken. Nur wenn das nicht geht, wird in größeren Abständen gewartet.
-- **Mini-Kontext:** Der Begleiter bekommt einen kurzen, festen Auftrag und nur die nötigen Werkzeuge – keine riesigen Dauer-Prompts.
-- **Eingebautes Nachschlagewerk:** Das Programm hat das Spiel-Handbuch eingebaut und schlägt nur nach, wenn es nötig ist - das spart viele Tokens.
-- **Spar-Tricks + Cache:** Knappe Antworten, wiederholter Text wird beim Anbieter automatisch günstiger abgerechnet (Prefix-Caching), und alte Gesprächsteile werden gekürzt.
-- **Nur Änderungen senden:** Bei Statusmeldungen des Spiels schickt Wingvox nur das mit, was sich geändert hat (Delta-Ereignisse) – das spart bei Cloud und lokal rund die Hälfte der Eingabe-Tokens. Auch die Werkzeug-Beschreibungen des Spiels werden gekürzt an die KI gegeben, ohne dass etwas Wichtiges fehlt.
-- **`look` (Bildschirm ansehen) ist standardmäßig an:** So kann dir der Begleiter Stellen zeigen und Fragen zu deinem Bildschirm beantworten. Abschalten kannst du es in den Einstellungen – das spart Tokens und schützt deine Privatsphäre.
+- **Mini-Kontext (KI auf dem PC oder „Token sparen“):** Der Begleiter bekommt einen kurzen, festen Auftrag und nur die nötigen Werkzeuge – keine riesigen Dauer-Prompts.
+- **Eingebautes Nachschlagewerk:** Wingvox liest das Handbuch aus deinem installierten Spiel, speichert es nur auf deinem PC und schlägt bei Bedarf darin nach.
+- **Spar-Tricks + Cache (KI auf dem PC oder „Token sparen“):** Knappe Antworten, wiederholter Text wird beim Anbieter automatisch günstiger abgerechnet (Prefix-Caching), und alte Gesprächsteile werden gekürzt.
+- **Nur Änderungen senden (KI auf dem PC oder „Token sparen“):** Bei Statusmeldungen des Spiels schickt Wingvox nur das mit, was sich geändert hat (Delta-Ereignisse). Wie viel das spart, hängt von Spiel und Dienst ab. Am meisten spart der Schalter „Token sparen“, dafür meldet sich die Crew seltener. Auch die Werkzeug-Beschreibungen des Spiels werden gekürzt an die KI gegeben, ohne dass etwas Wichtiges fehlt.
+- **`look` (Bildschirm ansehen) ist standardmäßig an:** So kann dir der Begleiter Stellen zeigen und Fragen zu deinem Bildschirm beantworten. Abschalten kannst du es unter **KI → „Alle Dienste und Feinheiten“** – das spart Tokens und schützt deine Privatsphäre.
 
 ---
 
@@ -112,7 +112,7 @@ Das Modell muss Werkzeuge benutzen können („Tools“ oder „Function Calling
 
 ## 4. Lokal-Modus (ohne Konto, ohne Schlüssel, ohne Cloud) – Anleitung für deine lokale KI
 
-Beim Lokal-Modus laufen Helfer und Begleiter komplett auf deinem eigenen PC – ohne Konto, ohne Schlüssel, ohne Cloud. Nur der **Storyteller** braucht einen API-Zugang zu einem Dienst im Internet, denn eine gute Geschichte schreibt nur ein großes Modell. Ohne diesen Zugang antworten Figuren, wenn du sie anfunkst, aber es gibt keine Geschichte. Wingvox nutzt dafür eine **eigene Ollama-Instanz** auf `127.0.0.1:11435` – du musst nichts in einer anderen Ollama-App eintragen.
+Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Konto, ohne Schlüssel, ohne Cloud. Nur der **Storyteller** braucht einen API-Zugang zu einem Dienst im Internet, denn eine gute Geschichte schreibt nur ein großes Modell. Ohne diesen Zugang antworten Figuren, wenn du sie anfunkst, aber es gibt keine Geschichte. Wingvox nutzt dafür eine **eigene Ollama-Instanz** auf `127.0.0.1:11435` – du musst nichts in einer anderen Ollama-App eintragen.
 
 ### So einfach geht's (1-Klick-Einrichtung)
 
@@ -122,7 +122,7 @@ Beim Lokal-Modus laufen Helfer und Begleiter komplett auf deinem eigenen PC – 
 4. Ist alles geladen, steht dort **„In Benutzung“**. Mit **„Jetzt prüfen“** testest du, ob alles klappt.
 5. Spiel und KI teilen sich die Grafikkarte. Ab 8 GB Grafikspeicher läuft die KI auf der Grafikkarte, darunter auf dem Prozessor.
 
-> **Wichtig:** Der erste Download ist je nach Modell 1,5 bis 6,2 GB groß. Dafür brauchst du Internet und freien Speicherplatz. Danach laufen Helfer und Begleiter offline.
+> **Wichtig:** Der erste Download ist je nach Modell 2,5 bis 6,2 GB groß. Dafür brauchst du Internet und freien Speicherplatz. Danach laufen Helfer und Begleiter offline.
 
 > **Alles in einem Ordner:** Ollama und die Modelle liegen neben Wingvox im Ordner **`KI`**. Hast du schon eine lokale KI, kopiert Wingvox sie beim ersten Verbinden dorthin – das kann ein paar Minuten dauern.
 
@@ -131,11 +131,10 @@ Beim Lokal-Modus laufen Helfer und Begleiter komplett auf deinem eigenen PC – 
 | Grafikspeicher | Modell | Läuft auf |
 | --- | --- | --- |
 | ab 16 GB | **Nemotron 3.5 Bolt** (ca. 6,2 GB) oder **Qwen3 4B** (ca. 2,5 GB) | Grafikkarte |
-| 8 bis 16 GB | **Qwen3 4B** (ca. 2,5 GB), im Funktest das zuverlässigste | Grafikkarte |
-| bis 12 GB / ohne passende Karte | **Qwen3.5 2B** (ca. 1,5 GB, mit Bilderkennung und Werkzeugen) | Prozessor |
-| weniger / sehr alte Hardware | Dienst im Internet | – |
+| 8 bis 16 GB | **Qwen3 4B** (ca. 2,5 GB), neben dem Spiel kann es ruckeln | Grafikkarte |
+| unter 8 GB / ohne passende Karte | **Qwen3 4B** (ca. 2,5 GB), sehr langsam | Prozessor |
 
-Auf dem Prozessor kann eine Antwort deutlich länger dauern als auf der Grafikkarte. Das kleine Qwen3.5 2B ist genau dafür gemacht.
+Auf dem Prozessor kann eine Antwort Minuten dauern. Dann ist ein Dienst im Internet die spielbare Alternative.
 
 ### Welches Modell ist auf deinem PC das beste?
 
@@ -148,7 +147,7 @@ Unter **KI → „Alle Dienste und Feinheiten“** wählst du bei der lokalen KI
 - **Grafikkarte:** Antworten kommen schnell.
 - **Prozessor, sehr langsam:** nur als Notbehelf.
 
-Ist die Grafikkarte durch das Spiel schon fast voll, warnt Wingvox, bevor es die KI lädt. Dann hilft ein kostenloser Dienst im Internet, der keinen Grafikspeicher braucht, oder eine niedrigere Texturstufe im Spiel.
+Ist die Grafikkarte durch das Spiel schon fast voll, warnt Wingvox, bevor es die KI lädt. Dann hilft ein Dienst im Internet, der keinen Grafikspeicher braucht, oder eine niedrigere Texturstufe im Spiel.
 
 ### Automatische Optimierungen
 
@@ -166,7 +165,7 @@ Wenn deine Grafikkarte unter Last laut wird, kannst du ihr Leistungslimit senken
 nvidia-smi -pl <Wattzahl>
 ```
 
-Das **braucht Admin-Rechte**, senkt den Verbrauch um ca. **15–25 %** bei nur **1–3 % Tempo-Verlust**. Welche Wattzahl deine Karte erlaubt, zeigt `nvidia-smi -q -d POWER`. Zum Zurücksetzen einfach wieder den Standardwert setzen.
+Das **braucht Admin-Rechte**, senkt den Verbrauch und kostet etwas Tempo. Welche Wattzahl deine Karte erlaubt, zeigt `nvidia-smi -q -d POWER`. Zum Zurücksetzen einfach wieder den Standardwert setzen.
 
 ---
 
@@ -184,18 +183,19 @@ Das **braucht Admin-Rechte**, senkt den Verbrauch um ca. **15–25 %** bei nur *
 | --- | --- | --- | --- |
 | **OpenRouter** (nur kostenlose Modelle) | ca. 50 Anfragen/Tag gratis; mit Guthaben mehr | viele Modelle, Anmeldung mit einem Klick | Wingvox filtert auf kostenlose Modelle; Tagesanzeige im Fenster beachten |
 | **LiteRouter** (nur kostenlose Modelle) | laut Anbieter bis 200 Anfragen/Stunde, dazu ein Tageslimit je Modell | viele kostenlose Modelle | 7 Sekunden Pause je Anfrage; Texte können zum Trainieren genutzt werden |
-| **Cloudflare Workers AI** | 10.000 Neurons/Tag gratis | Server auch in Deutschland, zuverlässige Werkzeugaufrufe | Schlüssel-Feld: `ACCOUNT_ID:API_TOKEN` |
+| **Cloudflare Workers AI** | 10.000 Neurons/Tag gratis | Server auch in Deutschland | Schlüssel-Feld: `ACCOUNT_ID:API_TOKEN` |
 | **Cerebras** | nur Probeguthaben, Zahlungsmittel nötig | extrem schnelle Antworten | danach kostenpflichtig |
-| **Hugging Face** | Gratis-Stufe mit kleinem Monatskontingent | viele offene Modelle | Limit pro Monat |
+| **Hugging Face** | Guthaben oder PRO-Abo nötig | viele offene Modelle | freie Konten bekommen kein Guthaben |
+| **ChatGPT-Abo** | bezahltes Abo (Plus oder Pro) | Anmeldung ohne Schlüssel | zählt auf das Limit deines Abos |
 | **DeepSeek** | kostenpflichtig, siehe Webseite des Anbieters | schnelle Antworten | zu manchen Zeiten günstiger; Schlüssel nur einmal sichtbar |
-| **Lokal (Ollama)** | kostenlos, nur Strom | offline, privat, kein Konto, unbegrenzt | Modelle 1,5–6,2 GB im Ordner `KI`; leistet bei komplexen Aufgaben weniger als die Cloud |
+| **Lokal (Ollama)** | kostenlos, nur Strom | offline, privat, kein Konto, unbegrenzt | Modelle 2,5–6,2 GB im Ordner `KI`; leistet bei komplexen Aufgaben weniger als die Cloud |
 | **Eigene KI** | je nach Anbieter | volle Freiheit | auf eigenes Risiko; Einstellungen, „Eigene KI einbinden“ |
 
 Welchen Dienst du nimmst, entscheidest du selbst. Die Tabelle zeigt nur die Unterschiede. Richtest du zwei Dienste ein, springt der zweite ein, wenn der erste Pause macht.
 
 **Tipps zum Sparen:**
 
-- **„Bildschirm ansehen“ (look) ist standardmäßig an.** Schalte es in den Einstellungen aus, wenn du es nicht brauchst – das spart Anfragen und Tokens.
+- **„Bildschirm ansehen“ (look) ist standardmäßig an.** Schalte es unter **KI → „Alle Dienste und Feinheiten“** aus, wenn du es nicht brauchst – das spart Anfragen und Tokens.
 - Im Spiel unter **Speaks up** **Only when asked** wählen, damit der Begleiter nicht ungefragt redet.
 - Bei **„429“** oder **„Rate-Limit“** kurz warten, Modell wechseln oder Guthaben aufladen.
 - Der **Budget-Regler** im Spiel begrenzt nur Spiel-Credits, nicht die Token deines KI-Anbieters.

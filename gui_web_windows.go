@@ -1254,7 +1254,7 @@ func (w *webFenster) vergleicheModelle() (any, error) {
 		m, _ := lokal.ModellNachID(bester.Modell)
 		zeilen = append(zeilen, "", a.t("Am besten passt %s. Wingvox benutzt es ab jetzt für die lokale KI.", a.t(m.Anzeige)))
 	} else {
-		zeilen = append(zeilen, "", a.t("Auf diesem PC ist die lokale KI zu langsam. Nimm unter KI die kostenlose Anmeldung."))
+		zeilen = append(zeilen, "", a.t("Auf diesem PC ist die lokale KI zu langsam. Unter KI kannst du stattdessen einen Dienst im Internet wählen."))
 	}
 	if !spielAn {
 		zeilen = append(zeilen, a.t("Tipp: Starte vorher das Spiel. Dann siehst du, ob beides zusammen flüssig läuft."))

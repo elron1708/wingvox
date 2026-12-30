@@ -245,7 +245,7 @@ func schluesselFuer(c config.Config, id string) string {
 // einspringen, wenn der gewaehlte Dienst Pause macht. Grosszuegige zuerst.
 func reserveDienste(c config.Config) []string {
 	var out []string
-	for _, id := range []string{"cerebras", "cloudflare", "literouter", "openrouter"} {
+	for _, id := range []string{"cloudflare", "literouter", "openrouter"} {
 		if c.Anbieter == "ollama" && id == c.ErzaehlerAnbieter {
 			continue // gehoert dem Storyteller, die Crew bleibt auf dem PC
 		}
