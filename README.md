@@ -18,6 +18,16 @@ Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein klei
 >
 > **Free AI services are heavily limited:** most allow only a few requests per day or hour. Depending on the service, you may have to stop after a short time until the limit resets. To play longer you need credit with the service or the AI on your own PC. The provider sets the limits and can change them at any time.
 
+## Warum es kaum noch kostenlose Online-KI gibt
+
+Ich habe lange gesucht und vieles ausprobiert, aber ehrlich: Es gibt kaum noch Möglichkeiten, KI kostenlos über Online-Dienste zu nutzen – außer lokal auf dem eigenen PC.
+
+Die Anbieter, bei denen das nicht eindeutig erlaubt war, sind zum Schutz von euch und von mir aus Wingvox rausgeflogen. Ihr könnt sie aber weiterhin eigenhändig unter Einstellungen → „Eigene KI einbinden" selbst eintragen, wenn ihr sie nutzen wollt – dann allerdings auf eigene Gefahr und auf eigene Kosten. Und falls ihr nicht wisst, wie das geht: Fragt einfach eure bevorzugte KI – die kann euch bei der Einrichtung sicherlich helfen.
+
+Ein lokaler Betrieb ist derzeit unter 16 GB VRAM technisch nicht möglich.
+
+Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen – lokal oder mit einem selbst eingetragenen Dienst.
+
 ## So startest du (geführter Start)
 
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
