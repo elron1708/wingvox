@@ -48,7 +48,7 @@ func grakaWarnung(l lokal.Speicherlage, modell string, laeuft bool) *webui.Graka
 // startOhnePlatz bricht das Verbinden ab, bevor das Modell das Spiel ausbremst,
 // und laesst den Spieler entscheiden.
 func (a *app) startOhnePlatz(l lokal.Speicherlage, modell string) {
-	a.startFehlgeschlagen(errors.New(a.t("Die Grafikkarte ist schon fast voll: %.0f von %.0f GB sind belegt, die lokale KI braucht etwa %.0f GB. Das Spiel würde stark ruckeln. Was du jetzt tust: Nimm unter KI die kostenlose Anmeldung, sie braucht keinen Grafikspeicher.", l.BelegtGB, l.GesamtGB, lokal.BedarfGB(modell))))
+	a.startFehlgeschlagen(errors.New(a.t("Die Grafikkarte ist schon fast voll: %.0f von %.0f GB sind belegt, die lokale KI braucht etwa %.0f GB. Das Spiel würde stark ruckeln. Was du jetzt tun kannst: Stelle im Spiel die Texturen niedriger oder wähle unter KI einen Dienst im Internet, der braucht keinen Grafikspeicher.", l.BelegtGB, l.GesamtGB, lokal.BedarfGB(modell))))
 	a.ui(func() {
 		// Eine Karte mit Knoepfen statt der Meldung.
 		a.webFehler, a.grakaWarnung = "", grakaWarnung(l, modell, false)

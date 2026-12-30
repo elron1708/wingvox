@@ -13,7 +13,7 @@ Who is Wingvox for? For players who can set up an AI service themselves. You dec
 
 Important: Wingvox is an unofficial hobby project and is not affiliated with the game developer or the AI providers. You use your own key and your own account at your own risk. All product, company and brand names mentioned belong to their respective owners and are used for description only.
 
-Data and costs: if you use an AI service on the internet, your radio messages, game data and, when the crew looks at it, pictures of the game screen go to that service. Paid services bill your own account. Wingvox names no prices, you find them on the provider’s website. With the AI on your PC the conversations stay there. Details are under Settings, “Show privacy notice”.
+Data and costs: if you use an AI service on the internet, your radio messages, game data and, when the crew looks at it, pictures of the game screen go to that service. Paid services bill your own account. Wingvox names no prices, you find them on the provider’s website. With the AI on your PC the conversations with helper and companions stay there. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. Details are under Settings, “Show privacy notice”.
 
 1. Choosing an AI service
 1. Open “AI” on the left. There you find “On your own PC” (no account, see section 4), “Sign in with OpenRouter” (age 18 and over) and the other services.
@@ -59,34 +59,33 @@ Checklist before starting:
 • Budget slider misconception clarified: the budget slider in the game only limits game credits, not your AI provider's tokens. Your API costs are shown at the provider.
 
 4. Local mode (optional) – Guide to your local AI
-In local mode the AI runs entirely on your own PC – no account, no key, no cloud. Wingvox uses its own Ollama instance on 127.0.0.1:11435; you do not need to enter anything in another Ollama app.
+In local mode helper and companions run on your own PC – no account, no key, no cloud. Only the storyteller needs access to a service on the internet. Wingvox uses its own Ollama instance on 127.0.0.1:11435; you do not need to enter anything in another Ollama app.
 
 How it works (one-click setup):
 1. Open “AI” and find the card “On your own PC”.
 2. Close the game and click “Download”. Wingvox downloads Ollama and the model that fits your graphics card and shows the progress.
 3. Afterwards the card says the local AI is in use. “Check now” tests whether everything works.
 4. The game and the AI share the graphics card. From 8 GB of video memory the AI runs on the graphics card, below that on the processor.
-Important: the first download is 1.5 to 6.2 GB depending on the model. You need internet and free disk space. After that everything runs offline.
+Important: the first download is 2.5 to 6.2 GB depending on the model. You need internet and free disk space. After that helper and companions run offline.
 Everything in one folder: Ollama and the models live next to Wingvox in the KI folder. If you already have a local AI, Wingvox copies it there on first connect, which can take a few minutes.
 
 Models by video memory:
 • 16 GB or more: Nemotron 3.5 Bolt (about 6.2 GB) or Qwen3 4B (about 2.5 GB).
-• 8 to 16 GB: Qwen3 4B (about 2.5 GB), the most reliable in the radio test, on the graphics card.
-• Up to 12 GB or no suitable card: Qwen3.5 2B (about 1.5 GB, with vision and tools) on the processor.
-• Less or very old hardware: a service on the internet.
-On the processor an answer takes noticeably longer than on the graphics card; the small Qwen3.5 2B is made exactly for that.
+• 8 to 16 GB: Qwen3 4B (about 2.5 GB) on the graphics card; the game may stutter.
+• Under 8 GB or no suitable card: Qwen3 4B (about 2.5 GB) on the processor, very slow.
+On the processor an answer can take minutes. A service on the internet is the playable alternative then.
 Find the best model: under AI, “All services and details”, the button “Find the best model” gives every downloaded model the same 15 radio tasks, measures accuracy and speed on your PC and selects the best one.
 
 Spare the graphics card (under AI, “All services and details”, “Runs on”):
 • Graphics card: fast answers.
 • Processor, very slow: only a last resort.
-If the game has already filled the graphics card, Wingvox warns before it loads the AI. A free service on the internet, which needs no video memory, or lower textures in the game will help.
+If the game has already filled the graphics card, Wingvox warns before it loads the AI. A service on the internet, which needs no video memory, or lower textures in the game will help.
 
 Automatic optimisations: Wingvox tunes the local model automatically, fine-tuned for the game (short answers, low memory use, unloads the model after 30 minutes of inactivity and immediately when you disconnect the crew).
 
 Honest limits: Local mode is practical and free, but weaker than a cloud model for BRAIN autonomy. For game questions and simple commands the small model is sufficient; complex multi-step tasks are better solved by cloud models.
 
-Optional tip for quiet graphics cards: if your graphics card gets loud under load, you can lower its power limit (open a terminal as administrator): nvidia-smi -pl <watts>. This requires admin rights, lowers consumption by about 15–25 % with only 1–3 % speed loss. Which wattage your card allows is shown by nvidia-smi -q -d POWER.
+Optional tip for quiet graphics cards: if your graphics card gets loud under load, you can lower its power limit (open a terminal as administrator): nvidia-smi -pl <watts>. This requires admin rights, lowers consumption and costs some speed. Which wattage your card allows is shown by nvidia-smi -q -d POWER.
 
 Speak freely, storyteller and learning (local AI):
 • Speak freely: you do not need fixed voice commands. Just say what you mean in the game – the AI first works out what you intend and then gives the order. Wingvox recognises whether you give an order, ask a question or say thanks.
@@ -100,16 +99,17 @@ Speak freely, storyteller and learning (local AI):
 | --- | --- | --- | --- |
 | OpenRouter (free models only) | about 50 requests/day free; more with credit | many models, sign-in with one click | Wingvox filters to free models; watch the daily display in the window |
 | LiteRouter (free models only) | up to 200 requests/hour according to the provider, plus a daily limit per model | many free models | 7 second pause per request; texts may be used for training |
-| Cloudflare Workers AI | 10,000 neurons/day free | servers in Germany too, reliable tool calls | key field: ACCOUNT_ID:API_TOKEN |
+| Cloudflare Workers AI | 10,000 neurons/day free | servers in Germany too | key field: ACCOUNT_ID:API_TOKEN |
 | Cerebras | trial credit only, payment method needed | extremely fast inference | paid afterwards |
-| Hugging Face | free tier with a small monthly quota | many open models | monthly limit |
+| Hugging Face | credit or PRO subscription needed | many open models | free accounts get no credit |
+| ChatGPT plan | paid plan (Plus or Pro) | sign-in without a key | counts towards your plan limit |
 | DeepSeek | paid, see the provider’s website | fast answers | cheaper at some times; key shown only once |
-| Local (Ollama) | free, only electricity | offline, private, no account, unlimited | needs about 2.5–5.2 GB disk space and is weaker on complex tasks |
+| Local (Ollama) | free, only electricity | offline, private, no account, unlimited | needs about 2.5–6.2 GB disk space and is weaker on complex tasks |
 | Your own AI | depends on the provider | full freedom | at your own risk; Settings, “Add your own AI” |
 
 You decide which service you use. The table only lists the differences. If you set up two services, the second one takes over when the first one pauses.
 Tips to save quota:
-• “View screen” (look) is on by default. Turn it off in the settings if you do not need it – this saves requests and tokens.
+• “View screen” (look) is on by default. Turn it off under AI, “All services and details”, if you do not need it – this saves requests and tokens.
 • In the game under Speaks up choose “Only when asked” so the companion does not talk unasked.
 • On 429/rate limit wait briefly, switch model or top up credit.
 • The budget slider in the game only limits game credits, not your AI provider's tokens.

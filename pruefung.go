@@ -81,12 +81,12 @@ func berichtLokal(c config.Config, e kitest.Bericht, lage lokal.Speicherlage, ke
 	if keinPlatz {
 		b.Titel = b.t("Die Grafikkarte ist zu voll für die lokale KI")
 		b.zeile(false, "Gerade sind %.0f von %.0f GB belegt, die KI braucht etwa %.0f GB. Das Spiel würde stark ruckeln.", lage.BelegtGB, lage.GesamtGB, lokal.BedarfGB(lokalesModell(c)))
-		b.zeile(false, "Nimm lieber die kostenlose Anmeldung. Sie braucht keinen Grafikspeicher.")
+		b.zeile(false, "Stelle im Spiel die Texturen niedriger oder wähle unter KI einen Dienst im Internet. Der braucht keinen Grafikspeicher.")
 		return b.KiPruefung
 	}
 	if e.Abbruch != "" || len(e.Ergebnisse) == 0 {
 		b.Titel = b.t("Die lokale KI antwortet nicht")
-		b.zeile(false, "Klicke unter KI auf „Prüfen und reparieren“ oder nimm die kostenlose Anmeldung.")
+		b.zeile(false, "Klicke unter KI auf „Prüfen und reparieren“ oder wähle dort einen Dienst im Internet.")
 		return b.KiPruefung
 	}
 	name := e.Modell
