@@ -2,7 +2,7 @@ Privacy in Wingvox
 As of December 2026
 
 IN SHORT
-Wingvox has no ads, no statistics and no user account. The author receives no data from you. If you use an AI service on the internet, your conversations with the crew go to that service. With the AI on your own PC they stay there.
+Wingvox has no ads, no statistics and no user account. The author receives no data from you. If you use an AI service on the internet, your conversations with the crew go to that service. With the AI on your own PC the conversations with helper and companions stay there. Exceptions are listed below.
 
 WHAT AN AI SERVICE ON THE INTERNET RECEIVES
 If you choose OpenRouter, for example, or enter your own AI, Wingvox sends directly to it:
@@ -29,7 +29,7 @@ Both see your IP address. They receive no conversations or game data.
 WHAT IS STORED ON YOUR PC
 - config.json: your settings and keys. Windows encrypts the keys for your user account.
 - chatgpt-zugang.txt: only if you use your ChatGPT plan. It contains the access, an account number and a random identifier for this PC. Windows encrypts the file for your user account.
-- wingvox-protokoll.txt: what Wingvox did, including radio messages. Keys are removed.
+- wingvox-protokoll.txt: what Wingvox did, including radio messages. Keys that Wingvox recognises are removed.
 - gelernt.json: what Wingvox remembered from your corrections.
 - gedaechtnis.json: what you tell the crew with the AI on your PC, so that it remembers. Delete it in the settings with “Delete memory”. If a service on the internet steps in, it may get the parts that fit your sentence.
 - startup.log and wingvox-fehler.txt: startup steps and errors.

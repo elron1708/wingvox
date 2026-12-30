@@ -2,7 +2,7 @@ Datenschutz in Wingvox
 Stand: Dezember 2026
 
 KURZ GESAGT
-Wingvox hat keine Werbung, keine Statistik und kein Benutzerkonto. Der Autor bekommt keine Daten von dir. Nutzt du einen KI-Dienst im Internet, gehen deine Gespräche mit der Crew an diesen Dienst. Mit der KI auf deinem eigenen PC bleiben sie dort.
+Wingvox hat keine Werbung, keine Statistik und kein Benutzerkonto. Der Autor bekommt keine Daten von dir. Nutzt du einen KI-Dienst im Internet, gehen deine Gespräche mit der Crew an diesen Dienst. Mit der KI auf deinem eigenen PC bleiben die Gespräche mit Helfer und Begleitern dort. Ausnahmen stehen unten.
 
 WAS EIN KI-DIENST IM INTERNET BEKOMMT
 Wählst du zum Beispiel OpenRouter oder trägst eine eigene KI ein, schickt Wingvox direkt dorthin:
@@ -29,7 +29,7 @@ Beide sehen dabei deine IP-Adresse. Gespräche oder Spieldaten bekommen sie nich
 WAS AUF DEINEM PC GESPEICHERT WIRD
 - config.json: deine Einstellungen und Schlüssel. Windows verschlüsselt die Schlüssel für dein Benutzerkonto.
 - chatgpt-zugang.txt: nur wenn du dein ChatGPT-Abo nutzt. Darin stehen der Zugang, eine Kontonummer und eine zufällige Kennung für diesen PC. Windows verschlüsselt die Datei für dein Benutzerkonto.
-- wingvox-protokoll.txt: was Wingvox getan hat, auch Funksprüche. Schlüssel werden entfernt.
+- wingvox-protokoll.txt: was Wingvox getan hat, auch Funksprüche. Schlüssel, die Wingvox erkennt, werden entfernt.
 - gelernt.json: was sich Wingvox aus deinen Korrekturen gemerkt hat.
 - gedaechtnis.json: was du der Crew mit der KI auf deinem PC erzählst, damit sie sich daran erinnert. Löschen kannst du es unter Einstellungen mit „Gedächtnis löschen“. Springt ein Dienst im Internet ein, kann er daraus bekommen, was zu deinem Satz passt.
 - startup.log und wingvox-fehler.txt: Startablauf und Fehler.

@@ -26,7 +26,7 @@ const (
 
 var (
 	mu             sync.Mutex
-	geheimMuster   = regexp.MustCompile(`(?i)(sk-[a-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,}|gsk_[a-z0-9_-]{8,}|xai-[a-z0-9_-]{8,}|hf_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,})`)
+	geheimMuster   = regexp.MustCompile(`(?i)(sk-[a-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{12,}|gsk_[a-z0-9_-]{8,}|nvapi-[a-z0-9_-]{8,}|csk-[a-z0-9_-]{8,}|xai-[a-z0-9_-]{8,}|hf_[a-z0-9_-]{8,}|gh[pousr]_[a-z0-9]{8,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,})`)
 	zuweisMuster   = regexp.MustCompile(`(?i)\b(api[_-]?key|authorization|schluessel|schlüssel|token|secret)\b(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)`)
 	geheimErsatz   = "[bewusst nicht protokolliert]"
 	rotationSuffix = ".alt"

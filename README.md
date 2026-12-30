@@ -36,7 +36,7 @@ Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen �
 
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto, kein Limit; nur der Storyteller braucht zusätzlich einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig).
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto, kein Anfragelimit eines Anbieters; nur der Storyteller braucht zusätzlich einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig).
 2. **Spiel:** Galaxy Unwritten starten und den Spielstand laden.
 3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
 4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.
@@ -48,6 +48,20 @@ Jeder Begleiter hat einen eigenen Verlauf und eine eigene MCP-Verbindung. Alle t
 Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI für das aktuelle Benutzerkonto. Auf einem anderen PC den Schlüssel neu einrichten. Bei aktivierter Bildschirmfreigabe können alle Begleiter Spielbilder an den gewählten Anbieter senden. Dafür ist ein bildfähiges Modell nötig.
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
+
+## Neu in v1.5.22
+
+**Deutsch**
+
+- **Keine zu festen Versprechen mehr:** Texte wie „kein Limit“ oder „nie“ sagen jetzt genauer, was gilt und wo es Ausnahmen gibt.
+- **Hinweis: KI kann sich irren:** Er steht jetzt in den Einstellungen und in der Anleitung.
+- **Protokoll:** Wingvox erkennt und entfernt mehr Arten von Schlüsseln. Schau trotzdem hinein, bevor du ein Protokoll verschickst.
+
+**English**
+
+- **No more overly firm promises:** texts such as “no limit” or “never” now say more precisely what applies and where there are exceptions.
+- **Note: AI can be wrong:** it is now shown in the settings and in the manual.
+- **Log:** Wingvox recognises and removes more kinds of keys. Still, look into a log before you send it to anybody.
 
 ## Neu in v1.5.21
 
@@ -67,15 +81,15 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **Deutsch**
 
-- **Aufträge mit Wegpunkt:** Schreibt der Storyteller einen Auftrag nur als Text, ergänzt Wingvox das Ziel, damit das Spiel Wegpunkt und Autopilot anbieten kann. Untersuchungen enden von selbst, wenn du am Ziel warst.
-- **Keine doppelten Aufträge:** Was du an einer Station angenommen oder abgebrochen hast, stellt der Storyteller nicht noch einmal nach.
+- **Aufträge mit Wegpunkt:** Schreibt der Storyteller einen Auftrag nur als Text, ergänzt Wingvox das Ziel, damit das Spiel Wegpunkt und Autopilot anbieten kann. Untersuchungen sollen enden, wenn du am Ziel warst. Im Spiel noch nicht bestätigt (Stand 30.12.2026).
+- **Weniger doppelte Aufträge:** Was du an einer Station angenommen oder abgebrochen hast, soll der Storyteller nicht noch einmal nachstellen.
 - **Entlassene Begleiter:** Entlässt du einen Begleiter im Spiel, nimmt Wingvox ihn aus der Crew und versucht nicht mehr, ihn zu verbinden.
 - **Geleitschutz und Angriff:** Mit lokaler KI beschützen dich die Schiffe bei „Gib mir Geleitschutz“, statt nur mitzufliegen. „Angriff“ allein führt nicht mehr zu falschen Befehlen.
 
 **English**
 
-- **Missions with a waypoint:** if the storyteller writes a mission as text only, Wingvox adds the destination so that the game can offer a waypoint and the autopilot. Investigations end by themselves once you have been there.
-- **No duplicate missions:** the storyteller no longer recreates what you accepted at a station or gave up.
+- **Missions with a waypoint:** if the storyteller writes a mission as text only, Wingvox adds the destination so that the game can offer a waypoint and the autopilot. Investigations should end once you have been there. Not yet confirmed in the game (as of 30 December 2026).
+- **Fewer duplicate missions:** the storyteller should no longer recreate what you accepted at a station or gave up.
 - **Dismissed companions:** if you dismiss a companion in the game, Wingvox takes them out of the crew and no longer tries to connect them.
 - **Escort and attack:** with local AI, ships now protect you when you ask for an escort instead of only flying along. “Attack” alone no longer leads to wrong orders.
 
@@ -152,7 +166,7 @@ Wingvox ist ein kostenloses, unsigniertes Hobby-Projekt. Die Release-EXE enthäl
 
 ## Startprotokoll und Diagnose
 
-Wingvox schreibt früh und dauerhaft nach `%LOCALAPPDATA%\WingVox\startup.log` (falls nicht beschreibbar, in einen Ausweichpfad unter `%TEMP%`). Fehler landen zusätzlich in `wingvox-fehler.txt` neben der Programmdatei. Mit `Wingvox.exe -diagnose` werden ausführliche Startschritte protokolliert; API-Schlüssel und Tokens werden vor dem Schreiben entfernt. Bei einem Startfehler erscheint ein sichtbarer Fehlerdialog. Bitte beim Melden eines Problems die `startup.log` beilegen (vorher auf Schlüssel prüfen).
+Wingvox schreibt früh und dauerhaft nach `%LOCALAPPDATA%\WingVox\startup.log` (falls nicht beschreibbar, in einen Ausweichpfad unter `%TEMP%`). Fehler landen zusätzlich in `wingvox-fehler.txt` neben der Programmdatei. Mit `Wingvox.exe -diagnose` werden ausführliche Startschritte protokolliert; Wingvox entfernt API-Schlüssel und Tokens, die es erkennt, vor dem Schreiben. Bei einem Startfehler erscheint ein sichtbarer Fehlerdialog. Bitte beim Melden eines Problems die `startup.log` beilegen (vorher auf Schlüssel prüfen).
 
 ## Verantwortung und Rechtliches
 
@@ -162,7 +176,8 @@ Wingvox schreibt früh und dauerhaft nach `%LOCALAPPDATA%\WingVox\startup.log` (
 4. Alle Kosten und jeder Verbrauch von Guthaben oder Anfragen entstehen auf deinem eigenen Konto und gehen zu deinen Lasten. Der Autor erhält davon nichts und erstattet nichts.
 5. Das Programm wird ohne jede Gewährleistung bereitgestellt (siehe GNU-GPLv3-Lizenz). Der Autor haftet nur für Vorsatz und darüber hinaus nur, wo das Gesetz es zwingend vorschreibt. Für dein Handeln mit dem Programm und deinem KI-Konto bist du selbst verantwortlich. Den Vertrag mit dem KI-Anbieter schließt du, nicht der Autor.
 6. Nutzt du einen KI-Dienst im Internet, gehen Gespräche, Spieldaten und, wenn die Crew hinschaut, Bildschirminhalte an diesen Dienst. Viele Dienste sind erst ab 18 Jahren erlaubt.
-7. Alle genannten Produkt-, Firmen- und Markennamen gehören ihren jeweiligen Inhabern und dienen nur der Beschreibung.
+7. KI kann sich irren: Antworten, Tipps und Befehle der Crew können falsch sein. Prüfe selbst, worauf es dir ankommt, zum Beispiel bevor du im Spiel viel Geld ausgibst.
+8. Alle genannten Produkt-, Firmen- und Markennamen gehören ihren jeweiligen Inhabern und dienen nur der Beschreibung.
 
 ## Lizenz
 
@@ -176,7 +191,7 @@ Lizenzen der verwendeten Fremdkomponenten und Modelle stehen in [THIRD-PARTY-NOT
 
 ## English (short overview)
 
-Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs locally with Ollama. Only the storyteller always needs a service on the internet. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
+Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs locally with Ollama. Only the storyteller always needs a service on the internet. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. AI can be wrong: answers, tips and orders of the crew may be incorrect. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
 
 - **Interface language:** choose Deutsch or English under Settings; it switches immediately.
 - **Updates:** Wingvox checks once at startup for a newer GitHub release. With automatic updates enabled (default), it downloads `Wingvox.exe` and `pruefsumme.txt`, verifies the SHA-256 checksum, swaps the running exe via `Wingvox.exe.alt` and restarts itself; failures roll back and are shown in plain text. The switch is in the settings. If disabled, a visible notice with a download button remains. Offline means no message and no delay.
@@ -184,7 +199,7 @@ Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Window
 - **Plain-language errors:** invalid key, rate limit, missing internet connection and empty balance are shown as clear messages with a concrete next step; the technical original text appears below in small type.
 - **Tray:** while the crew is connected or “Connect automatically” is on, closing the window leaves Wingvox running in the notification area. The tray menu offers Open, Start, Stop and Quit.
 - **Full English manual:** [ANLEITUNG-EN.md](ANLEITUNG-EN.md)
-- **Startup log:** `%LOCALAPPDATA%\WingVox\startup.log` (fallback under `%TEMP%`), errors also in `wingvox-fehler.txt` next to the exe; `-diagnose` adds detailed startup steps; secrets are redacted. A visible error dialog appears on startup failures.
+- **Startup log:** `%LOCALAPPDATA%\WingVox\startup.log` (fallback under `%TEMP%`), errors also in `wingvox-fehler.txt` next to the exe; `-diagnose` adds detailed startup steps; secrets that Wingvox recognises are redacted. A visible error dialog appears on startup failures.
 - **SmartScreen / Defender:** this is a free unsigned hobby build. Clean Windows version info is embedded and the SHA-256 is published with each release, but SmartScreen may still warn without a code signature. Never disable Defender or add exclusions; report false positives to Microsoft.
 
 Wingvox is licensed under the **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas, see [LICENSE](LICENSE)).

@@ -93,6 +93,8 @@ var geheimMuster = []*regexp.Regexp{
 	regexp.MustCompile(`AIza[0-9A-Za-z_\-]{12,}`),
 	regexp.MustCompile(`sk-[A-Za-z0-9_\-]{8,}`),
 	regexp.MustCompile(`gsk_[A-Za-z0-9_\-]{8,}`),
+	regexp.MustCompile(`nvapi-[A-Za-z0-9_\-]{8,}`),
+	regexp.MustCompile(`csk-[A-Za-z0-9_\-]{8,}`),
 	regexp.MustCompile(`xai-[A-Za-z0-9_\-]{8,}`),
 	regexp.MustCompile(`hf_[A-Za-z0-9_\-]{8,}`),
 	regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{8,}`),
