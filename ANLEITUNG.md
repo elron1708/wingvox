@@ -155,7 +155,7 @@ Wingvox stellt das lokale Modell automatisch **feinabgestimmt für das Spiel** e
 
 ### Ehrliche Grenzen
 
-Der Lokal-Modus ist praktisch und kostenlos, aber **bei BRAIN-Autonomie schwächer als ein Cloud-Modell**. Für Fragen zum Spiel und einfache Befehle reicht das kleine Modell gut aus; komplexe mehrstufige Aufgaben lösen Cloud-Modelle besser.
+Der Lokal-Modus ist praktisch und kostet nur Strom, aber **bei BRAIN-Autonomie schwächer als ein Cloud-Modell**. Für Fragen zum Spiel und einfache Befehle reicht das kleine Modell gut aus; komplexe mehrstufige Aufgaben lösen Cloud-Modelle besser.
 
 ### Freiwilliger Tipp für leise Grafikkarten
 
