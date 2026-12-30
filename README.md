@@ -154,3 +154,13 @@ Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Window
 - **SmartScreen / Defender:** this is a free unsigned hobby build. Clean Windows version info is embedded and the SHA-256 is published with each release, but SmartScreen may still warn without a code signature. Never disable Defender or add exclusions; report false positives to Microsoft.
 
 Wingvox is licensed under the **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas, see [LICENSE](LICENSE)).
+
+### Why there is hardly any free online AI left
+
+I searched for a long time and tried a lot of things, but honestly: there are hardly any ways left to use AI for free through online services – except locally on your own PC.
+
+The providers where this was not clearly allowed have been removed from Wingvox to protect you and me. You can still add them yourself under Settings → "Add your own AI" if you want to use them – but then at your own risk and at your own cost. And if you don't know how to do that: just ask your preferred AI – it can surely help you with the setup.
+
+Local operation is currently not technically possible with less than 16 GB of VRAM.
+
+I'm honestly sorry about that. But Wingvox can still be used – locally or with a service you add yourself.
