@@ -16,12 +16,16 @@ import (
 func regieRegeln(sprache string) string {
 	if sprache == "en" {
 		return "- Ship names in the briefing's sample lines (such as Wayfarer) are only examples. Which ship the player flies is told by Wingvox with each event; characters address them by that ship or by name.\n" +
-			"- A mission creates no ships. If the player is to fight, bring the enemies in with spawn in the same act (faction, class, sector, count, order, as). A task never ends by itself: end it with mission_step as soon as it is done.\n" +
+			"- Every mission needs a place the game can check: begin it with goto ({\"goto\":{\"sector\":53}} or {\"goto\":{\"station\":411}}), then dock, destroy or wait. Only these give the player a waypoint and the autopilot. Name places by number, never as text such as \"sector 53\".\n" +
+			"- For a fight use destroy with faction, class, count and sector: then the game itself puts the enemies there and counts them. Add no spawn for them. Without class or sector no enemies appear.\n" +
+			"- A task is only text. It has no waypoint and never ends by itself: use it only when you end it yourself with mission_step. Give no mission the player already has.\n" +
 			"- Ship classes have fixed names: look them up with see (what: hulls, id of the faction) before you use class.\n" +
 			"- time of a mission is in seconds and includes the flight there. Another sector needs at least 1200, or leave time out.\n"
 	}
 	return "- Schiffsnamen in den Beispielsätzen der Anleitung (etwa Wayfarer) sind nur Beispiele. Welches Schiff der Spieler fliegt, sagt dir Wingvox bei jedem Ereignis; die Figuren sprechen ihn mit diesem Schiff oder mit seinem Namen an.\n" +
-		"- Ein Auftrag erschafft keine Schiffe. Soll der Spieler kämpfen, hol die Gegner im selben act mit spawn herbei (faction, class, sector, count, order, as). Ein task endet nie von selbst: Beende ihn mit mission_step, sobald er erledigt ist.\n" +
+		"- Jeder Auftrag braucht einen Ort, den das Spiel prüfen kann: Beginne ihn mit goto ({\"goto\":{\"sector\":53}} oder {\"goto\":{\"station\":411}}), danach dock, destroy oder wait. Nur diese Schritte geben dem Spieler Wegpunkt und Autopilot. Nenne Orte mit ihrer Nummer, nie als Text wie \"sector 53\".\n" +
+		"- Für einen Kampf nimm destroy mit faction, class, count und sector: Dann stellt das Spiel die Gegner selbst dorthin und zählt sie. Rufe dafür kein spawn auf. Ohne class oder sector erscheint niemand.\n" +
+		"- Ein task ist nur Text. Er hat keinen Wegpunkt und endet nie von selbst: Nimm ihn nur, wenn du ihn selbst mit mission_step beendest. Gib keinen Auftrag, den der Spieler schon hat.\n" +
 		"- Schiffsklassen haben feste Namen: Sieh mit see nach (what: hulls, id der Fraktion), bevor du class benutzt.\n" +
 		"- time eines Auftrags zählt in Sekunden, der Hinflug gehört dazu. Ein anderer Sektor braucht mindestens 1200, oder lass time weg.\n"
 }
@@ -117,7 +121,10 @@ func (c *Controller) regieHinweis(args map[string]any, ergebnis string) string {
 		case "mission":
 			for _, s := range alsListe(a["steps"]) {
 				schritt, _ := s.(map[string]any)
-				auftrag = auftrag || schritt["task"] != nil || schritt["destroy"] != nil
+				d, _ := schritt["destroy"].(map[string]any)
+				vomSpiel := d["class"] != nil && (d["sector"] != nil || d["station"] != nil)
+				aufgabe, _ := schritt["task"].(string)
+				auftrag = auftrag || schritt["destroy"] != nil && !vomSpiel || reKampfwort.MatchString(aufgabe)
 			}
 		}
 	}

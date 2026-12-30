@@ -48,6 +48,7 @@ type erzaehler struct {
 	schiffskurs                     map[string]any       // order, der auf eine Zusage folgt
 	imGefecht                       bool                 // nur ein Funkspruch, sonst nichts
 	meldungen                       map[string]time.Time // Nachrichten, die schon ueber den Sender gingen
+	missionen                       missionsbuch         // siehe missionen.go
 }
 
 // meldungsPause: So lange wird dieselbe Nachricht nicht noch einmal gesendet.

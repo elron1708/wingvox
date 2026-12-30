@@ -173,7 +173,7 @@ function Invoke-Szenario {
     if (-not [WVWin]::Responsive($main)) { $p.Kill(); Fail "Nachrichtenschleife antwortet nicht (SendMessageTimeout)" $logPath }
     if (-not (Test-Path -LiteralPath $logPath)) { $p.Kill(); Fail "startup.log wurde nicht angelegt: $logPath" "" }
     $logText = Get-Content -LiteralPath $logPath -Raw -Encoding UTF8
-    foreach ($needle in @("=== Wingvox Start ===", "GUI: Konfigurationspfad=", "GUI: Oberflaeche verbunden", "GUI: Nachrichtenschleife gestartet", "Version=1.5.19")) {
+    foreach ($needle in @("=== Wingvox Start ===", "GUI: Konfigurationspfad=", "GUI: Oberflaeche verbunden", "GUI: Nachrichtenschleife gestartet", "Version=1.5.20")) {
         if ($logText -notmatch [regex]::Escape($needle)) { $p.Kill(); Fail "startup.log enthaelt nicht: $needle" $logPath }
     }
     if ($ExpectError) {

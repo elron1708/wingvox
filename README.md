@@ -49,6 +49,22 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.20
+
+**Deutsch**
+
+- **Aufträge mit Wegpunkt:** Schreibt der Storyteller einen Auftrag nur als Text, ergänzt Wingvox das Ziel, damit das Spiel Wegpunkt und Autopilot anbieten kann. Untersuchungen enden von selbst, wenn du am Ziel warst.
+- **Keine doppelten Aufträge:** Was du an einer Station angenommen oder abgebrochen hast, stellt der Storyteller nicht noch einmal nach.
+- **Entlassene Begleiter:** Entlässt du einen Begleiter im Spiel, nimmt Wingvox ihn aus der Crew und versucht nicht mehr, ihn zu verbinden.
+- **Geleitschutz und Angriff:** Mit lokaler KI beschützen dich die Schiffe bei „Gib mir Geleitschutz“, statt nur mitzufliegen. „Angriff“ allein führt nicht mehr zu falschen Befehlen.
+
+**English**
+
+- **Missions with a waypoint:** if the storyteller writes a mission as text only, Wingvox adds the destination so that the game can offer a waypoint and the autopilot. Investigations end by themselves once you have been there.
+- **No duplicate missions:** the storyteller no longer recreates what you accepted at a station or gave up.
+- **Dismissed companions:** if you dismiss a companion in the game, Wingvox takes them out of the crew and no longer tries to connect them.
+- **Escort and attack:** with local AI, ships now protect you when you ask for an escort instead of only flying along. “Attack” alone no longer leads to wrong orders.
+
 ## Neu in v1.5.19
 
 **Deutsch**

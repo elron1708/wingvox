@@ -41,7 +41,7 @@ func TestStorytellerKenntSchiffUndGegner(t *testing.T) {
 		s := &regieSpiel{vollesSpiel: vollesSpiel{ereignisse: []string{`{"ok":true,"events":[{"event":"mission_needed"}]}`, `{"ok":true,"events":[{"event":"docked"}]}`}, fertig: make(chan struct{})}}
 		m := &merkModell{antworten: []*provider.Response{
 			{ToolCalls: []provider.ToolCall{tcRuf("1", "act", `{"actions":[{"do":"mission","title":"a","steps":[{"destroy":{"class":"Späher"}}]}]}`)}},
-			{ToolCalls: []provider.ToolCall{tcRuf("2", "act", `{"actions":[{"do":"mission","title":"a","steps":[{"task":"Zerstöre die Schiffe"}]}]}`), tcRuf("3", "wait", `{}`)}},
+			{ToolCalls: []provider.ToolCall{tcRuf("2", "act", `{"actions":[{"do":"mission","title":"a","steps":[{"goto":{"sector":53}},{"task":"Zerstöre die Schiffe"}]}]}`), tcRuf("3", "wait", `{}`)}},
 			{ToolCalls: []provider.ToolCall{tcRuf("4", "act", `{"actions":[{"do":"spawn","faction":"RedJackals","class":"Scrapjack"}]}`), tcRuf("5", "wait", `{}`)}},
 			{ToolCalls: []provider.ToolCall{tcRuf("6", "act", `{"actions":[],"then_wait":30}`)}},
 		}}

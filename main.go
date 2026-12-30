@@ -25,7 +25,7 @@ const (
 )
 
 // version wird beim Windows-Build gesetzt (kann leer bleiben).
-var version = "1.5.19"
+var version = "1.5.20"
 
 // mitschneiden ist nur in Testversionen gesetzt, am besten auf deren Namen:
 // -ldflags "-X main.mitschneiden=test7". Er steht dann auch im Fenster.
