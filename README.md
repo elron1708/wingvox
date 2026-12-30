@@ -22,9 +22,9 @@ Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein klei
 
 Ich habe lange gesucht und vieles ausprobiert, aber ehrlich: Es gibt kaum noch Möglichkeiten, KI kostenlos über Online-Dienste zu nutzen – außer lokal auf dem eigenen PC.
 
-Die Anbieter, bei denen das nicht eindeutig erlaubt war, sind zum Schutz von euch und von mir aus Wingvox rausgeflogen. Ihr könnt sie aber weiterhin eigenhändig unter Einstellungen → „Eigene KI einbinden" selbst eintragen, wenn ihr sie nutzen wollt – dann allerdings auf eigene Gefahr und auf eigene Kosten. Und falls ihr nicht wisst, wie das geht: Fragt einfach eure bevorzugte KI – die kann euch bei der Einrichtung sicherlich helfen.
+Die Anbieter, bei denen das nicht eindeutig erlaubt war, sind zu eurem und meinem Schutz aus Wingvox rausgeflogen. Ihr könnt sie aber weiterhin unter Einstellungen → „Eigene KI einbinden" selbst eintragen, wenn ihr sie nutzen wollt – dann allerdings auf eigene Gefahr und auf eigene Kosten. Und falls ihr nicht wisst, wie das geht: Fragt einfach eure bevorzugte KI – die kann euch bei der Einrichtung sicherlich helfen.
 
-Ein lokaler Betrieb ist derzeit unter 16 GB VRAM technisch nicht möglich.
+Neben dem Spiel braucht die lokale KI nach meiner Erfahrung eine Grafikkarte mit mindestens 16 GB.
 
 Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen – lokal oder mit einem selbst eingetragenen Dienst.
 
@@ -122,11 +122,11 @@ Wingvox schreibt früh und dauerhaft nach `%LOCALAPPDATA%\WingVox\startup.log` (
 
 ## Verantwortung und Rechtliches
 
-1. Dieses Programm ist ein inoffizielles, kostenloses Hobby-Projekt. Es steht in keiner Verbindung zum Entwickler von Galaxy Unwritten oder zu den genannten KI-Anbietern und wird von diesen weder unterstuetzt noch empfohlen.
-2. Du nutzt das Programm auf eigene Verantwortung und verwendest ausschliesslich deinen eigenen API-Schluessel und dein eigenes Konto beim jeweiligen Anbieter.
-3. Es gelten die Nutzungsbedingungen des Spiels und des von dir gewaehlten KI-Anbieters. Bitte lies sie vor der Nutzung und halte sie ein.
-4. Alle Kosten und jeder Verbrauch von Guthaben oder Anfragen entstehen auf deinem eigenen Konto und gehen zu deinen Lasten. Der Autor erhaelt davon nichts und erstattet nichts.
-5. Das Programm wird ohne jede Gewaehrleistung bereitgestellt (siehe GNU-GPLv3-Lizenz). Der Autor haftet nur für Vorsatz und darüber hinaus nur, wo das Gesetz es zwingend vorschreibt. Für dein Handeln mit dem Programm und deinem KI-Konto bist du selbst verantwortlich. Den Vertrag mit dem KI-Anbieter schließt du, nicht der Autor.
+1. Dieses Programm ist ein inoffizielles, kostenloses Hobby-Projekt. Es steht in keiner Verbindung zum Entwickler von Galaxy Unwritten oder zu den genannten KI-Anbietern und wird von diesen weder unterstützt noch empfohlen.
+2. Du nutzt das Programm auf eigene Verantwortung und verwendest ausschließlich deinen eigenen API-Schlüssel und dein eigenes Konto beim jeweiligen Anbieter.
+3. Es gelten die Nutzungsbedingungen des Spiels und des von dir gewählten KI-Anbieters. Bitte lies sie vor der Nutzung und halte sie ein.
+4. Alle Kosten und jeder Verbrauch von Guthaben oder Anfragen entstehen auf deinem eigenen Konto und gehen zu deinen Lasten. Der Autor erhält davon nichts und erstattet nichts.
+5. Das Programm wird ohne jede Gewährleistung bereitgestellt (siehe GNU-GPLv3-Lizenz). Der Autor haftet nur für Vorsatz und darüber hinaus nur, wo das Gesetz es zwingend vorschreibt. Für dein Handeln mit dem Programm und deinem KI-Konto bist du selbst verantwortlich. Den Vertrag mit dem KI-Anbieter schließt du, nicht der Autor.
 6. Nutzt du einen KI-Dienst im Internet, gehen Gespräche, Spieldaten und, wenn die Crew hinschaut, Bildschirminhalte an diesen Dienst. Viele Dienste sind erst ab 18 Jahren erlaubt.
 7. Alle genannten Produkt-, Firmen- und Markennamen gehören ihren jeweiligen Inhabern und dienen nur der Beschreibung.
 
@@ -159,8 +159,8 @@ Wingvox is licensed under the **GNU General Public License Version 3 (GPLv3)** (
 
 I searched for a long time and tried a lot of things, but honestly: there are hardly any ways left to use AI for free through online services – except locally on your own PC.
 
-The providers where this was not clearly allowed have been removed from Wingvox to protect you and me. You can still add them yourself under Settings → "Add your own AI" if you want to use them – but then at your own risk and at your own cost. And if you don't know how to do that: just ask your preferred AI – it can surely help you with the setup.
+The providers where this was not clearly allowed have been removed from Wingvox for your protection and mine. You can still add them yourself under Settings → "Add your own AI" if you want to use them – but then at your own risk and at your own cost. And if you don't know how to do that: just ask your preferred AI – it can surely help you with the setup.
 
-Local operation is currently not technically possible with less than 16 GB of VRAM.
+Alongside the game, the local AI needs a graphics card with at least 16 GB, in my experience.
 
 I'm honestly sorry about that. But Wingvox can still be used – locally or with a service you add yourself.
