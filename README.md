@@ -10,6 +10,10 @@ Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein klei
 >
 > **Note:** Wingvox is a hobby project in development and may still contain bugs. No guarantee of completeness, accuracy or error-free operation.
 
+> **Wichtig seit Spiel-Update 1.1.2b:** Die GU-Modder-Werkzeuge sind aus der normalen Spielversion entfernt. Bis das angekündigte Gratis-DLC erscheint (laut Ankündigung in 1–2 Wochen, abhängig von der Steam-Prüfung), gibt es KI-Begleiter und Storyteller nur im Steam-Zweig „modder“. So wechselst du: Steam-Bibliothek → Rechtsklick auf Galaxy Unwritten → Eigenschaften → Spielversionen & Betas → **modder**. Stand 30.12.2026, mit Wingvox noch nicht getestet.
+>
+> **Important since game update 1.1.2b:** the GU Modder tools have been removed from the regular game version. Until the announced free DLC is released (1–2 weeks according to the announcement, depending on Steam's review), AI companions and the storyteller are only available in the Steam branch “modder”. How to switch: Steam library → right-click Galaxy Unwritten → Properties → Game Versions & Betas → **modder**. As of 30 December 2026, not yet tested with Wingvox.
+
 > **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox empfiehlt keine. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
 >
 > **Who is Wingvox for?** For players who can set up an AI service themselves. You decide which AI you use, Wingvox does not recommend any. The list only contains services where we found no rule against private use in a game (as of December 2026, no guarantee). You can enter anything else yourself at your own risk.
