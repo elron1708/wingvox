@@ -49,6 +49,20 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.23
+
+**Deutsch**
+
+- **Weniger Aufträge vom Storyteller:** Er soll immer nur einen Auftrag zugleich geben und danach mindestens 10 Minuten bis zum nächsten warten. Im Spiel noch nicht bestätigt (Stand 30.12.2026).
+- **Wo kann ich reparieren?** Deine Crew mit lokaler KI nennt jetzt Außenposten und Werften in der Nähe, soweit das Spiel sie zeigt.
+- **„Gib mir Geleitschutz“:** Der Befehl soll jetzt auch ankommen, wenn die Spracherkennung „gibt mir Gleitschutz“ versteht.
+
+**English**
+
+- **Fewer missions from the storyteller:** it should give only one mission at a time and then wait at least 10 minutes before the next. Not yet confirmed in the game (as of 30 December 2026).
+- **Where can I repair?** With local AI your crew now names outposts and shipyards nearby, as far as the game shows them.
+- **“Give me an escort”:** the German order should now also work when speech recognition mishears it.
+
 ## Neu in v1.5.22
 
 **Deutsch**

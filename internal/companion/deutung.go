@@ -275,6 +275,11 @@ var reFragtSinn = regexp.MustCompile(`(?i)\b(?:fragt|frage|wie ?viele?|wissen|as
 // Antwort, dann gilt der alte Weg.
 func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	d := c.deuteSatz(ctx, tools)
+	if d == nil || d.art != artBefehl {
+		if g := c.nurGeleit(tools); g != nil {
+			return g
+		}
+	}
 	if d == nil {
 		return c.nurAngriff(tools)
 	}
@@ -317,6 +322,30 @@ func (c *Controller) nurAngriff(tools []mcp.Tool) *deutung {
 	for _, s := range nachKennung(c.buch.mitKennung()) {
 		if id := fmt.Sprint(s["id"]); id != fmt.Sprint(c.buch.spieler["id"]) && !c.unbewaffnet[id] {
 			d.auftraege = append(d.auftraege, auftrag{s, "attack", ""})
+		}
+	}
+	if len(d.auftraege) == 0 {
+		return nil
+	}
+	return d
+}
+
+// reGibGeleit: „Gib mir Geleitschutz“ hielt das Modell einmal fuer eine Frage und
+// las die Anleitung zum Geleitring vor.
+var reGibGeleit = regexp.MustCompile(`(?i)^(?:[\p{L}\d ]{1,30}[,:]? )?(?:gib|gebt|give) (?:mir|uns|me|us) (?:\p{L}+ ){0,2}(?:geleit|begleitschutz|eskorte|(?:an )?escort)`)
+
+func (c *Controller) nurGeleit(tools []mcp.Tool) *deutung {
+	if !reGibGeleit.MatchString(c.frage) || strings.Contains(c.frage, "?") || !slices.ContainsFunc(c.befehlsarten(tools), func(a befehlsart) bool { return a.wort == "protect" }) {
+		return nil
+	}
+	schiffe := c.buch.beimNamen(c.frage)
+	if len(schiffe) == 0 {
+		schiffe = c.buch.mitKennung()
+	}
+	d := &deutung{sinn: c.frage, art: artBefehl}
+	for _, s := range nachKennung(schiffe) {
+		if id := fmt.Sprint(s["id"]); id != fmt.Sprint(c.buch.spieler["id"]) && !c.unbewaffnet[id] {
+			d.auftraege = append(d.auftraege, auftrag{s, "protect", ""})
 		}
 	}
 	if len(d.auftraege) == 0 {
@@ -686,6 +715,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "ships"}
 			return c.sprich(ctx, tools, c.berichtUeber(c.gefuehrteListe())), true
 		}
+	}
+	if c.fragtNachReparatur() {
+		c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "game"}
+		text := c.reparaturAuskunft(ctx, tools)
+		return c.sprich(ctx, tools, text), true
 	}
 	c.frage = ohneKorrekturwort(ganz)
 	var d *deutung

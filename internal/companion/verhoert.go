@@ -49,6 +49,7 @@ func (c *Controller) richtigGehoert(satz string) string {
 	if satz == "" {
 		return satz
 	}
+	satz = c.gibStattGibt(satz)
 	if meine, fremde := c.genannteSchiffe(satz); len(meine)+len(fremde) > 0 {
 		return satz
 	}
@@ -233,4 +234,20 @@ func (c *Controller) mehrereWorteGehoert(satz string) string {
 	rest := gehoert[len(strings.TrimRight(gehoert, ".,;:!?")):]
 	c.protokoll("info", c.t("Verhört: „%s“ meint das Schiff %s.", strings.TrimRight(gehoert, ".,;:!?"), treffer))
 	return strings.Join(append(append(append([]string{}, worte[:von]...), treffer+rest), worte[bis:]...), " ")
+}
+
+var (
+	reGibtMir = regexp.MustCompile(`(?i)^((?:(\p{L}[\p{L}\d]*),? )?)gibt (mir|uns)\b`)
+	reGleit   = regexp.MustCompile(`(?i)\bgleitschutz\b`)
+)
+
+// gibStattGibt: Aus „Nova, gib mir Geleitschutz“ macht die Spracherkennung „Nova
+// gibt mir Gleitschutz“, und das klingt nach einer Feststellung.
+func (c *Controller) gibStattGibt(satz string) string {
+	if m := reGibtMir.FindStringSubmatch(satz); m != nil && !strings.Contains(satz, "?") {
+		if m[2] == "" || strings.EqualFold(m[2], c.cfg.BegleiterName) {
+			satz = m[1] + "gib " + strings.TrimPrefix(satz[len(m[1]):], satz[len(m[1]):len(m[1])+5])
+		}
+	}
+	return reGleit.ReplaceAllString(satz, "Geleitschutz")
 }

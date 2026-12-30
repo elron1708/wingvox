@@ -803,6 +803,14 @@ func (c *Controller) schleife(ctx context.Context) error {
 			}
 			continue
 		}
+		if IstStorytellerName(c.cfg.BegleiterName) {
+			t := &c.erz.missionen.takt
+			t.merke(ereignis, jetzt)
+			if nurMissionVerlangt(ereignis) && t.wartet(jetzt) > 0 {
+				c.protokoll("info", c.t("Der nächste Auftrag des Storytellers wartet noch, damit es nicht zu viele werden."))
+				continue
+			}
+		}
 		if c.funkerDran(ereignis, jetzt) {
 			if err := c.funke(ctx, tools, ereignis); err != nil || ctx.Err() != nil || c.getrennt {
 				return err
@@ -2177,6 +2185,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		return text
 	}
 	if istAct {
+		c.erz.missionen.takt.merkeAngelegt(args, text, time.Now())
 		if rueck := c.merkeSzene(args, text); rueck != "" {
 			return rueck + c.missionsHinweis(text)
 		}
