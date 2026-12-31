@@ -1,0 +1,21 @@
+name: ram-temp
+on: { push: { branches: ["claude/project-thread-dqrfyq"] } }
+jobs:
+  ram:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.5" }
+      - shell: pwsh
+        run: |
+          go build -trimpath -ldflags "-H=windowsgui -s -w" -o W.exe .
+          $m=".\.github\scripts\ram-messung.ps1"
+          & $m W.exe basis -Verdecken
+          & $m W.exe low "--disable-gpu" "1"
+          & $m W.exe inproc "--disable-gpu --in-process-gpu"
+          & $m W.exe inproc-swiftaus "--disable-gpu --in-process-gpu --disable-software-rasterizer"
+          & $m W.exe wenig "--disable-gpu --disable-features=msSmartScreenProtection,SpareRendererForSitePerProcess,Translate,msWebOOUI,msPdfOOUI --disable-extensions --disable-background-networking --disable-component-update --renderer-process-limit=1"
+          & $m W.exe alles "--disable-gpu --in-process-gpu --disable-features=msSmartScreenProtection,SpareRendererForSitePerProcess,Translate,msWebOOUI,msPdfOOUI --disable-extensions --disable-background-networking --disable-component-update --renderer-process-limit=1 --js-flags=--lite-mode"
+          exit 0
