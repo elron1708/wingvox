@@ -37,7 +37,7 @@ Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen �
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
 
 1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; nur der Storyteller braucht zusätzlich einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
-2. **Spiel:** Galaxy Unwritten starten und den Spielstand laden.
+2. **Spiel:** **„Spiel starten“** klicken (oder wie gewohnt über Steam starten) und den Spielstand laden.
 3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
 4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.
 
@@ -48,6 +48,22 @@ Jeder Begleiter hat einen eigenen Verlauf und eine eigene MCP-Verbindung. Alle t
 Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI für das aktuelle Benutzerkonto. Auf einem anderen PC den Schlüssel neu einrichten. Bei aktivierter Bildschirmfreigabe können alle Begleiter Spielbilder an den gewählten Anbieter senden. Dafür ist ein bildfähiges Modell nötig.
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
+
+## Neu in v1.5.26
+
+**Deutsch**
+
+- **Spiel direkt starten:** Läuft das Spiel noch nicht, startet der Knopf „Spiel starten“ auf der Brücke es über Steam.
+- **KI auf dem PC mit einem Klick:** Passt sie auf deine Grafikkarte, lädt Wingvox sie beim ersten Start sofort und sagt vorher, wie groß der Download ist.
+- **Die Seite „KI“ ist viel kürzer:** Ist deine KI eingerichtet, steht dort nur noch, was gerade läuft. Andere KIs und die Reserve klappst du bei Bedarf auf.
+- **Weniger Text, klarere Reihenfolge:** In den Einstellungen steht das Wichtige oben. „Token sparen“ erscheint nur noch, wenn es etwas bewirkt.
+
+**English**
+
+- **Start the game directly:** if the game is not running yet, the “Start game” button on the bridge starts it through Steam.
+- **AI on your PC with one click:** if it fits your graphics card, Wingvox downloads it right away on first start and tells you the size of the download beforehand.
+- **The “AI” page is much shorter:** once your AI is set up, it only shows what is in use. Other AIs and the backup open when you need them.
+- **Less text, clearer order:** in the settings the important things come first. “Save tokens” only appears when it has an effect.
 
 ## Neu in v1.5.25
 

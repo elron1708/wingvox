@@ -160,6 +160,7 @@ func (a *app) webStand() webui.Stand {
 		Anbieter:    a.webAnbieterListe(emp),
 		Empfehlung:  emp.Text(func(s string) string { return texte.T(a.aktuSprache(), s) }),
 		PCGeprueft:  a.grakaIstFertig(),
+		PasstLokal:  lokal.GrakaReicht(gb, bekannt),
 		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testText,
 		AktivesModell: a.cfg.Modell, Mitschnitt: mitschnitt.Pfad() != "", Testname: testName(),
 		Neu: a.cfg.GeseheneVersion != a.version,
@@ -342,6 +343,8 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 	case "ansicht": // meldet die Seite, wenn das Fenster den Fokus verliert
 		w.ungesichert.Store(ein.Offen)
 		return true, w.imFenster(func() { w.seite = ein.Text })
+	case "spielStarten":
+		return true, w.starteSpiel()
 	case "kiPruefung":
 		return w.pruefeKi()
 	case "losfliegen":
@@ -730,9 +733,21 @@ func (w *webFenster) einladung(text string) (any, error) {
 	return nil, errors.New(w.a.t("Alle acht Plätze sind belegt."))
 }
 
+// starteSpiel oeffnet das Spiel ueber Steam, wie ein Klick auf „Spielen“.
+func (w *webFenster) starteSpiel() error {
+	if lokal.SpielLaeuft() {
+		return nil
+	}
+	if _, err := game.FindGameDir(); err != nil {
+		return errors.New(w.a.t("Wingvox findet das Spiel nicht. Starte es wie gewohnt."))
+	}
+	oeffneLink(game.SteamStart)
+	return nil
+}
+
 // fuehre begleitet die erste Einrichtung: Wingvox merkt selbst, ob das Spiel
 // laeuft und wer eingeladen ist, und verbindet kurz nach der letzten Einladung.
-// Sobald die Crew einmal verbunden war, ist diese Beobachtung beendet.
+// Danach sagt nur noch wacheSpiel, ob das Spiel an ist.
 func (w *webFenster) fuehre() {
 	a := w.a
 	var noetig bool
@@ -781,6 +796,28 @@ func (w *webFenster) fuehre() {
 				a.ui(func() { a.webFehler = err.Error() })
 				w.setzeSpiel("bereit", neu, time.Now().Add(45*time.Second))
 			}
+		}
+	}
+}
+
+// wacheSpiel merkt sich, ob das Spiel aus ist, damit die Bruecke den Startknopf
+// zeigen kann. Mit verbundener Crew oder ohne sichtbares Fenster ruht das.
+func (w *webFenster) wacheSpiel() {
+	a := w.a
+	for ; !a.beendet.Load(); time.Sleep(3 * time.Second) {
+		var ende, ruht bool
+		if w.imFenster(func() {
+			ende, ruht = a.web != w, a.istAktiv() || a.starting || a.stopping
+		}) != nil || w.entladen.Load() {
+			continue
+		}
+		if ende {
+			return
+		}
+		if ruht || lokal.SpielLaeuft() {
+			w.setzeSpiel("", "", time.Time{})
+		} else {
+			w.setzeSpiel("aus", "", time.Time{})
 		}
 	}
 }

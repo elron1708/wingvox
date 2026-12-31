@@ -85,6 +85,7 @@ type ModellWahl struct {
 	Name        string `json:"name"`
 	Hinweis     string `json:"hinweis,omitempty"`
 	Installiert bool   `json:"installiert"`
+	Groesse     string `json:"groesse,omitempty"` // Download, zum Beispiel „ca. 2,5 GB“
 	Empfohlen   bool   `json:"empfohlen"`
 }
 
@@ -157,6 +158,7 @@ type Stand struct {
 	Anbieter      []Anbieter    `json:"anbieter"`
 	Empfehlung    string        `json:"empfehlung"`
 	PCGeprueft    bool          `json:"pcGeprueft"`
+	PasstLokal    bool          `json:"passtLokal"` // die lokale KI passt auf die Grafikkarte
 	LokalLaeuft   bool          `json:"lokalLaeuft"`
 	LokalProzent  int           `json:"lokalProzent"`
 	LokalText     string        `json:"lokalText,omitempty"`

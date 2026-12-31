@@ -177,7 +177,9 @@ details.abstand{margin-top:16px}
 .weg .tat{text-align:right}
 .weg .tat .haupt{width:100%}
 .weg .tat .neben{white-space:normal}
-.aktiv{color:var(--gut);font-size:18px}
+.weg .tat .aktiv+.neben{margin-top:8px}
+#s-ki .abstand{margin-top:16px}
+.aktiv{display:block;color:var(--gut);font-size:18px}
 .aktiv::before{content:"✓ "}
 .tatzeile{display:grid;grid-template-columns:230px minmax(0,1fr);gap:4px 24px;align-items:center;padding:12px 0;border-top:1px solid var(--kante)}
 .tatzeile span{color:var(--leise)}

@@ -19,7 +19,7 @@ Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen 
 ### Der geführte Start – Schritt für Schritt
 
 1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig, siehe Abschnitt 4) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters). Wingvox zeigt dazu, was deine Grafikkarte schafft, und bei jedem Dienst Limit und Regeln.
-2. **Spiel:** Starte Galaxy Unwritten und lade deinen Spielstand. Wingvox merkt das selbst.
+2. **Spiel:** Klicke auf **„Spiel starten“** oder starte Galaxy Unwritten wie gewohnt über Steam. Lade dann deinen Spielstand. Wingvox merkt das selbst.
 3. **Begleiter:** Lade im Spiel unter **„AI companions“** einen oder mehrere Begleiter ein. Wingvox findet die Namen selbst.
 4. **Losfliegen:** Klicke auf **„Losfliegen“** oder warte 45 Sekunden. Beim nächsten Mal verbindet sich Wingvox von selbst, sobald das Spiel läuft. Abschalten kannst du das unter **Einstellungen**.
 
@@ -29,7 +29,7 @@ Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen 
 - **Etwas klappt nicht?** auf der Brücke prüft Spiel und KI und sagt dir, was fehlt.
 - **Schriftgröße:** Oben rechts stellst du eine von drei Schriftgrößen ein. Wingvox ist für Tastatur, Vorleseprogramme und stärkere Kontraste ausgelegt.
 - **Updates:** Wingvox aktualisiert sich ab Werk selbst. Abschalten kannst du es unter **Einstellungen** mit „Automatisch aktualisieren“. Dort gibt es zusätzlich den Knopf **„Nach Updates suchen“**.
-- Andere KI-Dienste findest du unter **KI** bei **„Alle Dienste und Feinheiten“**: Webseite öffnen, Schlüssel kopieren, auf **„Kopierten Schlüssel einfügen“** klicken.
+- Andere KI-Dienste findest du unter **KI** bei **„Andere KI wählen oder Reserve einrichten“** und bei **„Alle Dienste und Feinheiten“**: Webseite öffnen, Schlüssel kopieren, auf **„Kopierten Schlüssel einfügen“** klicken.
 
 > **Tipp:** Bei OpenRouter zeigt das Fenster, welches kostenlose Modell gerade aktiv ist und wie viele Anfragen du heute schon verbraucht hast.
 
@@ -116,8 +116,8 @@ Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Kont
 
 ### So einfach geht's (1-Klick-Einrichtung)
 
-1. Öffne links **KI** und suche die Karte **„Auf deinem eigenen PC“**.
-2. Beende das Spiel und klicke auf **„Herunterladen“**. Wingvox lädt Ollama und das Modell, das zu deiner Grafikkarte passt, und zeigt den Fortschritt.
+1. Beende das Spiel. Klicke beim ersten Start auf der Brücke auf **„KI auf diesem PC“**. Passt sie auf deine Grafikkarte, beginnt der Download sofort.
+2. Sonst öffne **KI** und klicke bei **„Auf deinem eigenen PC“** auf **„Herunterladen“**. Nutzt du schon eine andere KI, öffne dort zuerst **„Andere KI wählen oder Reserve einrichten“**. Wingvox lädt Ollama und das Modell, das zu deiner Grafikkarte passt, und zeigt den Fortschritt.
 3. Willst du auch den Storyteller, richte darunter bei **„Schritt 2“** seinen API-Zugang ein. Dort stehen alle Dienste zur Auswahl. Das geht schon, während das Modell lädt.
 4. Ist alles geladen, steht dort **„In Benutzung“**. Mit **„Jetzt prüfen“** testest du, ob alles klappt.
 5. Spiel und KI teilen sich die Grafikkarte. Ab 8 GB Grafikspeicher läuft die KI auf der Grafikkarte, darunter auf dem Prozessor.
