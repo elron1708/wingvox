@@ -133,10 +133,12 @@ func runLokal(basis string, ok func(string)) error {
 		}
 	}
 	for k, want := range map[string]string{
-		"OLLAMA_HOST":            "127.0.0.1:11435",
-		"OLLAMA_KV_CACHE_TYPE":   "q8_0",
-		"OLLAMA_FLASH_ATTENTION": "1",
-		"OLLAMA_NUM_PARALLEL":    "1",
+		"OLLAMA_HOST":              "127.0.0.1:11435",
+		"OLLAMA_KV_CACHE_TYPE":     "q8_0",
+		"OLLAMA_FLASH_ATTENTION":   "1",
+		"OLLAMA_NUM_PARALLEL":      "1",
+		"OLLAMA_MAX_LOADED_MODELS": "1",
+		"LLAMA_ARG_CACHE_RAM":      "1024",
 	} {
 		if envMap[k] != want {
 			return fmt.Errorf("Ollama-Umgebung %s=%q, erwartet %q", k, envMap[k], want)

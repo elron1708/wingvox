@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"galaxyspar/internal/config"
+	"galaxyspar/internal/provider"
 )
 
 func TestOllamaUmgebungUndStart(t *testing.T) {
@@ -223,6 +224,9 @@ func TestPullFortschrittUndEinrichten(t *testing.T) {
 	}
 	if opts["num_gpu"].(float64) != 0 {
 		t.Fatalf("leise: num_gpu nicht 0: %v", opts)
+	}
+	if opts["num_batch"].(float64) != provider.OllamaNumBatch {
+		t.Fatalf("num_batch fehlt, Ollama laedt dann neu: %v", opts)
 	}
 	if letzterChat["think"] != false || letzterChat["keep_alive"] != "30m" {
 		t.Fatalf("think/keep_alive falsch: %v", letzterChat)
