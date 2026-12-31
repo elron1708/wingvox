@@ -333,7 +333,7 @@ func webAnbieter(sprache string, emp lokal.Empfehlung, installiert func(string) 
 					hinweis = t(m.Warntext)
 				}
 				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: t(m.Anzeige) + ", " + m.GroesseText,
-					Hinweis: hinweis, Installiert: installiert(m.ID), Empfohlen: m.ID == emp.Modell.ID})
+					Hinweis: hinweis, Installiert: installiert(m.ID), Groesse: strings.TrimSuffix(m.GroesseText, " (ungefähr)"), Empfohlen: m.ID == emp.Modell.ID})
 			}
 		} else {
 			for _, m := range append([]string{p.StandardModell}, p.Alternativen...) {

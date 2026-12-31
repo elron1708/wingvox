@@ -111,7 +111,7 @@ func (a *app) starteWebOberflaeche() error {
 	}
 	a.web = w
 	startuplog.SafeGo("Anzeige-Sparen", w.spare)
-	startuplog.SafeGo("Gefuehrter-Start", w.fuehre)
+	startuplog.SafeGo("Gefuehrter-Start", func() { w.fuehre(); w.wacheSpiel() })
 	return nil
 }
 

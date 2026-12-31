@@ -443,6 +443,7 @@ var englisch = map[string]string{
 	"Wingvox %s ist da.":                                                                                            "Wingvox %s is available.",
 	"Dieses Modell kennt Wingvox nicht.":                                                                            "Wingvox does not know this model.",
 	"Darin steckt kein Begleiter-Name. Kopiere die ganze Einladung aus dem Spiel.":                                  "There is no companion name in it. Copy the whole invitation from the game.",
+	"Wingvox findet das Spiel nicht. Starte es wie gewohnt.":                                                        "Wingvox cannot find the game. Start it as usual.",
 	"Alle acht Plätze sind belegt.":                                                                                 "All eight slots are taken.",
 	"Das Spiel antwortet nicht. Lade deinen Spielstand und suche noch einmal.":                                      "The game does not answer. Load your save and search again.",
 	"Im Spiel sind noch keine Begleiter eingeladen. Lade deinen Spielstand und lade sie unter „AI companions“ ein.": "No companions have been invited in game yet. Load your save and invite them under “AI companions”.",

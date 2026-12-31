@@ -14,6 +14,8 @@ import (
 const (
 	// GameFolderName ist der Ordnername in steamapps/common.
 	GameFolderName = "Galaxy Unwritten"
+	// SteamStart oeffnet das Spiel ueber Steam (App-Nummer laut Steam-Shop).
+	SteamStart = "steam://rungameid/5489350"
 	// EnvGameDir ueberschreibt die automatische Spielsuche (fuer Tests und Hand-Eingabe).
 	EnvGameDir = "GALAXY_PFAD"
 	// EnvSteamDir ist ein optionaler Override fuer den Steam-Stammordner (Tests).
