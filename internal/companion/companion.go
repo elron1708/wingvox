@@ -214,6 +214,11 @@ type Controller struct {
 	laufend         map[string]string    // letzter Befehl je Schiff
 	rueckrufe       map[string]rueckruf  // zurueckgerufene Schiffe, bis sie wirklich kommen
 	zuletztBefohlen map[string]any
+	eigenerZug      bool                     // der Befehl gehoert zu Auftragsflug oder Rueckkehr
+	fluege          map[string]*auftragsflug // je Auftrag, siehe auftragsflug.go
+	flugBlick       time.Time
+	rueckkehrer     map[string]*rueckkehr // je Schiff, siehe rueckkehr.go
+	rueckBlick      time.Time
 	vorabAus        map[string]bool
 	handbuchAntwort map[string]string // Seiten, die das Spiel auf eine Frage nannte
 	gefragt         map[string]bool   // schon im Handbuch des Spiels gesucht
@@ -755,6 +760,8 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName) {
 			c.rettetSchiffe(ctx, tools, ereignis, jetzt)
 			c.pruefeRueckrufe(ctx, tools, ereignis, jetzt)
+			c.schickeZurueck(ctx, tools, jetzt)
+			c.fliegeAuftraege(ctx, tools, jetzt)
 		}
 		if c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName) && c.warneBeiBeschuss(ctx, tools, ereignis, jetzt) {
 			continue
@@ -2210,6 +2217,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		if o := textFeld(args, "order"); o != "follow" && o != "fly_to" {
 			delete(c.rueckrufe, fmt.Sprint(args["ship"])) // ein neuer Befehl gilt
 		}
+		c.merkeEigenenWeg(args, time.Now())
 		c.merkeBefohlen(args)
 		if c.gegeben == nil {
 			c.gegeben = map[string]bool{}

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
@@ -74,7 +75,13 @@ func (c *Controller) mitAuswahl(ctx context.Context, tools []mcp.Tool, wort, was
 				name = textFeld(s, "name")
 			}
 		}
-		return []string{name + " („" + titel + "“)"}, nil, true
+		if _, grund = c.fliegeWeiter(ctx, tools, nummer(args["id"]), time.Now()); grund != "" {
+			absagen = []string{c.t("%s hat den Auftrag, fliegt ihn aber noch nicht: %s", name, grund)}
+			if f := c.fluege[nummer(args["id"])]; f != nil {
+				f.gesagt = true
+			}
+		}
+		return []string{name + " („" + titel + "“)"}, absagen, true
 	}
 	return nil, nil, false
 }

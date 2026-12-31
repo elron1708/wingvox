@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"galaxyspar/internal/mcp"
-	"galaxyspar/internal/provider"
 )
 
 // Wird der Spieler beschossen, zaehlt jede Sekunde. Ein lokales Modell braucht
@@ -150,8 +149,8 @@ func (c *Controller) rettetSchiffe(ctx context.Context, tools []mcp.Tool, raw st
 		if stand := textFeld(s, "order") + " " + textFeld(s, "doing"); reSchonWeg.MatchString(stand) && !reImKampf.MatchString(stand) {
 			continue
 		}
-		delete(c.laufend, id) // laut Spiel tut es laengst etwas anderes als beim letzten Mal
-		if c.gibSpielBefehl(ctx, tools, map[string]any{"order": "retreat", "ship": s["id"]}) == "" {
+		if c.eigenerBefehl(ctx, tools, map[string]any{"order": "retreat", "ship": s["id"]}) == "" {
+			c.merkeRueckkehr(s, textFeld(s, "order"), true)
 			c.rueckzug[id] = jetzt
 			c.melde(ctx, tools, c.t("%v ist schwer getroffen, Hülle bei %v Prozent, und zieht sich zurück.", s["name"], huelle))
 		}
@@ -208,8 +207,11 @@ func (c *Controller) schickeHilfe(ctx context.Context, tools []mcp.Tool, spieler
 		if s["sector"] != c.buch.spieler["sector"] || s["docked_at"] != nil || fmt.Sprint(s["id"]) == fmt.Sprint(spieler) || c.unbewaffnet[fmt.Sprint(s["id"])] || ctx.Err() != nil {
 			continue
 		}
-		args, _ := json.Marshal(map[string]any{"order": "protect", "ship": s["id"], "target": spieler})
-		if !c.befehlGescheitert(c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(args)}, tools, nil)) {
+		c.eigenerZug = true
+		absage := c.gibSpielBefehl(ctx, tools, map[string]any{"order": "protect", "ship": s["id"], "target": spieler})
+		c.eigenerZug = false
+		if absage == "" {
+			c.merkeRueckkehr(s, textFeld(s, "order"), false)
 			return fmt.Sprint(s["name"])
 		}
 		if reUnbewaffnet.MatchString(c.spielFehler) {

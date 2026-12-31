@@ -49,6 +49,24 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.27
+
+**Deutsch**
+
+- **Aufträge werden auch geflogen:** Nimmt ein Schiff deiner Crew mit lokaler KI einen Auftrag an, soll es jetzt selbst losfliegen, Abschnitt für Abschnitt. Lehnt das Spiel das ab, nennt dir der Begleiter den Grund. Bei Kämpfen musst du womöglich selbst in der Nähe sein.
+- **Nach dem Kampf geht es weiter:** Schiffe, die Wingvox dir zu Hilfe schickt, sollen danach zu ihrer Arbeit zurückkehren. Schwer beschädigte lässt es an einer Station reparieren, soweit dein Ausgaberahmen im Spiel das zulässt, und schickt sie dann zurück.
+- **Das Gespräch bleibt beim selben Begleiter:** Hast du einen mit Namen angesprochen, gehen deine nächsten Sätze ohne Namen weiter an ihn. Nach 45 Sekunden Pause entscheidet wieder das Spiel. Das gilt nur zwischen Begleitern mit lokaler KI.
+
+Alles drei ist im Spiel noch nicht bestätigt (Stand 31.12.2026). Die Abläufe stammen aus [Squadron](https://github.com/iladin/galaxy-unwritten-squadron) von iladin (MIT-Lizenz).
+
+**English**
+
+- **Missions are actually flown:** when a ship of your crew with local AI accepts a mission, it should now set off by itself, step by step. If the game refuses, the companion tells you why. For fights you may have to be nearby yourself.
+- **Back to work after a fight:** ships that Wingvox sends to help you should return to their work afterwards. Badly damaged ones are repaired at a station, as far as your spending limit in the game allows, and are then sent back.
+- **The conversation stays with the same companion:** once you have addressed one by name, your next sentences without a name go to them too. After a pause of 45 seconds the game decides again. This only applies between companions with local AI.
+
+None of the three is confirmed in the game yet (as of 31 December 2026). The procedures come from [Squadron](https://github.com/iladin/galaxy-unwritten-squadron) by iladin (MIT licence).
+
 ## Neu in v1.5.26
 
 **Deutsch**
