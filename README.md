@@ -49,6 +49,16 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.25
+
+**Deutsch**
+
+- **Lokale KI braucht weniger Speicher:** Sie belegt weniger Grafikspeicher zum Rechnen. Ihr Zwischenspeicher im Arbeitsspeicher ist jetzt auf 1 GB begrenzt, vorher waren bis zu 8 GB möglich. Bei Nemotron kann Windows außerdem einen Teil des Modells auslagern, wenn der Arbeitsspeicher knapp wird.
+
+**English**
+
+- **Local AI needs less memory:** it uses less graphics memory for its calculations. Its cache in main memory is now limited to 1 GB, before it could grow to 8 GB. With Nemotron, Windows can also move part of the model out of memory when main memory runs low.
+
 ## Neu in v1.5.24
 
 **Deutsch**
