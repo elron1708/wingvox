@@ -49,6 +49,18 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.24
+
+**Deutsch**
+
+- **Weniger Arbeitsspeicher beim Spielen:** Ist das Fenster von Wingvox minimiert, im Infobereich oder ganz vom Spiel verdeckt, gibt es nach etwa 20 Sekunden den meisten Speicher frei. Holst du es wieder hervor, ist es nach etwa einer Sekunde da. Auf unserem Testrechner sank der Verbrauch ohne verbundene Crew von etwa 75 auf 14 MB. Die lokale KI zählt dabei nicht mit.
+- **Code aufgeräumt:** Am Verhalten deiner Crew ändert sich dadurch nichts.
+
+**English**
+
+- **Less memory while playing:** when the Wingvox window is minimized, in the notification area or fully covered by the game, it frees most of its memory after about 20 seconds. When you bring it back, it is there again after about a second. On our test PC, usage without a connected crew dropped from about 75 to 14 MB. The local AI is not included.
+- **Code cleaned up:** this does not change how your crew behaves.
+
 ## Neu in v1.5.23
 
 **Deutsch**

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -113,6 +114,7 @@ func runGUI(version string) (code int) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	startuplog.Log("GUI: Haupt-Thread gesperrt (LockOSThread)")
+	debug.SetGCPercent(50) // lieber etwas oefter aufraeumen als mehr Speicher belegen
 	defer func() {
 		if r := recover(); r != nil {
 			buf := make([]byte, 64*1024)

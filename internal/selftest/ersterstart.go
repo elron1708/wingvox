@@ -16,9 +16,9 @@ import (
 	"galaxyspar/internal/provider"
 )
 
-// runV121 prueft die Neuerungen der Version 1.2.1: Onboarding-Zustand,
+// runErsterStart prueft den ersten Start: Onboarding-Zustand,
 // Bildverkleinerung und den OpenRouter-Filter kostenlos+Vision.
-func runV121(basis string, ok func(string)) error {
+func runErsterStart(basis string, ok func(string)) error {
 	// --- Onboarding: Erster Start, Fortschritt, Abschluss, Neustart ---
 	onbPfad := filepath.Join(basis, "onboarding-test.json")
 	c, err := config.Load(onbPfad)

@@ -195,6 +195,8 @@ type Server struct {
 	takt     time.Duration
 
 	jeVerbunden atomic.Bool
+	laufend     atomic.Int32 // Knopfdruecke, auf deren Ergebnis die Seite wartet
+	letzte      atomic.Int64 // wann das letzte Ergebnis kam, Unix-Nanosekunden
 	ende        chan struct{}
 	endeOnce    sync.Once
 }
@@ -368,10 +370,18 @@ func (s *Server) aktion(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Kein Zugriff", http.StatusForbidden)
 		return
 	}
+	knopf := name != "ansicht" // die meldet sich von selbst
+	if knopf {
+		s.laufend.Add(1)
+	}
 	daten, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 	var ergebnis any
 	if err == nil {
 		ergebnis, err = s.backend.Aktion(name, daten)
+	}
+	if knopf {
+		s.letzte.Store(time.Now().UnixNano())
+		s.laufend.Add(-1)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	antwort := map[string]any{"ok": err == nil, "ergebnis": ergebnis}
@@ -381,8 +391,17 @@ func (s *Server) aktion(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(antwort)
 }
 
-// JeOffen meldet, ob sich das Fenster schon einmal gemeldet hat.
+// JeOffen meldet, ob sich die Seite seit dem Laden gemeldet hat.
 func (s *Server) JeOffen() bool { return s.jeVerbunden.Load() }
+
+// Geschlossen merkt sich, dass die Anzeige entladen ist.
+func (s *Server) Geschlossen() { s.jeVerbunden.Store(false) }
+
+// AktionSeit meldet, ob die Seite noch auf ein Ergebnis wartet oder seit dem
+// Zeitpunkt eines bekommen hat.
+func (s *Server) AktionSeit(t time.Time) bool {
+	return s.laufend.Load() > 0 || s.letzte.Load() > t.UnixNano()
+}
 
 // Stop beendet den Server und offene Verbindungen.
 func (s *Server) Stop() {

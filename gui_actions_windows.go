@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -165,13 +166,7 @@ func (a *app) starteLokalEinrichtung(modell lokal.Modell) {
 		letzterBlock := -1
 		letzteZeit := time.Time{}
 		fortschritt := func(f lokal.Fortschritt) {
-			pct := int(f.Prozent)
-			if pct < 0 {
-				pct = 0
-			}
-			if pct > 100 {
-				pct = 100
-			}
+			pct := min(max(int(f.Prozent), 0), 100)
 			text := strings.TrimSpace(f.Text)
 			if text == "" {
 				text = strings.TrimSpace(f.Status)
@@ -285,6 +280,8 @@ func (a *app) raeumeModelle() {
 	}
 }
 
+const ollamaStumm = "Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke unter KI auf „Prüfen und reparieren“ oder starte Wingvox neu."
+
 func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.ChatModel, error) {
 	if cfg.Anbieter != "ollama" {
 		provider.AktualisiereModelle(ctx, nil, cfg.Anbieter, cfg.Schluessel)
@@ -300,17 +297,9 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 		}
 		modelle, err := inst.Modelle(ctx)
 		if err != nil {
-			return nil, fmt.Errorf(a.t("Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke unter KI auf „Prüfen und reparieren“ oder starte Wingvox neu."))
+			return nil, errors.New(a.t(ollamaStumm))
 		}
-		modell := lokalesModell(cfg)
-		gefunden := false
-		for _, m := range modelle {
-			if m == modell {
-				gefunden = true
-				break
-			}
-		}
-		if !gefunden {
+		if modell := lokalesModell(cfg); !slices.Contains(modelle, modell) {
 			return nil, fmt.Errorf(a.t("Das lokale Modell %s ist auf diesem PC noch nicht eingerichtet. Was du jetzt tust: Klicke unter KI bei „Auf deinem eigenen PC“ auf „Herunterladen“ und warte, bis der Balken voll ist."), modell)
 		}
 	}
@@ -323,7 +312,7 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 	})
 	if err != nil {
 		msg := provider.Redact(err.Error(), cfg.Schluessel)
-		return nil, fmt.Errorf(a.t("%s"), msg)
+		return nil, errors.New(msg)
 	}
 	if router, ok := m.(*provider.OpenRouterClient); ok {
 		a.zaehleOpenRouter(router)
@@ -406,21 +395,14 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 		}
 		modelle, err := inst.Modelle(ctx)
 		if err != nil {
-			return "", fmt.Errorf(a.t("Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke unter KI auf „Prüfen und reparieren“ oder starte Wingvox neu."))
+			return "", errors.New(a.t(ollamaStumm))
 		}
 		modell := lokalesModell(cfg)
-		gefunden := false
-		for _, m := range modelle {
-			if m == modell {
-				gefunden = true
-				break
-			}
-		}
-		if !gefunden {
+		if !slices.Contains(modelle, modell) {
 			return "", fmt.Errorf(a.t("Das lokale Modell %s fehlt noch. Was du jetzt tust: Klicke unter KI bei „Auf deinem eigenen PC“ auf „Herunterladen“ und warte, bis es fertig ist."), modell)
 		}
 		if err := inst.ChatTest(ctx, modell, cfg.GrakaSchonen == "leise"); err != nil {
-			return "", fmt.Errorf(a.t("%s"), a.fehlerMitSchritt(err, "Klicke unter KI auf „Prüfen und reparieren“ oder wähle ein kleineres Modell."))
+			return "", errors.New(a.fehlerMitSchritt(err, "Klicke unter KI auf „Prüfen und reparieren“ oder wähle ein kleineres Modell."))
 		}
 		return "lokal, Modell " + modell, nil
 	}
@@ -439,7 +421,7 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 			msg += " (Technisch: " + f.Technik + ")"
 		}
 		msg = provider.Redact(msg, cfg.Schluessel)
-		return "", fmt.Errorf("%s", msg)
+		return "", errors.New(msg)
 	}
 	modell := ""
 	if antwort != nil {
@@ -461,7 +443,7 @@ func (a *app) spielVerbinden(ctx context.Context, begleiter string) (*mcp.Client
 	}
 	launch, err := game.Detect(dir, game.StandardEntpackBasis())
 	if err != nil {
-		return nil, nil, fmt.Errorf(a.t("%s"), a.fehlerMitSchritt(err, "Trage unter „Einstellungen“ den richtigen Spielordner ein."))
+		return nil, nil, errors.New(a.fehlerMitSchritt(err, "Trage unter „Einstellungen“ den richtigen Spielordner ein."))
 	}
 	return a.verbindePilot(ctx, launch, begleiter)
 }
@@ -469,16 +451,16 @@ func (a *app) verbindePilot(ctx context.Context, launch game.Launch, begleiter s
 	launch = launch.Resolve(begleiter)
 	client, err := mcp.Start(ctx, mcp.Config{Command: launch.Command, Args: launch.Args, Dir: launch.Dir, Env: launch.Env})
 	if err != nil {
-		return nil, nil, fmt.Errorf(a.t("Der MCP-Server des Spiels konnte nicht gestartet werden. Was du jetzt tust: Prüfe den Spielordner unter „Einstellungen“ und ob das Spiel vollständig installiert ist."))
+		return nil, nil, errors.New(a.t("Der MCP-Server des Spiels konnte nicht gestartet werden. Was du jetzt tust: Prüfe den Spielordner unter „Einstellungen“ und ob das Spiel vollständig installiert ist."))
 	}
 	if _, err := client.Initialize(ctx); err != nil {
 		weich(client.Close())
-		return nil, nil, fmt.Errorf(a.t("Der MCP-Server des Spiels hat sich nicht gemeldet. Was du jetzt tust: Prüfe, ob das Spiel vollständig installiert ist, und wähle notfalls den Spielordner neu."))
+		return nil, nil, errors.New(a.t("Der MCP-Server des Spiels hat sich nicht gemeldet. Was du jetzt tust: Prüfe, ob das Spiel vollständig installiert ist, und wähle notfalls den Spielordner neu."))
 	}
 	tools, err := client.ListTools(ctx)
 	if err != nil {
 		weich(client.Close())
-		return nil, nil, fmt.Errorf(a.t("Die Werkzeugliste des Spiels konnte nicht gelesen werden. Was du jetzt tust: Prüfe den Spielordner und versuche es noch einmal."))
+		return nil, nil, errors.New(a.t("Die Werkzeugliste des Spiels konnte nicht gelesen werden. Was du jetzt tust: Prüfe den Spielordner und versuche es noch einmal."))
 	}
 	weich(kitest.Merke(a.cfgPath, tools)) // damit der KI-Test die echten Befehle kennt
 	return client, tools, nil
@@ -647,50 +629,48 @@ func (a *app) starteBegleiterMit(automatisch bool) {
 	}()
 }
 
+// startBeendet raeumt nach einem Verbindungsaufbau auf, aus dem nichts wurde.
+// Nur im GUI-Thread aufrufen.
+func (a *app) startBeendet() (abbruch bool) {
+	a.mu.Lock()
+	abbruch = a.startAbbruch
+	a.startAbbruch = false
+	a.startCancel = nil
+	a.mu.Unlock()
+	a.starting = false
+	a.autoVerbunden = false
+	return abbruch
+}
+
 func (a *app) startAbgebrochen() {
 	a.ui(func() {
-		a.mu.Lock()
-		a.startAbbruch = false
-		a.startCancel = nil
-		a.mu.Unlock()
-		a.starting = false
-		a.autoVerbunden = false
-		a.warteAufSpiel = a.cfg.AutostartSpiel
-		if a.warteAufSpiel {
-			a.setzeStatus(a.t("Warte auf den nächsten Spielstart …"))
-		} else {
-			a.setzeStatus("Nicht verbunden. Klicke auf „Crew verbinden“, wenn du wieder loslegen willst.")
-		}
-		a.aktualisiereTrayStatus()
-		a.protokolliere(a.t("Start abgebrochen."))
+		a.startBeendet()
+		a.zeigeAbbruch()
 	})
+}
+
+func (a *app) zeigeAbbruch() {
+	a.warteAufSpiel = a.cfg.AutostartSpiel
+	a.zeigeGetrennt()
+	a.aktualisiereTrayStatus()
+	a.protokolliere(a.t("Start abgebrochen."))
+}
+
+func (a *app) zeigeGetrennt() {
+	if a.warteAufSpiel {
+		a.setzeStatus(a.t("Warte auf den nächsten Spielstart …"))
+	} else {
+		a.setzeStatus("Nicht verbunden. Klicke auf „Crew verbinden“, wenn du wieder loslegen willst.")
+	}
 }
 
 func (a *app) startFehlgeschlagen(err error) {
 	msg := a.fehlerMitSchritt(err, "Prüfe Anbieter, Schlüssel und Spielordner und versuche es noch einmal.")
 	a.ui(func() {
-		a.mu.Lock()
-		abbruch := a.startAbbruch
-		if abbruch {
-			a.startAbbruch = false
-		}
-		a.startCancel = nil
-		a.mu.Unlock()
-		if abbruch {
-			a.starting = false
-			a.autoVerbunden = false
-			a.warteAufSpiel = a.cfg.AutostartSpiel
-			if a.warteAufSpiel {
-				a.setzeStatus(a.t("Warte auf den nächsten Spielstart …"))
-			} else {
-				a.setzeStatus("Nicht verbunden. Klicke auf „Crew verbinden“, wenn du wieder loslegen willst.")
-			}
-			a.aktualisiereTrayStatus()
-			a.protokolliere(a.t("Start abgebrochen."))
+		if a.startBeendet() {
+			a.zeigeAbbruch()
 			return
 		}
-		a.starting = false
-		a.autoVerbunden = false
 		a.aktualisiereTrayStatus()
 		a.meldeFehler(msg)
 	})
@@ -749,11 +729,7 @@ func (a *app) stoppeBegleiter() {
 				}
 			}
 			a.autoVerbunden = false
-			if a.warteAufSpiel {
-				a.setzeStatus(a.t("Warte auf den nächsten Spielstart …"))
-			} else {
-				a.setzeStatus("Nicht verbunden. Klicke auf „Crew verbinden“, wenn du wieder loslegen willst.")
-			}
+			a.zeigeGetrennt()
 			a.protokolliere(a.t("Begleiter gestoppt."))
 			a.aktualisiereTrayStatus()
 		})

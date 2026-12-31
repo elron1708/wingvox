@@ -746,7 +746,14 @@ $("hilfeKnopf").addEventListener("click", hilfeZeigen);
 $("mitschnitt").addEventListener("click", () => aktion("mitschnitt"));
 $("funkNeu").addEventListener("click", nachUnten);
 $("funk").addEventListener("scroll", () => { const o = $("funk"); if (o.scrollHeight - o.scrollTop - o.clientHeight < 60) $("funkNeu").hidden = true; }, { passive: true });
-const ruhe = () => document.body.classList.toggle("ruht", document.hidden || !document.hasFocus());
+// Ist das Fenster laenger nicht zu sehen, entlaedt Wingvox diese Seite. Vorher
+// muss es wissen, wo sie stand und ob eine Eingabe angefangen ist.
+const angefangen = () => [...document.querySelectorAll("#einladung,#probeText,input[type=password],input[list],dialog[open] input:not([type=checkbox])")].some(i => i.value !== i.defaultValue);
+function ruhe() {
+  const weg = document.hidden || !document.hasFocus();
+  document.body.classList.toggle("ruht", weg);
+  if (weg && S) aktion("ansicht", { text: ansicht, offen: angefangen() });
+}
 for (const [o, ereignis] of [[window, "blur"], [window, "focus"], [document, "visibilitychange"]]) o.addEventListener(ereignis, ruhe);
 addEventListener("keydown", ev => { // wie im Browser gewohnt: Strg und + oder -
   const schritt = ev.ctrlKey && { "+": 1, "=": 1, "-": -1 }[ev.key];
@@ -770,5 +777,5 @@ $("probe").addEventListener("submit", async ev => {
   for (let i = 0; i < 46; i++) { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("cx", r() * 640); c.setAttribute("cy", r() * 380); c.setAttribute("r", .5 + r()); c.setAttribute("fill", "#A3B3DC"); $("sterne").append(c); }
 })();
 const strom = new EventSource("/strom?t=" + T);
-strom.onmessage = ev => { S = Object.assign(S || {}, JSON.parse(ev.data)); for (const a of S.anbieter ||= []) a.modelle ||= []; S.piloten ||= []; S.protokoll ||= []; if (S.kiTest && $("kitest")) $("kitest").textContent = S.kiTest; if (erstesMal) { erstesMal = false; wechsle("bruecke"); if (S.neu) neuerungenZeigen(); } else zeichne(); };
+strom.onmessage = ev => { S = Object.assign(S || {}, JSON.parse(ev.data)); for (const a of S.anbieter ||= []) a.modelle ||= []; S.piloten ||= []; S.protokoll ||= []; if (S.kiTest && $("kitest")) $("kitest").textContent = S.kiTest; if (erstesMal) { erstesMal = false; const zuletzt = new URLSearchParams(location.search).get("seite"); wechsle(seiten().some(([id]) => id === zuletzt) ? zuletzt : "bruecke"); if (S.neu) neuerungenZeigen(); } else zeichne(); };
 setInterval(() => { if (S && !document.hidden && ansicht === "bruecke") monde(); }, 1000);

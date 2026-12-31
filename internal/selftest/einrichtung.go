@@ -14,9 +14,9 @@ import (
 	"galaxyspar/internal/texte"
 )
 
-// runNachtrag2 prueft die Punkte 6 bis 15 aus NACHTRAG-2 (Anleitung,
+// runEinrichtung prueft die Einrichtung (Anleitung,
 // Protokolldatei, Ein-Klick-Einrichtung, Auto-Start, Test-Chat, Erste Hilfe).
-func runNachtrag2(tmp string, ok func(string)) error {
+func runEinrichtung(tmp string, ok func(string)) error {
 	fail := func(format string, args ...any) error {
 		return fmt.Errorf(format, args...)
 	}

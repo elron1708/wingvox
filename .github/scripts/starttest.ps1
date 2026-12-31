@@ -19,6 +19,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 public class WVWin {
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     public delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -89,6 +90,18 @@ $exeCopy = Join-Path $appDir "Wingvox Kopie.exe"
 Copy-Item -LiteralPath $exePath -Destination $exeCopy
 $configPath = Join-Path $appDir "config.json"
 
+# Speicher (wie im Task-Manager) und Anzahl der Prozesse von Wingvox samt WebView2.
+function Get-Speicher([int]$Id) {
+    $alle = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId
+    $ids = @($Id)
+    do {
+        $vorher = $ids.Count
+        $ids += @($alle | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId })
+    } while ($ids.Count -gt $vorher)
+    $werte = @(Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $ids -contains $_.IDProcess })
+    [pscustomobject]@{ Prozesse = $ids.Count; MB = ($werte | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB }
+}
+
 $script:ScenarioNr = 0
 
 function Invoke-Szenario {
@@ -99,7 +112,8 @@ function Invoke-Szenario {
         [int]$RunIndex = 1,
         [string[]]$AppArgs = @(),
         [switch]$ExpectDiagnose,
-        [switch]$Foto
+        [switch]$Foto,
+        [switch]$Sparsam
     )
     $script:ScenarioNr++
     if ($null -ne $ConfigContent -and $ConfigContent -ne "__DELETE__") {
@@ -174,7 +188,7 @@ function Invoke-Szenario {
     if (-not [WVWin]::Responsive($main)) { $p.Kill(); Fail "Nachrichtenschleife antwortet nicht (SendMessageTimeout)" $logPath }
     if (-not (Test-Path -LiteralPath $logPath)) { $p.Kill(); Fail "startup.log wurde nicht angelegt: $logPath" "" }
     $logText = Get-Content -LiteralPath $logPath -Raw -Encoding UTF8
-    foreach ($needle in @("=== Wingvox Start ===", "GUI: Konfigurationspfad=", "GUI: Oberflaeche verbunden", "GUI: Nachrichtenschleife gestartet", "Version=1.5.23")) {
+    foreach ($needle in @("=== Wingvox Start ===", "GUI: Konfigurationspfad=", "GUI: Oberflaeche verbunden", "GUI: Nachrichtenschleife gestartet", "Version=1.5.24")) {
         if ($logText -notmatch [regex]::Escape($needle)) { $p.Kill(); Fail "startup.log enthaelt nicht: $needle" $logPath }
     }
     if ($ExpectError) {
@@ -199,6 +213,26 @@ function Invoke-Szenario {
         } catch { Write-Host "Kein Bildschirmfoto: $_" }
     }
 
+    # Minimiert muessen alle Prozesse von WebView2 verschwinden und danach wiederkommen.
+    if ($Sparsam) {
+        $offen = Get-Speicher $p.Id
+        foreach ($runde in 1..2) {
+            [void][WVWin]::ShowWindow($main, 6) # SW_MINIMIZE
+            $klein = $offen
+            $deadline = (Get-Date).AddSeconds(50)
+            while ((Get-Date) -lt $deadline -and $klein.Prozesse -gt 1) { Start-Sleep -Seconds 1; $klein = Get-Speicher $p.Id }
+            if ($klein.Prozesse -ne 1) { $p.Kill(); Fail "Minimiert laufen noch $($klein.Prozesse) Prozesse" $logPath }
+            [void][WVWin]::ShowWindow($main, 9) # SW_RESTORE
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+                Start-Sleep -Milliseconds 300
+                $n = ([regex]::Matches((Get-Content -LiteralPath $logPath -Raw -Encoding UTF8), "GUI: Oberflaeche verbunden")).Count
+            } while ((Get-Date) -lt $deadline -and $n -le $runde)
+            if ($n -le $runde) { $p.Kill(); Fail "Seite kam nach dem Minimieren nicht wieder" $logPath }
+        }
+        Write-Host ("SPEICHER offen {0:N0} MB, minimiert {1:N0} MB" -f $offen.MB, $klein.MB)
+    }
+
     # Kontrolliert schliessen: Ohne verbundene Crew endet Wingvox mit dem Fenster.
     [void][WVWin]::PostMessage($main, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
     if (-not $p.WaitForExit(15000)) {
@@ -215,7 +249,7 @@ function Invoke-Szenario {
 $validConfig = '{"anbieter":"gemini","schluessel":"","modell":"","begleiterName":"","bildschirmAnsehen":false,"warteSekunden":300,"sprache":"de","nichtMehrFragen":true,"minimierenTray":false,"klassischeOberflaeche":true,"dunkelModus":true}'
 
 # 1) Frischer Start ohne config.json (kein Schluessel, kein Ollama, kein Spiel, GPU-Abfrage im Hintergrund, kein Internet)
-Invoke-Szenario -Name "frisch-ohne-config" -ConfigContent "__DELETE__" -RunIndex 1 -Foto
+Invoke-Szenario -Name "frisch-ohne-config" -ConfigContent "__DELETE__" -RunIndex 1 -Foto -Sparsam
 # 2) Vorhandene Konfiguration einer alten Version, die noch das klassische Fenster eingestellt hatte
 Invoke-Szenario -Name "vorhandene-config" -ConfigContent $validConfig
 # 3) Beschaedigte Konfiguration: Fenster muss trotzdem erscheinen, Fehler im Protokoll

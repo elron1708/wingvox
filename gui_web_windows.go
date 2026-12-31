@@ -18,7 +18,6 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
-	"unsafe"
 
 	"galaxyspar/internal/companion"
 	"galaxyspar/internal/config"
@@ -36,23 +35,11 @@ import (
 	"github.com/lxn/walk"
 	"github.com/lxn/win"
 	"github.com/wailsapp/go-webview2/pkg/edge"
-	"github.com/wailsapp/go-webview2/webviewloader"
 )
 
-// Die Oberflaeche ist ein eigenes Fenster von Wingvox.exe. Gezeichnet wird sie
-// von WebView2, der Anzeige-Komponente von Windows. Die Ablaeufe dahinter
-// (Start, Stopp, Einrichtung, Update) stehen in den uebrigen gui-Dateien.
-
-const (
-	webFensterKlasse = "WingvoxFenster"
-
-	// Microsofts eigener Lader fuer die Komponente ("Evergreen Bootstrapper").
-	webView2Seite  = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
-	neustartMerker = "WINGVOX_NEUSTART"
-
-	groesseMinimiert = 1    // SIZE_MINIMIZED
-	arbeitsflaeche   = 0x30 // SPI_GETWORKAREA
-)
+// Hier steht, was die Seite anzeigt und was ihre Knoepfe ausloesen. Das Fenster
+// selbst steht in gui_anzeige_windows.go, die Ablaeufe dahinter (Start, Stopp,
+// Einrichtung, Update) in den uebrigen gui-Dateien.
 
 type webFenster struct {
 	a     *app
@@ -60,8 +47,15 @@ type webFenster struct {
 	hwnd  win.HWND
 	chrom *edge.Chromium
 
-	sichtbar  atomic.Bool
+	sichtbar  atomic.Bool // nicht im Infobereich
 	hingewies bool
+
+	// Ist das Fenster nicht zu sehen, wird die Anzeige entladen, siehe spare.
+	entladen    atomic.Bool
+	laedt       bool
+	alte        []*edge.Chromium
+	seite       string      // zuletzt offener Bereich
+	ungesichert atomic.Bool // auf der Seite steht eine angefangene Eingabe
 
 	mu        sync.Mutex
 	letzter   webui.Stand
@@ -85,276 +79,6 @@ type webFenster struct {
 
 // browserAnmeldung ist eine Anmeldung bei OpenRouter oder ChatGPT.
 type browserAnmeldung interface{ Passt(state string) bool }
-
-// webFensterOffen ist das eine Fenster; nur im GUI-Thread benutzt.
-var webFensterOffen *webFenster
-
-var webKlasseEinmal sync.Once
-
-func webFensterProzedur(hwnd win.HWND, msg uint32, wp, lp uintptr) uintptr {
-	if w := webFensterOffen; w != nil && w.hwnd == hwnd {
-		switch msg {
-		case win.WM_CLOSE:
-			w.fensterGeschlossen()
-			return 0
-		case win.WM_SIZE:
-			if w.chrom != nil && wp != groesseMinimiert {
-				w.chrom.Resize()
-			}
-		case win.WM_MOVE:
-			if w.chrom != nil {
-				weich(w.chrom.NotifyParentWindowPositionChanged())
-			}
-		case win.WM_SETFOCUS:
-			if w.chrom != nil && w.chrom.GetController() != nil {
-				w.chrom.Focus()
-			}
-			return 0
-		case win.WM_GETMINMAXINFO:
-			m := *(**win.MINMAXINFO)(unsafe.Pointer(&lp))
-			f := bildschirmFaktor()
-			m.PtMinTrackSize = win.POINT{X: int32(900 * f), Y: int32(620 * f)}
-			return 0
-		case win.WM_DPICHANGED:
-			r := *(**win.RECT)(unsafe.Pointer(&lp))
-			win.SetWindowPos(hwnd, 0, r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top, win.SWP_NOZORDER|win.SWP_NOACTIVATE)
-			return 0
-		}
-	}
-	return win.DefWindowProc(hwnd, msg, wp, lp)
-}
-
-func bildschirmFaktor() float64 {
-	dc := win.GetDC(0)
-	defer win.ReleaseDC(0, dc)
-	return float64(win.GetDeviceCaps(dc, win.LOGPIXELSX)) / 96
-}
-
-// webAnzeigeVorhanden prueft, ob Windows die Anzeige-Komponente mitbringt.
-func webAnzeigeVorhanden() bool {
-	v, err := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
-	startuplog.Log("GUI: WebView2-Version=%q (Fehler: %v)", v, err)
-	return err == nil && v != ""
-}
-
-// starteWebOberflaeche oeffnet das Fenster. Nur im GUI-Thread aufrufen.
-func (a *app) starteWebOberflaeche() error {
-	w := &webFenster{a: a}
-	srv, err := webui.Neu(w)
-	if err != nil {
-		return err
-	}
-	srv.Rueckruf = w.anmeldungZurueck
-	w.srv = srv
-	if err := w.erzeuge(); err != nil {
-		srv.Stop()
-		return err
-	}
-	a.web = w
-	startuplog.SafeGo("Oberflaeche-Wache", w.wache)
-	startuplog.SafeGo("Gefuehrter-Start", w.fuehre)
-	return nil
-}
-
-func (w *webFenster) erzeuge() error {
-	inst := win.GetModuleHandle(nil)
-	klasse, err := syscall.UTF16PtrFromString(webFensterKlasse)
-	if err != nil {
-		return err
-	}
-	titel, err := syscall.UTF16PtrFromString(fensterTitel())
-	if err != nil {
-		return err
-	}
-	symbol := func(px int32) win.HICON {
-		return win.HICON(win.LoadImage(inst, win.MAKEINTRESOURCE(2), win.IMAGE_ICON, px, px, win.LR_SHARED))
-	}
-	webKlasseEinmal.Do(func() {
-		k := win.WNDCLASSEX{
-			LpfnWndProc: syscall.NewCallback(webFensterProzedur), HInstance: inst, LpszClassName: klasse,
-			HCursor: win.LoadCursor(0, win.MAKEINTRESOURCE(win.IDC_ARROW)),
-			HIcon:   symbol(win.GetSystemMetrics(win.SM_CXICON)), HIconSm: symbol(win.GetSystemMetrics(win.SM_CXSMICON)),
-			HbrBackground: win.CreateBrushIndirect(&win.LOGBRUSH{LbStyle: win.BS_SOLID, LbColor: win.RGB(0x0B, 0x1A, 0x40)}),
-		}
-		k.CbSize = uint32(unsafe.Sizeof(k))
-		win.RegisterClassEx(&k)
-	})
-	var platz win.RECT
-	win.SystemParametersInfo(arbeitsflaeche, 0, unsafe.Pointer(&platz), 0)
-	f := bildschirmFaktor()
-	breite := min(int32(1200*f), platz.Right-platz.Left)
-	hoehe := min(int32(840*f), platz.Bottom-platz.Top)
-	w.hwnd = win.CreateWindowEx(0, klasse, titel, win.WS_OVERLAPPEDWINDOW|win.WS_CLIPCHILDREN,
-		platz.Left+(platz.Right-platz.Left-breite)/2, platz.Top+(platz.Bottom-platz.Top-hoehe)/2, breite, hoehe, 0, 0, inst, nil)
-	if w.hwnd == 0 {
-		return errors.New("Fenster konnte nicht angelegt werden")
-	}
-	webFensterOffen = w
-	dunkleTitelleiste(w.hwnd)
-	win.ShowWindow(w.hwnd, win.SW_SHOW)
-	win.UpdateWindow(w.hwnd)
-	w.sichtbar.Store(true)
-
-	basis, err := os.UserCacheDir()
-	if err != nil {
-		basis = os.TempDir()
-	}
-	c := edge.NewChromium()
-	c.DataPath = filepath.Join(basis, "WingVox", "fenster")
-	c.AdditionalBrowserArgs = []string{"--disable-gpu"} // der Grafikspeicher gehoert dem Spiel
-	c.SetErrorCallback(w.a.anzeigeAusgefallen)
-	// Tasten eines Browsers (Neu laden, Suchen, Drucken, Zurueck) gibt es hier nicht.
-	c.AcceleratorKeyCallback = func(taste uint) bool {
-		strg := win.GetKeyState(win.VK_CONTROL) < 0
-		alt := win.GetKeyState(win.VK_MENU) < 0
-		switch {
-		case taste == win.VK_F5, taste == win.VK_F3, taste == win.VK_F7, taste == win.VK_F12:
-			return true
-		case alt && (taste == win.VK_LEFT || taste == win.VK_RIGHT):
-			return true
-		}
-		return strg && strings.ContainsRune("FGPRSUOJH", rune(taste))
-	}
-	c.ProcessFailedCallback = func(*edge.ICoreWebView2, *edge.ICoreWebView2ProcessFailedEventArgs) {
-		startuplog.Log("GUI: Anzeige abgestuerzt, lade die Seite neu")
-		w.ladeNeu()
-	}
-	// Embed wartet auf die Komponente. Bleibt sie haengen, hilft nur ein Neustart.
-	fertig := time.AfterFunc(40*time.Second, func() { w.a.anzeigeAusgefallen(errors.New("WebView2 antwortet nicht")) })
-	c.Embed(uintptr(w.hwnd))
-	fertig.Stop()
-	w.chrom = c
-	if s, err := c.GetSettings(); err == nil {
-		weich(s.PutAreDefaultContextMenusEnabled(false))
-		weich(s.PutAreDevToolsEnabled(false))
-		weich(s.PutIsStatusBarEnabled(false))
-		weich(s.PutIsZoomControlEnabled(false))
-	}
-	weich(c.PutIsPasswordAutosaveEnabled(false))
-	weich(c.PutIsGeneralAutofillEnabled(false))
-	c.SetBackgroundColour(0x0B, 0x1A, 0x40, 255)
-	c.Resize()
-	c.Navigate(w.srv.Adresse())
-	c.Focus()
-	return nil
-}
-
-// dunkleTitelleiste faerbt die Titelleiste passend; aeltere Windows ignorieren das.
-func dunkleTitelleiste(hwnd win.HWND) {
-	p := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
-	if p.Find() != nil {
-		return
-	}
-	for _, x := range [][2]uint32{{20, 1}, {35, 0x331408}} { // dunkler Modus, Farbe #081433
-		wert := x[1]
-		_, _, _ = p.Call(uintptr(hwnd), uintptr(x[0]), uintptr(unsafe.Pointer(&wert)), 4)
-	}
-}
-
-// zeigeAnzeigeFehlt erklaert, was fehlt, und holt es auf Wunsch bei Microsoft.
-func (a *app) zeigeAnzeigeFehlt() {
-	startuplog.Errorf("GUI: WebView2 fehlt, Wingvox kann kein Fenster zeigen")
-	text := a.t("Wingvox braucht zum Anzeigen die kostenlose Windows-Komponente „WebView2 Runtime“ von Microsoft. Auf diesem PC fehlt sie.\n\nJetzt bei Microsoft herunterladen? Öffne danach die geladene Datei und starte Wingvox neu.")
-	if walk.MsgBox(nil, AppName, text, walk.MsgBoxIconWarning|walk.MsgBoxYesNo|walk.MsgBoxSetForeground) == walk.DlgCmdYes {
-		oeffneLink(webView2Seite)
-	}
-}
-
-// anzeigeAusgefallen startet Wingvox einmal neu, wenn WebView2 ausfaellt oder
-// haengen bleibt. Hilft das nicht, sagt ein Dialog, was zu tun ist.
-func (a *app) anzeigeAusgefallen(err error) {
-	startuplog.Errorf("GUI: Oberflaeche ausgefallen: %v", err)
-	if exe, e := os.Executable(); e == nil && os.Getenv(neustartMerker) == "" {
-		cmd := exec.Command(exe, os.Args[1:]...)
-		cmd.Env = append(os.Environ(), neustartMerker+"=1")
-		if e := cmd.Start(); e == nil {
-			os.Exit(1)
-		}
-	}
-	startuplog.FehlerDialog(a.t("Das Fenster von Wingvox konnte nicht geöffnet werden. Starte den PC neu und versuche es noch einmal."), err)
-	os.Exit(1)
-}
-
-// wache prueft, ob die Seite nach dem Start wirklich erscheint, und laedt sie
-// sonst einmal neu.
-func (w *webFenster) wache() {
-	for versuch := 0; versuch < 2; versuch++ {
-		for i := 0; i < 50; i++ {
-			time.Sleep(500 * time.Millisecond)
-			if w.a.beendet.Load() {
-				return
-			}
-			if w.srv.JeOffen() {
-				startuplog.Log("GUI: Oberflaeche verbunden")
-				return
-			}
-		}
-		startuplog.Log("GUI: Oberflaeche hat sich nicht gemeldet (Versuch %d)", versuch+1)
-		w.ladeNeu()
-	}
-	w.a.anzeigeAusgefallen(errors.New("die Seite meldet sich nicht"))
-}
-
-func (w *webFenster) ladeNeu() {
-	w.a.ui(func() {
-		if w.chrom != nil {
-			w.chrom.Navigate(w.srv.Adresse())
-		}
-	})
-}
-
-// fensterGeschlossen: Mit laufender Crew bleibt Wingvox im Infobereich, sonst
-// ist mit dem Fenster auch das Programm zu Ende.
-func (w *webFenster) fensterGeschlossen() {
-	a := w.a
-	if a.closing {
-		return
-	}
-	bleibt := a.istAktiv() || a.starting || a.busyLokal || a.cfg.AutostartSpiel || (a.cfg.NichtMehrFragen && a.cfg.MinimierenTray)
-	w.verstecke()
-	if a.trayIcon == nil || !bleibt {
-		a.schliessen()
-		return
-	}
-	if !w.hingewies {
-		w.hingewies = true
-		weich(a.trayIcon.ShowInfo(AppName, a.t("Wingvox läuft im Infobereich weiter. Klicke auf das Symbol, um es wieder zu öffnen.")))
-	}
-}
-
-func (w *webFenster) verstecke() {
-	w.sichtbar.Store(false)
-	win.ShowWindow(w.hwnd, win.SW_HIDE)
-	if w.chrom != nil {
-		weich(w.chrom.Hide())
-	}
-}
-
-// zeige holt das Fenster nach vorn.
-func (w *webFenster) zeige() {
-	w.sichtbar.Store(true)
-	if w.chrom != nil {
-		weich(w.chrom.Show())
-	}
-	if win.IsIconic(w.hwnd) {
-		win.ShowWindow(w.hwnd, win.SW_RESTORE)
-	} else {
-		win.ShowWindow(w.hwnd, win.SW_SHOW)
-	}
-	win.SetForegroundWindow(w.hwnd)
-}
-
-// zerstoere schliesst das Fenster endgueltig. Nur im GUI-Thread aufrufen.
-func (w *webFenster) zerstoere() {
-	if w.chrom != nil {
-		w.chrom.ShuttingDown()
-		w.chrom = nil
-	}
-	if webFensterOffen == w {
-		webFensterOffen = nil
-	}
-	win.DestroyWindow(w.hwnd)
-}
 
 // imFenster fuehrt f im GUI-Thread aus und wartet darauf.
 func (w *webFenster) imFenster(f func()) error {
@@ -590,6 +314,7 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		Modell string `json:"modell"`
 		Dienst string `json:"dienst"`
 		Erz    bool   `json:"erzaehler"` // der Zugang ist fuer den Storyteller
+		Offen  bool   `json:"offen"`     // eine Eingabe ist angefangen
 	}
 	_ = json.Unmarshal(daten, &ein)
 	einfach := func(f func()) (any, error) { return true, w.imFenster(f) }
@@ -614,6 +339,9 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 			return nil, errors.New(companion.AnbieterFehlerFuer(err, a.aktuSprache()).Error())
 		}
 		return liste, nil
+	case "ansicht": // meldet die Seite, wenn das Fenster den Fokus verliert
+		w.ungesichert.Store(ein.Offen)
+		return true, w.imFenster(func() { w.seite = ein.Text })
 	case "kiPruefung":
 		return w.pruefeKi()
 	case "losfliegen":

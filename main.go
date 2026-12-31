@@ -1,6 +1,6 @@
 // Wingvox: lokales Werkzeug, das sich als MCP-Host mit dem
 // eingebauten MCP-Server von Galaxy Unwritten verbindet und einen KI-Begleiter
-// steuert. Paket C: native Windows-Oberflaeche (siehe gui_windows.go).
+// steuert. Die Oberflaeche beginnt in gui_windows.go.
 package main
 
 import (
@@ -26,7 +26,7 @@ const (
 )
 
 // version wird beim Windows-Build gesetzt (kann leer bleiben).
-var version = "1.5.23"
+var version = "1.5.24"
 
 // mitschneiden ist nur in Testversionen gesetzt, am besten auf deren Namen:
 // -ldflags "-X main.mitschneiden=test7". Er steht dann auch im Fenster.

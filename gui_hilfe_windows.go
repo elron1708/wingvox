@@ -4,9 +4,10 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -142,22 +143,20 @@ func (a *app) uebernehmeAnfrageStand(anzahl int) {
 
 func (a *app) lokalModellBereit(ctx context.Context, cfg config.Config) error {
 	if !a.lokalInst.Erreichbar(ctx) {
-		return fmt.Errorf(a.t("Die lokale Ollama-Instanz läuft gerade nicht."))
+		return errors.New(a.t("Die lokale Ollama-Instanz läuft gerade nicht."))
 	}
 	modelle, err := a.lokalInst.Modelle(ctx)
 	if err != nil {
-		return fmt.Errorf(a.t("Die lokale Ollama-Instanz antwortet nicht auf die Modellliste."))
+		return errors.New(a.t("Die lokale Ollama-Instanz antwortet nicht auf die Modellliste."))
 	}
 	modell := strings.TrimSpace(cfg.Modell)
 	if modell == "" {
 		modell = lokal.StandardModell().ID
 	}
-	for _, m := range modelle {
-		if m == modell {
-			return nil
-		}
+	if slices.Contains(modelle, modell) {
+		return nil
 	}
-	return fmt.Errorf(a.t("Das lokale Modell %s ist noch nicht eingerichtet.", modell))
+	return errors.New(a.t("Das lokale Modell %s ist noch nicht eingerichtet.", modell))
 }
 
 func (a *app) baueHilfePruefung(cfg config.Config, cfgErr error) hilfe.Pruefung {
@@ -175,7 +174,7 @@ func (a *app) baueHilfePruefung(cfg config.Config, cfgErr error) hilfe.Pruefung 
 		}
 		_, err := a.testChatFrage(ctx, cfg, "Antworte nur mit OK.")
 		if err != nil {
-			miniErr = fmt.Errorf("%s", provider.Redact(companion.AnbieterFehlerFuer(err, a.aktuSprache()).Error(), cfg.Schluessel))
+			miniErr = errors.New(provider.Redact(companion.AnbieterFehlerFuer(err, a.aktuSprache()).Error(), cfg.Schluessel))
 		} else {
 			miniErr = nil
 		}
@@ -213,7 +212,7 @@ func (a *app) baueHilfePruefung(cfg config.Config, cfgErr error) hilfe.Pruefung 
 		},
 		LokalPruefen: func(ctx context.Context) error {
 			if !a.lokalInst.Erreichbar(ctx) {
-				return fmt.Errorf(a.t("Die lokale Ollama-Instanz läuft gerade nicht."))
+				return errors.New(a.t("Die lokale Ollama-Instanz läuft gerade nicht."))
 			}
 			return nil
 		},
@@ -223,7 +222,7 @@ func (a *app) baueHilfePruefung(cfg config.Config, cfgErr error) hilfe.Pruefung 
 				return err
 			}
 			if !a.lokalInst.Erreichbar(ctx) {
-				return fmt.Errorf(a.t("Die lokale Ollama-Instanz antwortet nach dem Neustart nicht."))
+				return errors.New(a.t("Die lokale Ollama-Instanz antwortet nach dem Neustart nicht."))
 			}
 			a.ui(func() { a.protokolliere(a.t("Ollama-Instanz neu gestartet.")) })
 			return nil

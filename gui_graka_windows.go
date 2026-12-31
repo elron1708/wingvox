@@ -20,6 +20,61 @@ import (
 
 var errGrakaVoll = errors.New("Grafikspeicher zu voll fuer die lokale KI")
 
+func (a *app) grakaDaten() (int, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.grakaFertig {
+		return a.grakaGB, a.grakaBekannt
+	}
+	return 0, false
+}
+
+func (a *app) grakaIstFertig() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.grakaFertig
+}
+
+func (a *app) starteGrafikErkennung() {
+	a.mu.Lock()
+	if a.grakaFertig || a.grakaLaeuft {
+		a.mu.Unlock()
+		return
+	}
+	a.grakaLaeuft = true
+	a.mu.Unlock()
+	startuplog.Log("Grafik-Erkennung: Start im Hintergrund (versteckte Prozesse)")
+	startuplog.SafeGo("Grafik-Erkennung", func() {
+		gb, bekannt := lokal.GrafikspeicherGB()
+		startuplog.Log("Grafik-Erkennung: Ergebnis GB=%d bekannt=%v", gb, bekannt)
+		a.mu.Lock()
+		a.grakaGB = gb
+		a.grakaBekannt = bekannt
+		a.grakaFertig = true
+		a.grakaLaeuft = false
+		a.mu.Unlock()
+		a.ui(func() { a.nutzeGrafikkarte(gb, bekannt) })
+	})
+}
+
+// nutzeGrafikkarte nimmt einmalig die alte Automatik zurueck, die auch PCs mit
+// genug Grafikspeicher auf den langsamen Prozessor gestellt hat. Wer danach
+// selbst wieder den Prozessor waehlt, behaelt ihn.
+func (a *app) nutzeGrafikkarte(gb int, bekannt bool) {
+	if a.cfg.GrakaUmgestellt || a.istAktiv() || a.starting || a.busyLokal {
+		return
+	}
+	neu := a.cfg
+	neu.GrakaUmgestellt = true
+	if neu.GrakaSchonen == "leise" && lokal.GrakaReicht(gb, bekannt) {
+		neu.GrakaSchonen = "ausgewogen"
+		a.protokolliere(a.t("Die lokale KI nutzt jetzt deine Grafikkarte und antwortet damit viel schneller."))
+	}
+	if err := a.uebernehmeWebConfig(neu); err != nil {
+		startuplog.Log("Grafikkarte: Umstellung nicht gespeichert: %v", err)
+	}
+}
+
 func (a *app) speicherlage() (lokal.Speicherlage, bool) {
 	gb, bekannt := a.grakaDaten()
 	belegt, ok := lokal.GrafikBelegtGB()
