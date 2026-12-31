@@ -441,7 +441,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	if reAuftragstaste.MatchString(c.frage) {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"}
 	}
-	if reBildschirm.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+	if reBildschirm.MatchString(c.frage) && !c.fragtNachJobs() && len(c.buch.beimNamen(c.frage)) == 0 {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "screen"}
 	}
 	if len(roh.Orders) > 0 && d.art == artPlausch {
@@ -507,7 +507,17 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		return nil // das Modell mit Werkzeugen sieht es sich genauer an
 	}
+	if schiffe := c.sollenPausieren(); d.art == artPlausch && len(schiffe) > 0 && slices.Contains(worte, "hold") {
+		d.art, d.thema = artBefehl, "other"
+		for _, s := range schiffe {
+			d.auftraege = append(d.auftraege, auftrag{s, "hold", ""})
+		}
+		return d
+	}
 	if d.art != artBefehl {
+		if d.art == artFrage && (d.thema == "me" || d.thema == "other") && reIchHabe.MatchString(c.frage) && !istFrage(c.frage) {
+			d.art = artPlausch // „Ich habe gar nichts gesagt“ fragt nach nichts
+		}
 		if d.art == artPlausch && istFrage(c.frage) && (d.thema == "own" || d.thema == "missions" || d.thema == "ships") {
 			d.art = artFrage
 		}
@@ -869,6 +879,10 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		return c.sprich(ctx, tools, strings.TrimSpace(spruch+" "+strings.Join(laeuft, " "))), true
 	case artFrage:
 		c.gelesen = nil
+		if text := c.fertigeAntwort(ctx, tools, c.themaZu(d.thema)); text != "" {
+			tatsachen = text
+			return c.sprich(ctx, tools, c.inSeinerArt(ctx, text)), true
+		}
 		fakten := c.auskunftZuAllem(ctx, tools, d.thema)
 		if fakten == "" {
 			return "", false
@@ -890,6 +904,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 				auftrag += " " + c.t("Er fragt zwei Dinge: „%s“ und „%s“. Beantworte beide, jedes in einem Satz.", teile[0], teile[1])
 			}
 			sicher := gesprochen(fakten)
+			if namen := c.ueberblick(sicher); namen != "" {
+				return c.redeUeberAlle(ctx, sicher, namen)
+			}
 			if sicher == "" {
 				sicher = c.t("Das finde ich im Handbuch nicht.")
 			}
@@ -946,6 +963,10 @@ func plauschAbsicht(worte string) string {
 		return "Er will wissen, mit wem er spricht. Sag ihm deinen Namen und dass du sein Begleiter bist."
 	case nurVerbot(worte):
 		return "Bestätige ihm in einem Satz, dass ihr das nicht macht."
+	case reNichtsGesagt.MatchString(worte):
+		return "Er hat gar nichts gesagt, du hast dich verhört. Gib das kurz zu."
+	case rePlauschEinladung.MatchString(worte):
+		return "Er lädt dich zum Spaß ein. Nimm die Einladung gut gelaunt an."
 	case rePlauschWitz.MatchString(worte):
 		return "Erzähl ihm einen kurzen, harmlosen Witz."
 	case rePlauschTadel.MatchString(worte):
@@ -959,7 +980,7 @@ func plauschAbsicht(worte string) string {
 	case rePlauschGefuhl.MatchString(worte):
 		return "Er erzählt, wie es ihm geht. Geh mitfühlend darauf ein."
 	case istFrage(worte):
-		return "Beantworte genau diese Frage ehrlich."
+		return "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist."
 	}
 	return "Sag ihm in deiner Art, was du zu genau dem meinst, was er gesagt hat. Ergibt der Satz keinen Sinn, frag nach, was er meint."
 }
@@ -1291,6 +1312,9 @@ func (c *Controller) untreu(spruch, sicher string) string {
 	}
 	if sicher == "" {
 		return ""
+	}
+	if len(c.gelesen) == 0 && reHandbuchwort.MatchString(spruch) && !reHandbuchwort.MatchString(sicher) {
+		return c.t("beruft sich auf das Handbuch")
 	}
 	if reNochNicht.MatchString(sicher) && reSchonGetan.MatchString(spruch) && !reSchonGetan.MatchString(sicher) {
 		return c.t("noch nicht geschehen")
