@@ -115,15 +115,21 @@ func gueltigerKontext(ctx context.Context) context.Context {
 	return ctx
 }
 
+// zwischenspeicherMB begrenzt, wie viele schon gelesene Anfragen Ollama im
+// Arbeitsspeicher aufhebt. Ohne Grenze waechst das beim Spielen bis auf 8 GB.
+const zwischenspeicherMB = 1024
+
 // OllamaUmgebung liefert die festen Server-Einstellungen fuer die eigene
-// Instanz. Beide KV-Variablen zusammen sind noetig, sonst wird der KV-Cache-
+// Instanz. LLAMA_ARG_CACHE_RAM reicht Ollama an llama-server weiter. Beide KV-Variablen zusammen sind noetig, sonst wird der KV-Cache-
 // Typ still ignoriert.
 func OllamaUmgebung() map[string]string {
 	return map[string]string{
-		"OLLAMA_HOST":            Host + ":" + itoa(Port),
-		"OLLAMA_KV_CACHE_TYPE":   "q8_0",
-		"OLLAMA_FLASH_ATTENTION": "1",
-		"OLLAMA_NUM_PARALLEL":    "1",
+		"OLLAMA_HOST":              Host + ":" + itoa(Port),
+		"OLLAMA_KV_CACHE_TYPE":     "q8_0",
+		"OLLAMA_FLASH_ATTENTION":   "1",
+		"OLLAMA_NUM_PARALLEL":      "1",
+		"OLLAMA_MAX_LOADED_MODELS": "1", // nie zwei Modelle zugleich auf der Karte
+		"LLAMA_ARG_CACHE_RAM":      itoa(zwischenspeicherMB),
 	}
 }
 
