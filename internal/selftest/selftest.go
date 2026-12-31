@@ -365,13 +365,13 @@ func Run(log io.Writer, selfExe string) error {
 	ok("OpenRouter-Filter: 4 von 6 Fake-Modellen entfernt (Preis > 0, negativer Preis, kein Chat, keine Bilderkennung), 2 freie Vision-Modelle bleiben")
 
 	// --- 10ff. Paket B2: Spar-Tricks, Cache, lokales Handbuch, OpenRouter-Zaehler ---
-	if err := runB2(basis, ok); err != nil {
+	if err := runSparen(basis, ok); err != nil {
 		return err
 	}
-	if err := runB3(basis, ok); err != nil {
+	if err := runLokal(basis, ok); err != nil {
 		return err
 	}
-	if err := runNachtrag2(basis, ok); err != nil {
+	if err := runEinrichtung(basis, ok); err != nil {
 		return err
 	}
 	if err := runUpdater(basis, ok); err != nil {
@@ -379,7 +379,7 @@ func Run(log io.Writer, selfExe string) error {
 	}
 
 	// --- 12. Version 1.2.1: Onboarding, Bilder, OpenRouter-Vision ---
-	if err := runV121(basis, ok); err != nil {
+	if err := runErsterStart(basis, ok); err != nil {
 		return err
 	}
 

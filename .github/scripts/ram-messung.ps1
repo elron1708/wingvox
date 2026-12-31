@@ -1,4 +1,4 @@
-param([string]$Exe, [string]$Name, [string]$ArgsText = "", [string]$Low = "", [switch]$Verdecken)
+param([string]$Exe, [string]$Name, [string]$ArgsText = "", [string]$Low = "", [string]$Wie = "")
 $ErrorActionPreference = "Stop"
 Add-Type -TypeDefinition @"
 using System; using System.Runtime.InteropServices;
@@ -11,7 +11,7 @@ $d = Join-Path $env:RUNNER_TEMP ("ram-" + [Guid]::NewGuid().ToString("N").Substr
 Copy-Item $Exe "$d\W.exe"
 $psi = New-Object System.Diagnostics.ProcessStartInfo; $psi.FileName="$d\W.exe"; $psi.WorkingDirectory=$d; $psi.UseShellExecute=$false
 $e=$psi.EnvironmentVariables; $e["LOCALAPPDATA"]="$d\l"; $e["WINGVOX_STARTTEST"]="1"; $e["GALAXY_SPAR_SPIEL_LAEUFT"]="0"; $e["WINGVOX_TESTARGS"]=$ArgsText; $e["WINGVOX_TESTLOW"]=$Low
-$p=[System.Diagnostics.Process]::Start($psi)
+$p=[System.Diagnostics.Process]::Start($psi); Write-Host "RAM| gestartet $(Get-Date -f T)"
 function Miss($wann) {
   $alle = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine
   $ids=@($p.Id); do { $n=$ids.Count; $ids=@($ids + @($alle | ? { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | % { $_.ProcessId })) } while ($ids.Count -gt $n)
@@ -25,7 +25,7 @@ $log="$d\l\WingVox\startup.log"
 function Warte($muster,$anzahl,$sek) { $b=(Get-Date).AddSeconds($sek); while ((Get-Date) -lt $b) { if ((Test-Path $log) -and ([regex]::Matches((Get-Content $log -Raw),$muster).Count -ge $anzahl)) { return $true }; Start-Sleep -Milliseconds 200 }; return $false }
 if (-not (Warte "Oberflaeche verbunden" 1 60)) { Write-Host "RAM| $Name | FEHLT Verbindung"; Get-Content $log | select -Last 20; $p.Kill(); exit 0 }
 Start-Sleep 12; Miss "offen"
-if ($Verdecken) {
+if ($Wie -eq "min") {
   $h=[MW]::FindWindow("WingvoxFenster",$null)
   foreach ($i in 1..3) {
     [void][MW]::ShowWindow($h,6); $ok=Warte "Anzeige entladen" $i 45; Start-Sleep 3; Miss "minimiert $i entladen=$ok"
@@ -33,11 +33,13 @@ if ($Verdecken) {
     Start-Sleep 4
   }
   Miss "wieder offen"
+}
+if ($Wie -eq "deck") {
   Add-Type -AssemblyName System.Windows.Forms
   $f=New-Object System.Windows.Forms.Form; $f.FormBorderStyle="None"; $f.WindowState="Maximized"; $f.TopMost=$true; $f.Show(); $f.Activate()
-  $ok=$false; foreach ($j in 1..200) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 200; if ([regex]::Matches((Get-Content $log -Raw),"Anzeige entladen").Count -ge 4) { $ok=$true; break } }
+  $ok=$false; foreach ($j in 1..200) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 200; if ([regex]::Matches((Get-Content $log -Raw),"Anzeige entladen").Count -ge 1) { $ok=$true; break } }
   Miss "verdeckt entladen=$ok"
-  $f.Close(); $ok=Warte "Oberflaeche verbunden" 5 40; Write-Host "RAM| $Name | aufgedeckt, wieder da=$ok"
+  $f.Close(); $ok=Warte "Oberflaeche verbunden" 2 40; Write-Host "RAM| $Name | aufgedeckt, wieder da=$ok"
   Start-Sleep 2
 }
 [void][MW]::PostMessage([MW]::FindWindow("WingvoxFenster",$null),0x10,[IntPtr]::Zero,[IntPtr]::Zero)

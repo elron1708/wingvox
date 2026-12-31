@@ -1,6 +1,6 @@
 // Wingvox: lokales Werkzeug, das sich als MCP-Host mit dem
 // eingebauten MCP-Server von Galaxy Unwritten verbindet und einen KI-Begleiter
-// steuert. Paket C: native Windows-Oberflaeche (siehe gui_windows.go).
+// steuert. Die Oberflaeche beginnt in gui_windows.go.
 package main
 
 import (

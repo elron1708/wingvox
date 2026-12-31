@@ -370,14 +370,18 @@ func (s *Server) aktion(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Kein Zugriff", http.StatusForbidden)
 		return
 	}
-	if name != "ansicht" { // die meldet sich von selbst
+	knopf := name != "ansicht" // die meldet sich von selbst
+	if knopf {
 		s.laufend.Add(1)
-		defer func() { s.letzte.Store(time.Now().UnixNano()); s.laufend.Add(-1) }()
 	}
 	daten, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 	var ergebnis any
 	if err == nil {
 		ergebnis, err = s.backend.Aktion(name, daten)
+	}
+	if knopf {
+		s.letzte.Store(time.Now().UnixNano())
+		s.laufend.Add(-1)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	antwort := map[string]any{"ok": err == nil, "ergebnis": ergebnis}

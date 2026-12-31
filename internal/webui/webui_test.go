@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 type attrappe struct{ letzte string }
@@ -124,5 +125,37 @@ func TestUnterschied(t *testing.T) {
 	}
 	if len(unterschied(b, b)) != 0 || len(unterschied(nil, b)) != len(b) {
 		t.Fatal("gleich heisst nichts senden, am Anfang alles")
+	}
+}
+
+// Solange ein Ergebnis aussteht oder ungesehen ist, darf die Anzeige nicht weg.
+func TestAktionSeit(t *testing.T) {
+	s, err := Neu(&attrappe{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	druecke := func(name string) {
+		r, _ := http.NewRequest("POST", "http://"+s.adresse+"/aktion/"+name, strings.NewReader(`{}`))
+		r.Header.Set("X-Wingvox", s.token)
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+	vorher := time.Now().Add(-time.Millisecond)
+	if druecke("ansicht"); s.AktionSeit(vorher) {
+		t.Error("die Meldung der Seite zaehlt nicht als Knopfdruck")
+	}
+	if druecke("hilfe"); !s.AktionSeit(vorher) {
+		t.Error("ungesehenes Ergebnis nicht erkannt")
+	}
+	if s.AktionSeit(time.Now().Add(time.Second)) {
+		t.Error("gesehenes Ergebnis haelt die Anzeige fest")
+	}
+	s.laufend.Add(1)
+	if !s.AktionSeit(time.Now().Add(time.Second)) {
+		t.Error("laufender Knopfdruck nicht erkannt")
 	}
 }

@@ -1,7 +1,7 @@
 // Package companion enthaelt die Begleiter-Schleife (Logik): take_pilot,
 // Warten auf Ereignisse (wait continuous, Fallback wait seconds), Modell-Runden
 // mit Werkzeugen, Verlauf-Kuerzung, look-Schalter und die Status-/Protokoll-
-// Schnittstelle fuer die Oberflaeche (Paket C). Nur Go-Standardbibliothek.
+// Schnittstelle fuer die Oberflaeche. Nur Go-Standardbibliothek.
 package companion
 
 import (
@@ -57,7 +57,7 @@ type LogEntry struct {
 	Text string    `json:"text"`
 }
 
-// Snapshot ist der Zustand fuer die Oberflaeche (Paket C).
+// Snapshot ist der Zustand fuer die Oberflaeche.
 type Snapshot struct {
 	Status            string     `json:"status"` // getrennt, verbinde, wartet, arbeitet
 	StatusText        string     `json:"statusText"`

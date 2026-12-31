@@ -112,7 +112,7 @@ func modelleAus(aktiv string, alternativen []string) []ModelInfo {
 }
 
 // ChatModel ist die gemeinsame Schnittstelle aller Anbieter-Clients.
-// Das Paket C (Oberflaeche) und die Begleiter-Schleife sprechen nur hierueber.
+// Die Oberflaeche und die Begleiter-Schleife sprechen nur hierueber.
 type ChatModel interface {
 	Chat(ctx context.Context, req Request) (*Response, error)
 	ActiveModel() string

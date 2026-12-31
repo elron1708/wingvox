@@ -16,21 +16,21 @@ import (
 	"galaxyspar/internal/provider"
 )
 
-type b3Prozess struct {
+type lokalProzess struct {
 	beendet bool
 	onStart func()
 }
 
-func (p *b3Prozess) Start() error {
+func (p *lokalProzess) Start() error {
 	if p.onStart != nil {
 		p.onStart()
 	}
 	return nil
 }
-func (p *b3Prozess) Wait() error    { return nil }
-func (p *b3Prozess) Beenden() error { p.beendet = true; return nil }
+func (p *lokalProzess) Wait() error    { return nil }
+func (p *lokalProzess) Beenden() error { p.beendet = true; return nil }
 
-func runB3(basis string, ok func(string)) error {
+func runLokal(basis string, ok func(string)) error {
 	// Fake-Ollama bevorzugt auf 127.0.0.1:11435, sonst injizierbare Basis-URL.
 	ln, err := net.Listen("tcp", "127.0.0.1:11435")
 	portHinweis := "Fake-Ollama auf 127.0.0.1:11435"
@@ -111,7 +111,7 @@ func runB3(basis string, ok func(string)) error {
 	}()
 	var startName string
 	var startArgs, startEnv []string
-	proc := &b3Prozess{onStart: func() { serverBereit = true }}
+	proc := &lokalProzess{onStart: func() { serverBereit = true }}
 	inst := &lokal.Instanz{
 		BasisURL: fakeURL,
 		Starter: func(name string, args []string, env []string) (lokal.Prozess, error) {

@@ -172,7 +172,7 @@ func (w *webFenster) ladeAnzeige() {
 	c := edge.NewChromium()
 	c.DataPath = filepath.Join(basis, "WingVox", "fenster")
 	c.AdditionalBrowserArgs = []string{"--disable-gpu"} // der Grafikspeicher gehoert dem Spiel
-	if x := os.Getenv("WINGVOX_TESTARGS"); x != "" { // TEMP
+	if x := os.Getenv("WINGVOX_TESTARGS"); x != "" {    // TEMP
 		c.AdditionalBrowserArgs = strings.Split(x, " ")
 	}
 	c.SetErrorCallback(w.a.anzeigeAusgefallen)

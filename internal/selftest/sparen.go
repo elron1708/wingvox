@@ -23,7 +23,7 @@ func textErg(s string) *mcp.ToolResult {
 	return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: s}}}
 }
 
-type b2Host struct {
+type sparHost struct {
 	mu       sync.Mutex
 	tools    []mcp.Tool
 	handbook string
@@ -31,11 +31,11 @@ type b2Host struct {
 	waitN    int
 }
 
-func (h *b2Host) ListTools(ctx context.Context) ([]mcp.Tool, error) {
+func (h *sparHost) ListTools(ctx context.Context) ([]mcp.Tool, error) {
 	return h.tools, nil
 }
 
-func (h *b2Host) CallTool(ctx context.Context, name string, arguments map[string]any) (*mcp.ToolResult, error) {
+func (h *sparHost) CallTool(ctx context.Context, name string, arguments map[string]any) (*mcp.ToolResult, error) {
 	h.mu.Lock()
 	h.calls = append(h.calls, name)
 	h.mu.Unlock()
@@ -62,7 +62,7 @@ func (h *b2Host) CallTool(ctx context.Context, name string, arguments map[string
 	return textErg("ok"), nil
 }
 
-type b2Model struct {
+type sparModell struct {
 	mu     sync.Mutex
 	reqs   []provider.Request
 	script []func(cancel context.CancelFunc) *provider.Response
@@ -70,7 +70,7 @@ type b2Model struct {
 	cancel context.CancelFunc
 }
 
-func (m *b2Model) Chat(ctx context.Context, req provider.Request) (*provider.Response, error) {
+func (m *sparModell) Chat(ctx context.Context, req provider.Request) (*provider.Response, error) {
 	m.mu.Lock()
 	kopie := req
 	kopie.Messages = append([]provider.Message(nil), req.Messages...)
@@ -84,10 +84,10 @@ func (m *b2Model) Chat(ctx context.Context, req provider.Request) (*provider.Res
 	return &provider.Response{Text: "Fertig."}, nil
 }
 
-func (m *b2Model) ActiveModel() string          { return m.active }
-func (m *b2Model) Models() []provider.ModelInfo { return nil }
+func (m *sparModell) ActiveModel() string          { return m.active }
+func (m *sparModell) Models() []provider.ModelInfo { return nil }
 
-func b2Tools() []mcp.Tool {
+func sparTools() []mcp.Tool {
 	obj := func(props string) json.RawMessage {
 		return json.RawMessage(`{"type":"object","properties":{` + props + `}}`)
 	}
@@ -112,9 +112,9 @@ func warteAufEnde(c *companion.Controller) {
 	c.Stop()
 }
 
-// runB2 ergaenzt den Selbsttest um Spar-Tricks, Cache-Stabilitaet, lokales
+// runSparen ergaenzt den Selbsttest um Spar-Tricks, Cache-Stabilitaet, lokales
 // Nachschlagewerk und den OpenRouter-Tageszaehler.
-func runB2(basis string, ok func(string)) error {
+func runSparen(basis string, ok func(string)) error {
 	// --- Ergebnis-Saeuberung und Duplikat-Filter ---
 	roh := "  **Hallo**    Welt \n\n\n  ---  \n\n  `Hallo`   Welt  "
 	sauber := companion.SaubereToolErgebnis(roh, 400)
@@ -186,13 +186,13 @@ func runB2(basis string, ok func(string)) error {
 		}
 	}()
 
-	host := &b2Host{
-		tools: b2Tools(),
+	host := &sparHost{
+		tools: sparTools(),
 		handbook: "# Grundlagen\nDer Kompass zeigt die Richtung im All.\n\n" +
 			"# Energie\nSolarzellen liefern Strom fuer die Systeme an Bord.\n\n" +
 			"# Handel\nWaren werden an Stationen getauscht.",
 	}
-	model := &b2Model{active: "testmodell"}
+	model := &sparModell{active: "testmodell"}
 	var cancelRef context.CancelFunc
 	model.script = []func(context.CancelFunc) *provider.Response{
 		func(context.CancelFunc) *provider.Response {
@@ -315,8 +315,8 @@ func runB2(basis string, ok func(string)) error {
 	if err := config.Save(cfgPfad2, cfg2); err != nil {
 		return err
 	}
-	host2 := &b2Host{tools: b2Tools(), handbook: host.handbook}
-	model2 := &b2Model{active: "test/free"}
+	host2 := &sparHost{tools: sparTools(), handbook: host.handbook}
+	model2 := &sparModell{active: "test/free"}
 	var cancel2 context.CancelFunc
 	model2.script = []func(context.CancelFunc) *provider.Response{
 		func(context.CancelFunc) *provider.Response {
