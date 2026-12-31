@@ -230,7 +230,7 @@ func (c *Controller) vorWieLange(d time.Duration) string {
 // rueckfrage beantwortet „Weißt du noch, …“ und „Was habe ich gesagt?“ aus dem
 // Gedaechtnis. Ohne passende Erinnerung geht ein „nochmal“ den normalen Weg.
 func (c *Controller) rueckfrage(jetzt time.Time) (sicher, auftrag string, gemeint bool) {
-	gezielt := reFrueherGesagt.MatchString(c.frage)
+	gezielt := reFrueherGesagt.MatchString(c.frage) && !reNichtsGesagt.MatchString(c.frage)
 	if !istFrage(c.frage) && !gezielt {
 		return "", "", false
 	}
@@ -293,7 +293,7 @@ func (c *Controller) zusammenhang(jetzt time.Time) string {
 	if liste := passende(alle, c.frage, erzaehlt); len(liste) > 0 {
 		text = c.t("Das hat der Spieler dir früher erzählt („ich“ ist darin der Spieler). Nutze es nur, wenn es zu seinem Satz passt:") + "\n" + c.notiz(liste, jetzt)
 	}
-	if n := len(alle); n > 0 && reBezug.MatchString(c.frage) && jetzt.Sub(alle[n-1].Wann) < davorZeit {
+	if n := len(alle); n > 0 && (reBezug.MatchString(c.frage) || alle[n-1].Art == artPlausch && len(strings.Fields(c.frage)) <= 5) && jetzt.Sub(alle[n-1].Wann) < davorZeit {
 		text += c.t("Direkt davor sagte er: „%s“ Du hast geantwortet: „%s“", alle[n-1].Satz, alle[n-1].Antwort) + "\n"
 	}
 	return text
