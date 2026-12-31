@@ -26,8 +26,8 @@ function Warte($muster,$anzahl,$sek) { $b=(Get-Date).AddSeconds($sek); while ((G
 if (-not (Warte "Oberflaeche verbunden" 1 60)) { Write-Host "RAM| $Name | FEHLT Verbindung"; Get-Content $log | select -Last 20; $p.Kill(); exit 0 }
 Start-Sleep 12; Miss "offen"
 if ($Wie -eq "min") {
-  $h=[MW]::FindWindow("WingvoxFenster",$null)
-  foreach ($i in 1..3) {
+  $h=[MW]::FindWindow("WingvoxFenster",[NullString]::Value)
+  foreach ($i in 1..2) {
     [void][MW]::ShowWindow($h,6); $ok=Warte "Anzeige entladen" $i 45; Start-Sleep 3; Miss "minimiert $i entladen=$ok"
     $sw=[System.Diagnostics.Stopwatch]::StartNew(); [void][MW]::ShowWindow($h,9); $ok=Warte "Oberflaeche verbunden" ($i+1) 40; Write-Host "RAM| $Name | wieder da=$ok nach $($sw.ElapsedMilliseconds) ms"
     Start-Sleep 4
@@ -38,10 +38,10 @@ if ($Wie -eq "deck") {
   Add-Type -AssemblyName System.Windows.Forms
   $f=New-Object System.Windows.Forms.Form; $f.FormBorderStyle="None"; $f.WindowState="Maximized"; $f.TopMost=$true; $f.Show(); $f.Activate()
   $ok=$false; foreach ($j in 1..200) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 200; if ([regex]::Matches((Get-Content $log -Raw),"Anzeige entladen").Count -ge 1) { $ok=$true; break } }
-  Miss "verdeckt entladen=$ok"
+  Miss "verdeckt entladen=$ok"; Start-Sleep 10; Miss "10 s spaeter"
   $f.Close(); $ok=Warte "Oberflaeche verbunden" 2 40; Write-Host "RAM| $Name | aufgedeckt, wieder da=$ok"
   Start-Sleep 2
 }
-[void][MW]::PostMessage([MW]::FindWindow("WingvoxFenster",$null),0x10,[IntPtr]::Zero,[IntPtr]::Zero)
+[void][MW]::PostMessage([MW]::FindWindow("WingvoxFenster",[NullString]::Value),0x10,[IntPtr]::Zero,[IntPtr]::Zero)
 if (-not $p.WaitForExit(15000)) { Write-Host "RAM| $Name | SCHLIESST NICHT"; $p.Kill() } else { Write-Host "RAM| $Name | Exit $($p.ExitCode)" }
-Get-Content $log | select-string "Sparsam|ERROR|abgest" | % { Write-Host "RAM| $Name | $_" }
+Get-Content $log | select-string "TEMP|Sparsam|ERROR|abgest" | % { Write-Host "RAM| $Name | $_" }

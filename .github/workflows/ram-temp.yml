@@ -11,10 +11,6 @@ jobs:
           - { n: minimiert, a: "--disable-gpu", v: "min" }
           - { n: verdeckt, a: "--disable-gpu", v: "deck" }
           - { n: low, a: "--disable-gpu", l: "1" }
-          - { n: inproc, a: "--disable-gpu --in-process-gpu" }
-          - { n: inproc-ohneswift, a: "--disable-gpu --in-process-gpu --disable-software-rasterizer" }
-          - { n: wenig, a: "--disable-gpu --disable-features=msSmartScreenProtection,SpareRendererForSitePerProcess,Translate,msWebOOUI,msPdfOOUI --disable-extensions --disable-background-networking --disable-component-update --renderer-process-limit=1" }
-          - { n: lite, a: "--disable-gpu --in-process-gpu --js-flags=--lite-mode" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

@@ -257,8 +257,17 @@ func (w *webFenster) entladeAnzeige() {
 	w.entladen.Store(true)
 	w.srv.Geschlossen()
 	c.ShuttingDown()
-	comAufruf(unsafe.Pointer(c.GetController()), 24) // ICoreWebView2Controller::Close
-	c.GetController().Release()
+	steuerung := c.GetController()
+	seite, err := steuerung.GetCoreWebView2()
+	comAufruf(unsafe.Pointer(steuerung), 24) // ICoreWebView2Controller::Close
+	// Erst wenn auch die Verweise weg sind, beendet sich der Grundprozess. Den
+	// ersten auf die Seite hat die Zeile oben geholt, zwei haelt go-webview2.
+	if err == nil {
+		x := []uint32{seite.Release(), seite.Release(), seite.Release()}
+		startuplog.Log("TEMP seite %v", x)
+	}
+	startuplog.Log("TEMP steuerung %v", steuerung.Release())
+	startuplog.Log("TEMP umgebung %v", comAufruf(unsafe.Pointer(c.Environment()), 2)) // IUnknown::Release
 	// Windows gibt die Go-Objekte hinter den Ereignissen erst spaeter frei. Sie
 	// sind winzig und bleiben darum einfach stehen.
 	w.alte = append(w.alte, c)
