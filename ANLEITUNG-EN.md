@@ -70,9 +70,9 @@ Important: the first download is 2.5 to 6.2 GB depending on the model. You need 
 Everything in one folder: Ollama and the models live next to Wingvox in the KI folder. If you already have a local AI, Wingvox copies it there on first connect, which can take a few minutes.
 
 Models by video memory:
-• 16 GB or more: Nemotron 3.5 Bolt (about 6.2 GB) or Qwen3 4B (about 2.5 GB).
-• 8 to 16 GB: Qwen3 4B (about 2.5 GB) on the graphics card; the game may stutter.
-• Under 8 GB or no suitable card: Qwen3 4B (about 2.5 GB) on the processor, very slow.
+• 16 GB or more: Nemotron 3.5 Bolt (about 6.2 GB) or Nemotron 3.5 Bolt small (about 3.4 GB).
+• 8 to 16 GB: Nemotron 3.5 Bolt small (about 3.4 GB) on the graphics card; the game may stutter.
+• Under 8 GB or no suitable card: Nemotron 3.5 Bolt small (about 3.4 GB) on the processor, very slow.
 On the processor an answer can take minutes. A service on the internet is the playable alternative then.
 Find the best model: under AI, “All services and details”, the button “Find the best model” gives every downloaded model the same 15 radio tasks, measures accuracy and speed on your PC and selects the best one.
 

@@ -121,7 +121,7 @@ var presets = []Profil{
 		Name:           "Ollama (eigener PC, Lokal-Modus)",
 		Art:            "ollama",
 		BasisURL:       "http://127.0.0.1:11435",
-		StandardModell: "qwen3:4b-instruct-2507-q4_K_M",
+		StandardModell: "wingvox-nemotron-bolt:e2b",
 		KostenSatz:     "Läuft auf deinem eigenen PC, kein Schlüssel und kein Konto nötig. Es fallen nur deine Stromkosten an.",
 		KontoHinweis:   "Alles läuft automatisch: Klicke einfach auf „Herunterladen“. Wingvox lädt Ollama (falls noch nicht vorhanden) und das passende Modell selbstständig herunter.",
 		KontoLink:      "https://ollama.com/download",

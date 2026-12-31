@@ -29,15 +29,30 @@ type Modell struct {
 // Spiel zu gross; Q4_K_M als Standard.
 var Katalog = []Modell{
 	{
+		// Der kleine Bruder von Nemotron E4B. Die offizielle Ablage von NVIDIA bringt
+		// einen Bildteil mit, der rund 1 GB auf der Grafikkarte kostet, diese nicht.
+		// Rund die Haelfte der Datei (Worttabellen) bleibt im Arbeitsspeicher.
+		ID:           nemotronKleinID,
+		Quelle:       "huggingface.co/mradermacher/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16-i1-GGUF:Q4_K_M",
+		Vorlage:      "gemma4",
+		Anzeige:      "Nemotron 3.5 Bolt klein (ab 8 GB Grafikspeicher)",
+		Groesse:      "2B",
+		GroesseGB:    3.4,
+		GroesseText:  "ca. 3,4 GB (ungefähr)",
+		Rolle:        "standard",
+		Lizenz:       "OpenMDW-1.1",
+		Beschreibung: "Für Grafikkarten ab 8 GB: schnell und braucht wenig Grafikspeicher. Bestätigt Befehle mit festen Sätzen. Braucht zusätzlich etwa 2 GB freien Arbeitsspeicher.",
+	},
+	{
 		ID:           "qwen3:4b-instruct-2507-q4_K_M",
 		Quelle:       "huggingface.co/lmstudio-community/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M",
 		Anzeige:      "Qwen3 4B (klein, ab 8 GB Grafikspeicher)",
 		Groesse:      "4B",
 		GroesseGB:    2.5,
 		GroesseText:  "ca. 2,5 GB (ungefähr)",
-		Rolle:        "standard",
+		Rolle:        "klein",
 		Lizenz:       "Apache-2.0",
-		Beschreibung: "Kleiner Download und schnell, versteht frei gesprochene Sätze aber schlechter als Nemotron.",
+		Beschreibung: "Kleiner Download, versteht frei gesprochene Sätze aber schlechter als Nemotron und braucht mehr Grafikspeicher als das kleine Nemotron.",
 	},
 	{
 		// Empfehlung neben dem Spiel ab 16 GB: Damit sind die Hilfen fuer die lokale
@@ -172,6 +187,13 @@ func GrakaReicht(vramGB int, bekannt bool) bool { return bekannt && vramGB >= gr
 
 // nemotronID ist das Modell fuer Karten, auf die es neben das Spiel passt.
 const nemotronID = "wingvox-nemotron-bolt:e4b"
+
+// nemotronKleinID ist das Standardmodell fuer alle kleineren Karten.
+const nemotronKleinID = "wingvox-nemotron-bolt:e2b"
+
+// FesteBestaetigung sagt, ob Wingvox ausgefuehrte Befehle selbst bestaetigt. Das
+// kleine Nemotron verwechselt dabei, wer kommt und wer gemeint ist.
+func FesteBestaetigung(id string) bool { return strings.TrimSpace(id) == nemotronKleinID }
 
 // EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB). Der
 // Prozessor ist nur der Notbehelf: Dort dauern Antworten schnell Minuten.

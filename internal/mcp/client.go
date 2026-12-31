@@ -25,7 +25,7 @@ import (
 // ClientName und ClientVersion werden beim initialize gemeldet.
 const (
 	ClientName    = "Wingvox"
-	ClientVersion = "1.5.28"
+	ClientVersion = "1.5.29"
 	// DefaultProtocolVersion wird angeboten; der Server darf eine andere nennen.
 	DefaultProtocolVersion = "2025-06-18"
 )

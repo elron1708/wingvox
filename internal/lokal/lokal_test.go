@@ -97,10 +97,10 @@ func TestEmpfehlung(t *testing.T) {
 		{16, true, "wingvox-nemotron-bolt:e4b", "ausgewogen"},
 		{15, true, "wingvox-nemotron-bolt:e4b", "ausgewogen"},
 		{24, true, "wingvox-nemotron-bolt:e4b", "ausgewogen"},
-		{12, true, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
-		{8, true, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
-		{6, true, "qwen3:4b-instruct-2507-q4_K_M", "leise"},
-		{0, false, "qwen3:4b-instruct-2507-q4_K_M", "ausgewogen"},
+		{12, true, "wingvox-nemotron-bolt:e2b", "ausgewogen"},
+		{8, true, "wingvox-nemotron-bolt:e2b", "ausgewogen"},
+		{6, true, "wingvox-nemotron-bolt:e2b", "leise"},
+		{0, false, "wingvox-nemotron-bolt:e2b", "ausgewogen"},
 	}
 	for _, f := range faelle {
 		e := EmpfehlungFuer(f.vram, f.bekannt)
@@ -209,7 +209,7 @@ func TestPullFortschrittUndEinrichten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if neu.Anbieter != "ollama" || neu.Modell != "qwen3:4b-instruct-2507-q4_K_M" || neu.BasisURL != BasisURL || neu.GrakaSchonen != "leise" {
+	if neu.Anbieter != "ollama" || neu.Modell != StandardModell().ID || neu.BasisURL != BasisURL || neu.GrakaSchonen != "leise" {
 		t.Fatalf("Config nicht gesetzt: %+v", neu)
 	}
 	if len(fortschritte) == 0 || fortschritte[0].Phase != "groesse" || !strings.Contains(fortschritte[0].Text, "ungefähr") {
@@ -324,7 +324,8 @@ func TestHoleLegtFremdesModellAn(t *testing.T) {
 func TestHoleLaedtNurWasFehlt(t *testing.T) {
 	var aufrufe []string
 	var angelegt map[string]any
-	da := StandardModell().ID
+	m, _ := ModellNachID("qwen3:4b-instruct-2507-q4_K_M") // ohne eigene Vorlage
+	da := m.ID
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/tags" {
 			fmt.Fprintf(w, `{"models":[{"name":%q}]}`, da)
@@ -338,11 +339,11 @@ func TestHoleLaedtNurWasFehlt(t *testing.T) {
 	}))
 	defer ts.Close()
 	inst := &Instanz{BasisURL: ts.URL}
-	if err := inst.Hole(context.Background(), StandardModell(), nil); err != nil || len(aufrufe) != 0 {
+	if err := inst.Hole(context.Background(), m, nil); err != nil || len(aufrufe) != 0 {
 		t.Fatalf("Vorhandenes Modell neu geladen: %v %v", aufrufe, err)
 	}
 	da = "anderes:1b"
-	if err := inst.Hole(context.Background(), StandardModell(), nil); err != nil || len(aufrufe) != 2 {
+	if err := inst.Hole(context.Background(), m, nil); err != nil || len(aufrufe) != 2 {
 		t.Fatalf("Fehlendes Modell nicht geladen: %v %v", aufrufe, err)
 	}
 	if _, ok := angelegt["renderer"]; ok {

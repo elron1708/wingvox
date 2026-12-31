@@ -130,9 +130,9 @@ Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Kont
 
 | Grafikspeicher | Modell | Läuft auf |
 | --- | --- | --- |
-| ab 16 GB | **Nemotron 3.5 Bolt** (ca. 6,2 GB) oder **Qwen3 4B** (ca. 2,5 GB) | Grafikkarte |
-| 8 bis 16 GB | **Qwen3 4B** (ca. 2,5 GB), neben dem Spiel kann es ruckeln | Grafikkarte |
-| unter 8 GB / ohne passende Karte | **Qwen3 4B** (ca. 2,5 GB), sehr langsam | Prozessor |
+| ab 16 GB | **Nemotron 3.5 Bolt** (ca. 6,2 GB) oder **Nemotron 3.5 Bolt klein** (ca. 3,4 GB) | Grafikkarte |
+| 8 bis 16 GB | **Nemotron 3.5 Bolt klein** (ca. 3,4 GB), neben dem Spiel kann es ruckeln | Grafikkarte |
+| unter 8 GB / ohne passende Karte | **Nemotron 3.5 Bolt klein** (ca. 3,4 GB), sehr langsam | Prozessor |
 
 Auf dem Prozessor kann eine Antwort Minuten dauern. Dann ist ein Dienst im Internet die spielbare Alternative.
 

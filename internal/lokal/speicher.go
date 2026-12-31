@@ -16,13 +16,13 @@ func BedarfGB(id string) float64 {
 	switch strings.TrimSpace(id) {
 	case nemotronID:
 		return 3 // Worttabellen bleiben im Arbeitsspeicher
-	case StandardModell().ID:
-		return 3.3
+	case nemotronKleinID:
+		return 2.1 // auf dem Prozessor gemessen, auf einer Karte noch nicht
 	}
 	if m, ok := ModellNachID(id); ok {
 		return m.GroesseGB + 0.8
 	}
-	return StandardModell().GroesseGB + 0.8
+	return BedarfGB(nemotronKleinID)
 }
 
 // Knapp sagt, ob das Modell nicht mehr neben alles andere passt. Laedt man es

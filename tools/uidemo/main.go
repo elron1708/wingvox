@@ -67,7 +67,7 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 	case "kitest":
 		return "Qwen3 4B: 29 von 31 richtig (erfundenes Beispiel)", nil
 	case "neuerungen":
-		return []webui.Neuerung{{Version: "1.5.28", Punkte: []webui.NeuerungPunkt{
+		return []webui.Neuerung{{Version: "1.5.29", Punkte: []webui.NeuerungPunkt{
 			{Titel: "Lokale KI erinnert sich", Text: "Erzählst du der Crew etwas, weiß sie es auch nach einem Neustart noch."},
 			{Titel: "Token sparen vergisst weniger", Text: "Dein Gespräch bleibt länger im Gedächtnis."}}},
 			{Version: "1.5.10", Punkte: []webui.NeuerungPunkt{{Titel: "Beispiel", Text: "Ein Punkt aus der Version davor."}}}}, nil

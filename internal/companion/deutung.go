@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/mitschnitt"
 	"galaxyspar/internal/provider"
@@ -875,7 +876,12 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		} else if len(nein) > 0 {
 			bericht = c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
 		}
-		spruch := c.redeInRolle(ctx, strings.Join(fakten, " "), bericht, namen...)
+		var spruch string
+		if sicher := strings.Join(fakten, " "); sicher != "" && lokal.FesteBestaetigung(c.model.ActiveModel()) {
+			spruch = vorgelesen(sicher)
+		} else {
+			spruch = c.redeInRolle(ctx, sicher, bericht, namen...)
+		}
 		return c.sprich(ctx, tools, strings.TrimSpace(spruch+" "+strings.Join(laeuft, " "))), true
 	case artFrage:
 		c.gelesen = nil

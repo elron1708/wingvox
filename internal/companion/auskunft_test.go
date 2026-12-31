@@ -341,3 +341,32 @@ func TestAuftragsnummerUndMerken(t *testing.T) {
 		t.Errorf("%+v", d)
 	}
 }
+
+type benanntesModell struct {
+	*drehbuchModell
+	name string
+}
+
+func (m benanntesModell) ActiveModel() string { return m.name }
+
+// Das kleine Nemotron verwechselt in Bestaetigungen, wer kommt. Dort spricht Wingvox selbst.
+func TestKleinesModellBestaetigtMitFestenSaetzen(t *testing.T) {
+	for modell, soll := range map[string]string{
+		"wingvox-nemotron-bolt:e2b": "Verstanden. Kestrel: Kurs auf dich, wir folgen dir.",
+		"wingvox-nemotron-bolt:e4b": "Kestrel hängt sich an dich dran.",
+	} {
+		var befehle, gesagt []string
+		c := lokalerBegleiter(t, &befehle, &gesagt)
+		m := &drehbuchModell{antworten: antwortenSatz("Kestrel hängt sich an dich dran."),
+			deutungen: []string{`{"sinn":"Kestrel soll folgen","art":"order","thema":"other","orders":[{"ship":"Kestrel","order":"follow"}]}`}}
+		c.model = benanntesModell{m, modell}
+		for _, w := range []string{"follow", "hold"} {
+			c.angebot = append(c.angebot, befehlsart{w, w})
+		}
+		c.frage, c.aktuelleAnfrageChat = "Der Kestrel klebt mir ab jetzt am Heck", true
+		c.beantworte(context.Background(), []mcp.Tool{{Name: "say"}, spielOrderGanz}, `{"events":[{"event":"chat"}]}`)
+		if len(befehle) != 1 || strings.Join(gesagt, "|") != soll {
+			t.Errorf("%s: %q, Befehle %v", modell, gesagt, befehle)
+		}
+	}
+}
