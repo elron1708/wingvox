@@ -53,11 +53,11 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **Deutsch**
 
-- **Lokale KI braucht weniger Speicher:** Sie belegt weniger Grafikspeicher zum Rechnen. Ihr Zwischenspeicher im Arbeitsspeicher ist jetzt auf 1 GB begrenzt, vorher waren bis zu 8 GB möglich. Bei Nemotron kann Windows außerdem einen Teil des Modells auslagern, wenn der Arbeitsspeicher knapp wird.
+- **Lokale KI braucht weniger Speicher:** Sie belegt weniger Grafikspeicher zum Rechnen. Ihr Zwischenspeicher im Arbeitsspeicher ist jetzt auf 1 GB begrenzt, vorher waren bis zu 8 GB möglich. Bei Nemotron kann Windows außerdem einen Teil des Modells aus dem Arbeitsspeicher nehmen, wenn dieser knapp wird: Fest belegt waren auf unserem Testrechner ohne Grafikkarte etwa 2 statt 6 GB.
 
 **English**
 
-- **Local AI needs less memory:** it uses less graphics memory for its calculations. Its cache in main memory is now limited to 1 GB, before it could grow to 8 GB. With Nemotron, Windows can also move part of the model out of memory when main memory runs low.
+- **Local AI needs less memory:** it uses less graphics memory for its calculations. Its cache in main memory is now limited to 1 GB, before it could grow to 8 GB. With Nemotron, Windows can also drop part of the model from main memory when it runs low: on our test PC without a graphics card, about 2 instead of 6 GB were firmly in use.
 
 ## Neu in v1.5.24
 
