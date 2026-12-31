@@ -10,9 +10,9 @@ Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein klei
 >
 > **Note:** Wingvox is a hobby project in development and may still contain bugs. No guarantee of completeness, accuracy or error-free operation.
 
-> **Wichtig seit Spiel-Update 1.1.2b:** Die GU-Modder-Werkzeuge sind aus der normalen Spielversion entfernt. Bis das angekündigte Gratis-DLC erscheint (laut Ankündigung in 1–2 Wochen, abhängig von der Steam-Prüfung), gibt es KI-Begleiter und Storyteller nur im Steam-Zweig „modder“. So wechselst du: Steam-Bibliothek → Rechtsklick auf Galaxy Unwritten → Eigenschaften → Spielversionen & Betas → **modder**. Stand 30.12.2026, mit Wingvox noch nicht getestet.
+> **Spiel-Version 1.1.3:** KI-Begleiter und Storyteller gehören laut den [Patchnotes](https://steamdb.info/patchnotes/27793903/) wieder zum normalen Spiel. Wer nur dafür in den Steam-Zweig „modder“ gewechselt ist, kann in die Standardversion zurück. Stand 31.12.2026, mit Wingvox noch nicht getestet.
 >
-> **Important since game update 1.1.2b:** the GU Modder tools have been removed from the regular game version. Until the announced free DLC is released (1–2 weeks according to the announcement, depending on Steam's review), AI companions and the storyteller are only available in the Steam branch “modder”. How to switch: Steam library → right-click Galaxy Unwritten → Properties → Game Versions & Betas → **modder**. As of 30 December 2026, not yet tested with Wingvox.
+> **Game version 1.1.3:** according to the [patch notes](https://steamdb.info/patchnotes/27793903/), AI companions and the storyteller are part of the regular game again. If you only switched to the Steam branch “modder” for them, you can go back to the default version. As of 31 December 2026, not yet tested with Wingvox.
 
 > **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox empfiehlt keine. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
 >
