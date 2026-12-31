@@ -38,7 +38,7 @@ const (
 	groesseMinimiert = 1    // SIZE_MINIMIZED
 	arbeitsflaeche   = 0x30 // SPI_GETWORKAREA
 
-	entladenNach = 20 * time.Second // so lange muss das Fenster verdeckt sein
+	entladenNach = 20 * time.Second // so lange muss das Fenster verdeckt oder im Hintergrund sein
 )
 
 // webFensterOffen ist das eine Fenster; nur im GUI-Thread benutzt.
@@ -172,9 +172,6 @@ func (w *webFenster) ladeAnzeige() {
 	c := edge.NewChromium()
 	c.DataPath = filepath.Join(basis, "WingVox", "fenster")
 	c.AdditionalBrowserArgs = []string{"--disable-gpu"} // der Grafikspeicher gehoert dem Spiel
-	if x := os.Getenv("WINGVOX_TESTARGS"); x != "" {    // TEMP
-		c.AdditionalBrowserArgs = strings.Split(x, " ")
-	}
 	c.SetErrorCallback(w.a.anzeigeAusgefallen)
 	// Tasten eines Browsers (Neu laden, Suchen, Drucken, Zurueck) gibt es hier nicht.
 	c.AcceleratorKeyCallback = func(taste uint) bool {
@@ -213,34 +210,31 @@ func (w *webFenster) ladeAnzeige() {
 		c.Focus()
 	}
 	startuplog.SafeGo("Oberflaeche-Wache", w.wache)
-	if os.Getenv("WINGVOX_TESTLOW") != "" { // TEMP
-		time.AfterFunc(5*time.Second, func() { w.a.ui(func() { w.sparsam(true) }) })
-	}
 }
 
-// sparsam bittet WebView2, Speicher abzugeben (MemoryUsageTargetLevel).
+// sparsam bittet WebView2, Speicher abzugeben, solange die Seite nur im
+// Hintergrund zu sehen ist. Nur im GUI-Thread aufrufen.
 func (w *webFenster) sparsam(an bool) {
 	if w.chrom == nil {
 		return
 	}
-	v, err := w.chrom.GetController().GetCoreWebView2()
+	seite, err := w.chrom.GetController().GetCoreWebView2()
 	if err != nil {
 		return
 	}
-	defer v.Release()
-	var v19 unsafe.Pointer
-	id := edge.NewGUID("{6921f954-79b0-437f-a997-c85811897c68}") // ICoreWebView2_19
-	comAufruf(unsafe.Pointer(v), 0, uintptr(unsafe.Pointer(id)), uintptr(unsafe.Pointer(&v19)))
-	if v19 == nil {
-		return // aeltere WebView2-Fassung
+	defer seite.Release()
+	var seite19 unsafe.Pointer // ICoreWebView2_19, fehlt in aelteren Fassungen
+	comAufruf(unsafe.Pointer(seite), comQueryInterface,
+		uintptr(unsafe.Pointer(edge.NewGUID("{6921f954-79b0-437f-a997-c85811897c68}"))), uintptr(unsafe.Pointer(&seite19)))
+	if seite19 == nil {
+		return
 	}
-	stufe := uintptr(0)
+	defer comAufruf(seite19, comRelease)
+	var stufe uintptr // NORMAL
 	if an {
-		stufe = 1
+		stufe = 1 // LOW
 	}
-	hr := comAufruf(v19, 120, stufe) // put_MemoryUsageTargetLevel
-	comAufruf(v19, 2)                // Release
-	startuplog.Log("GUI: Sparsam=%v hr=%x", an, hr)
+	comAufruf(seite19, comMemoryUsageTargetLevel, stufe)
 }
 
 // adresse oeffnet die Seite dort, wo sie zuletzt stand.
@@ -259,21 +253,30 @@ func (w *webFenster) entladeAnzeige() {
 	c.ShuttingDown()
 	steuerung := c.GetController()
 	seite, err := steuerung.GetCoreWebView2()
-	comAufruf(unsafe.Pointer(steuerung), 24) // ICoreWebView2Controller::Close
-	// Erst wenn auch die Verweise weg sind, beendet sich der Grundprozess. Den
-	// ersten auf die Seite hat die Zeile oben geholt, zwei haelt go-webview2.
+	comAufruf(unsafe.Pointer(steuerung), comClose)
+	// Erst wenn auch die Verweise weg sind, beendet sich der Grundprozess. Einen
+	// auf die Seite hat die Zeile oben geholt, zwei haelt go-webview2.
 	if err == nil {
-		x := []uint32{seite.Release(), seite.Release(), seite.Release()}
-		startuplog.Log("TEMP seite %v", x)
+		for range 3 {
+			seite.Release()
+		}
 	}
-	startuplog.Log("TEMP steuerung %v", steuerung.Release())
-	startuplog.Log("TEMP umgebung %v", comAufruf(unsafe.Pointer(c.Environment()), 2)) // IUnknown::Release
+	steuerung.Release()
+	comAufruf(unsafe.Pointer(c.Environment()), comRelease)
 	// Windows gibt die Go-Objekte hinter den Ereignissen erst spaeter frei. Sie
 	// sind winzig und bleiben darum einfach stehen.
 	w.alte = append(w.alte, c)
 	startuplog.Log("GUI: Anzeige entladen")
 	startuplog.SafeGo("Speicher-Freigabe", debug.FreeOSMemory)
 }
+
+// Plaetze in den Methodentabellen, nachgesehen in WebView2.h.
+const (
+	comQueryInterface         = 0
+	comRelease                = 2
+	comClose                  = 24  // ICoreWebView2Controller
+	comMemoryUsageTargetLevel = 120 // ICoreWebView2_19, schreibend
+)
 
 // comAufruf ruft die Methode nr eines COM-Objekts, fuer die es in go-webview2
 // keine Funktion gibt.
@@ -285,14 +288,26 @@ func comAufruf(objekt unsafe.Pointer, nr uintptr, args ...uintptr) uintptr {
 }
 
 // spare entlaedt die Anzeige, wenn das Fenster eine Weile nicht zu sehen ist,
-// und laedt sie wieder, sobald es zum Vorschein kommt.
+// und laedt sie wieder, sobald es zum Vorschein kommt. Ist es zu sehen, aber
+// ein anderes in Benutzung, arbeitet sie sparsam.
 func (w *webFenster) spare() {
-	var seit time.Time
+	var seit time.Time   // seit wann das Fenster nicht zu sehen ist
+	hinten := time.Now() // wann es zuletzt vorn war
+	gespart := false
 	for ; !w.a.beendet.Load(); time.Sleep(500 * time.Millisecond) {
 		if w.zuSehen() {
 			seit = time.Time{}
 			if w.entladen.Load() {
+				gespart = false // eine frische Anzeige beginnt im Normalbetrieb
 				w.a.ui(w.ladeAnzeige)
+				continue
+			}
+			if win.GetForegroundWindow() == w.hwnd {
+				hinten = time.Now()
+			}
+			if spare := time.Since(hinten) > entladenNach; spare != gespart && w.srv.JeOffen() {
+				gespart = spare
+				w.a.ui(func() { w.sparsam(spare) })
 			}
 			continue
 		}
