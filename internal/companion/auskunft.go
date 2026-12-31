@@ -23,6 +23,12 @@ func (c *Controller) themaZu(thema string) string {
 	if reAuftragstaste.MatchString(c.frage) {
 		return "game"
 	}
+	if thema == "screen" && c.fragtNachJobs() {
+		return "missions"
+	}
+	if thema == "screen" && reGeschaeft.MatchString(c.frage) && !reBildschirm.MatchString(c.frage) {
+		thema = "ships" // „Für wie viel hat er die gekauft?“ steht auf keinem Bildschirm
+	}
 	if reLadung.MatchString(c.frage) && len(c.ziele()) > 0 {
 		thema = "ships" // „Karl, was hast du geladen?“
 	}
@@ -158,9 +164,9 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 }
 
 var (
-	reMarktfrage   = regexp.MustCompile(`(?i)kauf|preis|kost|los ?werd|teuer|billig|\b(?:sell|buy|price)`)
+	reMarktfrage   = regexp.MustCompile(`(?i)kauf|preis|kost|los ?werd|\bteuer|billig|\b(?:sell|buy|price)`)
 	reGeschaeft    = regexp.MustCompile(`(?i)gebracht|eingenommen|einnahme|umsatz|letzte[rn]? (?:handel|verkauf|geschäft)|verdient|gewinn|erlös|\b(?:ge|ver|ein)kauft\b|\beingekauft\b|earned|\b(?:sold|bought|profit)\b`)
-	rePreisfrage   = regexp.MustCompile(`(?i)kost|preis|teuer|billig|\b(?:cost|price|expensive|cheap)`)
+	rePreisfrage   = regexp.MustCompile(`(?i)kost|preis|\bteuer|billig|\b(?:cost|price|expensive|cheap)`)
 	reSchiffswort  = regexp.MustCompile(`(?i)schiffe?s?\b|\bships?\b`)
 	reMeinSchiff   = regexp.MustCompile(`(?i)\b(?:mein|meine[mns]|eigene[smn]?) (?:eigenes |eigenen |eigenem )?(?:raum)?schiffs?\b|\bmy (?:own )?ship\b`)
 	reWoWie        = regexp.MustCompile(`(?i)^(?:\S+ ){0,2}(?:wo|wie|where|how)\b`)
@@ -529,6 +535,9 @@ func (c *Controller) tausender(n float64) string {
 
 // schiffsbericht: was die genannten oder alle Schiffe gerade tun, in ganzen Saetzen.
 func (c *Controller) schiffsbericht() string {
+	if s := c.derAndere(); s != nil {
+		return c.berichtUeber([]map[string]any{s})
+	}
 	if art := c.gefragteArt(); art != nil {
 		dabei := c.schiffeDerArt(art)
 		if len(dabei) == 0 {
@@ -613,8 +622,8 @@ func (c *Controller) berichtUeber(schiffe []map[string]any) string {
 		} else if ok && reBefinden.MatchString(c.frage) {
 			z += c.t(", unbeschädigt")
 		}
-		if ladung := c.ladungsText(s["cargo"]); ladung != "" {
-			z += c.t(", geladen: %s", ladung)
+		if ladung := c.ladungsText(s["cargo"]); ladung != "" && !strings.Contains(z, ladung) {
+			z += c.t(", geladen: %s", ladung) // „Bringt 985 Eis“ sagt es schon
 		}
 		if frei, ok := s["cargo_free_m3"].(float64); ok && reLaderaum.MatchString(c.frage) {
 			z += c.t(", noch %.0f Kubikmeter frei", frei)

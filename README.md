@@ -49,6 +49,24 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.28
+
+**Deutsch**
+
+- **Statusbericht ist vollständig:** Fragst du die lokale KI, was deine Schiffe machen, nennt sie bei bis zu vier Schiffen jedes davon.
+- **Klare Antworten statt Ausreden:** Restzeit von Aufträgen, dein Laderaum, das Aufrüsten und die Einnahmen deiner Händler beantwortet Wingvox bei lokaler KI jetzt direkt aus den Spieldaten. Zeigt das Spiel etwas nicht, sagt der Begleiter das und wo du es findest.
+- **Weniger Missverständnisse:** „Und was macht der andere Händler?“, „Was gibt es hier an Jobs?“ oder „Ihr zwei Händler, macht mal Pause“ sollen richtig ankommen. Beim Plaudern geht die lokale KI besser auf dich ein.
+
+Geprüft mit Funksprüchen aus früheren Spielrunden und dem Modell Nemotron, noch nicht im Spiel selbst.
+
+**English**
+
+- **Complete status report:** ask the local AI what your ships are doing and, with up to four ships, it mentions every one of them.
+- **Clear answers instead of excuses:** with local AI, Wingvox now answers the time left for missions, your hold, refitting and your traders' income directly from the game data. If the game does not show something, the companion says so and tells you where to find it.
+- **Fewer misunderstandings:** “And what is the other trader doing?”, “Any jobs around here?” or “You two traders, take a break” should now be understood. In small talk the local AI responds to you better.
+
+Checked with radio messages from earlier play sessions and the Nemotron model, not yet in the game itself.
+
 ## Neu in v1.5.27
 
 **Deutsch**
