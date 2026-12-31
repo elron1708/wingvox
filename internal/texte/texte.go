@@ -776,4 +776,10 @@ var englisch = map[string]string{
 	"Dock dort an und klicke auf der Seite Schiff auf Reparieren.":          "Dock there and click Repair on the Ship page.",
 	"Beschädigte Module repariert eine Werft oder ein Ausrüstungsdock: %s.": "Damaged modules are repaired by a shipyard or an outfitting dock: %s.",
 	"Beschädigte Module repariert eine Werft oder ein Ausrüstungsdock.":     "Damaged modules are repaired by a shipyard or an outfitting dock.",
+	// Auftragsflug und Rueckkehr nach dem Kampf (1.5.27)
+	"Beim Auftrag „%s“ geht es gerade nicht weiter: %s":                                   "The mission “%s” is stuck right now: %s",
+	"%s hat den Auftrag, fliegt ihn aber noch nicht: %s":                                  "%s has the mission but is not flying it yet: %s",
+	"%v wartet an der Station, Hülle bei %v Prozent. Die Reparatur geht gerade nicht: %s": "%v is waiting at the station, hull at %v percent. Repairs are not possible right now: %s",
+	"%v macht nach dem Kampf nicht von selbst weiter: %s":                                 "%v does not carry on by itself after the fight: %s",
+	"Wieder ruhig. Weiter wie vorher: %s.":                                                "All quiet again. Carrying on as before: %s.",
 }

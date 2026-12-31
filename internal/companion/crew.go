@@ -22,6 +22,7 @@ type Crew struct {
 	leute    map[string]kollege
 	urteile  map[string]urteil
 	erzaehlt map[string]erzaehlung
+	partner  gespraech
 	spieler  [2]string // Name und Klasse des Schiffs, in dem der Spieler sitzt
 }
 
@@ -39,6 +40,13 @@ type urteil struct {
 	fertig chan struct{}
 }
 
+// gespraech: mit wem der Spieler zuletzt gesprochen hat.
+type gespraech struct {
+	wer  string
+	wann time.Time
+	fuer map[string]string // je Funkspruch, damit alle dasselbe Ergebnis bekommen
+}
+
 type erzaehlung struct {
 	wer  string
 	wann time.Time
@@ -54,6 +62,7 @@ const (
 	urteilGilt    = 5 * time.Minute
 	urteilGeduld  = 10 * time.Second // so lange wartet der Helfer, bis die Frage verstanden ist
 	nochErzaehlen = tatsachePause
+	gespraechGilt = 45 * time.Second // so lange meint ein Satz ohne Namen denselben Begleiter
 )
 
 // meldeCrew teilt den anderen mit, was dieser Begleiter ist und fuehrt.
@@ -185,6 +194,7 @@ func (c *Controller) fuerMich(ctx context.Context, ereignis string) bool {
 	ev := c.chatEreignis(ereignis)
 	wer := textFeld(ev, "if_unclear")
 	if wer == "" {
+		c.crew.sprichtMit(ich, time.Now())
 		return true // das Spiel hat den Satz ihm allein zugestellt
 	}
 	if strings.EqualFold(wer, "you") {
@@ -196,8 +206,16 @@ func (c *Controller) fuerMich(ctx context.Context, ereignis string) bool {
 		return binDran || !c.fuerJemandAnderen(ereignis)
 	}
 	mich, einen := nenntName(c.frage, ich), false
+	if mich {
+		c.crew.sprichtMit(ich, time.Now())
+	}
 	for _, k := range leute {
-		einen = einen || nenntName(c.frage, k.name)
+		if nenntName(c.frage, k.name) {
+			einen = true
+			if !mich {
+				c.crew.sprichtMit(k.name, time.Now())
+			}
+		}
 	}
 	if mich || einen {
 		return mich
@@ -205,6 +223,7 @@ func (c *Controller) fuerMich(ctx context.Context, ereignis string) bool {
 	if meine, fremde := c.genannteSchiffe(c.frage); len(meine)+len(fremde) > 0 {
 		switch {
 		case len(fremde) == 0:
+			c.crew.sprichtMit(ich, time.Now())
 			return true
 		case len(meine) == 0:
 			return false
@@ -217,6 +236,9 @@ func (c *Controller) fuerMich(ctx context.Context, ereignis string) bool {
 	}
 	if reAnAlle.MatchString(c.frage) && !istFrage(c.frage) {
 		return true
+	}
+	if wer = c.gespraechspartner(ev, wer, leute); strings.EqualFold(wer, ich) != binDran {
+		binDran = !binDran
 	}
 	// Fragen zum Spiel gehoeren dem Helfer. Ob es eine ist, zeigt erst das
 	// Verstehen; das erledigt einer fuer beide.
@@ -251,6 +273,52 @@ func (c *Controller) fuerMich(ctx context.Context, ereignis string) bool {
 	}
 	c.nurHilfe = true // selbst nachsehen, ob es eine Frage zum Spiel ist
 	return true
+}
+
+func (cr *Crew) sprichtMit(name string, jetzt time.Time) {
+	if cr == nil {
+		return
+	}
+	cr.mu.Lock()
+	defer cr.mu.Unlock()
+	cr.partner.wer, cr.partner.wann = name, jetzt
+}
+
+// gespraechspartner: Wer mit einem Begleiter redet, nennt nicht in jedem Satz
+// seinen Namen. Das gilt nur unter lokalen Begleitern, denn einem Cloud-Modell
+// stellt das Spiel den Satz selbst zu; sonst antworteten zwei oder keiner.
+func (c *Controller) gespraechspartner(ev map[string]any, vorschlag string, leute []kollege) string {
+	if c.crew == nil {
+		return vorschlag
+	}
+	// ein Helfer ohne Schiffe kann nur Fragen beantworten, dafuer kommt er ohnehin dran
+	taugt := func(name string, alsPartner bool) bool {
+		if strings.EqualFold(name, c.cfg.BegleiterName) {
+			return !alsPartner || !c.istAssistent || len(c.buch.mitKennung()) > 0
+		}
+		return slices.ContainsFunc(leute, func(k kollege) bool {
+			return strings.EqualFold(k.name, name) && k.lokal && (!alsPartner || !k.helfer || len(k.schiffe) > 0)
+		})
+	}
+	if !taugt(vorschlag, false) {
+		return vorschlag
+	}
+	nr, jetzt := nummer(ev["line"])+"|"+textFeld(ev, "text"), time.Now()
+	c.crew.mu.Lock()
+	defer c.crew.mu.Unlock()
+	p := &c.crew.partner
+	if wer, schon := p.fuer[nr]; schon {
+		return wer
+	}
+	wer := vorschlag
+	if p.wer != "" && jetzt.Sub(p.wann) < gespraechGilt && taugt(p.wer, true) {
+		wer, p.wann = p.wer, jetzt
+	}
+	if len(p.fuer) > 50 || p.fuer == nil {
+		p.fuer = map[string]string{}
+	}
+	p.fuer[nr] = wer
+	return wer
 }
 
 func (c *Controller) zuerstGenannt(meine []map[string]any, fremde []kollege) bool {

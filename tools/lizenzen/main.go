@@ -67,6 +67,7 @@ func main() {
 		})
 	}
 	teil("Wingvox Funk (Schrift), verkleinerte und umbenannte Fassung von / reduced and renamed version of Saira Semi Condensed", "internal/webui/seite/SCHRIFT-OFL.txt")
+	teil("Squadron (Abläufe für Aufträge, Rückkehr nach dem Kampf und Gesprächspartner sind daraus abgeleitet) / derived in part from https://github.com/iladin/galaxy-unwritten-squadron", "tools/lizenzen/SQUADRON-LICENSE.txt")
 	teil("Wingvox", "LICENSE")
 	if err := os.WriteFile(ziel, aus.Bytes(), 0o644); err != nil {
 		log.Fatal(err)

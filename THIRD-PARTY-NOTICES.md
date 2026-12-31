@@ -17,6 +17,7 @@ Die vollständigen Lizenztexte mit allen Copyright-Hinweisen stehen in [LIZENZEN
 | github.com/wailsapp/go-webview2 | Einbettung der Windows-Komponente WebView2 in das eigene Fenster | MIT, Teil `webviewloader` ISC |
 | github.com/jchv/go-winloader | Abhängigkeit von go-webview2 (nicht im Programm benutzt) | ISC |
 | Wingvox Funk, verkleinerte und umbenannte Fassung von Saira Semi Condensed (The Saira Project Authors) | Schrift der neuen Oberfläche, eingebettet; Lizenztext in `internal/webui/seite/SCHRIFT-OFL.txt` | SIL OFL 1.1 |
+| [Squadron](https://github.com/iladin/galaxy-unwritten-squadron) | Nicht eingebunden; daraus abgeleitet sind die Abläufe in `internal/companion/auftragsflug.go`, `rueckkehr.go` und der Gesprächspartner in `crew.go` | MIT, Copyright (c) 2026 iladin |
 
 ## Programme zur Laufzeit
 
