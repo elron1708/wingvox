@@ -53,7 +53,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **Deutsch**
 
-- **Neues kleines KI-Modell für Karten ab 8 GB:** Für Grafikkarten mit 8 bis unter 16 GB und für PCs ohne passende Karte lädt Wingvox jetzt Nemotron 3.5 Bolt klein statt Qwen3 4B. In unseren Tests war es schneller, brauchte weniger Speicher und verstand frei gesprochene Befehle mindestens so gut.
+- **Neues kleines KI-Modell für Karten ab 8 GB:** Für Grafikkarten mit 8 bis unter 16 GB und für PCs ohne passende Karte lädt Wingvox jetzt Nemotron 3.5 Bolt klein statt Qwen3 4B. In unseren Tests war es schneller, brauchte weniger Speicher und verstand frei gesprochene Befehle etwa gleich gut.
 - **Befehle werden mit festen Sätzen bestätigt:** Das gilt für das neue kleine Modell, damit es dabei nichts verwechselt. Fragen und Plaudern beantwortet weiter die KI.
 - **Du nutzt schon Qwen3 4B?** Es bleibt eingestellt. Willst du wechseln, lade das neue Modell auf der Seite „KI“.
 
@@ -61,7 +61,7 @@ Getestet ohne Grafikkarte und ohne Spiel (Stand 1.1.2027). Der Download ist etwa
 
 **English**
 
-- **New small AI model for cards from 8 GB:** for graphics cards with 8 to under 16 GB and PCs without a suitable card, Wingvox now downloads Nemotron 3.5 Bolt small instead of Qwen3 4B. In our tests it was faster, needed less memory and understood freely spoken orders at least as well.
+- **New small AI model for cards from 8 GB:** for graphics cards with 8 to under 16 GB and PCs without a suitable card, Wingvox now downloads Nemotron 3.5 Bolt small instead of Qwen3 4B. In our tests it was faster, needed less memory and understood freely spoken orders about equally well.
 - **Orders are confirmed with fixed sentences:** this applies to the new small model, so that it does not mix anything up. Questions and small talk are still answered by the AI.
 - **Already using Qwen3 4B?** It stays selected. If you want to switch, download the new model on the “AI” page.
 
