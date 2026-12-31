@@ -189,7 +189,6 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 	options := map[string]any{
 		"num_ctx":          numCtx,
 		"num_predict":      numPredict,
-		"num_batch":        OllamaNumBatch,
 		"temperature":      OllamaTemperatur,
 		"presence_penalty": OllamaPresencePen,
 		"top_p":            0.8,
@@ -198,10 +197,8 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 	if gemmaArt(c.model) {
 		// Die Strafe fuer Wiederholungen kostet diese Modelle die Satzzeichen.
 		options["presence_penalty"], options["top_p"], options["top_k"] = 0, 0.95, 64
-		// Die Worttabellen dieser Modelle (rund 3,6 GB) liegen nie auf der Karte. Aus
-		// der Datei gelesen, darf Windows sie bei knappem Arbeitsspeicher auslagern.
-		options["use_mmap"] = true
 	}
+	OllamaLadewerte(c.model, options)
 	if req.Eindeutig {
 		options["temperature"] = 0
 	}
@@ -526,4 +523,15 @@ var _ ChatModel = (*OllamaClient)(nil)
 func gemmaArt(modell string) bool {
 	m := strings.ToLower(modell)
 	return strings.Contains(m, "gemma") || strings.Contains(m, "bolt")
+}
+
+// OllamaLadewerte ergaenzt, wie Ollama das Modell laedt. Jede Anfrage muss
+// dieselben Werte tragen, sonst laedt Ollama das Modell neu.
+func OllamaLadewerte(modell string, options map[string]any) {
+	options["num_batch"] = OllamaNumBatch
+	if gemmaArt(modell) {
+		// Die Worttabellen dieser Modelle (rund 3,6 GB) liegen nie auf der Karte. Aus
+		// der Datei gelesen, darf Windows sie bei knappem Arbeitsspeicher auslagern.
+		options["use_mmap"] = true
+	}
 }

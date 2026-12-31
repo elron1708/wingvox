@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"galaxyspar/internal/provider"
 	"galaxyspar/internal/startuplog"
 	"io"
 	"net/http"
@@ -563,6 +564,7 @@ func (i *Instanz) ChatTest(ctx context.Context, modell string, leise bool) error
 		options["num_ctx"] = NumCtxCPU
 		options["num_gpu"] = 0
 	}
+	provider.OllamaLadewerte(modell, options)
 	payload := map[string]any{
 		"model":      modell,
 		"stream":     false,

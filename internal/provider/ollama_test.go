@@ -49,6 +49,9 @@ func TestOllamaAnfrageWerteUndFormat(t *testing.T) {
 	if opts["num_gpu"].(float64) != 0 {
 		t.Fatalf("leise: num_gpu nicht 0: %v", opts)
 	}
+	if opts["num_batch"].(float64) != OllamaNumBatch {
+		t.Fatalf("num_batch fehlt, Ollama laedt dann neu: %v", opts)
+	}
 	if body["think"] != false || body["keep_alive"] != "30m" || body["stream"] != false {
 		t.Fatalf("think/keep_alive/stream falsch: %v", body)
 	}
