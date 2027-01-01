@@ -614,7 +614,7 @@ func (c *Controller) arbeitsAuskunft(ev map[string]any, f *figur, worte string) 
 	b, r, name := &c.erz.missionen, &c.erz.regie, c.erz.nameDesSpielers()
 	switch {
 	case worte == c.t("Ablehnen"):
-		return c.t("%s hat gerade keine Zeit dafür. Die Figur nimmt das gelassen und wünscht guten Flug.", name)
+		return c.t("%[1]s kann gerade nicht helfen. Die Figur sagt zu %[1]s, dass das nicht schlimm ist, und wünscht guten Flug.", name)
 	case b.angebotOffen(time.Now()) && r.geber == f.schluessel:
 		return c.t("Sie hat %s gebeten, %s. Sie erklärt das noch einmal genau so und fragt, ob %s das macht.", name, r.worum, name)
 	case !willArbeit(ev):
