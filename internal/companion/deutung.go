@@ -1171,7 +1171,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		return c.sprich(ctx, tools, text), true
 	}
 	auftragText := c.t(plauschAbsicht(c.frage)) + " " + c.t("Kündige keine Taten an und erfinde keine Neuigkeiten.")
-	if len(c.buch.beimNamen(c.frage)) > 0 || reSchiffswort.MatchString(c.frage) {
+	if len(c.buch.beimNamen(c.frage)) > 0 || istFrage(c.frage) && reSchiffswort.MatchString(c.frage) {
 		auftragText = c.t("Zur Einordnung, was gerade los ist:") + "\n" + c.schiffsbericht() + "\n" + auftragText
 	}
 	auftragText = c.zusammenhang(time.Now()) + auftragText
@@ -1232,7 +1232,7 @@ func plauschAbsicht(worte string) string {
 	case rePlauschGefuhl.MatchString(worte):
 		return "Er erzählt, wie es ihm geht. Geh mitfühlend darauf ein."
 	case istFrage(worte):
-		return "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist."
+		return "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist. Nenne etwas Bestimmtes, biete nicht nur Hilfe an."
 	}
 	return "Sag ihm in deiner Art, was du zu genau dem meinst, was er gesagt hat. Lacht er, lach mit. Stellt er sich etwas vor oder schwärmt er, spinn den Gedanken mit eigenen Worten weiter. Frag nur dann, was er meint, wenn der Satz gar keinen Sinn ergibt."
 }

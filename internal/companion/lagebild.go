@@ -258,6 +258,10 @@ func (c *Controller) ausDemLagebild(ctx context.Context, tools []mcp.Tool, nurMi
 			return "", "" // dann weiss es vielleicht das Handbuch
 		}
 		rede := saubererFunkspruch(reZeilenende.ReplaceAllString(roh.Rede, " "), c.cfg.BegleiterName, 600)
+		if reNurAngebot.MatchString(rede) {
+			zusatz = "\n" + c.t("Das war keine Antwort. Antworte mit etwas Bestimmtem.")
+			continue
+		}
 		bekannt := lage + "\n" + gespraech
 		if grund := c.untreu(rede, bekannt+" "+rechnungen(c.frage, lage)); grund != "" {
 			c.protokoll("info", c.t("Der Satz des Modells passte nicht (%s), er antwortet noch einmal.", grund))
@@ -272,7 +276,10 @@ func (c *Controller) ausDemLagebild(ctx context.Context, tools []mcp.Tool, nurMi
 const lagebildRegeln = `Fülle die Felder so aus:
 worum: lage, wenn er etwas über Schiffe, Geld, Orte oder Feinde in seinem Spiel wissen will. gespraech, wenn er fragt, was ihr gesagt habt. spielregel, wenn er wissen will, wie etwas im Spiel geht oder was es bedeutet. sonstiges bei allem, was nichts mit dem Spiel zu tun hat.
 beleg: Schreib die Zeile ab, in der die Antwort steht, höchstens zwei Zeilen. Umgangssprache meint oft etwas, das dort anders heißt. Steht die Antwort nirgends: keine.
-rede: Beantworte genau seine Frage aus dem beleg, mit Namen und Zahlen von dort. Nennt die Zeile mehrere Schiffe, nenne sie alle. Fragt er, was er gesagt oder gefragt hat, wiederhole seine eigenen Wörter von dort. Nichts dazuerfinden, keine Taten ankündigen.`
+rede: Beantworte genau seine Frage aus dem beleg, mit Namen und Zahlen von dort. Nennt die Zeile mehrere Schiffe, nenne sie alle. Fragt er, was er gesagt oder gefragt hat, wiederhole seine eigenen Wörter von dort. Nichts dazuerfinden, keine Taten ankündigen. Will er deinen Rat, entscheide dich und nenne den Grund. Bei sonstiges antworte aus deinem eigenen Wissen mit etwas Bestimmtem, nie nur mit dem Angebot zu helfen.`
+
+// reNurAngebot: „Ich bin hier, um dir zu helfen, frag einfach“ beantwortet nichts.
+var reNurAngebot = regexp.MustCompile(`(?i)hier,? um (?:dir|euch) zu helfen|womit kann ich|wie kann ich (?:dir|euch)|frag (?:mich )?(?:einfach|ruhig)|here to help|how can i help`)
 
 var reKeinBeleg = regexp.MustCompile(`(?i)^\W*(?:keine?r?|none|nichts|nirgends)?\W*$`)
 

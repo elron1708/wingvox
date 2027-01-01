@@ -56,6 +56,18 @@ var unbekannt = []Runde{
 		satz("Film", "kennst du einen guten Film?", redet(sagtNie(`handbuch|hilfetext`))),
 		satz("Englisch", "is my miner carrying anything?", redet(sagt(`eis|ice|320`))),
 	}},
+	{Name: "Neu C", Schritte: []Schritt{
+		satz("klein", "welches Schiff ist am ehesten hinüber?", redet(sagt(`amboss`))),
+		satz("Bergbau", "haben wir eigentlich auch was zum Graben dabei?", redet(sagt(`miner`))),
+		satz("wegfliegen", "Falke, mach dich auf die Socken Richtung Lundre", macht(map[int]string{11: "fly_to"})),
+		satz("dösen", "Autohändler 2 döst schon wieder, das geht so nicht", macht(map[int]string{32: "auto_trade"})),
+		satz("Musik", "was hörst du so für Musik?", redet(sagtNie(`handbuch|hilfetext|zu helfen`))),
+		satz("Urlaub", "nächste Woche fahr ich ans Meer", redet(sagtNie(`kurs auf|fliegt`))),
+		satz("Raketen", "wer hat noch die meisten Raketen?", redet(sagt(`falke|amboss`))),
+		satz("vorhin", "worüber haben wir eben geredet?", redet(sagt(`meer|musik|rakete|woche`))),
+		satz("Kauf", "kann ich mir was für 50.000 leisten?", redet(sagt(`nein|nicht|48[.,]?250|knapp|fehl`))),
+		satz("Station", "gibts hier irgendwo was zum Andocken?", redet(sagt(`außenposten|schmelze|station|werft`))),
+	}},
 }
 
 func init() { Runden = append(Runden, unbekannt...) }
