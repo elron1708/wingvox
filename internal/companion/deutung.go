@@ -1234,7 +1234,7 @@ func plauschAbsicht(worte string) string {
 	case istFrage(worte):
 		return "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist."
 	}
-	return "Sag ihm in deiner Art, was du zu genau dem meinst, was er gesagt hat. Ergibt der Satz keinen Sinn, frag nach, was er meint."
+	return "Sag ihm in deiner Art, was du zu genau dem meinst, was er gesagt hat. Lacht er, lach mit. Stellt er sich etwas vor oder schwärmt er, spinn den Gedanken mit eigenen Worten weiter. Frag nur dann, was er meint, wenn der Satz gar keinen Sinn ergibt."
 }
 
 func (d *deutung) text() string {

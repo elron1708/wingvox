@@ -39,6 +39,9 @@ func (c *Controller) passeAn(d *deutung) *deutung {
 		(len(c.buch.beimNamen(c.frage)) > 0 || reFrachterort.MatchString(c.frage)) {
 		d.thema = "profit" // gefragt ist, was das Schiff einbrachte, nicht der Kontostand
 	}
+	if d.art == artFrage && reHypothese.MatchString(c.frage) {
+		d.thema = "game" // gefragt sind die Folgen, nicht die Zahlen von jetzt
+	}
 	if d.art != artBefehl {
 		return d
 	}
@@ -47,6 +50,7 @@ func (c *Controller) passeAn(d *deutung) *deutung {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "ships"} // „Alle Schiffe bei mir?“
 	}
 	c.sinnregeln(d)
+	c.haltRegeln(d)
 	gleiche := map[string]int{}
 	for _, a := range d.auftraege {
 		gleiche[a.befehl]++
@@ -63,6 +67,62 @@ func (c *Controller) passeAn(d *deutung) *deutung {
 		}
 	}
 	return d
+}
+
+var (
+	reHypothese  = regexp.MustCompile(`(?i)\bwas (?:würde|wäre|passiert|geschieht)\b.*\bwenn\b|\bwhat (?:would|happens|if)\b`)
+	reStehbleib  = regexp.MustCompile(`(?i)bleib|stellung|position|anhalt|halt\w* an|\bhalt\b|stopp?\b|pause|ausruh|\bwarte|\bstay|\bhold|\bwait`)
+	reArbeitAus  = regexp.MustCompile(`(?i)arbeit|schicht|feierabend|handel|abbau|bergbau|\bwork|trading|mining|shift`)
+	reAmOrt      = regexp.MustCompile(`(?i)\b(?:am|an|beim|bei|in|im|auf|vor|at|near|by|on)\s+(?:(?:der|dem|den|die|the|dieser|this)\s+)?([\p{L}\d][\p{L}\d-]{3,}(?:\s+[\p{L}\d-]+){0,2})`)
+	reBleibenIst = regexp.MustCompile(`(?i)bleib|stellung|position|\bstay`)
+)
+
+// haltRegeln: Ein Schiff, das schon steht, kann man nicht anhalten. „Schluss mit
+// Urlaub“ meint dann das Gegenteil. Und wer an einem Ort warten soll, muss erst hin.
+func (c *Controller) haltRegeln(d *deutung) {
+	ort, station := "", false
+	if !reBleibenIst.MatchString(c.frage) {
+		ort, station = c.genannterOrt()
+	}
+	arbeiter := c.arbeitsschiffe()
+	for i, a := range d.auftraege {
+		if a.befehl != "hold" {
+			continue
+		}
+		switch {
+		case ort != "" && station && c.angeboten("dock"):
+			d.auftraege[i].befehl, d.auftraege[i].was = "dock", ort
+		case ort != "" && !station && c.angeboten("fly_to") && !strings.EqualFold(ort, textFeld(a.schiff, "sector_name")):
+			d.auftraege[i].befehl, d.auftraege[i].was = "fly_to", ort
+		case c.wartetNur(a.schiff) && enthaelt(arbeiter, a.schiff) && !reStehbleib.MatchString(c.frage) && !reArbeitAus.MatchString(c.frage):
+			d.auftraege[i].befehl = anDieArbeit
+			d.sicher = true // der Zustand des Schiffs laesst nur das zu
+			if g := c.buch.gewohnteArbeit(a.schiff); g != "continue" {
+				d.auftraege[i].befehl = g
+			}
+		}
+	}
+}
+
+// genannterOrt findet „am Außenposten“, wenn das Spiel dort so einen Ort meldet.
+func (c *Controller) genannterOrt() (name string, station bool) {
+	for _, m := range reAmOrt.FindAllStringSubmatch(c.frage, -1) {
+		worte := strings.Fields(strings.ToLower(m[1]))
+		for n := len(worte); n > 0; n-- {
+			wort := ortsworte(strings.Join(worte[:n], " "))
+			for _, g := range c.buch.gegend {
+				for _, s := range g.stationen {
+					if wort != "" && strings.Contains(" "+ortsworte(s)+" ", " "+wort+" ") {
+						return s, true
+					}
+				}
+				if wort != "" && wort == ortsworte(g.sektor) {
+					return g.sektor, false
+				}
+			}
+		}
+	}
+	return "", false
 }
 
 // ---------- Gespraechsthema ----------
@@ -176,15 +236,19 @@ func (c *Controller) liesGegen(ctx context.Context, d *deutung) *nachfrage {
 		n.frage = c.t("Meinst du, die Schiffe sollen %s?", c.alsFrage(erst))
 		return n
 	}
-	zweit := zweite[0].Order
+	anders := &deutung{sinn: d.sinn, art: artBefehl}
+	for _, a := range d.auftraege {
+		anders.auftraege = append(anders.auftraege, auftrag{a.schiff, zweite[0].Order, ""})
+	}
+	anders = c.passeAn(anders)
+	if !anders.einBefehl() {
+		return nil
+	}
+	zweit := anders.auftraege[0].befehl
 	if befehlsgruppe(zweit) == befehlsgruppe(erst) || c.alsFrage(zweit) == "" {
 		return nil
 	}
-	anders := &deutung{sinn: d.sinn, art: artBefehl}
-	for _, a := range d.auftraege {
-		anders.auftraege = append(anders.auftraege, auftrag{a.schiff, zweit, ""})
-	}
-	n.wahl = append(n.wahl, c.passeAn(anders))
+	n.wahl = append(n.wahl, anders)
 	n.frage = c.t("Sollen die Schiffe %s oder %s?", c.alsFrage(erst), c.alsFrage(zweit))
 	return n
 }

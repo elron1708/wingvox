@@ -91,7 +91,7 @@ func (c *Controller) gesamtlage(ctx context.Context, tools []mcp.Tool) string {
 		} else {
 			kampf = append(kampf, name)
 		}
-		if arbeitAus(textFeld(s, "order")) == "" && reHaeltNur.MatchString(textFeld(s, "order")+" "+textFeld(s, "doing")) {
+		if c.wartetNur(s) {
 			frei = append(frei, name)
 		}
 		zeile := c.t("%s (%s, Klasse %s): %s", name, klasse, textFeld(s, "class"), c.taetigkeit(s))
@@ -180,6 +180,10 @@ func (c *Controller) gesamtlage(ctx context.Context, tools []mcp.Tool) string {
 }
 
 var reHaeltNur = regexp.MustCompile(`(?i)hält position|position halten|keine befehle|sucht arbeit|\bwartet\b|hold(?:ing)? position|no orders|looking for work|\bidle\b`)
+
+func (c *Controller) wartetNur(s map[string]any) bool {
+	return arbeitAus(textFeld(s, "order")) == "" && reHaeltNur.MatchString(textFeld(s, "order")+" "+textFeld(s, "doing"))
+}
 
 // verlauf ist das Kurzzeitgedaechtnis (Meldung 17 auf GitHub): der erste und die
 // letzten Wortwechsel dieser Sitzung in ihrer Reihenfolge, immer gleich kurz.
