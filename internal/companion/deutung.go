@@ -940,7 +940,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			d = lies()
 		}
 		if !warOffen {
-			if n := c.liesGegen(ctx, d); n != nil {
+			n := c.liesGegen(ctx, d)
+			if n == nil {
+				n = c.stehtHerum(d)
+			}
+			if n != nil {
 				c.frage, c.nachhaken = ganz, n
 				c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
 				c.protokoll("info", c.t("Nicht sicher verstanden, darum fragt er nach: %s", n.frage))
@@ -1170,6 +1174,13 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		tatsachen = belegt
 		return c.sprich(ctx, tools, text), true
 	}
+	if plauschAbsicht(c.frage) == plauschFrage && len(c.gefuehrteListe()) > 0 {
+		// Auch beim Plaudern erfindet er sonst, was im Spiel los ist.
+		if text, belegt := c.ausDemLagebild(ctx, tools, false); text != "" {
+			tatsachen = belegt
+			return c.sprich(ctx, tools, text), true
+		}
+	}
 	auftragText := c.t(plauschAbsicht(c.frage)) + " " + c.t("Kündige keine Taten an und erfinde keine Neuigkeiten.")
 	if len(c.buch.beimNamen(c.frage)) > 0 || istFrage(c.frage) && reSchiffswort.MatchString(c.frage) {
 		auftragText = c.t("Zur Einordnung, was gerade los ist:") + "\n" + c.schiffsbericht() + "\n" + auftragText
@@ -1207,6 +1218,8 @@ var (
 	rePlauschGefuhl = regexp.MustCompile(`(?i)\bich bin (?:\w+ )?(?:müde|traurig|fertig|kaputt|genervt|sauer|allein|einsam|gestresst|krank)\b|\b(?:langweil\w*|mir geht'?s|i'?m (?:tired|sad|bored|lonely))\b`)
 )
 
+const plauschFrage = "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist. Nenne etwas Bestimmtes, biete nicht nur Hilfe an."
+
 // plauschAbsicht gibt auch beim Plaudern genau eine Absicht vor, siehe
 // antwortAbsicht. Sonst sagt ein kleines Modell zu allem „Alles klar“.
 func plauschAbsicht(worte string) string {
@@ -1232,7 +1245,7 @@ func plauschAbsicht(worte string) string {
 	case rePlauschGefuhl.MatchString(worte):
 		return "Er erzählt, wie es ihm geht. Geh mitfühlend darauf ein."
 	case istFrage(worte):
-		return "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist. Nenne etwas Bestimmtes, biete nicht nur Hilfe an."
+		return plauschFrage
 	}
 	return "Sag ihm in deiner Art, was du zu genau dem meinst, was er gesagt hat. Lacht er, lach mit. Stellt er sich etwas vor oder schwärmt er, spinn den Gedanken mit eigenen Worten weiter. Frag nur dann, was er meint, wenn der Satz gar keinen Sinn ergibt."
 }

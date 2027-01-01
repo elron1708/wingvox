@@ -108,6 +108,31 @@ func (c *Controller) haltRegeln(d *deutung) {
 	}
 }
 
+// stehtHerum: „Der Händler döst schon wieder“ klingt nach Plauderei. Wartet das
+// Schiff wirklich nur, fragt der Begleiter, ob es arbeiten soll.
+func (c *Controller) stehtHerum(d *deutung) *nachfrage {
+	if d == nil || d.art != artPlausch || istFrage(c.frage) {
+		return nil
+	}
+	n := &deutung{sinn: d.sinn, art: artBefehl, sicher: true}
+	arbeiter := c.arbeitsschiffe()
+	var namen []string
+	for _, s := range c.buch.beimNamen(c.frage) {
+		if c.wartetNur(s) && enthaelt(arbeiter, s) {
+			arbeit := anDieArbeit
+			if g := c.buch.gewohnteArbeit(s); g != "continue" {
+				arbeit = g
+			}
+			n.auftraege = append(n.auftraege, auftrag{s, arbeit, ""})
+			namen = append(namen, textFeld(s, "name"))
+		}
+	}
+	if len(namen) == 0 {
+		return nil
+	}
+	return &nachfrage{satz: c.frage, wahl: []*deutung{n}, wann: time.Now(), frage: c.t("Gerade ohne Aufgabe: %s. Soll ich das ändern und wieder arbeiten lassen?", strings.Join(namen, ", "))}
+}
+
 // genannterOrt findet „am Außenposten“, wenn das Spiel dort so einen Ort meldet.
 func (c *Controller) genannterOrt() (name string, station bool) {
 	for _, m := range reAmOrt.FindAllStringSubmatch(c.frage, -1) {

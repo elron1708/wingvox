@@ -67,6 +67,16 @@ func TestHaltRegeln(t *testing.T) {
 	}
 }
 
+func TestStehtHerum(t *testing.T) {
+	for satz, fragt := range map[string]bool{"Miner 7 döst schon wieder": true, "Luchs war mal mein bestes Schiff": false, "Was macht Miner 7?": false} {
+		c := lagebildProbe(t)
+		c.frage = satz
+		if n := c.stehtHerum(&deutung{art: artPlausch}); (n != nil) != fragt {
+			t.Errorf("%s: %v", satz, n)
+		}
+	}
+}
+
 func TestRechnungen(t *testing.T) {
 	if r := rechnungen("wenn ich 8.000 ausgebe", "Konto 48.250 Credits"); !strings.Contains(r+" ", " 40250 ") {
 		t.Fatal(r)
