@@ -766,6 +766,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 			if c.beantworteAngebot(ctx, tools, ereignis, time.Now()) {
 				continue
 			}
+			c.merkeWunsch(ereignis)
 			c.schliesseHaengende(ctx, tools, time.Now())
 		}
 		c.klasse = c.klassifiziere(ereignis)

@@ -31,6 +31,8 @@ Die vollständigen Lizenztexte mit allen Copyright-Hinweisen stehen in [LIZENZEN
 | Modell | Verwendung | Lizenz |
 | --- | --- | --- |
 | NVIDIA Nemotron 3.5 Bolt E4B | Wird auf Knopfdruck von Ollama unverändert von https://huggingface.co/lmstudio-community geladen; nicht mit Wingvox gebündelt. Aufbauend auf Google Gemma 4 (Apache-2.0) | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) |
+| NVIDIA Nemotron 3.5 Lightning 30B | Wird auf Knopfdruck von Ollama in der verkleinerten Fassung (IQ4_NL) von https://huggingface.co/bartowski geladen; nicht mit Wingvox gebündelt | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) |
+| Google Gemma 4 12B | Wird auf Knopfdruck von Ollama unverändert (QAT, Q4_0) von https://huggingface.co/google geladen; nicht mit Wingvox gebündelt | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | NVIDIA Nemotron 3.5 Bolt E2B | Wird auf Knopfdruck von Ollama in der verkleinerten Fassung (i1-Q4_K_M) von https://huggingface.co/mradermacher geladen; nicht mit Wingvox gebündelt. Aufbauend auf Google Gemma 4 (Apache-2.0) | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) |
 | Qwen (Qwen3 4B, Qwen3.5 4B) | Wird auf Knopfdruck von Ollama unverändert von https://huggingface.co/lmstudio-community geladen; nicht mit Wingvox gebündelt | Apache-2.0 |
 | Qwen3 8B, Qwen3.5 2B, Qwen4 35B-A3B (Apache-2.0) und Phi-4-mini (MIT) | Lädt Wingvox nicht mehr herunter; werden nur weiter benutzt, wenn sie schon auf dem PC liegen | siehe links |

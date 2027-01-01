@@ -138,8 +138,8 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 
 	// Config setzen: Lokal-Profil, Modell, Grafikkarte schonen gemaess Empfehlung.
 	if modell.FuerGeschichte() {
-		// Die Crew behaelt ihr Modell, nur der Storyteller bekommt dieses.
-		cfg.ErzaehlerAnbieter, cfg.ErzaehlerModell = config.ErzaehlerPC, ""
+		// Ob es auch die Crew uebernimmt, entscheidet beim Start die Grafikkarte.
+		cfg.ErzaehlerAnbieter, cfg.ErzaehlerModell = config.ErzaehlerPC, modell.ID
 		cfg.StorytellerAktiv = true
 		if err := config.Save(cfgPfad, cfg); err != nil {
 			return cfg, err

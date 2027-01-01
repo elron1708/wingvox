@@ -54,7 +54,7 @@ func AnschlussFehltError(spielOrdner string) *UserError {
 	return &UserError{
 		Titel: "Kein Anschluss im Spielordner gefunden.",
 		Was:   "Im Ordner \"" + spielOrdner + "\" liegt weder eine .mcpb-Datei noch ein Programm mit \"mcp\", \"pilot\" oder \"modder\" im Namen. Ohne diesen Anschluss kann der Begleiter nicht mit dem Spiel sprechen.",
-		Jetzt: "Öffne in Steam das Spiel, klicke auf das Zahnrad und dann auf \"Installationsdateien\" -> \"Dateien überprüfen\". Starte das Spiel einmal und prüfe, ob der Ordner wirklich der Spielordner ist. Sonst gib den Spielordner von Hand erneut an.",
+		Jetzt: "Bring zuerst Wingvox und das Spiel auf den neuesten Stand, ältere Versionen passen oft nicht zueinander. Öffne dann in Steam das Spiel, klicke auf das Zahnrad und auf \"Installationsdateien\" -> \"Dateien überprüfen\". Starte das Spiel einmal und prüfe, ob der Ordner wirklich der Spielordner ist. Sonst gib den Spielordner von Hand erneut an.",
 	}
 }
 

@@ -20,6 +20,8 @@ var (
 	reDeinZustand = regexp.MustCompile(`(?i)\b(?:deine?[nr]?|eure?[nr]?|your)\b.*(?:schild|hülle|panzerung|zustand|shield|hull|armou?r)`)
 	reMeins       = regexp.MustCompile(`(?i)\b(?:mein\w*|my)\b`)
 	reBittverb    = regexp.MustCompile(`(?i)\b(?:komm\w*|flieg\w*|könn\w*|kann\w*|würde\w*|soll\w*|come|fly|can|could|would)\b`)
+	reEingebracht = regexp.MustCompile(`(?i)\bwas\b|\bwie ?viel|\bhow much|\bwhat\b`)
+	reUnserKonto  = regexp.MustCompile(`(?i)\b(?:ich|wir|uns|unser\w*|mein\w*|konto\w*|kostet?|i|we|our|my|balance|costs?)\b`)
 	reKommZuMir   = regexp.MustCompile(`(?i)\b(?:zu mir|her ?kommen|hier ?her|to me|over here)\b`)
 )
 
@@ -31,6 +33,10 @@ func (c *Controller) passeAn(d *deutung) *deutung {
 	fragt := strings.Contains(c.frage, "?")
 	if reDeinZustand.MatchString(c.frage) && istFrage(c.frage) && !reMeins.MatchString(c.frage) && d.art == artFrage && d.thema == "own" {
 		d.thema = "ships" // „Wie sind deine Schilde?“ fragt nach seinen Schiffen
+	}
+	if d.art == artFrage && (d.thema == "money" || d.thema == "own") && reEingebracht.MatchString(c.frage) && !reUnserKonto.MatchString(c.frage) &&
+		(len(c.buch.beimNamen(c.frage)) > 0 || reFrachterort.MatchString(c.frage)) {
+		d.thema = "profit" // gefragt ist, was das Schiff einbrachte, nicht der Kontostand
 	}
 	if d.art != artBefehl {
 		return d

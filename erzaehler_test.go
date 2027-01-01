@@ -48,3 +48,39 @@ func TestStorytellerNebenLokalerCrew(t *testing.T) {
 		t.Error("eigener Zugang nur neben lokaler Crew")
 	}
 }
+
+// Ein grosses Modell fuer alles nur, wenn es neben das Spiel auf die Karte passt.
+func TestEinModellNurMitGenugGrafikspeicher(t *testing.T) {
+	c := config.Default()
+	c.Anbieter, c.Modell, c.ErzaehlerAnbieter, c.BegleiterName = "ollama", "klein", config.ErzaehlerPC, "Nova"
+	c.StorytellerAktiv = true
+	for _, f := range []struct {
+		modell  string
+		gb      int
+		bekannt bool
+		will    bool
+	}{{"", 32, true, true}, {"", 24, true, false}, {"", 16, true, false}, {"", 32, false, false},
+		{lokal.AllesModell24ID, 24, true, true}, {lokal.AllesModell24ID, 32, true, true}, {lokal.AllesModell24ID, 16, true, false}} {
+		c, gross := c, lokal.ErzaehlerModellID
+		if c.ErzaehlerModell = f.modell; f.modell != "" {
+			gross = f.modell
+		}
+		n, ja := einModell(c, f.gb, f.bekannt)
+		if ja != f.will || ja && (n.Modell != gross || n.Anbieter != "ollama") || !ja && n.Modell != "klein" {
+			t.Errorf("%+v: %v %q", f, ja, n.Modell)
+		}
+		if e, ok := fuerErzaehler(n); !ok || e.Anbieter != "custom" || e.Modell != gross {
+			t.Errorf("%+v: der Storyteller verliert sein Modell: %+v", f, e)
+		}
+	}
+	ohne := c
+	ohne.StorytellerAktiv = false
+	if _, ja := einModell(ohne, 32, true); ja {
+		t.Error("ohne Storyteller genügt der Crew das kleine Modell")
+	}
+	netz := c
+	netz.ErzaehlerAnbieter = "cerebras"
+	if _, ja := einModell(netz, 32, true); ja {
+		t.Error("der Storyteller denkt im Internet")
+	}
+}

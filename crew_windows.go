@@ -29,6 +29,9 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 		return nil, err
 	}
 	g := &crewGroup{model: m, spr: cfg.Sprache}
+	if cfg.Anbieter == "ollama" && cfg.BasisURL == lokal.ErzaehlerBasisURL {
+		g.danach = a.erzInst.Stop // ein Modell fuer alle, gibt den Speicher gleich wieder frei
+	}
 	var haushalt *companion.Haushalt
 	if cfg.Anbieter != "ollama" {
 		stand, lerr := config.Load(a.cfgPath)

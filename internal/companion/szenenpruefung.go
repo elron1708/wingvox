@@ -209,6 +209,9 @@ func (c *Controller) pruefeSchritte(ctx context.Context, tools []mcp.Tool, a map
 				if name, unklar := o[art].(string); unklar && !strings.HasPrefix(name, "@") {
 					return c.t("Der Auftrag „%s“ führt nach „%s“, das kennt das Spiel nicht. Nimm die Nummer des Ortes, see mit what: map nennt alle Sektoren.", titel, name)
 				}
+				if n, da := zahl(o[art]); da && o[art] != nil && !c.ortDa(ctx, tools, art, n) {
+					return c.t("Der Auftrag „%s“ führt nach „%s“, das kennt das Spiel nicht. Nimm die Nummer des Ortes, see mit what: map nennt alle Sektoren.", titel, fmt.Sprintf("%s %v", art, n))
+				}
 			}
 		}
 		d, _ := s["destroy"].(map[string]any)
@@ -227,6 +230,30 @@ func (c *Controller) pruefeSchritte(ctx context.Context, tools []mcp.Tool, a map
 		return c.t("Der Auftrag „%s“ braucht Schiffe der Klasse „%s“, die gibt es bei %s nicht. Nimm eine davon: %s.", titel, klasse, seite, strings.Join(liste[:min(len(liste), 12)], ", "))
 	}
 	return ""
+}
+
+// ortDa fragt das Spiel nach einer Nummer, die auf keiner Karte stand. Modelle
+// uebernehmen gern die Nummern aus den Beispielen der Anleitung. Im Zweifel: ja.
+func (c *Controller) ortDa(ctx context.Context, tools []mcp.Tool, art string, n float64) bool {
+	b := &c.erz.missionen
+	for _, o := range b.orte {
+		if bekannt, ok := zahl(o[art]); ok && o[art] != nil && bekannt == n {
+			return true
+		}
+	}
+	see, da := FindeTool(tools, "see")
+	if !da {
+		return true
+	}
+	res, err := c.host.CallTool(ctx, see.Name, map[string]any{"what": art, "id": fmt.Sprint(n)})
+	if err != nil || res == nil {
+		return true
+	}
+	var doc map[string]any
+	if json.Unmarshal([]byte(strings.TrimSpace(res.Text())), &doc) != nil || doc["ok"] != false {
+		return true
+	}
+	return false
 }
 
 // klassen fragt das Spiel einmal je Fraktion, welche Schiffe sie baut.

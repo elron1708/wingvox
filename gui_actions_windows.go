@@ -295,8 +295,14 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 			a.ui(a.raeumeModelle)
 		}
 	}
+	gemeinsam := cfg.Anbieter == "ollama" && cfg.BasisURL == lokal.ErzaehlerBasisURL
 	if cfg.Anbieter == "ollama" {
 		inst := a.lokalInst
+		if gemeinsam {
+			inst.Stop() // das kleine Modell gibt seinen Platz frei
+			inst = a.erzInst
+			inst.FuerAlle(true)
+		}
 		if err := inst.StarteMit(ctx, lokalesModell(cfg), a.meldeUmzug()); err != nil {
 			return nil, err
 		}
@@ -330,6 +336,9 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 	if err != nil {
 		msg := provider.Redact(err.Error(), cfg.Schluessel)
 		return nil, errors.New(msg)
+	}
+	if gemeinsam {
+		m = provider.NewGemeinsamerOllama(cfg.BasisURL, cfg.Modell, lokal.ErzaehlerKontext)
 	}
 	if router, ok := m.(*provider.OpenRouterClient); ok {
 		a.zaehleOpenRouter(router)
@@ -592,7 +601,23 @@ func (a *app) starteBegleiterMit(automatisch bool) {
 				return
 			}
 		}
+		klein := cfg
+		gb, bekannt := a.grakaDaten()
+		cfg, einer := einModell(cfg, gb, bekannt)
 		model, err := a.modellBauen(ctx, cfg)
+		if einer && err != nil && ctx.Err() == nil {
+			// Die Crew fliegt dann wie bisher mit dem kleinen Modell.
+			a.erzInst.FuerAlle(false)
+			cfg, einer = klein, false
+			model, err = a.modellBauen(ctx, cfg)
+		}
+		if einer {
+			a.ui(func() {
+				a.protokolliere(a.t("Deine Grafikkarte reicht für ein großes Modell: Crew und Storyteller benutzen dasselbe."))
+			})
+		} else {
+			a.erzInst.FuerAlle(false)
+		}
 		if err != nil {
 			a.startFehlgeschlagen(err)
 			return

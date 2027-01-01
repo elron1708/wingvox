@@ -169,7 +169,10 @@ func (a *app) webStand() webui.Stand {
 	if rat = a.t(rat); strings.Contains(rat, "%d") {
 		rat = fmt.Sprintf(rat, gb)
 	}
-	s.Einstellungen.ErzaehlerPC = a.lokalModellInstalliert(lokal.ErzaehlerModellID)
+	pcModell := lokal.ErzaehlerModellFuer(gb, bekannt)
+	s.Einstellungen.ErzaehlerPC = a.lokalModellInstalliert(pcModell.ID)
+	s.Einstellungen.ErzaehlerPCModell, s.Einstellungen.ErzaehlerPCGB = pcModell.ID, int(pcModell.GroesseGB+0.5)
+	s.Einstellungen.ErzaehlerPCPassend = lokal.ErzaehlerModell(a.cfg.ErzaehlerModell) == pcModell.ID
 	s.Einstellungen.ErzaehlerPCRat, s.Einstellungen.ErzaehlerPCPasst = rat, passt
 	if !s.PCGeprueft {
 		s.Einstellungen.ErzaehlerPCRat = a.t("Dein PC wird gerade geprüft …")
