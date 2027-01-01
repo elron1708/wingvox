@@ -108,7 +108,7 @@ var GefuehrteRunden = []Regierunde{
 		{Name: "zu Hause anbieten", Tu: meldung("Ein Brut-Späher ist bei Tarsis durchgeschlüpft."), Pruefe: angebotNach("Tarsis"), Drehbuch: []string{`{"rede":"In Tarsis ist ein Späher der Brut durchgeschlüpft. Kannst du ihn bitte vertreiben?"}`}},
 		{Name: "ablehnen", Tu: func(r *Regie) error { return r.Antworte(2) }, Pruefe: keinAuftrag, Dann: 20 * time.Minute, Drehbuch: []string{`{"rede":"Schon gut. Guten Flug, Ada."}`}},
 		{Name: "in der Ferne anbieten", Tu: func(r *Regie) error {
-			r.Umzug(40, map[int]string{40: "Velmora", 41: "Ishkar", 42: "Dunarra"}, map[int]Amt{901: {Name: "Velmora Kontor", Sektor: 40, Halt: "neutral"}})
+			r.Umzug(40, map[int]string{40: "Velmora", 41: "Ishkar", 42: "Dunarra"}, map[int]Amt{901: {Name: "Velmora Kontor", Sektor: 40, Halt: "Sela Brandt"}})
 			r.Nachrichten = []string{"Nachrichten: Ein Brut-Späher ist bei Tarsis durchgeschlüpft.", "Nachrichten: Ein Brut-Späher ist bei Ishkar durchgeschlüpft."}
 			return brauchtAuftrag(r)
 		}, Pruefe: func(r *Regie, neu []Akt) string {
