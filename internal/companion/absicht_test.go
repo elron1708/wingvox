@@ -44,7 +44,8 @@ func flotteBei(t *testing.T, antworten map[string]string, deutungen ...string) (
 	}
 	return c, &befehle, &gesagt, func(satz string) string {
 		vorher := len(gesagt)
-		c.frage, c.aktuelleAnfrageChat, c.lastEvent, c.gegeben, c.deut, c.sprueche = satz, true, time.Now(), nil, nil, 0
+		c.frage, c.aktuelleAnfrageChat, c.lastEvent, c.gegeben, c.deut, c.sprueche = satz, true, time.Now().Add(50*time.Millisecond), nil, nil, 0
+		// Die Uhr von Windows steht zwischen zwei Saetzen sonst still, und der zweite gilt als Wiederholung.
 		c.beantworte(context.Background(), tools, `{"events":[{"event":"chat"}]}`)
 		return strings.Join(gesagt[vorher:], "|")
 	}
