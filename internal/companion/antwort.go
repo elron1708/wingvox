@@ -35,9 +35,16 @@ func (c *Controller) fertigeAntwort(ctx context.Context, tools []mcp.Tool, thema
 		return ""
 	}
 	switch {
+	case thema == "why":
+		return c.geschehen.text
+	case thema == "shipyard" && !reKannMan.MatchString(c.frage):
+		if text := c.bauAuskunft(ctx, tools); text != "" {
+			return text
+		}
+		return c.t("Dazu bekomme ich gerade nichts vom Spiel, darum rate ich lieber nicht.")
 	case thema == "missions" && reRestzeit.MatchString(c.frage) && !reNeuerJob.MatchString(c.frage):
 		return c.restzeiten(ctx, tools)
-	case (thema != "game" || reHatGehandelt.MatchString(c.frage)) && reGeschaeft.MatchString(c.frage) && !reKannMan.MatchString(c.frage):
+	case thema == "profit" && !reKannMan.MatchString(c.frage), (thema != "game" || reHatGehandelt.MatchString(c.frage)) && reGeschaeft.MatchString(c.frage) && !reKannMan.MatchString(c.frage):
 		text := c.gewinnAuskunft(ctx, tools)
 		if text == "" {
 			text = c.t("Dazu bekomme ich gerade keine Zahlen vom Spiel. Du findest sie auf der Seite Imperium im Reiter Finanzen.")

@@ -294,7 +294,7 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 				}
 			}
 			absage := c.t("%v kann das gerade nicht.", s["name"])
-			if grund := strings.TrimSpace(c.spielFehler); grund != "" {
+			if grund := c.lesbarerGrund(strings.TrimSpace(c.spielFehler)); grund != "" {
 				absage = c.t("%v kann das gerade nicht: %s", s["name"], KuerzeText(grund, 160))
 			}
 			absagen = append(absagen, absage)

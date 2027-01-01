@@ -77,7 +77,7 @@ func zeilen(v any) (out []optionszeile) {
 			out = append(out, zeilen(el)...)
 		}
 	case map[string]any:
-		name := textFeld(x, "name", "ship_name", "class", "hull")
+		name := textFeld(x, "name", "ship_name", "class", "ship_class", "hull")
 		if s, ok := x["ship"].(string); name == "" && ok {
 			name = s
 		}
@@ -121,7 +121,8 @@ var (
 	reFeldAus     = regexp.MustCompile(`(?i)spent|cost|expens|paid`)
 	reFeldNetto   = regexp.MustCompile(`(?i)profit|^net|balance|brought|total`)
 	reFeldProzent = regexp.MustCompile(`(?i)percent|progress|done`)
-	reFeldZeit    = regexp.MustCompile(`(?i)second|time_left|eta`)
+	reFeldZeit    = regexp.MustCompile(`(?i)second|time_left|eta|minute`)
+	reFeldMinute  = regexp.MustCompile(`(?i)minute`)
 	reFeldFehlt   = regexp.MustCompile(`(?i)missing|lack|needs`)
 )
 
@@ -192,7 +193,9 @@ func (c *Controller) bauAuskunft(ctx context.Context, tools []mcp.Tool) string {
 		if n, ok := z.wert(reFeldProzent, nil); ok {
 			teil = c.t("%d Prozent fertig", int(n+0.5))
 		}
-		if n, ok := z.wert(reFeldZeit, nil); ok && n > 0 {
+		if n, ok := z.wert(reFeldMinute, nil); ok && n > 0 {
+			teil = strings.TrimPrefix(teil+", "+c.t("noch etwa %d Minuten", int(n+0.5)), ", ")
+		} else if n, ok := z.wert(reFeldZeit, nil); ok && n > 0 {
 			teil = strings.TrimPrefix(teil+", "+c.t("noch etwa %d Minuten", int(n/60)+1), ", ")
 		}
 		for k, v := range z.felder {

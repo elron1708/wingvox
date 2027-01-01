@@ -36,6 +36,7 @@ type deutung struct {
 	gegeben          []auftrag // alle verstandenen Befehle, auch wenn sie schon erledigt sind
 	sinn, art, thema string
 	umgedeutet       bool
+	danachArbeit     bool // nach dem Verkauf geht die Arbeit weiter
 	auftraege        []auftrag
 }
 
@@ -199,6 +200,10 @@ thema bei question. Prüfe von oben nach unten:
 - game: wie, wo oder womit man im Spiel etwas macht, was eine Taste, ein Zeichen oder ein Wort bedeutet, was etwas kostet, was passiert, wenn man etwas tut. Das gilt auch, wenn es dabei um sein Schiff oder um Aufträge geht: „Wie steige ich aus meinem Schiff aus?“
 - me: ob du selbst etwas kannst („kannst du …“)
 - money: Kontostand jetzt
+- profit: was seine Schiffe verdient, eingespielt oder gekostet haben
+- prices: wo er eine Ware gut verkauft oder billig kauft, was sie bringt
+- shipyard: ein neues Schiff, das gerade für ihn gebaut wird, wie lange das noch dauert
+- why: warum gerade etwas passiert ist oder warum du etwas getan hast
 - missions: welche Aufträge es gerade gibt, was dafür noch fehlt, wie viel Zeit bleibt
 - own: wie es gerade um das Schiff steht, in dem der Spieler selbst sitzt („mein Schiff“): Zustand, Ladung, Laderaum
 - ships: was die geführten Schiffe gerade tun, geladen haben, wo sie sind, wie es ihnen geht, Statusbericht
@@ -226,6 +231,10 @@ thema for question. Check from top to bottom:
 - game: how, where or with what one does something in the game, what a key, sign or word means, what something costs, what happens if one does something. This also holds if it is about their ship or missions: "How do I leave my ship?"
 - me: whether you yourself can do something ("can you …")
 - money: account balance now
+- profit: what their ships earned, brought in or cost
+- prices: where to sell a ware well or buy it cheap, what it brings
+- shipyard: a new ship being built for them right now, how long it still takes
+- why: why something just happened or why you did something
 - missions: which missions there are right now, what is still missing, the time left
 - own: how the ship the player sits in themselves ("my ship") is doing right now: condition, cargo, hold
 - ships: what the ships you lead are doing right now, carry, where they are, how they are, status report
@@ -409,7 +418,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		`"orders":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"ship":{"type":"string","enum":` + string(liste1) + `},` +
 		`"order":{"type":"string","enum":` + string(liste2) + `},"what":{"type":"string"}},"required":["ship","order"]}},` +
 		`"art":{"type":"string","enum":["` + artBefehl + `","` + artFrage + `","` + artPlausch + `"]},` +
-		`"thema":{"type":"string","enum":["game","me","money","missions","own","ships","enemies","screen","other"]}},"required":["sinn","orders","art","thema"]}`)
+		`"thema":{"type":"string","enum":["game","me","money","missions","own","ships","enemies","screen","profit","prices","shipyard","why","other"]}},"required":["sinn","orders","art","thema"]}`)
 	text := c.t("Du heißt %s.", c.cfg.BegleiterName) + " " + c.t("Geführte Schiffe:") + "\n" + liste
 	if name := textFeld(c.buch.spieler, "name"); name != "" {
 		text += c.t("Eigenes Schiff des Spielers: %s", name) + "\n"
@@ -1021,6 +1030,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 				continue
 			}
 			fakten = append(fakten, c.ergebnisText(g.befehl, gut, absagen))
+			if g.befehl == "sell" && d.danachArbeit && len(gut) > 0 {
+				laeuft = append(laeuft, c.schickeDanachArbeiten(ctx, tools, g.schiffe)...)
+			}
 			nein = append(nein, absagen...)
 			if len(gut) > 0 {
 				wer := strings.Join(gut, ", ")

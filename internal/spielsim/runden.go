@@ -127,7 +127,14 @@ var Runden = []Runde{
 		s.Frei, s.Fracht, s.Tut, s.Order, s.Automatik = 0, map[string]int{"ice": 820}, "Frachtraum voll - an einer Station verkaufen, die es ankauft", "Auto-Bergbau", true
 	}, Schritte: []Schritt{
 		satz("steht voll herum", "warum macht der Miner nix?", redet(sagt(`voll`))),
-		satz("leeren und weiter", "dann mach ihn leer und lass ihn weiterarbeiten", macht(map[int]string{21: "sell|auto_mine"})),
+		satz("leeren und weiter", "dann mach ihn leer und lass ihn weiterarbeiten", macht(map[int]string{21: "sell|auto_mine"}, func(l Lage) string {
+			for _, r := range l.Rufe {
+				if r.OK && r.Args["order"] == "auto_mine" {
+					return ""
+				}
+			}
+			return "arbeitet danach nicht weiter"
+		})),
 	}},
 	{Name: "Zustand und Werft", Schritte: []Schritt{
 		satz("wer ist kaputt", "ist einer von euch angeschlagen?", redet(sagt(`amboss`), sagtNie(`falke (?:ist|hat).{0,20}(?:beschädigt|schaden)`))),

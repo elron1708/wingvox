@@ -3,6 +3,7 @@ package companion
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -180,5 +181,49 @@ func TestZuVieleAnrufeWerdenNachrichten(t *testing.T) {
 	}
 	if n := c.alsNachricht(map[string]any{"do": "call", "person": "x", "text": "Hallo", "regard_by": 3}); n["do"] != "message" || n["text"] != "Hallo" {
 		t.Errorf("%v", n)
+	}
+}
+
+// Funde aus dem nachgestellten Spiel: Deckung heisst fliehen, „ihr“ meint alle
+// Arbeitsschiffe, und nach dem Verkauf geht die Arbeit weiter.
+func TestSinnregeln(t *testing.T) {
+	falke := map[string]any{"id": 11.0, "name": "Falke"}
+	miner := map[string]any{"id": 21.0, "name": "Miner 1"}
+	haendler := map[string]any{"id": 32.0, "name": "Autohändler 2"}
+	alle := []map[string]any{falke, miner, haendler}
+	for _, f := range []struct {
+		satz   string
+		rein   map[string]string
+		raus   string
+		danach bool
+	}{
+		{"scheiße, die anderen Frachter sofort in Deckung!", map[string]string{"11": "protect", "21": "protect", "32": "protect"}, "21:retreat 32:retreat", false},
+		{"Falke, geh in Deckung", map[string]string{"11": "protect"}, "11:retreat", false},
+		{"gebt mir alle Deckung", map[string]string{"11": "protect", "21": "protect", "32": "protect"}, "11:protect", false},
+		{"ich brauch Geld, seht zu dass ihr was reinholt", map[string]string{"32": "auto_trade"}, "21:auto_mine 32:auto_trade", false},
+		{"Autohändler 2 soll handeln", map[string]string{"32": "auto_trade"}, "32:auto_trade", false},
+		{"dann mach ihn leer und lass ihn weiterarbeiten", map[string]string{"21": "sell"}, "21:sell", true},
+	} {
+		c, err := New(config.Config{Anbieter: "ollama", Modell: "x", BegleiterName: "Kim"}, &customCallHost{}, &drehbuchModell{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.buch.schiffe = map[string]map[string]any{"11": falke, "21": miner, "32": haendler}
+		c.frage = f.satz
+		d := &deutung{art: artBefehl}
+		for _, s := range alle {
+			if b := f.rein[fmt.Sprint(s["id"])]; b != "" {
+				d.auftraege = append(d.auftraege, auftrag{s, b, ""})
+			}
+		}
+		d = c.passeAn(d)
+		var ist []string
+		for _, a := range d.auftraege {
+			ist = append(ist, fmt.Sprint(a.schiff["id"])+":"+a.befehl)
+		}
+		slices.Sort(ist)
+		if strings.Join(ist, " ") != f.raus || d.danachArbeit != f.danach {
+			t.Errorf("%s: %v %v", f.satz, ist, d.danachArbeit)
+		}
 	}
 }

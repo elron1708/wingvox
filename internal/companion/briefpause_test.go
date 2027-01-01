@@ -41,3 +41,13 @@ func TestEskorteErklaertDasZiel(t *testing.T) {
 	text, _ := c.aenderung(ev, func(string) bool { return true }, time.Now())
 	nennt(t, text, "Transporter eskortieren", "höchstens 8 km", "noch etwa 8 Minuten")
 }
+
+// Dan sah den Transporter nicht: Er flog 7,4 km voraus.
+func TestAuftragNenntSchiffUndEntfernung(t *testing.T) {
+	c := &Controller{}
+	c.sprache = "de"
+	c.buch.merkeSpieler(map[string]any{"id": 99.0, "sector": 48.0, "x": 0.0, "y": 0.0, "z": 0.0})
+	a := map[string]any{"title": "Packrat eskortieren", "objective": "Transporter eskortieren: 2:10 / 7:48 (innerhalb von 8 km bleiben)",
+		"where": map[string]any{"kind": "ship", "name": "MER PackratMk1 34090", "sector": 48.0, "sector_name": "Ostukar", "x": 7.4, "y": 0.0, "z": 0.0}}
+	nennt(t, c.laufenderAuftrag(a), "MER PackratMk1 34090", "7,4 km entfernt", "höchstens 8 km", "noch etwa 6 Minuten")
+}

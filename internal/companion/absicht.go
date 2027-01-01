@@ -39,6 +39,7 @@ func (c *Controller) passeAn(d *deutung) *deutung {
 		!slices.ContainsFunc(d.auftraege, func(a auftrag) bool { return a.befehl != kommHer && a.befehl != "follow" }) {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "ships"} // „Alle Schiffe bei mir?“
 	}
+	c.sinnregeln(d)
 	gleiche := map[string]int{}
 	for _, a := range d.auftraege {
 		gleiche[a.befehl]++
@@ -294,6 +295,7 @@ func (c *Controller) meldeFest(ctx context.Context, tools []mcp.Tool, raw string
 			if name := textFeld(ev, "name"); name != "" && !c.schonGesagt("verloren"+fmt.Sprint(ev["ship"]), jetzt) {
 				verloren = append(verloren, name)
 			}
+			c.buch.streiche(ev["ship"]) // sonst bekaeme das verlorene Schiff weiter Befehle
 		case "mission_over":
 			titel := textFeld(ev, "title")
 			if titel == "" {
