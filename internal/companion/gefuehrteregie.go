@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"regexp"
 	"slices"
 	"sort"
@@ -25,6 +26,7 @@ type gefuehrteRegie struct {
 	runde    int
 	letzte   string // erkundung, bote oder jagd: die Art des letzten Auftrags
 	dank     int
+	wuerfel  *int   // damit nicht jede Sitzung mit denselben Worten beginnt
 	geber    string // wer den laufenden Auftrag gab
 	worum    string // was zu tun ist, in einem Satz
 	hilfeAb  time.Time
@@ -34,6 +36,15 @@ type gefuehrteRegie struct {
 	faden    *faden
 	imFaden  bool     // der laufende Auftrag gehoert zur Geschichte
 	reden    []string // die letzten Funksprueche zu Auftraegen
+}
+
+// laune waehlt reihum aus n, der Anfang ist jede Sitzung ein anderer.
+func (r *gefuehrteRegie) laune(i, n int) int {
+	if r.wuerfel == nil {
+		w := rand.IntN(60)
+		r.wuerfel = &w
+	}
+	return (i + *r.wuerfel) % n
 }
 
 const hilfePause = 15 * time.Minute
@@ -117,8 +128,15 @@ func (c *Controller) fuehreRegie(ctx context.Context, tools []mcp.Tool, raw stri
 	if feinde, _ := zahl(doc.Moment["enemies_within_40_km"]); feinde > 0 && bitte == nil || redet && bitte == nil || !redet && !braucht {
 		return false
 	}
-	if c.zuViel("", jetzt) != "" || bitte == nil && kiIstLangsam(jetzt) {
+	nichts := func(grund string) bool {
+		c.notiere("storyteller", map[string]any{"was": "kein Auftrag", "grund": grund, "ms": time.Since(jetzt).Milliseconds()})
 		return false
+	}
+	if g := c.zuViel("", jetzt); g != "" {
+		return nichts(g)
+	}
+	if bitte == nil && kiIstLangsam(jetzt) {
+		return nichts("KI ist gerade langsam")
 	}
 	var f *figur
 	if bitte != nil {
@@ -132,16 +150,20 @@ func (c *Controller) fuehreRegie(ctx context.Context, tools []mcp.Tool, raw stri
 		f = c.auftraggeber(ctx, tools)
 	}
 	if f == nil || f.stumm {
-		return false
+		return nichts("niemand da, der ihn geben kann")
 	}
 	c.siehNach(ctx, tools)
 	plan, weiter := c.planeAuftrag(ctx, tools, f)
 	if plan == nil {
-		return false
+		return nichts("kein fliegbarer Auftrag gefunden")
 	}
 	c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
 	c.lerneKlang(ctx, f)
-	return c.bietePlanAn(ctx, tools, f, plan, c.auftragsWorte(ctx, f, plan, weiter), weiter, jetzt)
+	rede := c.auftragsWorte(ctx, f, plan, weiter)
+	angeboten := c.bietePlanAn(ctx, tools, f, plan, rede, weiter, jetzt)
+	c.notiere("storyteller", map[string]any{"was": "angebot", "angeboten": angeboten, "figur": f.name, "titel": plan.titel, "art": plan.art, "anlass": plan.anlass,
+		"geheim": plan.geheim, "schritte": plan.schritte, "fortsetzung": weiter, "ms": time.Since(jetzt).Milliseconds()})
+	return angeboten
 }
 
 func (c *Controller) bietePlanAn(ctx context.Context, tools []mcp.Tool, f *figur, plan *auftragsplan, rede string, weiter bool, jetzt time.Time) bool {
@@ -530,7 +552,7 @@ var (
 	}
 	ahnungen = []string{
 		"Sie glaubt, dass mehr dahintersteckt.",
-		"Irgendetwas kommt ihr an der Sache noch seltsam vor.",
+		"Sie sagt, auf wen sie jetzt ein Auge hat.",
 		"Sie will weiter die Ohren offen halten.",
 		"Sie traut der Ruhe noch nicht.",
 	}
@@ -540,6 +562,9 @@ var (
 		"Die Figur sagt %s, was sich dort jetzt ändert, und bedankt sich.",
 		"Die Figur sagt %s, dass sie sich das merken wird.",
 		"Die Figur ist beeindruckt, wie schnell %s war.",
+		"Die Figur lobt %s auf ihre trockene Art, ohne das Wort Danke.",
+		"Die Figur erzählt %s, wer sich darüber besonders freut.",
+		"Die Figur gibt %s gegenüber zu, dass sie sich Sorgen gemacht hat.",
 	}
 )
 
@@ -559,7 +584,7 @@ func (c *Controller) auftragsWorte(ctx context.Context, f *figur, p *auftragspla
 	if p.schluss {
 		frage += c.t("Es ist der letzte Auftrag dieser Geschichte, das weiß die Figur.") + "\n"
 	}
-	frage += c.t("Aufgabe: Schreib zwei ganze Sätze, in denen die Figur %s erzählt, was gerade geschieht, und darum bittet, %s. Nenne den Sektor %s beim Namen. %s Keine anderen Orte, keine Zahlen, keine Bezahlung.", name, p.tun, p.ziel.name, c.t(bittLaunen[r.runde%len(bittLaunen)]))
+	frage += c.t("Aufgabe: Schreib zwei ganze Sätze, in denen die Figur %s erzählt, was gerade geschieht, und darum bittet, %s. Nenne den Sektor %s beim Namen. %s Keine anderen Orte, keine Zahlen, keine Bezahlung.", name, p.tun, p.ziel.name, c.t(bittLaunen[r.laune(r.runde, len(bittLaunen))]))
 	tatsachen := p.anlass + " " + p.tun + " " + strings.Join(append([]string{p.ziel.name}, r.bisher()...), " ")
 	rede := c.frischeRede(ctx, "auftragsworte", frage, tatsachen, func(rede string) string { return c.pruefeRede(f, p, tatsachen, rede) })
 	if rede != "" {
@@ -673,7 +698,7 @@ func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[s
 	aufgabe := c.t("Die Figur ist enttäuscht, dass die Zeit abgelaufen ist, und nimmt es %s nicht übel.", name)
 	if fertig {
 		stand = c.t("%s hatte versprochen, %s. Das ist jetzt geschafft.", name, worum)
-		aufgabe = c.t(dankLaunen[r.dank%len(dankLaunen)], name)
+		aufgabe = c.t(dankLaunen[r.laune(r.dank, len(dankLaunen))], name)
 		r.dank++
 	}
 	tatsachen := worum
@@ -684,7 +709,14 @@ func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[s
 			tatsachen += " " + strings.Join(g.bisher, " ")
 			g.geschafft++
 			if !g.schluss {
-				aufgabe += " " + c.t(ahnungen[r.dank%len(ahnungen)])
+				// Ein Verdacht, der zur Geschichte gehoert, sagt mehr als „irgendwas stimmt nicht“.
+				if g.geheim != "" && g.geschafft%2 == 1 {
+					stand += "\n" + c.t("Ihr Verdacht, noch ohne Beweis: %s", g.geheim)
+					aufgabe += " " + c.t("Dann deutet sie ihren Verdacht an.")
+					tatsachen += " " + g.geheim
+				} else {
+					aufgabe += " " + c.t(ahnungen[r.laune(r.dank, len(ahnungen))])
+				}
 			} else {
 				for _, t := range g.bisher {
 					stand = c.t("Bisher: %s hat geholfen, %s.", name, t) + "\n" + stand

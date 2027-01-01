@@ -231,6 +231,9 @@ func (c *Controller) mehrereWorteGehoert(satz string) string {
 		return ""
 	}
 	gehoert := strings.Join(worte[von:bis], " ")
+	if strings.TrimRight(gehoert, ".,;:!?") == treffer {
+		return "" // so heisst es ja
+	}
 	rest := gehoert[len(strings.TrimRight(gehoert, ".,;:!?")):]
 	c.protokoll("info", c.t("Verhört: „%s“ meint das Schiff %s.", strings.TrimRight(gehoert, ".,;:!?"), treffer))
 	return strings.Join(append(append(append([]string{}, worte[:von]...), treffer+rest), worte[bis:]...), " ")

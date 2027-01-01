@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"galaxyspar/internal/mcp"
 )
@@ -155,6 +156,15 @@ func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u
 			frage += " " + c.t("Nicht schon wieder: %s", r.benutzt[len(r.benutzt)-1])
 		}
 	}
+	if r.letzte == "" && len(tun) > 1 { // sonst beginnt ein kleines Modell immer mit „sieh dich um“
+		auftakt := tun[1:][r.laune(0, len(tun)-1)]
+		for _, n := range neues {
+			if slices.ContainsFunc(gegner, func(m fraktion) bool { return nenntMacht(n, m) }) {
+				auftakt = "vertreiben"
+			}
+		}
+		frage += " " + c.t("Wenn es zum Anlass passt, geht es gleich mit %s los.", auftakt)
+	}
 	if art := map[string]string{"erkundung": "erkunden", "bote": "andocken", "jagd": "vertreiben"}[r.letzte]; art != "" && len(tun) > 1 {
 		frage += " " + c.t("Der letzte Auftrag war %s, jetzt ist etwas anderes dran, zum Beispiel %s.", art, strings.Join(slices.DeleteFunc(slices.Clone(tun), func(t string) bool { return t == art }), c.t(" oder ")))
 	}
@@ -162,12 +172,14 @@ func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u
 	hinweis := ""
 	for versuch := range 2 {
 		var e entwurf
+		beginn := time.Now()
 		problem := c.t("Das war unvollständig.")
 		if json.Unmarshal([]byte(c.kurzeAnfrage(ctx, "auftragsidee", c.regieAnweisung(spieler), frage+hinweis, form, 400)), &e) == nil {
 			var p *auftragsplan
 			if p, problem = c.baue(ctx, tools, f, e, orte, halte, gegner, tatsachen); problem == "" && versuch == 0 && reVage.MatchString(e.Anlass) {
 				problem = c.t("Der Anlass ist zu vage. Sag, wer was getan hat.")
 			}
+			c.notiere("storyteller", map[string]any{"was": "entwurf", "versuch": versuch + 1, "entwurf": e, "verworfen": problem, "ms": time.Since(beginn).Milliseconds()})
 			if problem == "" {
 				p.geheim = c.pruefeGeheim(e.Geheim, tatsachen)
 				for _, n := range neues {
@@ -221,7 +233,7 @@ func (c *Controller) regieAnweisung(spieler string) string {
 		"- vertreiben: ein bis drei feindliche Jäger in einem Sektor bekämpfen, mit gegner und anzahl. Bei den anderen Schritten ist gegner „keiner“ und anzahl 0.\n",
 	}
 	// Kleine Modelle arbeiten eine Liste gern von oben ab. Darum wandert der Anfang.
-	d := c.erz.regie.runde % len(arten)
+	d := c.erz.regie.laune(c.erz.regie.runde, len(arten))
 	arten = append(arten[d:], arten[:d]...)
 	sprache := c.spielerSprache()
 	if strings.HasPrefix(strings.ToLower(sprache), "german") {

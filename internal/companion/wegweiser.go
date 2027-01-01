@@ -273,11 +273,10 @@ var reMissionsdrang = regexp.MustCompile(`give the next now \(mission\), with st
 // ohneMissionsdrang: Das Spiel verlangt sofort den naechsten Auftrag, auch
 // waehrend der Pause. Dann versuchte es das Modell immer wieder vergeblich.
 func (c *Controller) ohneMissionsdrang(nachricht string, jetzt time.Time) string {
-	rest := c.erz.missionen.takt.wartet(jetzt)
-	if rest <= 0 {
+	if c.erz.missionen.takt.wartet(jetzt) <= 0 {
 		return nachricht
 	}
-	return reMissionsdrang.ReplaceAllString(nachricht, fmt.Sprintf("but not now: the player wants a pause, no mission for the next %d minutes, go on with the story without one", int(rest/time.Minute)+1))
+	return reMissionsdrang.ReplaceAllString(nachricht, "but not now: the player just turned one down and wants a short pause, go on with the story without a mission for a minute")
 }
 
 var reSatz = regexp.MustCompile(`[^.!?]+[.!?]*\s*`)

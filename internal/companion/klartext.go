@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -221,6 +220,10 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 		if zusatz["target"] == nil {
 			return nil, nil, false
 		}
+	case befehl == "protect_station":
+		if zusatz["station"] = c.sucheOrt(ctx, tools, "station", was); zusatz["station"] == nil {
+			return nil, []string{c.t("Den Ort „%s“ finde ich nicht. Nenn mir bitte den genauen Namen.", was)}, true
+		}
 	case befehl == "attack", c.neueBefehle[befehl] == neuFeind:
 		ziel := c.zielDesSpielers(ctx, tools, ereignis, was)
 		if ziel == nil {
@@ -345,77 +348,21 @@ func (c *Controller) ergebnisText(wort string, gut, absagen []string) string {
 	return strings.TrimSpace(c.t(satz, wer) + " " + text)
 }
 
-// sucheOrt loest den Namen eines Sektors oder einer Station zur Nummer auf.
-func (c *Controller) sucheOrt(ctx context.Context, tools []mcp.Tool, art, name string) any {
-	gesucht := strings.Join(inWorte(name), " ")
-	if n, err := strconv.ParseFloat(gesucht, 64); err == nil && n > 0 {
-		return n
-	}
-	if len([]rune(gesucht)) < 3 {
-		return nil
-	}
-	treffer := map[any]bool{}
-	genau := map[any]bool{}
-	var suche func(v any, hier string)
-	suche = func(v any, hier string) {
-		switch x := v.(type) {
-		case []any:
-			for _, e := range x {
-				suche(e, hier)
-			}
-		case map[string]any:
-			if n := strings.Join(inWorte(textFeld(x, "name")), " "); n != "" && strings.HasPrefix(hier, art) {
-				if id := kennung(x["id"]); id != nil {
-					if n == gesucht {
-						genau[id] = true
-					} else if strings.Contains(" "+n+" ", " "+gesucht+" ") || strings.Contains(" "+gesucht+" ", " "+n+" ") || abstand(n, gesucht) <= len([]rune(n))/6 {
-						treffer[id] = true
-					}
-				}
-			}
-			for k, e := range x {
-				suche(e, k)
-			}
-		}
-	}
-	for _, w := range []string{"state", "map"} {
-		tool, ok := FindeTool(tools, w)
-		if !ok {
-			continue
-		}
-		res, err := c.host.CallTool(ctx, tool.Name, map[string]any{})
-		if err != nil || res == nil || res.IsError {
-			continue
-		}
-		var doc any
-		if json.Unmarshal([]byte(strings.TrimSpace(res.Text())), &doc) == nil {
-			suche(doc, "")
-		}
-		for _, menge := range []map[any]bool{genau, treffer} {
-			if len(menge) == 1 {
-				for id := range menge {
-					return id
-				}
-			}
-		}
-	}
-	return nil // unbekannt oder mehrdeutig
-}
-
 var klartextAntwort = map[string]string{
-	"follow":     "Verstanden. %s: Kurs auf dich, wir folgen dir.",
-	"protect":    "Verstanden. %s: Wir halten dir den Rücken frei.",
-	"attack":     "Verstanden. %s: Angriff auf dein Ziel.",
-	"retreat":    "Verstanden. %s: zurück zur nächsten sicheren Station.",
-	"repair":     "Verstanden. %s: ab in die Werft.",
-	"rearm":      "Verstanden. %s: Wir laden Munition nach.",
-	"hold":       "Verstanden. %s: Wir halten die Stellung.",
-	"continue":   "Verstanden. %s: Wir machen weiter.",
-	"patrol":     "Verstanden. %s: auf Patrouille.",
-	"auto_trade": "Verstanden. %s: zurück auf die Handelsroute.",
-	"auto_mine":  "Verstanden. %s: ab zum Bergbau.",
-	anDieArbeit:  "Verstanden. %s: zurück an die Arbeit.",
-	kommHer:      "Verstanden. %s: Kurs auf dich, bin unterwegs.",
+	"follow":          "Verstanden. %s: Kurs auf dich, wir folgen dir.",
+	"protect":         "Verstanden. %s: Wir halten dir den Rücken frei.",
+	"protect_station": "Verstanden. %s: Wir bewachen die Station.",
+	"attack":          "Verstanden. %s: Angriff auf dein Ziel.",
+	"retreat":         "Verstanden. %s: zurück zur nächsten sicheren Station.",
+	"repair":          "Verstanden. %s: ab in die Werft.",
+	"rearm":           "Verstanden. %s: Wir laden Munition nach.",
+	"hold":            "Verstanden. %s: Wir halten die Stellung.",
+	"continue":        "Verstanden. %s: Wir machen weiter.",
+	"patrol":          "Verstanden. %s: auf Patrouille.",
+	"auto_trade":      "Verstanden. %s: zurück auf die Handelsroute.",
+	"auto_mine":       "Verstanden. %s: ab zum Bergbau.",
+	anDieArbeit:       "Verstanden. %s: zurück an die Arbeit.",
+	kommHer:           "Verstanden. %s: Kurs auf dich, bin unterwegs.",
 }
 
 // eigenerSpruch kennzeichnet Saetze von Wingvox selbst, sie bleiben ungekuerzt.

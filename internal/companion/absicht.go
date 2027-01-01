@@ -30,6 +30,7 @@ func (c *Controller) passeAn(d *deutung) *deutung {
 	if d == nil {
 		return nil
 	}
+	d = c.nurGefragt(d)
 	fragt := strings.Contains(c.frage, "?")
 	if reDeinZustand.MatchString(c.frage) && istFrage(c.frage) && !reMeins.MatchString(c.frage) && d.art == artFrage && d.thema == "own" {
 		d.thema = "ships" // „Wie sind deine Schilde?“ fragt nach seinen Schiffen

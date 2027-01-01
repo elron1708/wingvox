@@ -53,6 +53,7 @@ var befehlsSinn = []struct{ wort, de, en string }{
 	{kommHer, "zum Spieler herkommen: hierher, zu mir, rüber zu mir", "come here to the player: over here, to me"},
 	{"follow", "mitfliegen, dicht hinter dem Spieler oder einem Schiff bleiben", "fly along, stay close behind the player or a ship"},
 	{"protect", "den Spieler oder ein Schiff beschützen, Deckung geben, den Rücken freihalten, Feinde fernhalten", "protect or cover the player or a ship, watch the back, keep enemies away"},
+	{"protect_station", "eine Station bewachen oder beschützen, nur wenn eine Station genannt ist", "guard or protect a station, only if a station is named"},
 	{"attack", "einen Gegner angreifen, verfolgen, sich schnappen, nicht entkommen lassen oder sich um ihn kümmern", "attack, chase or grab an enemy, not let it escape, deal with it"},
 	{"hold", "anhalten, warten, stehen bleiben, sich nicht bewegen, alles abbrechen", "stop, wait, stay put, not move, drop everything"},
 	{"retreat", "abhauen, weg von dort, sich zurückziehen, in Sicherheit, nach Hause oder zur Basis fliegen", "get away, get out of there, withdraw, fly to safety, home or to base"},
@@ -835,7 +836,7 @@ func (c *Controller) kurzeAnfrage(ctx context.Context, zweck, system, text strin
 var ohneAngaben = map[string]bool{
 	anDieArbeit: true, kommHer: true, "auto_trade": true, "auto_mine": true, "auto_salvage": true, "follow": true, "protect": true,
 	"attack": true, "hold": true, "retreat": true, "patrol": true, "repair": true, "repair_modules": true, "rearm": true, "collect": true,
-	"fly_to": true, "dock": true, "leave_fleet": true,
+	"fly_to": true, "dock": true, "leave_fleet": true, "protect_station": true,
 }
 
 // beantworte versteht den Satz, handelt und antwortet. false heisst: Das Modell
@@ -894,6 +895,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	}
 	for _, auskunft := range []func() string{
 		func() string { return c.stationsAuskunft(ctx, tools, time.Now()) },
+		func() string { return c.zweifelAntwort(ctx, tools, time.Now()) },
+		func() string { return c.ortsAuskunft(ctx, tools) },
+		c.unbekanntesSchiff,
 		func() string {
 			if !c.fragtNachGewinn() {
 				return ""
@@ -1000,6 +1004,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 					d.auftraege[i].befehl = "attack" // „schnapp dir den Reaver“ ist kein Ausflug
 				}
 			}
+		}
+		if text := c.klaereSchutz(ctx, tools, d); text != "" {
+			return c.sprich(ctx, tools, text), true
 		}
 		var fakten []string
 		var macht, nein, namen, laeuft []string

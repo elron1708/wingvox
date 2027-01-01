@@ -75,7 +75,7 @@ var GefuehrteRunden = []Regierunde{
 		{Name: "anbieten", Tu: meldung("Ein Brut-Späher ist bei Tarsis durchgeschlüpft."), Pruefe: angebotNach("Tarsis"), Drehbuch: []string{`{"rede":"In Tarsis ist ein Späher der Brut durchgeschlüpft. Schalte ihn bitte aus, bevor er mehr holt.","titel":"Der Späher von Tarsis"}`}},
 		{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},
 		{Name: "Autoroute bis zum Ende", Tu: (*Regie).Autoroute, Pruefe: bedanktSich, Drehbuch: []string{`{"rede":"Danke, Ada. Jetzt können meine Leute wieder ruhig schlafen."}`}},
-		{Name: "danach Ruhe", Tu: brauchtAuftrag, Pruefe: keinNeuesAngebot},
+		{Name: "gleich der nächste", Tu: brauchtAuftrag, Pruefe: imAngebot, Drehbuch: nil},
 	}},
 	{"Schwarm zieht weiter", []Regieschritt{
 		{Name: "anbieten", Tu: meldung("Brut-Schwarm (2) hat Tarsis geräumt und zieht weiter nach Kessandra."), Pruefe: angebotNach("Kessandra"), Drehbuch: []string{`{"rede":"Der Schwarm der Brut zieht nach Kessandra. Kannst du ihn dort stoppen?","titel":"Schwarm über Kessandra"}`}},

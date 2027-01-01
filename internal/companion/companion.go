@@ -204,7 +204,8 @@ type Controller struct {
 	frage           string            // Text des Spielers im aktuellen Ereignis
 	gehandelt       bool
 	gemahnt         bool
-	merkliste       *gedaechtnis    // frueher Gesagtes, siehe gedaechtnis.go
+	merkliste       *gedaechtnis // frueher Gesagtes, siehe gedaechtnis.go
+	besprochenAm    time.Time
 	besprochen      string          // Kennung des Schiffs, um das es zuletzt ging
 	uebergangen     bool            // Befehl fuer ein ausgenommenes Schiff ausgelassen
 	gemahntSchiff   bool            // schon an ein vergessenes Schiff erinnert
@@ -2252,7 +2253,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		return text
 	}
 	if istAct {
-		c.erz.missionen.takt.merkeAngelegt(args, text, time.Now())
+		c.erz.missionen.takt.merkeAngelegt(args, text)
 		c.bringeAngebot(ctx, tool, args, text)
 		c.erz.missionen.merkeZiel(args, text)
 		if rueck := c.merkeSzene(args, text); rueck != "" {
