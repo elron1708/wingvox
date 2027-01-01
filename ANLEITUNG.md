@@ -205,7 +205,7 @@ Welchen Dienst du nimmst, entscheidest du selbst. Die Tabelle zeigt nur die Unte
 
 ## 4c. Funk ansehen
 
-Auf der **Brücke** siehst du den Funk deiner Crew. Mit **„Technik zeigen“** kommen die technischen Meldungen dazu. Beides ist weg, wenn du Wingvox beendest. In eine Protokolldatei schreibt Wingvox nichts.
+Auf der **Brücke** siehst du den Funk deiner Crew. Mit **„Technik zeigen“** kommen die technischen Meldungen dazu. Beides ist weg, wenn du Wingvox beendest. Von selbst schreibt Wingvox nichts in eine Datei. Für eine Fehlermeldung klickst du unter **Einstellungen → Hilfe** auf **„Fehlerbericht speichern“**. Namen werden dabei ersetzt, soweit Wingvox sie erkennt.
 
 ## 4d. Probefunk (ohne Spiel)
 
@@ -261,7 +261,7 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 - **Datenschutz:** Der Autor bekommt keine Daten, es gibt keine Telemetrie. Ein KI-Dienst im Internet bekommt deine Funksprüche, Spieldaten und, wenn die Crew hinschaut, Inhalte des Spielbildschirms. Alles Genaue steht unter **Einstellungen → „Datenschutz ansehen“** und im [Datenschutzhinweis](internal/webui/seite/DATENSCHUTZ.txt).
 - **Alter:** Viele KI-Dienste sind erst ab 18 Jahren erlaubt, auch OpenRouter.
 - **Schlüssel bleibt lokal:** Dein API-Schlüssel wird nur in `config.json` auf deinem PC gespeichert und nur an den von dir gewählten Anbieter geschickt. Im Lokal-Modus brauchst du keinen Schlüssel, außer du gibst dem Storyteller einen Dienst im Internet.
-- **Keine Protokolldateien:** Wingvox schreibt nicht mit, was passiert. Nur Testversionen tun das, das steht dann im Fenster.
+- **Keine Protokolldateien:** Wingvox schreibt nicht von selbst mit, was passiert, nur wenn du einen Fehlerbericht speicherst. Nur Testversionen tun das, das steht dann im Fenster.
 - **Direkte Verbindungen:** Wingvox spricht mit dem Spiel auf deinem PC (lokaler MCP-Server), mit deinem KI-Dienst bzw. deiner lokalen Ollama-Instanz, mit GitHub (Updates, Ollama) und mit Hugging Face (nur beim Laden eines Modells).
 - **Quellcode liegt bei:** Der vollständige Quellcode ist offen einsehbar und kann in [BUILD.md](BUILD.md) selbst gebaut werden.
 - **Lizenz:** Wingvox ist freie/Open-Source-Software unter der **GNU General Public License Version 3 (GPLv3)** (Copyright (c) 2026 Elronidas, siehe [LICENSE](LICENSE)). Wer Wingvox verändert und weitergibt, muss den Quellcode offen und unter der GNU GPLv3 lassen.

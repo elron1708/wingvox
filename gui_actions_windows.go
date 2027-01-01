@@ -42,6 +42,7 @@ func (a *app) sichere() error {
 			cfg.Modell = lokal.EmpfehlungFuer(a.grakaDaten()).Modell.ID
 		}
 	}
+	provider.SetzeLokalenKontext(cfg.LokalerKontext)
 	if cfg.SpielOrdner != "" {
 		weich(os.Setenv(game.EnvGameDir, cfg.SpielOrdner))
 	}
@@ -87,6 +88,13 @@ func (a *app) lokalModellInstalliert(id string) bool {
 	}
 	// Auf der Platte steht auch, was noch in der alten Ablage liegt.
 	return lokal.ModellVorhanden(lokal.ModelleAufPlatte(), id)
+}
+
+func (a *app) geladeneModelle() []string {
+	if a.lokalModelleGeprueft {
+		return a.installierteLokalModelle
+	}
+	return lokal.ModelleAufPlatte()
 }
 
 func (a *app) pruefeInstallierteLokalModelle() {

@@ -118,6 +118,9 @@ func main() {
 				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Groesse: strings.TrimSuffix(m.GroesseText, " (ungefähr)"), Hinweis: m.Beschreibung, Empfohlen: i == 0, Installiert: i == 0 && !*leer})
 			}
 		}
+		if p.ID == "ollama" && !*leer {
+			a.Modelle = append(a.Modelle, webui.ModellWahl{ID: "mein-modell:12b", Name: "mein-modell:12b", Installiert: true, Eigen: true, Hinweis: "Dieses Modell hast du selbst geladen. Wingvox hat es nicht geprüft: Es kann Befehle falsch verstehen oder zu groß für deine Grafikkarte sein."})
+		}
 		for _, m := range append([]string{p.StandardModell}, p.Alternativen...) {
 			if m != "" && p.ID != "ollama" {
 				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m, Name: m})

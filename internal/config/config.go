@@ -43,6 +43,7 @@ type Config struct {
 	AnfragenHeute           int               `json:"anfragenHeute,omitempty"`   // OpenRouter-Anfragen am AnfragenDatum
 	OpenRouterLimit         int               `json:"openrouterLimit,omitempty"` // Anfragen pro Tag: 0 = Standard, OhneLimit = nur mitzaehlen
 	OpenRouterEcht          int               `json:"openrouterEcht,omitempty"`  // Tageslimit, das OpenRouter fuer dieses Konto meldet
+	LokalerKontext          int               `json:"lokalerKontext,omitempty"`  // Token, 0 = automatisch
 	GrakaSchonen            string            `json:"grakaSchonen,omitempty"`    // "ausgewogen" (Standard, GPU) oder "leise" (nur CPU, num_gpu=0)
 	SpielOrdner             string            `json:"spielOrdner,omitempty"`     // von Hand gewaehlter Spielordner
 	Sprache                 string            `json:"sprache,omitempty"`         // "de" (Standard) oder "en"
@@ -112,6 +113,11 @@ func (c *Config) Normalize() {
 	c.GrakaSchonen = strings.ToLower(strings.TrimSpace(c.GrakaSchonen))
 	if c.GrakaSchonen != "leise" {
 		c.GrakaSchonen = "ausgewogen"
+	}
+	switch c.LokalerKontext {
+	case 16384, 32768, 65536:
+	default:
+		c.LokalerKontext = 0
 	}
 	c.Sprache = strings.ToLower(strings.TrimSpace(c.Sprache))
 	if c.Sprache != "en" {

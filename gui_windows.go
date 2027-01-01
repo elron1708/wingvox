@@ -142,6 +142,7 @@ func runGUIIntern(version string) int {
 		startuplog.Log("GUI: Konfiguration geladen (anbieter=%s, sprache=%s, spielOrdnerGesetzt=%v)",
 			cfg.Anbieter, texte.Normalisiere(cfg.Sprache), strings.TrimSpace(cfg.SpielOrdner) != "")
 	}
+	provider.SetzeLokalenKontext(cfg.LokalerKontext)
 	if strings.TrimSpace(cfg.SpielOrdner) != "" {
 		if err := os.Setenv(game.EnvGameDir, strings.TrimSpace(cfg.SpielOrdner)); err != nil {
 			startuplog.Errorf("Spielordner konnte nicht als Umgebungsvariable gesetzt werden: %v", err)

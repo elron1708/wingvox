@@ -1120,6 +1120,12 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			tatsachen = text
 			return c.sprich(ctx, tools, c.inSeinerArt(ctx, text)), true
 		}
+		if c.fuerLagebild(d.thema) {
+			if text, belegt := c.ausDemLagebild(ctx, tools, false); text != "" {
+				tatsachen = belegt
+				return c.sprich(ctx, tools, text), true
+			}
+		}
 		fakten := c.auskunftZuAllem(ctx, tools, d.thema)
 		if fakten == "" {
 			return "", false
@@ -1154,6 +1160,12 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		})
 		if teile := zweiFragen(c.frage); teile != nil && len(c.gelesen) > 0 && rePreisfrage.MatchString(teile[1]) && !rePreisGenannt.MatchString(text) {
 			text += " " + c.t("Den Preis sehe ich von hier nicht, der steht an der Station auf der jeweiligen Seite.")
+		}
+		if c.ohneAuskunft(text) {
+			// Im Handbuch steht es nicht. Vielleicht meinte er seinen Spielstand oder das Gespraech.
+			if t, b := c.ausDemLagebild(ctx, tools, true); t != "" {
+				text, belegt = t, b
+			}
 		}
 		tatsachen = belegt
 		return c.sprich(ctx, tools, text), true

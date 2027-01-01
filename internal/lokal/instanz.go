@@ -588,13 +588,12 @@ func formatBytesDE(b int64) string {
 func (i *Instanz) ChatTest(ctx context.Context, modell string, leise bool) error {
 	ctx = gueltigerKontext(ctx)
 	options := map[string]any{
-		"num_ctx":          NumCtx,
+		"num_ctx":          provider.LokalerKontext(leise),
 		"num_predict":      16,
 		"temperature":      0,
 		"presence_penalty": 0,
 	}
 	if leise {
-		options["num_ctx"] = NumCtxCPU
 		options["num_gpu"] = 0
 	}
 	provider.OllamaLadewerte(modell, options)

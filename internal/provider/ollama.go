@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"galaxyspar/internal/mitschnitt"
@@ -40,6 +41,23 @@ type OllamaClient struct {
 
 	sem            chan struct{} // Semaphor: Kapazitaet 1
 	letzteBelegung time.Time
+}
+
+// Die Kontextgroesse ist waehlbar (Meldung 19 auf GitHub). 0 heisst automatisch.
+var gewaehlterKontext atomic.Int64
+
+// SetzeLokalenKontext gilt ab der naechsten Anfrage. Ollama laedt das Modell dann neu.
+func SetzeLokalenKontext(n int) { gewaehlterKontext.Store(int64(n)) }
+
+// LokalerKontext muss ueberall derselbe sein, sonst laedt Ollama staendig neu.
+func LokalerKontext(leise bool) int {
+	if n := int(gewaehlterKontext.Load()); n > 0 {
+		return n
+	}
+	if leise {
+		return OllamaNumCtxCPU
+	}
+	return OllamaNumCtx
 }
 
 // NewOllamaClient baut den Lokal-Client. Die Basis-URL wird intern auf den
@@ -192,10 +210,7 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 	if numPredict <= 0 || numPredict > OllamaNumPredict {
 		numPredict = OllamaNumPredict
 	}
-	numCtx := OllamaNumCtx
-	if c.leise {
-		numCtx = OllamaNumCtxCPU
-	}
+	numCtx := LokalerKontext(c.leise)
 	options := map[string]any{
 		"num_ctx":          numCtx,
 		"num_predict":      numPredict,

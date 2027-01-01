@@ -64,10 +64,20 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Das richtige Schiff:** Schiffe mit einem Zusatz in Klammern im Namen werden erkannt. Kennt der Begleiter ein Schiff nicht, sagt er das, statt von einem anderen zu erzählen.
 - **Orte von der Karte:** „In welchem System liegt …?“ beantwortet der Begleiter mit der Karte deines Spielstands. Eine Station lässt sich jetzt beschützen, und findet er sie nicht, ändert er nichts.
 - **Einfachere Einstellungen:** Unter KI siehst du nur noch zwei Karten, „Crew“ und „Storyteller“. Dort steht, womit sie denken, und mit „Ändern“ wählst du etwas anderes. Seltenes ist eingeklappt.
+- **Unbekannte Fragen:** Die KI auf deinem PC bekommt für Fragen, die Wingvox nicht kennt, jetzt den ganzen Überblick: alle Schiffe, Laderaum, Geld, Gebiet und Feinde in Sicht.
+- **Besseres Gedächtnis im Gespräch:** Der Begleiter weiß, was ihr zuletzt besprochen habt und womit ihr angefangen habt.
+- **Eigene Modelle:** Selbst in das Ollama von Wingvox geladene Modelle stehen unter KI → „Für Fortgeschrittene“ in der Liste. Geprüft sind sie nicht.
+- **Kontextgröße:** Ebenfalls dort stellst du ein, wie viel sich die lokale KI im Gespräch merkt. Mehr braucht mehr Grafikspeicher.
+- **Fehlerbericht speichern:** Unter Einstellungen → Hilfe speicherst du mit einem Klick, was zuletzt passiert ist, ohne Namen. Verschickt wird nichts.
 - **Ehrlich gesagt:** Die Geschichten sind einfacher als mit einem großen Modell, und nach einem Neustart von Wingvox beginnt eine neue. Getestet in einem nachgestellten Spiel, im echten Spiel noch nicht (Stand 1.1.2027).
 
 **English**
 
+- **Unknown questions:** for questions Wingvox does not know, the AI on your PC now gets the full picture: all ships, cargo space, money, territory and enemies in sight.
+- **Better memory in the talk:** the companion knows what you discussed last and how you started.
+- **Your own models:** models you downloaded into Wingvox's Ollama yourself are in the list under AI → “Advanced”. They are not tested.
+- **Context size:** also there you set how much the local AI remembers in a talk. More needs more graphics memory.
+- **Save error report:** under Settings → Help you save with one click what happened last, without names. Nothing is sent.
 - **Storyteller without a second model:** if your crew thinks on your PC, its AI now runs the storyteller too. Characters offer you single missions. The AI invents the reason, the steps and the outcome itself. It can choose from the places, enemies, stations and news in your running save, and Wingvox checks that the mission can be flown.
 - **Missions with a destination:** each of these missions is made of steps with a fixed place and only starts after your “Accept”.
 - **Storyteller stays off:** if you switch off “Bring the storyteller”, it no longer comes back by itself after loading.
@@ -384,7 +394,7 @@ Wingvox ist ein kostenloses, unsigniertes Hobby-Projekt. Die Release-EXE enthäl
 
 ## Fehler melden
 
-Wingvox schreibt keine Protokolldateien. Klappt etwas nicht, beschreibe den Fehler im Discord oder unter [Issues](https://github.com/elron1708/wingvox/issues): Was hast du gemacht, was ist passiert, was stand auf dem Bildschirm? Bei einem Startfehler zeigt Wingvox ein Fenster mit der Ursache, ein Bild davon hilft. Nur Testversionen schreiben ein Protokoll, das steht dann im Fenster.
+Wingvox schreibt von selbst keine Protokolldateien. Klappt etwas nicht, klicke unter Einstellungen → Hilfe auf „Fehlerbericht speichern“, lies die Datei durch und häng sie an. Beschreibe den Fehler im Discord oder unter [Issues](https://github.com/elron1708/wingvox/issues): Was hast du gemacht, was ist passiert, was stand auf dem Bildschirm? Bei einem Startfehler zeigt Wingvox ein Fenster mit der Ursache, ein Bild davon hilft. Nur Testversionen schreiben ein Protokoll, das steht dann im Fenster.
 
 ## Verantwortung und Rechtliches
 
