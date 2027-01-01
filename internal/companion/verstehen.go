@@ -23,8 +23,8 @@ var (
 	reAngriff  = regexp.MustCompile(`(?i)greif|angr|attack|zerstör|destroy|schie(?:ß|ss)|shoot|abschu`)
 
 	// reVerbot mit den Wendungen, die nur nach einem Verbot klingen.
-	reVerbot     = regexp.MustCompile(`(?i)\b(?:nicht|nie|niemals|auf keinen fall|don't|do not|never|must not)\b`)
-	reKeinVerbot = regexp.MustCompile(`(?i)vergiss nicht|zöger|sondern|stattdessen|lieber|nicht nur|don't forget|hesitate|instead|\bbut\b|\baber\b`)
+	reVerbot     = regexp.MustCompile(`(?i)\b(?:nicht|nie|niemals|auf keinen fall|don't|do not|never|must not|in ruhe|bloß keine?[nmrs]?|leave (?:\w+ ){1,3}alone)\b`)
+	reKeinVerbot = regexp.MustCompile(`(?i)vergiss nicht|nicht (?:entkommen|entwischen)|escape|get away|(?:geht|gehen|funktionier\w*|läuft|laufen|klappt) nicht|(?:doesn't|don't|does not|do not) work|zöger|sondern|stattdessen|lieber|nicht nur|don't forget|hesitate|instead|\bbut\b|\baber\b`)
 	reBedingung  = regexp.MustCompile(`(?i)(?:^|[,.;!]\s*)\W*(?:und )?(?:wenn|falls|sobald|if|when|as soon as|once)\b|\b(?:sofern|falls|sobald)\b`)
 	reSchaden    = regexp.MustCompile(`(?i)beschädig|kaputt|schaden|hülle|heil|damage|broken|hull|intact`)
 	reSonst      = regexp.MustCompile(`(?i)\b(?:sonst|ansonsten|andernfalls|otherwise|or else|if not)\b`)

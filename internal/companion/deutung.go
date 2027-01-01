@@ -441,7 +441,13 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 			roh.Art = artBefehl
 		}
 	}
+	if len(roh.Orders) == 0 && reNichtRegen.MatchString(c.frage) && !istFrage(c.frage) && slices.Contains(worte, "hold") {
+		roh.Art, roh.Orders = artBefehl, []rohBefehl{{Ship: alleSchiff, Order: "hold"}} // „Keiner bewegt sich“
+	}
 	d := &deutung{sinn: roh.Sinn, art: roh.Art, thema: roh.Thema}
+	if d.art == artBefehl && nurVerbot(c.frage) {
+		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}
+	}
 	if d.art != artBefehl && len(c.aenderungen) > 0 && reNeuerung.MatchString(c.frage) {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"}
 	}
@@ -483,7 +489,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		return &deutung{sinn: d.sinn, art: artFrage, thema: thema}
 	}
-	if d.art == artBefehl && reIchTue.MatchString(c.frage) && !reAuchIhr.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+	if d.art == artBefehl && reIchTue.MatchString(c.frage) && !reAuchIhr.MatchString(c.frage) && !reUndIhr.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
 		// „Ich fliege mal zur Station“: Er erzaehlt, was er selbst tut.
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}
 	}
@@ -532,6 +538,12 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	}
 	bedacht := map[string]bool{}
 	dazu := func(s map[string]any, wort, was string) {
+		if wort == "collect" && len(roh.Orders) == 1 && reVerkaufen.MatchString(c.frage) && slices.Contains(worte, "sell") {
+			wort = "sell" // „sein Zeug verticken“
+		}
+		if (wort == "follow" || wort == "protect") && (reNurFeind.MatchString(was) || reJagd.MatchString(c.frage)) && slices.Contains(worte, "attack") {
+			wort = "attack" // einem Piraten fliegt niemand zum Schutz hinterher
+		}
 		if wort == "fly_to" && reNurGraben.MatchString(was) && slices.Contains(worte, "auto_mine") {
 			wort, was = "auto_mine", "" // „zurück zum Eis“
 		}
@@ -617,13 +629,13 @@ var (
 
 const keinBefehl = "nothing"
 
-const nachfassenDe = `Im Weltraumspiel Galaxy Unwritten spricht der Spieler mit dem Funker seiner Schiffe. Welches Schiff soll nach diesem Satz was tun? Spricht er alle an oder nennt er kein Schiff, nimm alle. Erzählt er nur, lobt, schimpft, scherzt oder verbietet er etwas, nimm nothing.
+const nachfassenDe = `Im Weltraumspiel Galaxy Unwritten spricht der Spieler mit dem Funker seiner Schiffe. Welches Schiff soll nach diesem Satz was tun? Spricht er alle an oder nennt er kein Schiff, nimm alle. Soll sich niemand bewegen, ist das hold. Erzählt er nur, lobt, schimpft, scherzt oder verbietet er einen Angriff oder Handel, nimm nothing.
 
 Befehle:
 - nothing: kein Schiff soll etwas Neues tun
 `
 
-const nachfassenEn = `In the space game Galaxy Unwritten the player talks to the radio operator of their ships. Which ship shall do what after this sentence? If they speak to all or name no ship, take all. If they only tell, praise, scold, joke or forbid something, take nothing.
+const nachfassenEn = `In the space game Galaxy Unwritten the player talks to the radio operator of their ships. Which ship shall do what after this sentence? If they speak to all or name no ship, take all. If nobody shall move, that is hold. If they only tell, praise, scold, joke or forbid an attack or trade, take nothing.
 
 Orders:
 - nothing: no ship shall do anything new
@@ -642,7 +654,7 @@ func (c *Controller) klingtNachBefehl(art string) bool {
 	case artBefehl:
 		return true
 	case artPlausch:
-		return reAufforderung.MatchString(c.frage) || reBefehlswort.MatchString(c.frage) && !reIchTue.MatchString(c.frage)
+		return reAufforderung.MatchString(c.frage) || reUndIhr.MatchString(c.frage) || reBefehlswort.MatchString(c.frage) && !reIchTue.MatchString(c.frage)
 	}
 	return false
 }
@@ -682,6 +694,16 @@ var (
 )
 
 var reNurGraben = regexp.MustCompile(`(?i)^\W*(?:(?:zum|zur|zu|ins?|das|die|der|to|the) )*(?:eis|erze?|minen?|bergbau|abbau|ice|ore|mines?|mining)\W*$`)
+
+var (
+	// reUndIhr: „Ich fliege los, bleibt hinter mir“ redet erst von ihm, dann befiehlt er.
+	reUndIhr     = regexp.MustCompile(`(?i)(?:,|\bund|\band)\s+(?:bleibt?|folgt?|kommt?|wartet?|haltet|passt|helft|greift|stay|follow|wait|hold|come|cover)\b`)
+	reVerkaufen  = regexp.MustCompile(`(?i)\b(?:verkauf|vertick|verscherbel|verhöker|versilber)|\bzu geld mach|\bsell(?:s|ing)?\b`)
+	reJagd       = regexp.MustCompile(`(?i)\bnicht (?:entkommen|entwischen)\b|\bdon't let .*\b(?:escape|get away)\b`)
+	reNichtRegen = regexp.MustCompile(`(?i)\b(?:keiner|niemand)\b.*\bbeweg|\bbeweg\w* sich (?:keiner|niemand)\b|\b(?:nobody|no one) moves?\b`)
+)
+
+var reNurFeind = regexp.MustCompile(`(?i)^\W*(?:(?:dem|den|der|die|das|the|that|this|diesen?|diesem) )*(?:raider|pirate?n?|feinde?n?|gegner|angreifer|enem(?:y|ies)|hostiles?|pirates?)\W*$`)
 
 // ortGenannt: Kommt der Ort im Satz oder im Gespraech davor vor, auch verhoert?
 func (c *Controller) ortGenannt(ort string) bool {
