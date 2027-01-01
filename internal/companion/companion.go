@@ -2018,7 +2018,15 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		if !c.istLokal() {
 			c.sucheRegie(args["actions"])
 		}
-		if problem := c.richteAktionen(args); problem != "" {
+		problem := c.richteAktionen(args)
+		if liste, ok := args["actions"].([]any); ok && problem == "" && c.istLokal() {
+			if liste, problem = c.haelteHilfswort(liste); problem == "" {
+				if args["actions"] = liste; len(liste) == 0 {
+					problem = c.t("Der Spruch bestand nur aus einem Versprechen, das niemand hält. Antworte ehrlich, dass keine Schiffe kommen.")
+				}
+			}
+		}
+		if problem != "" {
 			c.erz.festgefahren = c.erz.letzterFehler == problem
 			c.erz.letzterFehler = problem
 			c.protokoll("info", c.t("Der Storyteller verbessert seine Szene: %s", problem))

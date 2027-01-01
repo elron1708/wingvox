@@ -58,6 +58,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Keine Aufträge, die sofort vorbei sind:** Spielt ein Auftrag nur dort, wo du gerade bist, und ohne Gegner, muss der Storyteller ihn ändern.
 - **Storyteller lernt aus Absagen:** Lehnt das Spiel eine ganze Szene ab, erfährt er jetzt den Grund und kann sie verbessern, statt dasselbe noch einmal zu schicken.
 - **Figuren bleiben an ihrem Ort:** Die Flugleitung einer Station meldet sich nicht mehr im Namen einer anderen.
+- **Keine leeren Versprechen auf dem eigenen PC:** Bittest du dort eine Figur um Jäger, sagt sie ehrlich, dass sie keine schicken kann.
 - **Keine Notizen des Storytellers im Funk:** Seine internen Stichworte liest dir keine Figur mehr vor.
 - **Keine wörtlichen Wiederholungen:** Denselben Text schickt dir der Storyteller nicht kurz nacheinander noch einmal.
 
@@ -70,6 +71,7 @@ Getestet in einem nachgestellten Spiel, im echten Spiel noch nicht (Stand 1.1.20
 - **No missions that are over at once:** if a mission only takes place where you already are, and without enemies, the storyteller has to change it.
 - **The storyteller learns from rejections:** if the game rejects a whole scene, it now gets the reason and can correct it instead of sending the same again.
 - **Characters stay in their place:** the traffic control of one station no longer speaks in the name of another.
+- **No empty promises on your own PC:** if you ask a character there for fighters, they honestly say that they cannot send any.
 - **No storyteller notes on the radio:** characters no longer read its internal keywords to you.
 - **No word-for-word repeats:** the storyteller does not send you the same text again shortly afterwards.
 

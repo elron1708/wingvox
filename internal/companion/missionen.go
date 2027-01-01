@@ -613,14 +613,10 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 		gut = append(gut, a)
 	}
 	gut = c.haelteWegwort(c.alsAngebot(gut, time.Now()))
-	if versprichtSchiffe(gut) {
-		if !b.hilfeGefragt {
-			b.hilfeGefragt = true
-			return c.t("Eine Figur verspricht Schiffe als Hilfe, aber es kommt keines. Schick dieselbe Szene noch einmal und hol die Schiffe im selben act mit spawn in den Sektor des Spielers oder schick vorhandene mit order. Oder lass das Versprechen weg.")
-		}
-		gut = ohneHilfsversprechen(gut)
+	gut, problem = c.haelteHilfswort(gut)
+	if problem != "" {
+		return problem
 	}
-	b.hilfeGefragt = false
 	if len(liste) > 0 {
 		args["actions"] = gut
 	}
@@ -628,6 +624,21 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 		return strings.Join(b.bemerkt, " ")
 	}
 	return ""
+}
+
+// haelteHilfswort: Wer Schiffe verspricht, muss sie schicken. Beim zweiten Mal
+// entfaellt das Versprechen. Gilt fuer jedes Modell, auch auf dem eigenen PC.
+func (c *Controller) haelteHilfswort(aktionen []any) ([]any, string) {
+	b := &c.erz.missionen
+	if versprichtSchiffe(aktionen) {
+		if !b.hilfeGefragt {
+			b.hilfeGefragt = true
+			return aktionen, c.t("Eine Figur verspricht Schiffe als Hilfe, aber es kommt keines. Schick dieselbe Szene noch einmal und hol die Schiffe im selben act mit spawn in den Sektor des Spielers oder schick vorhandene mit order. Oder lass das Versprechen weg.")
+		}
+		aktionen = ohneHilfsversprechen(aktionen)
+	}
+	b.hilfeGefragt = false
+	return aktionen, ""
 }
 
 // anredeRichten: Im Beispiel des Spiels heisst der Spieler „Wayfarer“, und so

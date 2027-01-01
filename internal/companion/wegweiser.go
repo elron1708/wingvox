@@ -234,7 +234,7 @@ func heileListe(s string) any {
 }
 
 // reHilfeVersprochen: Die Flugleitung schickte „zwei Caldera-Jäger“, die es nie gab.
-var reHilfeVersprochen = regexp.MustCompile(`(?i)(?:ich|wir)\s+(?:schicke?n?|entsende?n?|sende?n?)\b[^.!?]{0,50}(?:verstärkung|jäger|schiffe?|geschwader|patrouille|eskorte|geleitschutz|hilfe|unterstützung)|(?:verstärkung|jäger|geschwader|patrouille|eskorte)\b[^.!?]{0,40}(?:unterwegs|auf dem weg|begleite[nt]|trifft|treffen)|(?:i am|i'm|we are|we're|i'll|we'll|i|we)\s+(?:send(?:ing)?|dispatch(?:ing)?)\b[^.!?]{0,50}(?:reinforcements?|fighters?|ships?|wing|patrol|escort|help|support|backup)|(?:reinforcements?|fighters|backup|escort)\b[^.!?]{0,40}(?:on (?:the|their|its) way|en route|inbound)`)
+var reHilfeVersprochen = regexp.MustCompile(`(?i)(?:ich|wir)\s+(?:schicke?n?|entsende?n?|sende?n?)\b[^.!?]{0,50}(?:verstärkung|jäger|schiffe?|geschwader|patrouille|eskorte|geleitschutz|hilfe|unterstützung)|(?:verstärkung|jäger|geschwader|patrouille|eskorte)\b[^.!?]{0,40}(?:unterwegs|auf dem weg|begleite[nt]|trifft|treffen)|(?:ich|wir)\s+(?:schicke?n?|sende?n?)\s+(?:(?:dir|euch|ihnen)\s+)?(?:sie|welche|jemanden)\b[^.!?]{0,20}[.!]|\bsie (?:sind|kommen)\b[^.!?]{0,20}auf dem weg zu (?:dir|euch|ihnen)|(?:i am|i'm|we are|we're|i'll|we'll|i|we)\s+(?:send(?:ing)?|dispatch(?:ing)?)\b[^.!?]{0,50}(?:reinforcements?|fighters?|ships?|wing|patrol|escort|help|support|backup)|(?:reinforcements?|fighters|backup|escort)\b[^.!?]{0,40}(?:on (?:the|their|its) way|en route|inbound)`)
 
 func versprichtSchiffe(aktionen []any) (ja bool) {
 	for _, el := range aktionen {
