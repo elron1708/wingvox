@@ -91,3 +91,17 @@ func TestMissionsdrangInDerPause(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+func TestHilfeKommtOderWirdNichtVersprochen(t *testing.T) {
+	versprechen := `{"actions":[{"do":"call","person":"st7_control","text":"Halten Sie die Stellung. Ich schicke Verstärkung, zwei Caldera-Jäger begleiten Sie. Bleiben Sie wachsam."}]}`
+	s, anfragen, _ := spieleMissionen(t, false, []string{missionFehlt, `{"ok":true,"events":[{"message":"1","answer":"Hilfe!"}]}`}, versprechen, versprechen)
+	if len(s.akte) != 1 || strings.Contains(s.akte[0], "Verstärkung") {
+		t.Fatalf("%q", s.akte)
+	}
+	nennt(t, s.akte[0], "Halten Sie die Stellung.", "Bleiben Sie wachsam.")
+	nennt(t, alleNachrichten(anfragen[1]), "verspricht Schiffe")
+	mit := strings.Replace(versprechen, `"actions":[`, `"actions":[{"do":"spawn","faction":"Caldera","class":"Kestrel","count":2,"sector":2},`, 1)
+	if s, _, _ = spieleMissionen(t, false, []string{missionFehlt}, mit); len(s.akte) != 1 || !strings.Contains(s.akte[0], "Verstärkung") {
+		t.Fatalf("%q", s.akte)
+	}
+}

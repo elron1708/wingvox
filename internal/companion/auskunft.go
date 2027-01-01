@@ -189,7 +189,7 @@ func (c *Controller) handelsnotiz() string {
 	if !reGeschaeft.MatchString(c.frage) && !rePreisfrage.MatchString(c.frage) {
 		return ""
 	}
-	return "\n" + c.t("Preise, Einnahmen und frühere Geschäfte der Schiffe zeigt das Spiel den Begleitern nicht. Die Zahlen oben sind Stückzahlen.")
+	return "\n" + c.t("Die Zahlen oben sind Stückzahlen, keine Einnahmen und keine Preise.")
 }
 
 // meintEigenes: „mein Schiff“ ist das, in dem der Spieler sitzt, ausser er nennt

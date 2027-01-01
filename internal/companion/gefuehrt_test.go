@@ -33,6 +33,9 @@ func (m *drehbuchModell) Chat(_ context.Context, r provider.Request) (*provider.
 		return &provider.Response{Text: "trocken, knapp"}, nil
 	}
 	i := len(m.anfragen)
+	if strings.Contains(string(r.Format), `"required":["order","ships"]`) && (i >= len(m.antworten) || m.antworten[i] == nil || !strings.HasPrefix(m.antworten[i].Text, "{")) {
+		return &provider.Response{}, nil // zweites Lesen, im Drehbuch nicht vorgesehen
+	}
 	r.Messages = append([]provider.Message(nil), r.Messages...)
 	m.anfragen = append(m.anfragen, r)
 	if i < len(m.fehler) && m.fehler[i] != nil {

@@ -312,6 +312,15 @@ func text(t string) *mcp.ToolResult {
 	return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: t}}}
 }
 
+func ohneAntwort(rufe []Ruf) bool {
+	for _, r := range rufe {
+		if strings.Contains(fmt.Sprint(r), companion.NichtVerstanden) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *spiel) CallTool(ctx context.Context, name string, args map[string]any) (*mcp.ToolResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -321,7 +330,7 @@ func (s *spiel) CallTool(ctx context.Context, name string, args map[string]any) 
 	case "wait":
 		if s.nr >= 0 && s.nr < len(s.aufgaben) {
 			a := s.aufgaben[s.nr]
-			s.bericht.Ergebnisse = append(s.bericht.Ergebnisse, Ergebnis{Aufgabe: a.name, Richtig: a.richtig(s.rufe), Sekunden: time.Since(s.beginn).Seconds(), Rufe: s.rufe})
+			s.bericht.Ergebnisse = append(s.bericht.Ergebnisse, Ergebnis{Aufgabe: a.name, Richtig: a.richtig(s.rufe) && !ohneAntwort(s.rufe), Sekunden: time.Since(s.beginn).Seconds(), Rufe: s.rufe})
 		}
 		s.nr++
 		if s.nr >= len(s.aufgaben) {

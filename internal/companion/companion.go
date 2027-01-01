@@ -142,7 +142,13 @@ type Controller struct {
 	istAssistent        bool
 	crew                *Crew
 	vorgabe             *deutung // vom Kollegen schon verstanden
-	nurHilfe            bool     // nur antworten, wenn es eine Frage zum Spiel ist
+	lese                *lesehilfe
+	nachhaken           *nachfrage // wartet auf die Antwort des Spielers
+	ortsfrage           ortsfrage
+	thema               string // worum es in der letzten Frage ging
+	themaWann           time.Time
+	flieht              bool // Dauerbefehl: unter Beschuss in Sicherheit
+	nurHilfe            bool // nur antworten, wenn es eine Frage zum Spiel ist
 	spruchNr            string
 	abgegeben           bool // der Helfer antwortet
 	festerBefehl        bool // Wingvox gibt ihn selbst, nicht das Modell
@@ -759,6 +765,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 			!(ungefragt && spart && c.sparWartet(c.klasse, ereignis, jetzt))
 		if c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName) {
 			c.rettetSchiffe(ctx, tools, ereignis, jetzt)
+			c.fliehtVorBeschuss(ctx, tools, ereignis, jetzt)
 			c.pruefeRueckrufe(ctx, tools, ereignis, jetzt)
 			c.schickeZurueck(ctx, tools, jetzt)
 			c.fliegeAuftraege(ctx, tools, jetzt)
@@ -769,7 +776,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		gefuehrt := c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName)
 		if gefuehrt && !c.aktuelleAnfrageChat {
 			// Diese Meldungen kosten keine Anfrage und halten ihre eigenen Pausen ein.
-			if c.meldeUebergabe(ctx, tools, ereignis) {
+			if c.meldeUebergabe(ctx, tools, ereignis) || c.meldeFest(ctx, tools, ereignis, jetzt) {
 				continue
 			}
 			if c.meldeBeobachtung(ctx, tools, ereignis, jetzt) {
@@ -929,6 +936,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		history, err = c.modellTurn(ctx, history, modellTools, tools)
 		if n := len(history); err == nil && c.funk.modell != nil && time.Now().Before(c.pauseBis) && (n == 0 || history[n-1].Role == "user") {
 			err = c.funke(ctx, tools, ereignis) // der Dienst fiel aus, bevor jemand geantwortet hat
+		}
+		if gefuehrt && c.frage != "" && err == nil && ctx.Err() == nil && c.sprueche == 0 && !c.gehandelt && c.spielFehler == "" {
+			c.sprich(ctx, tools, c.t(NichtVerstanden)) // nie schweigen
 		}
 		if gefuehrt {
 			history = vergissLage(history, nachricht, c.frage, c.sprueche > 0 || c.gehandelt)

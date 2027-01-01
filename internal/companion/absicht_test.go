@@ -1,0 +1,177 @@
+package companion
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"galaxyspar/internal/config"
+	"galaxyspar/internal/mcp"
+)
+
+// flotteBei baut einen Begleiter mit Kampfschiff, Miner und Haendler.
+func flotteBei(t *testing.T, antworten map[string]string, deutungen ...string) (*Controller, *[]string, *[]string, func(string) string) {
+	t.Helper()
+	var befehle, gesagt []string
+	warner.wer, warner.bis = nil, time.Time{}
+	c, err := New(config.Config{Anbieter: "ollama", Modell: "x", BegleiterName: "Nova"}, &customCallHost{callFn: func(name string, args map[string]any) (*mcp.ToolResult, error) {
+		switch name {
+		case "say":
+			gesagt = append(gesagt, fmt.Sprint(args["text"]))
+		case "order":
+			befehle = append(befehle, fmt.Sprint(args["order"], " ", args["ship"]))
+		case "options":
+			name = fmt.Sprint(args["about"])
+		}
+		if a := antworten[name]; a != "" {
+			return textErgebnis(a), nil
+		}
+		return textErgebnis(`{"ok":true}`), nil
+	}}, &drehbuchModell{deutungen: deutungen})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SetzeKonfigurationspfad(t.TempDir() + "/config.json")
+	c.buch.lerne(`{"led_ships":[{"id":1,"name":"Miner 1","sector_name":"Varna"},{"id":2,"name":"Autohändler 1","order":"Auto-Handel","doing":"Nach Varna: kauft 59 Eis"},{"id":3,"name":"Kestrel","sector_name":"Varna","shield":40}],"player_ship":{"id":99,"name":"Tempest 1","sector_name":"Ostukar"}}`)
+	tools := []mcp.Tool{{Name: "say"}, {Name: "state"}, {Name: "map"}, spielOrderGanz, {Name: "options", Description: "about: finance, ship_orders"}}
+	return c, &befehle, &gesagt, func(satz string) string {
+		vorher := len(gesagt)
+		c.frage, c.aktuelleAnfrageChat, c.lastEvent, c.gegeben, c.deut, c.sprueche = satz, true, time.Now(), nil, nil, 0
+		c.beantworte(context.Background(), tools, `{"events":[{"event":"chat"}]}`)
+		return strings.Join(gesagt[vorher:], "|")
+	}
+}
+
+const alleHandeln = `{"sinn":"mehr verdienen","art":"order","thema":"other","orders":[{"ship":"Miner 1","order":"auto_trade"},{"ship":"Autohändler 1","order":"auto_trade"}]}`
+
+func TestJederVerdientMitSeinerArbeit(t *testing.T) {
+	_, befehle, _, sag := flotteBei(t, nil, alleHandeln)
+	sag("holt raus was geht")
+	if fmt.Sprint(*befehle) != "[auto_mine 1]" { // der Haendler handelt schon
+		t.Errorf("%v", *befehle)
+	}
+}
+
+func TestFliehenUndHerkommen(t *testing.T) {
+	_, befehle, gesagt, sag := flotteBei(t, nil, `{"sinn":"fliehen","art":"order","thema":"other","orders":[{"ship":"Kestrel","order":"retreat"}]}`)
+	sag("nichts wie weg und dann zu mir")
+	if fmt.Sprint(*befehle) != "[follow 3]" || !strings.Contains(fmt.Sprint(*gesagt), "Kestrel ist noch in Varna") {
+		t.Errorf("%v %q", *befehle, *gesagt)
+	}
+}
+
+func TestFrageIstKeinBefehl(t *testing.T) {
+	_, befehle, _, sag := flotteBei(t, nil, `{"sinn":"herkommen","art":"order","thema":"other","orders":[{"ship":"all","order":"herkommen"}]}`)
+	sag("sind alle Mann bei mir?")
+	if len(*befehle) != 0 {
+		t.Errorf("%v", *befehle)
+	}
+}
+
+func TestFragtNachUndMerktSichDieAntwort(t *testing.T) {
+	unklar := `{"sinn":"?","art":"order","thema":"other","orders":[{"ship":"Kestrel","order":"attack"}]}`
+	c, befehle, _, sag := flotteBei(t, nil, unklar, `{"sinn":"beschützen","art":"order","thema":"other","orders":[{"ship":"Kestrel","order":"protect"}]}`, unklar)
+	if got := sag("Kestrel zeig mal Zähne"); got != "Meinst du, die Schiffe sollen angreifen?" || len(*befehle) != 0 {
+		t.Fatalf("%q %v", got, *befehle)
+	}
+	sag("nein, beschützen")
+	if fmt.Sprint(*befehle) != "[protect 3]" {
+		t.Fatalf("%v", *befehle)
+	}
+	if g, _ := c.gelerntZu("Kestrel zeig mal Zähne"); g.Befehl != "protect" {
+		t.Fatalf("nicht gelernt: %+v", g)
+	}
+	sag("Kestrel zeig mal Zähne")
+	if fmt.Sprint(*befehle) != "[protect 3 protect 3]" {
+		t.Errorf("fragt noch einmal: %v", *befehle)
+	}
+	c, befehle, _, sag = flotteBei(t, nil, unklar)
+	sag("Kestrel zeig mal Zähne")
+	if got := sag("nein"); got != "Gut, dann ändere ich nichts." || len(*befehle) != 0 {
+		t.Errorf("%q %v", got, *befehle)
+	}
+	if c.nachhaken != nil {
+		t.Error("fragt ewig weiter")
+	}
+}
+
+func TestStationFuerRaketenUndNachfrage(t *testing.T) {
+	karte := map[string]string{"map": `{"map":{"sectors":[{"id":1,"name":"Ostukar","jumps":0,"stations":[{"id":7,"name":"Ostukar Außenposten"}]},{"id":2,"name":"Varna","jumps":1,"stations":[{"id":8,"name":"Varna-Werft"}]}]}}`}
+	_, _, _, sag := flotteBei(t, karte)
+	for _, s := range []string{"wo kann ich in der nähe raketen kaufen", "ja welche station", "WELCHE?"} {
+		if got := sag(s); !strings.Contains(got, "Ostukar Außenposten, hier im Sektor") {
+			t.Errorf("%s: %q", s, got)
+		}
+	}
+}
+
+func TestGewinnUndSchiffsbau(t *testing.T) {
+	_, _, _, sag := flotteBei(t, map[string]string{
+		"finance":     `{"ok":true,"finance":{"hours":6,"ships":[{"ship":2,"name":"Autohändler 1","earned":52000,"spent":30500,"an_hour":3583}]}}`,
+		"ship_orders": `{"ok":true,"ship_orders":[{"class":"Kestrel","percent":40,"missing":{"hull_parts":12},"seconds_left":600}]}`,
+	})
+	for satz, soll := range map[string]string{
+		"profit?":                              "Autohändler 1: eingenommen 52.000, ausgegeben 30.500, Gewinn 21.500, je Stunde 3.583",
+		"wie viel habt ihr schon eingenommen?": "Gewinn 21.500",
+		"wie weit sind die schiffe im bau?":    "Kestrel: 40 Prozent fertig",
+	} {
+		if got := sag(satz); !strings.Contains(got, soll) {
+			t.Errorf("%s: %q", satz, got)
+		}
+	}
+	_, _, _, sag = flotteBei(t, map[string]string{"finance": `{"ok":false,"error":"no"}`})
+	if got := sag("profit?"); strings.Contains(got, "Gewinn") {
+		t.Errorf("erfunden: %q", got)
+	}
+}
+
+func TestBeiBeschussFliehen(t *testing.T) {
+	c, befehle, gesagt, sag := flotteBei(t, nil)
+	schuss := `{"events":[{"event":"under_fire","ship":1,"name":"Miner 1"}]}`
+	tools := []mcp.Tool{{Name: "say"}, spielOrderGanz}
+	c.aktuelleAnfrageChat = false
+	c.fliehtVorBeschuss(context.Background(), tools, schuss, time.Now())
+	sag("wenn ihr angegriffen werdet immer fliehen")
+	c.aktuelleAnfrageChat = false
+	c.fliehtVorBeschuss(context.Background(), tools, schuss, time.Now())
+	c.fliehtVorBeschuss(context.Background(), tools, schuss, time.Now())
+	if fmt.Sprint(*befehle) != "[retreat 1]" || !strings.Contains(fmt.Sprint(*gesagt), "Miner 1 wird beschossen") {
+		t.Errorf("%v %q", *befehle, *gesagt)
+	}
+	sag("bei beschuss nicht mehr immer fliehen")
+	if c.flieht {
+		t.Error("gilt weiter")
+	}
+}
+
+func TestFesteMeldungenNurEinmal(t *testing.T) {
+	c, _, gesagt, _ := flotteBei(t, nil)
+	d, _, auch, _ := flotteBei(t, nil)
+	d.cfg.BegleiterName = "RED"
+	crew := NeueCrew()
+	c.crew, d.crew = crew, crew
+	ev := `{"events":[{"id":285,"title":"Lage melden","ended":"done","reward":"3.000 Cr","event":"mission_over"}]}`
+	weg := `{"events":[{"ship":3,"name":"Kestrel","event":"ship_lost"},{"taken_back":[{"ship":99}],"event":"trust"}]}`
+	for _, e := range []string{ev, weg} {
+		for _, x := range []*Controller{c, d} {
+			if !x.meldeFest(context.Background(), []mcp.Tool{{Name: "say"}}, e, time.Now()) {
+				t.Error("nicht erledigt")
+			}
+		}
+	}
+	if got := strings.Join(*gesagt, "|"); got != "Der Auftrag „Lage melden“ ist geschafft, Belohnung: 3.000 Credits.|Wir haben verloren: Kestrel." || len(*auch) != 0 {
+		t.Errorf("%q %q", got, *auch)
+	}
+}
+
+func TestZuVieleAnrufeWerdenNachrichten(t *testing.T) {
+	c, _, _, _ := flotteBei(t, nil)
+	if c.missionsHinweis(`the player wants calls out of the blue only so often (calls): the next may come in 408 seconds. Write it (message)`) == "" || time.Until(c.erz.missionen.anrufAb) < 400*time.Second {
+		t.Fatal("Pause nicht gemerkt")
+	}
+	if n := c.alsNachricht(map[string]any{"do": "call", "person": "x", "text": "Hallo", "regard_by": 3}); n["do"] != "message" || n["text"] != "Hallo" {
+		t.Errorf("%v", n)
+	}
+}

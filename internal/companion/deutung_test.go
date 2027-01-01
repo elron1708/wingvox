@@ -21,6 +21,37 @@ type satzProbe struct{ satz, soll string }
 // Abstimmen, seit 1.5.29 auch „vergleich“ und „andere“. „zuletzt“ und „neujahr“ sind
 // nur zum Messen da: nicht darauf hin verbessern.
 var satzProben = map[string][]satzProbe{
+	// Fuer 1.5.29 neu geschrieben, vor dem Messen von niemandem benutzt.
+	"absicht": {
+		{"ey macht mal ordentlich Kohle", "a=arbeit b=arbeit m=arbeit"},
+		{"Ich will Umsatz sehen, Leute", "a=arbeit b=arbeit m=arbeit"},
+		{"schmeißt den Laden wieder an", "a=arbeit b=arbeit m=arbeit"},
+		{"klebt an mir wie Kaugummi", "a=follow b=follow m=follow"},
+		{"Autohändler 1 spielt mal meinen Bodyguard", "a=protect"},
+		{"beide Händler ab ins Trockene, da kommt was", "a=retreat b=retreat"},
+		{"Magpie Füße stillhalten", "m=hold"},
+		{"alle man zu mir aber zackig", "a=herkommen b=herkommen m=herkommen"},
+		{"die Magpie klappert, lass das mal richten", "m=repair"},
+		{"Autohändler 2 braucht neue Patronen", "b=rearm"},
+		{"Magpie, hau die Spitzhacke ins Eis", "m=auto_mine"},
+		{"könntet ihr eventuell ein Auge auf mich haben", "a=protect b=protect m=protect"},
+		{"Feierabend für Autohändler 1, der soll stehen bleiben", "a=hold"},
+		{"werd den Kram im Bauch los, Autohändler 2", "b=sell"},
+		{"lohnt sich das Ganze überhaupt?", "frage"},
+		{"was spült der Handel so rein", "frage"},
+		{"lebt ihr noch?", "frage"},
+		{"sind die zwei Händler schon da?", "frage"},
+		{"boah das war knapp eben", "plausch"},
+		{"bist ne gute Seele", "plausch"},
+		{"nicht schießen, das sind Freunde", "plausch"},
+		{"ich glaub ich geh gleich pennen", "plausch"},
+		{"autohandler 1 kom zu mri", "a=herkommen"},
+		{"schütze mcih autohändlr 2", "b=protect"},
+		{"get those traders earning again", "a=arbeit b=arbeit"},
+		{"everybody on my tail please", "a=follow b=follow m=follow"},
+		{"magpie, back off, too hot there", "m=retreat"},
+		{"how's business going?", "frage"},
+	},
 	"bekannt": {
 		{"Lasst die Magpies wieder handeln, die sollen ihre eigentliche Handelsaufgabe wieder aufnehmen.", "m=auto_trade"},
 		{"Autohändler 1 an die Arbeit.", "a=arbeit"},
@@ -307,7 +338,7 @@ func TestVerstehtFreieSaetze(t *testing.T) {
 	}
 	// Gleichwertig: Beides laesst das Schiff genau das tun, was gemeint war.
 	gleich := strings.NewReplacer("m=arbeit", "m=auto_mine", "s=arbeit", "s=auto_mine", "a=arbeit", "a=auto_trade", "b=arbeit", "b=auto_trade", "f=arbeit", "f=auto_trade")
-	richtig, still, gesamt := 0, 0, 0
+	richtig, still, gesamt, unnoetig, gerettet := 0, 0, 0, 0, 0
 	nur := regexp.MustCompile(os.Getenv("WINGVOX_NUR")) // nur Saetze, auf die das passt
 	beginn := time.Now()
 	for _, p := range satzProben[probe] {
@@ -323,16 +354,26 @@ func TestVerstehtFreieSaetze(t *testing.T) {
 			d = &deutung{}
 		}
 		ist := d.kurz()
+		n := c.liesGegen(context.Background(), d)
 		redet := func(s string) bool { return s == "frage" || s == "plausch" }
 		if gleich.Replace(ist) == gleich.Replace(p.soll) || redet(ist) && redet(p.soll) {
 			richtig++
+			if n != nil {
+				unnoetig++
+				t.Logf("fragt unnötig: %s: %s", p.satz, n.frage)
+			}
 			if ist != p.soll && redet(ist) {
 				still++
 			}
 			continue
 		}
+		if n != nil {
+			gerettet++
+			t.Logf("fragt zu Recht: %s: %s", p.satz, n.frage)
+		}
 		t.Logf("FALSCH %s: soll %s, ist %s (%s) %v", p.satz, p.soll, ist, d.sinn, d.umgedeutet)
 	}
+	t.Logf("nachgefragt: %d unnötig, %d zu Recht", unnoetig, gerettet)
 	t.Logf("%s, %s: %d von %d richtig, davon %d mit Frage und Plaudern vertauscht, %.1f s je Satz", modell, probe, richtig, gesamt, still, time.Since(beginn).Seconds()/float64(max(gesamt, 1)))
 }
 

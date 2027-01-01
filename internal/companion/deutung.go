@@ -275,7 +275,7 @@ var reFragtSinn = regexp.MustCompile(`(?i)\b(?:fragt|frage|wie ?viele?|wissen|as
 // deute fragt das Modell, was der Spieler will. nil heisst: keine brauchbare
 // Antwort, dann gilt der alte Weg.
 func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
-	d := c.deuteSatz(ctx, tools)
+	d := c.passeAn(c.deuteSatz(ctx, tools))
 	if d == nil || d.art != artBefehl {
 		if g := c.nurGeleit(tools); g != nil {
 			return g
@@ -419,6 +419,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	}
 	text += c.lernHinweis(c.frage)
 	text += "\n" + c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400))
+	c.lese = &lesehilfe{arten, liste1, text}
 	antwort := c.kurzeAnfrage(ctx, "verstehen", system, text, schema, 160+45*len(auswahl)) // je Schiff eine Zeile
 	var roh struct {
 		Sinn   string      `json:"sinn"`
@@ -816,6 +817,11 @@ var ohneAngaben = map[string]bool{
 func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis string) (antwort string, erledigt bool) {
 	_, hatSay := FindeTool(tools, "say")
 	_, hatOrder := FindeTool(tools, "order")
+	if hatSay && hatOrder && c.vorgabe == nil {
+		if text := c.fluchtregel(); text != "" {
+			return c.sprich(ctx, tools, text), true
+		}
+	}
 	if !hatSay || !hatOrder || c.mehrereFunksprueche(ereignis) || reBedingung.MatchString(c.frage) && !istFrage(c.frage) {
 		return "", false
 	}
@@ -846,10 +852,25 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return c.sprich(ctx, tools, c.berichtUeber(c.gefuehrteListe())), true
 		}
 	}
-	if c.fragtNachReparatur() {
-		c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "game"}
-		text := c.reparaturAuskunft(ctx, tools)
-		return c.sprich(ctx, tools, text), true
+	for _, auskunft := range []func() string{
+		func() string { return c.stationsAuskunft(ctx, tools, time.Now()) },
+		func() string {
+			if !c.fragtNachGewinn() {
+				return ""
+			}
+			return c.gewinnAuskunft(ctx, tools)
+		},
+		func() string {
+			if !c.fragtNachSchiffsbau() {
+				return ""
+			}
+			return c.bauAuskunft(ctx, tools)
+		},
+	} {
+		if text := auskunft(); text != "" {
+			c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "game"}
+			return c.sprich(ctx, tools, text), true
+		}
 	}
 	c.frage = ohneKorrekturwort(ganz)
 	var d *deutung
@@ -859,7 +880,25 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	} else if fragtNachNamen(ganz) {
 		d = &deutung{art: artPlausch} // steht in keinem Handbuch
 	} else {
-		d = c.wendeGelerntesAn(c.deute(ctx, tools))
+		lies := func() *deutung { return c.beimThema(c.wendeGelerntesAn(c.deute(ctx, tools)), time.Now()) }
+		var fertig bool
+		warOffen := c.nachhaken != nil
+		if d, fertig = c.loeseNachfrage(lies, time.Now()); fertig {
+			c.frage = ganz
+			c.deut = &deutung{sinn: c.frage, art: artPlausch}
+			return c.sprich(ctx, tools, c.t("Gut, dann ändere ich nichts.")), true
+		}
+		if d == nil {
+			d = lies()
+		}
+		if !warOffen {
+			if n := c.liesGegen(ctx, d); n != nil {
+				c.frage, c.nachhaken = ganz, n
+				c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+				c.protokoll("info", c.t("Nicht sicher verstanden, darum fragt er nach: %s", n.frage))
+				return c.sprich(ctx, tools, n.frage), true
+			}
+		}
 	}
 	if d != nil && d.art == artBefehl && nurVerbot(c.frage) {
 		d.art, d.auftraege = artPlausch, nil
@@ -996,12 +1035,13 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			bericht = c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
 		}
 		var spruch string
-		if sicher := strings.Join(fakten, " "); sicher != "" && lokal.FesteBestaetigung(c.model.ActiveModel()) {
+		heikles := slices.ContainsFunc(d.gegeben, func(a auftrag) bool { return a.befehl == "retreat" })
+		if sicher := strings.Join(fakten, " "); sicher != "" && (heikles || len(nein) > 0 || lokal.FesteBestaetigung(c.model.ActiveModel())) {
 			spruch = vorgelesen(sicher)
 		} else {
 			spruch = c.redeInRolle(ctx, sicher, bericht, namen...)
 		}
-		return c.sprich(ctx, tools, strings.TrimSpace(spruch+" "+strings.Join(laeuft, " "))), true
+		return c.sprich(ctx, tools, strings.TrimSpace(spruch+" "+c.nochUnterwegs(d)+" "+strings.Join(laeuft, " "))), true
 	case artFrage:
 		c.gelesen = nil
 		if text := c.fertigeAntwort(ctx, tools, c.themaZu(d.thema)); text != "" {
@@ -1031,6 +1071,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			sicher := gesprochen(fakten)
 			if namen := c.ueberblick(sicher); namen != "" {
 				return c.redeUeberAlle(ctx, sicher, namen)
+			}
+			if c.themaZu(d.thema) == "screen" {
+				sicher = c.t("Das kann ich auf deinem Bildschirm gerade nicht erkennen.") // nie Rohtext vorlesen
 			}
 			if sicher == "" {
 				sicher = c.t("Das finde ich im Handbuch nicht.")

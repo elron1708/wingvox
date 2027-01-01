@@ -658,6 +658,11 @@ func (b *bordbuch) gewohnteArbeit(s map[string]any) string {
 	if a := arbeitAus(fmt.Sprint(s["name"])); a != "" {
 		return a
 	}
+	for _, art := range schiffsgruppen {
+		if art.schiff.MatchString(textFeld(s, "name")) {
+			return art.befehl // „Miner 1“
+		}
+	}
 	return "continue"
 }
 

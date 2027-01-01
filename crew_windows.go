@@ -28,7 +28,7 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 	if err != nil {
 		return nil, err
 	}
-	g := &crewGroup{model: m}
+	g := &crewGroup{model: m, spr: cfg.Sprache}
 	var haushalt *companion.Haushalt
 	if cfg.Anbieter != "ollama" {
 		stand, lerr := config.Load(a.cfgPath)

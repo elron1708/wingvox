@@ -272,3 +272,49 @@ func (c *Controller) ohneMissionsdrang(nachricht string, jetzt time.Time) string
 	}
 	return reMissionsdrang.ReplaceAllString(nachricht, fmt.Sprintf("but not now: the player wants a pause, no mission for the next %d minutes, go on with the story without one", int(rest/time.Minute)+1))
 }
+
+var reSatz = regexp.MustCompile(`[^.!?]+[.!?]*\s*`)
+
+// ohneHilfsversprechen streicht Saetze, die niemand haelt. Bleibt nichts uebrig,
+// entfaellt der ganze Funkspruch.
+func ohneHilfsversprechen(aktionen []any) []any {
+	out := make([]any, 0, len(aktionen))
+	for _, el := range aktionen {
+		a, _ := el.(map[string]any)
+		if do := strings.ToLower(textFeld(a, "do")); (do == "call" || do == "message") && reHilfeVersprochen.MatchString(textFeld(a, "text")) {
+			rest := ""
+			for _, satz := range reSatz.FindAllString(textFeld(a, "text"), -1) {
+				if !reHilfeVersprochen.MatchString(satz) {
+					rest += satz
+				}
+			}
+			if rest = strings.TrimSpace(rest); rest == "" {
+				continue
+			}
+			a = kopie(a)
+			a["text"] = rest
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+// Ungefragte Anrufe laesst der Spieler nur alle paar Minuten zu. Das Spiel raet
+// selbst zu einer Nachricht, das Modell rief trotzdem immer wieder an.
+var reAnrufpause = regexp.MustCompile(`calls out of the blue only so often.*?may come in (\d+) seconds`)
+
+func (c *Controller) alsNachricht(a map[string]any) map[string]any {
+	if strings.ToLower(textFeld(a, "do")) != "call" || textFeld(a, "text") == "" || a["put_through_by"] != nil || a["holds_fire"] != nil {
+		return a
+	}
+	n := map[string]any{"do": "message"}
+	for _, k := range []string{"text", "choices", "open", "seconds", "person", "from"} {
+		if a[k] != nil {
+			n[k] = a[k]
+		}
+	}
+	if f := c.erz.findeFigur(textFeld(a, "person")); f != nil && f.name != "" && n["from"] == nil {
+		n["from"] = f.name
+	}
+	return n
+}

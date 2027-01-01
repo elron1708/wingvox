@@ -31,6 +31,9 @@ type missionsbuch struct {
 	gefragt bool                      // schon einmal nach dem fehlenden Ort gefragt
 	takt    missionstakt              // siehe missionstakt.go
 	ziel    geschichtsziel            // siehe wegweiser.go
+
+	anrufAb      time.Time // vorher nimmt das Spiel keinen ungefragten Anruf an
+	hilfeGefragt bool      // die Figur hatte Schiffe versprochen, aber keine geschickt
 }
 
 type spielauftrag struct{ id, titel, schiff string }
@@ -493,6 +496,9 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 				}
 			}
 		}
+		if time.Now().Before(b.anrufAb) {
+			a = c.alsNachricht(a)
+		}
 		if slices.Contains(wegworte, strings.ToLower(textFeld(a, "do"))) {
 			weg, ok := b.alsWegweiser(a)
 			if !ok {
@@ -539,8 +545,13 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 	}
 	gut = c.haelteWegwort(gut)
 	if versprichtSchiffe(gut) {
-		b.bemerkt = append(b.bemerkt, c.t("Eine Figur hat Schiffe als Hilfe versprochen, aber es kommt keines. Hol sie jetzt mit spawn in den Sektor des Spielers oder schick vorhandene mit order."))
+		if !b.hilfeGefragt {
+			b.hilfeGefragt = true
+			return c.t("Eine Figur verspricht Schiffe als Hilfe, aber es kommt keines. Schick dieselbe Szene noch einmal und hol die Schiffe im selben act mit spawn in den Sektor des Spielers oder schick vorhandene mit order. Oder lass das Versprechen weg.")
+		}
+		gut = ohneHilfsversprechen(gut)
 	}
+	b.hilfeGefragt = false
 	if len(liste) > 0 {
 		args["actions"] = gut
 	}
@@ -566,6 +577,11 @@ func (c *Controller) anredeRichten(a map[string]any) {
 }
 
 func (c *Controller) missionsHinweis(ergebnis string) (text string) {
+	if m := reAnrufpause.FindStringSubmatch(ergebnis); m != nil {
+		sek, _ := strconv.Atoi(m[1])
+		c.erz.missionen.anrufAb = time.Now().Add(time.Duration(sek) * time.Second)
+		text += "\n" + c.t("Hinweis von Wingvox: Der Anruf kam nicht an. Schick denselben Text jetzt als message statt call.")
+	}
 	for _, z := range c.erz.missionen.bemerkt {
 		text += "\n" + c.t("Hinweis von Wingvox: %s", z)
 	}
