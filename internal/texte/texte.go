@@ -1020,7 +1020,7 @@ var englisch = map[string]string{
 	"Sektor %s":                  "Sector %s",
 	"(hier ist der Spieler)":     "(the player is here)",
 	"gehört: %s":                 "owner: %s",
-	"Stationen: %s":              "stations: %s",
+	"Stationen zum Andocken: %s": "stations to dock at: %s",
 	"Feinde in Sicht (%d): %s":   "enemies in sight (%d): %s",
 	"keine Feinde in Sicht":      "no enemies in sight",
 	"gerade eben":                "just now",

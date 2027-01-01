@@ -1111,7 +1111,10 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			bericht = c.t("Das geschieht jetzt: %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
 		}
 		var spruch string
-		heikles := slices.ContainsFunc(d.gegeben, func(a auftrag) bool { return a.befehl == "retreat" || a.befehl == "sell" })
+		heikles := slices.ContainsFunc(d.gegeben, func(a auftrag) bool {
+			return slices.Contains([]string{"retreat", "sell", "repair", "repair_modules", "rearm"}, a.befehl)
+		}) ||
+			!(&deutung{auftraege: d.gegeben}).einBefehl() // mehrere Befehle auf einmal bringt ein kleines Modell durcheinander
 		if sicher := strings.Join(fakten, " "); sicher != "" && (heikles || len(nein) > 0 || lokal.FesteBestaetigung(c.model.ActiveModel())) {
 			spruch = vorgelesen(sicher)
 		} else {
@@ -1402,9 +1405,12 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 // reAnIhn: „Mach das jetzt“ sagt der Spieler zum Begleiter, nicht umgekehrt.
 var reAnIhn = regexp.MustCompile(`(?i)^(?:(?:na )?(?:klar|gut|okay|ok|los)[,.!]? )?(?:mach|geh|hau|flieg|schick|fahr|do it|go|ihr)\b`)
 
+// reFalscherTaeter: Nicht er selbst und nicht der Spieler fliegt los, sondern die Schiffe.
+var reFalscherTaeter = regexp.MustCompile(`(?i)^(?:ich (?:bin|komme|fliege)|du (?:kannst|musst|sollst)|i am|i'm|you can|you must)\b`)
+
 // redetMitSchiffen: „Pechvogel, ab in die Werft“ hoert der Spieler, nicht das Schiff.
 func (c *Controller) redetMitSchiffen(spruch string) bool {
-	if reAnIhn.MatchString(spruch) {
+	if reAnIhn.MatchString(spruch) || reFalscherTaeter.MatchString(spruch) {
 		return true
 	}
 	anrede, _, da := strings.Cut(spruch, ",")

@@ -185,7 +185,7 @@ func (c *Controller) gesamtlage(ctx context.Context, tools []mcp.Tool) string {
 			text += ", " + c.t("gehört: %s", g.herr)
 		}
 		if len(g.stationen) > 0 {
-			text += ", " + c.t("Stationen: %s", strings.Join(g.stationen[:min(8, len(g.stationen))], ", "))
+			text += ", " + c.t("Stationen zum Andocken: %s", strings.Join(g.stationen[:min(8, len(g.stationen))], ", "))
 		}
 		if len(g.feinde) > 0 {
 			text += ", " + c.t("Feinde in Sicht (%d): %s", len(g.feinde), strings.Join(g.feinde[:min(5, len(g.feinde))], ", "))
