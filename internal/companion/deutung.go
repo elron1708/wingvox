@@ -1100,11 +1100,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return c.sprich(ctx, tools, text), true // zu einem unbekannten Ort erfindet das Modell sonst einen Namen
 		}
 		// Nur sagen, was gilt: Ein kleines Modell liest auch das „falls“ vor.
-		bericht := c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nMelde ihm in einem kurzen Satz, dass sie das jetzt tun.", strings.Join(macht, "; "))
+		bericht := c.t("Das geschieht jetzt: %s.\nMelde ihm genau das in einem kurzen Satz.", strings.Join(macht, "; "))
 		if len(macht) == 0 {
 			bericht = c.t("Das ging nicht: %s\nSag ihm das in höchstens zwei kurzen Sätzen, mit dem Grund.", strings.Join(nein, " "))
 		} else if len(nein) > 0 {
-			bericht = c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
+			bericht = c.t("Das geschieht jetzt: %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
 		}
 		var spruch string
 		heikles := slices.ContainsFunc(d.gegeben, func(a auftrag) bool { return a.befehl == "retreat" || a.befehl == "sell" })

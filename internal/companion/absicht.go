@@ -86,6 +86,10 @@ func (c *Controller) haltRegeln(d *deutung) {
 	}
 	arbeiter := c.arbeitsschiffe()
 	for i, a := range d.auftraege {
+		if a.befehl == "patrol" && ort != "" && !station && c.angeboten("fly_to") && !strings.EqualFold(ort, textFeld(a.schiff, "sector_name")) {
+			d.auftraege[i].befehl, d.auftraege[i].was = "fly_to", ort // Patrouille faehrt ein Schiff nur da, wo es ist
+			continue
+		}
 		if a.befehl != "hold" {
 			continue
 		}

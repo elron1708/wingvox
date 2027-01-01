@@ -65,7 +65,7 @@ func (c *Controller) fertigeAntwort(ctx context.Context, tools []mcp.Tool, thema
 		return text
 	case reKannstDu.MatchString(c.frage) && c.meintEigenes() && reSelbstFliegen.MatchString(c.frage) && c.gefuehrteNamen() != "":
 		return c.t("Dein eigenes Schiff fliegst nur du. Befehle gebe ich an: %s.", c.gefuehrteNamen())
-	case thema == "own" && reLaderaum.MatchString(c.frage) && !reFassung.MatchString(c.frage) && !reKannMan.MatchString(c.frage):
+	case thema == "own" && !reWerVonEuch.MatchString(c.frage) && reLaderaum.MatchString(c.frage) && !reFassung.MatchString(c.frage) && !reKannMan.MatchString(c.frage):
 		c.frischeLage(ctx, tools)
 		ladung, da := c.buch.spieler["cargo"].(map[string]any)
 		if !da {

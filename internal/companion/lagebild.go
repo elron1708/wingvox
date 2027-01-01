@@ -57,7 +57,7 @@ func (c *Controller) fuerLagebild(thema string) bool {
 		reFassung.MatchString(c.frage) || reNeuerung.MatchString(c.frage) || c.fremderBericht() != "" || c.derAndere() != nil {
 		return false
 	}
-	if reUeberGespraech.MatchString(c.frage) {
+	if reUeberGespraech.MatchString(c.frage) || reWerVonEuch.MatchString(c.frage) {
 		return true
 	}
 	switch c.themaZu(thema) {
@@ -66,6 +66,9 @@ func (c *Controller) fuerLagebild(thema string) bool {
 	}
 	return false
 }
+
+// reWerVonEuch vergleicht alle Schiffe, auch wenn das Modell das eigene meint.
+var reWerVonEuch = regexp.MustCompile(`(?i)^\W*(?:(?:bei|von|an|mit|in) )?(?:wer|wem|wen|welche[rsmn]?)\b.*\b(?:euch|uns|schiff\w*|passt|hat)\b|^\W*(?:who|which (?:of|ship))\b`)
 
 var reUeberGespraech = regexp.MustCompile(`(?i)\b(?:habe?|hast|haben|hatten?)\b.*\b(?:ich|du|wir)\b.*\b(?:gefragt|gebeten|geredet|gesprochen|besprochen|geantwortet|gesagt|gemeint)\b|\b(?:did|have) (?:i|you|we)\b.*\b(?:ask|say|said|talk|discuss|answer)`)
 
@@ -142,6 +145,21 @@ func (c *Controller) gesamtlage(ctx context.Context, tools []mcp.Tool) string {
 				sage(g.satz, len(g.wer), strings.Join(g.wer, ", "))
 			} else if g.leer != "" {
 				sage(g.leer)
+			}
+		}
+		for _, art := range schiffsgruppen {
+			var namen []string
+			for _, s := range schiffe {
+				if n := textFeld(s, "name"); art.schiff.MatchString(n) {
+					namen = append(namen, n)
+				}
+			}
+			if len(namen) > 0 {
+				wort := c.t("Händler")
+				if art.befehl == "auto_mine" {
+					wort = c.t("Bergbauschiffe")
+				}
+				sage("Davon %s (%d): %s.", wort, len(namen), strings.Join(namen, ", "))
 			}
 		}
 		if schlimmster != "" {
