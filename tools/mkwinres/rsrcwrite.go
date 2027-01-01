@@ -140,9 +140,9 @@ func versionRessource() []byte {
 	le.PutUint32(fixed[0:4], 0xFEEF04BD)
 	le.PutUint32(fixed[4:8], 0x00010000)
 	le.PutUint32(fixed[8:12], 0x00010005)
-	le.PutUint32(fixed[12:16], 0x001D0000)
+	le.PutUint32(fixed[12:16], 0x001E0000)
 	le.PutUint32(fixed[16:20], 0x00010005)
-	le.PutUint32(fixed[20:24], 0x001D0000)
+	le.PutUint32(fixed[20:24], 0x001E0000)
 	le.PutUint32(fixed[24:28], 0x0000003F)
 	le.PutUint32(fixed[28:32], 0x00000000)
 	le.PutUint32(fixed[32:36], 0x00040004) // VOS_NT_WINDOWS32
