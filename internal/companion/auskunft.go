@@ -333,7 +333,7 @@ func (c *Controller) bildschirm(ctx context.Context, tools []mcp.Tool) string {
 		return c.t("Das Spiel zeigt dir den Bildschirm des Spielers gerade nicht.")
 	}
 	if !c.cfg.BildschirmAnsehen {
-		return c.t("Du darfst den Bildschirm des Spielers nicht ansehen. Er kann es in Wingvox bei der KI unter „Alle Dienste und Feinheiten“ einschalten.")
+		return c.t("Du darfst den Bildschirm des Spielers nicht ansehen. Er kann es in Wingvox unter „Einstellungen“ einschalten.")
 	}
 	res, err := c.host.CallTool(ctx, tool.Name, map[string]any{})
 	if err != nil || res == nil || res.IsError || istAbsage(res.Text()) || strings.TrimSpace(res.Text()) == "" {

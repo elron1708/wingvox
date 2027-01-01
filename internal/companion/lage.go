@@ -382,6 +382,9 @@ func (c *Controller) fuerAlleGenannten(vorlage map[string]any) bool {
 // „autohändler“. So rufen Spieler ihre Schiffe.
 func grundname(name string) string {
 	bester := ""
+	if kurz := ohneKlammer(name); kurz != "" {
+		name = kurz // „Matrix (ex-AXM)“ ruft man „Matrix“
+	}
 	for _, w := range strings.Fields(strings.ToLower(name)) {
 		if n := len([]rune(w)); n > 3 && n > len([]rune(bester)) && !regexp.MustCompile(`^\d+$`).MatchString(w) {
 			bester = w

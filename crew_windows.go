@@ -28,7 +28,7 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 	if err != nil {
 		return nil, err
 	}
-	g := &crewGroup{model: m, spr: cfg.Sprache}
+	g := &crewGroup{model: m, spr: cfg.Sprache, ohneErzaehler: !slices.ContainsFunc(names, companion.IstStorytellerName)}
 	if cfg.Anbieter == "ollama" && cfg.BasisURL == lokal.ErzaehlerBasisURL {
 		g.danach = a.erzInst.Stop // ein Modell fuer alle, gibt den Speicher gleich wieder frei
 	}

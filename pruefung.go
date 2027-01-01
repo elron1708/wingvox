@@ -86,7 +86,7 @@ func berichtLokal(c config.Config, e kitest.Bericht, lage lokal.Speicherlage, ke
 	}
 	if e.Abbruch != "" || len(e.Ergebnisse) == 0 {
 		b.Titel = b.t("Die lokale KI antwortet nicht")
-		b.zeile(false, "Klicke unter KI auf „Prüfen und reparieren“ oder wähle dort einen Dienst im Internet.")
+		b.zeile(false, "Klicke unter KI, „Für Fortgeschrittene“, auf „Prüfen und reparieren“ oder wähle dort einen Dienst im Internet.")
 		return b.KiPruefung
 	}
 	name := e.Modell

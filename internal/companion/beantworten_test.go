@@ -15,7 +15,7 @@ func TestFreierSatzWirdVerstandenUndAusgefuehrt(t *testing.T) {
 		{"Sieh zu, dass der erste Händler wieder Kohle ranschafft", `{"art":"order","thema":"other","orders":[{"ship":"Autohändler 1","order":"arbeit"}]}`,
 			"Geht klar, Autohändler 1 schuftet wieder.", "[auto_trade 2]", "schuftet wieder"},
 		{"Magpie bleibt da, der Rest kommt zu mir", `{"art":"order","thema":"other","orders":[{"ship":"DU Magpie 1","order":"hold"},{"ship":"Autohändler 1","order":"herkommen"},{"ship":"Autohändler 2","order":"herkommen"}]}`,
-			"Magpie wartet, die Händler kommen.", "[follow 2 99 follow 3 99 hold 1]", "Magpie wartet"},
+			"Magpie wartet, die Händler kommen.", "[follow 2 99 follow 3 99 hold 1]", "DU Magpie 1: Wir halten die Stellung"},
 		{"Holt euch Raider A", `{"art":"order","thema":"other","orders":[{"ship":"all","order":"attack","what":"Raider A"}]}`, "Auf ihn!", "[attack 1 50 attack 2 50 attack 3 50]", "Auf ihn"},
 		// Erfundene Zahlen und Reden über den Spieler ersetzt Wingvox durch die Tatsachen.
 		{"Haltet mal alle an", `{"art":"order","thema":"other","orders":[{"ship":"all","order":"hold"}]}`, "Der Spieler will, dass 17 Schiffe anhalten.", "[hold 1 hold 2 hold 3]", "Alle 3 Schiffe"},

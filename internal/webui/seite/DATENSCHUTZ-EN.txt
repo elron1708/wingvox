@@ -9,7 +9,7 @@ If you choose OpenRouter, for example, or enter your own AI, Wingvox sends direc
 - what you say or write on the radio and what the crew answers,
 - names and descriptions of your companions,
 - data from the game, such as ships, cargo, missions and events,
-- contents of the game screen when the crew looks at it. You can switch this off under AI, “All services and details”, with “Crew may look at the screen”,
+- contents of the game screen when the crew looks at it. You can switch this off under Settings with “Crew may look at the screen”,
 - your key for this service. As with every internet connection, the service also sees your IP address.
 If you have set up several services and one pauses, another one takes over and then receives the same data.
 If you enter a service yourself under “Add your own AI”, the data goes to the address you give there. Wingvox does not check that service.
@@ -32,7 +32,7 @@ WHAT IS STORED ON YOUR PC
 - gelernt.json: what Wingvox remembered from your corrections.
 - gedaechtnis.json: what you tell the crew with the AI on your PC, so that it remembers. Delete it in the settings with “Delete memory”. If a service on the internet steps in, it may get the parts that fit your sentence.
 You can delete these files at any time.
-Since version 1.5.22 Wingvox no longer writes log files. Older versions created wingvox-protokoll.txt (including radio messages), wingvox-fehler.txt and startup.log. Wingvox deletes them at startup, along with recordings from test versions (spielmitschnitt). Only test versions write a log and a recording on your PC, and their window says so.
+Since version 1.5.22 Wingvox no longer writes log files by itself. If you click “Save error report”, Wingvox puts a file next to its settings on your PC: with version, model, graphics memory, the latest technical messages and your latest sentences to the crew. Names are replaced as far as Wingvox recognises them, unless you choose the report with names. The file is not sent anywhere, and you can delete it yourself at any time. Older versions created wingvox-protokoll.txt (including radio messages), wingvox-fehler.txt and startup.log. Wingvox deletes them at startup, along with recordings from test versions (spielmitschnitt). Only test versions write a log and a recording on your PC, and their window says so.
 
 AGE
 Many AI services are only allowed from the age of 18, including OpenRouter. The terms of the service apply. The AI on your PC needs no account.

@@ -135,16 +135,18 @@ func (w *webFenster) Stand() webui.Stand {
 func (a *app) webAnbieterListe(emp lokal.Empfehlung) []webui.Anbieter {
 	w := a.web
 	if w == nil {
-		return webAnbieter(a.aktuSprache(), emp, a.lokalModellInstalliert)
+		return webAnbieter(a.aktuSprache(), emp, a.lokalModellInstalliert, nil)
 	}
+	eigene := lokal.EigeneModelle(a.geladeneModelle())
 	fuer := fmt.Sprintf("%s|%s|%d", a.aktuSprache(), emp.Modell.ID, provider.ModellStand())
 	for _, m := range lokal.Katalog {
 		if a.lokalModellInstalliert(m.ID) {
 			fuer += "|" + m.ID
 		}
 	}
+	fuer += "|" + strings.Join(eigene, "|")
 	if w.anbieterFuer != fuer {
-		w.anbieterFuer, w.anbieterListe = fuer, webAnbieter(a.aktuSprache(), emp, a.lokalModellInstalliert)
+		w.anbieterFuer, w.anbieterListe = fuer, webAnbieter(a.aktuSprache(), emp, a.lokalModellInstalliert, eigene)
 	}
 	return w.anbieterListe
 }
@@ -442,6 +444,8 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		cmd := exec.Command("explorer.exe")
 		cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe /select,"` + pfad + `"`}
 		return true, cmd.Start()
+	case "bericht":
+		return w.speichereBericht(ein.Frage != "namen")
 	case "protokollDatei":
 		return einfach(a.oeffneProtokollDatei)
 	case "einfuegen":
@@ -646,10 +650,10 @@ func (w *webFenster) nimmSchluessel(key, dienst string, erz bool) error {
 	}
 	if fremd != "" {
 		p, _ := provider.Preset(fremd)
-		return errors.New(a.t("Das ist ein Schlüssel von %s. Wähle unter „Alle Dienste“ zuerst diesen Dienst aus und füge ihn dann ein.", a.t(p.Name)))
+		return errors.New(a.t("Das ist ein Schlüssel von %s. Wähle unter „Für Fortgeschrittene“ zuerst diesen Dienst aus und füge ihn dann ein.", a.t(p.Name)))
 	}
 	if key == "" || dienst == "" {
-		return errors.New(a.t("Diesen Schlüssel kann Wingvox keinem Dienst zuordnen. Wähle unten unter „Alle Dienste“ den passenden aus und füge ihn dort ein."))
+		return errors.New(a.t("Diesen Schlüssel kann Wingvox keinem Dienst zuordnen. Wähle unten unter „Für Fortgeschrittene“ den passenden aus und füge ihn dort ein."))
 	}
 	if dienst == "cloudflare" && !strings.Contains(strings.Trim(key, ":"), ":") {
 		return errors.New(a.t("Bei Cloudflare braucht Wingvox beides: die Account ID und das Token."))

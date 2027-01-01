@@ -413,6 +413,14 @@ func (w *Welt) befiehl(args map[string]any) *mcp.ToolResult {
 		if wort == "protect" {
 			order, tut = "Schützen · Komet", "Schützt  ·  0.2 km vom Ziel"
 		}
+	case "protect_station":
+		if st == nil {
+			return nein("No such station on this pilot's map")
+		}
+		if s.Unbewaffnet {
+			return nein("Unbewaffnet")
+		}
+		order, tut, nummer = "Station schützen · "+st.Name, "Unterwegs nach "+st.Name, st.ID
 	case "retreat":
 		order, tut, nummer = "Hierhin fliegen · "+w.Sektoren[s.Sektor], "Unterwegs zu einer sicheren Station", 201
 	case "dock":

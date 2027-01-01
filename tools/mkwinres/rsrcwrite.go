@@ -154,12 +154,12 @@ func versionRessource() []byte {
 	eintraege := [][2]string{
 		{"CompanyName", "Wingvox (Hobby-Projekt, inoffiziell)"},
 		{"FileDescription", "Wingvox - KI-Begleiter fuer Galaxy Unwritten"},
-		{"FileVersion", "1.5.30.0"},
+		{"FileVersion", "1.5.31.0"},
 		{"InternalName", "Wingvox"},
 		{"LegalCopyright", "GPLv3 - inoffizielles Hobby-Projekt"},
 		{"OriginalFilename", "Wingvox.exe"},
 		{"ProductName", "Wingvox"},
-		{"ProductVersion", "1.5.30.0"},
+		{"ProductVersion", "1.5.31.0"},
 	}
 	var strs bytes.Buffer
 	for _, e := range eintraege {

@@ -43,6 +43,7 @@ type bordbuch struct {
 	budget   float64           // was der Begleiter ausgeben darf
 	waren    map[string]string // Schluessel -> Name in der Sprache des Spielers
 	kollegen []kollege         // andere Begleiter laut Lage des Spiels
+	gegend   []gegend          // Sektoren, in denen der Spieler und seine Schiffe sind, siehe lagebild.go
 	anzahl   int               // so viele Schiffe fuehrt er laut Spiel
 }
 
@@ -75,6 +76,9 @@ func (b *bordbuch) suche(v any) {
 			if m, ok := s.(map[string]any); ok {
 				b.schiffWeg(m["ship"])
 			}
+		}
+		if liste, ok := x["places"].([]any); ok {
+			b.gegendMerken(liste)
 		}
 		if liste, ok := x["other_companions"].([]any); ok {
 			b.kollegenMerken(liste)
@@ -153,6 +157,9 @@ func (b *bordbuch) schiffeMerken(ships []any) {
 			if v, ok := m[k]; ok && feldGesetzt(v) {
 				kurz[k] = v
 			}
+		}
+		if n, ok := m["missiles"].(float64); ok {
+			kurz["missiles"] = n // auch 0 ist eine Auskunft
 		}
 		b.lerneWaren(textFeld(m, "doing"), m["cargo"])
 		if a := arbeitAus(textFeld(m, "order")); a != "" && m["id"] != nil {

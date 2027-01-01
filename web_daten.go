@@ -30,6 +30,7 @@ type webPatch struct {
 	Autostart     *bool    `json:"autostart"`
 	AutoUpdate    *bool    `json:"autoUpdate"`
 	Leise         *bool    `json:"leise"`
+	Kontext       *int     `json:"kontext"`
 	SpielOrdner   *string  `json:"spielOrdner"`
 	Sprache       *string  `json:"sprache"`
 	Schriftstufe  *int     `json:"schriftstufe"`
@@ -59,7 +60,7 @@ func wendePatchAn(c config.Config, daten json.RawMessage, laeuft bool, emp lokal
 		return c, errors.New(texte.T(c.Sprache, "Diese Eingabe konnte nicht gelesen werden."))
 	}
 	nurRuhend := p.Anbieter != nil || p.Schluessel != nil || p.Modell != nil || p.BasisURL != nil || p.Crew != nil ||
-		p.Storyteller != nil || p.Bildschirm != nil || p.FallbackLokal != nil || p.Leise != nil || p.SpielOrdner != nil ||
+		p.Storyteller != nil || p.Bildschirm != nil || p.FallbackLokal != nil || p.Leise != nil || p.Kontext != nil || p.SpielOrdner != nil ||
 		p.ErzaehlerAnbieter != nil || p.ErzaehlerModell != nil || p.ErzaehlerSchluessel != nil || p.OpenRouterLimit != nil
 	if laeuft && nurRuhend {
 		return c, errors.New(texte.T(c.Sprache, "Trenne zuerst die Crew, dann kannst du das ändern."))
@@ -127,7 +128,7 @@ func wendePatchAn(c config.Config, daten json.RawMessage, laeuft bool, emp lokal
 		}
 	}
 	if p.ErzaehlerAnbieter != nil && *p.ErzaehlerAnbieter != c.ErzaehlerAnbieter {
-		if !erzaehlerDienst(*p.ErzaehlerAnbieter) {
+		if *p.ErzaehlerAnbieter != "" && !erzaehlerDienst(*p.ErzaehlerAnbieter) { // leer: die KI der Crew
 			return c, errors.New(texte.T(c.Sprache, "Diesen KI-Dienst kennt Wingvox nicht."))
 		}
 		c.ErzaehlerAnbieter, c.ErzaehlerModell = *p.ErzaehlerAnbieter, ""
@@ -158,6 +159,7 @@ func wendePatchAn(c config.Config, daten json.RawMessage, laeuft bool, emp lokal
 	setzeWenn(&c.StimmeTippZu, p.StimmeTippZu)
 	setzeWenn(&c.LokalTrotzdem, p.LokalTrotzdem)
 	setzeWenn(&c.OpenRouterLimit, p.OpenRouterLimit)
+	setzeWenn(&c.LokalerKontext, p.Kontext)
 	if p.Leise != nil {
 		c.GrakaSchonen = "ausgewogen"
 		if *p.Leise {
@@ -209,9 +211,10 @@ func erzaehlerDienst(id string) bool {
 }
 
 // fuerErzaehler liefert die Einstellungen des Storytellers neben einer lokalen
-// Crew. Eine Geschichte schreibt nur ein grosses Modell: ueber einen Dienst im
+// Crew. Eine grosse Geschichte schreibt nur ein grosses Modell: ueber einen Dienst im
 // Internet oder mit einem eigenen grossen Modell auf dem PC. ok ist falsch,
-// solange der Zugang fehlt.
+// solange keins eingerichtet ist. Dann uebernimmt die KI der Crew mit
+// gefuehrten Auftraegen (companion/gefuehrteregie.go).
 func fuerErzaehler(c config.Config) (config.Config, bool) {
 	if c.Anbieter == "ollama" && c.ErzaehlerAnbieter == config.ErzaehlerPC {
 		// Das zweite Ollama spricht dieselbe Schnittstelle wie ein Dienst.
@@ -333,12 +336,12 @@ func webEinstellungen(c config.Config) webui.Einstellungen {
 		Anbieter: c.Anbieter, SchluesselGesetzt: schluesselFuer(c, c.Anbieter) != "", ChatGPTNeu: provider.ChatGPTNeu(), ChatGPTLimit: provider.ChatGPTLimit() && (c.Anbieter == provider.ChatGPT || erzaehler && c.ErzaehlerAnbieter == provider.ChatGPT), Modell: c.Modell, BasisURL: c.BasisURL,
 		Crew: append([]string{c.BegleiterName}, c.Weitere[:]...), Storyteller: c.StorytellerAktiv,
 		Bildschirm: c.BildschirmAnsehen, SparModus: c.SparModus, FallbackLokal: c.FallbackLokal, OpenRouterLimit: c.OpenRouterLimit, OpenRouterEcht: c.OpenRouterEcht,
-		Autostart: c.AutostartSpiel, AutoUpdate: c.AutoUpdate, Leise: c.GrakaSchonen == "leise",
+		Autostart: c.AutostartSpiel, AutoUpdate: c.AutoUpdate, Leise: c.GrakaSchonen == "leise", Kontext: c.LokalerKontext,
 		SpielOrdner: c.SpielOrdner, Sprache: texte.Normalisiere(c.Sprache),
 	}
 }
 
-func webAnbieter(sprache string, emp lokal.Empfehlung, installiert func(string) bool) []webui.Anbieter {
+func webAnbieter(sprache string, emp lokal.Empfehlung, installiert func(string) bool, eigene []string) []webui.Anbieter {
 	t := func(s string) string { return texte.T(sprache, s) }
 	var out []webui.Anbieter
 	for _, p := range provider.Presets() {
@@ -355,6 +358,10 @@ func webAnbieter(sprache string, emp lokal.Empfehlung, installiert func(string) 
 				}
 				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: t(m.Anzeige) + ", " + m.GroesseText,
 					Hinweis: hinweis, Installiert: installiert(m.ID), Groesse: strings.TrimSuffix(m.GroesseText, " (ungefähr)"), Empfohlen: m.ID == emp.Modell.ID})
+			}
+			for _, id := range lokal.EigeneModelle(eigene) {
+				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: id, Name: id, Installiert: true, Eigen: true,
+					Hinweis: t("Dieses Modell hast du selbst geladen. Wingvox hat es nicht geprüft: Es kann Befehle falsch verstehen oder zu groß für deine Grafikkarte sein.")})
 			}
 		} else {
 			for _, m := range append([]string{p.StandardModell}, p.Alternativen...) {

@@ -21,7 +21,8 @@ func regieRegeln(sprache string) string {
 			"- goto is only a step of a mission, never an action. To show the player the way, use guide: {\"do\":\"guide\",\"place\":{\"station\":411}}. Say a waypoint is set only if guide is in the same act.\n" +
 			"- A task is only text. It has no waypoint and never ends by itself: use it only when you end it yourself with mission_step. Give no mission the player already has.\n" +
 			"- Ship classes have fixed names: look them up with see (what: hulls, id of the faction) before you use class.\n" +
-			"- time of a mission is in seconds and includes the flight there. Another sector needs at least 1200, or leave time out.\n"
+			"- time of a mission is in seconds and includes the flight there. Another sector needs at least 1200, or leave time out.\n" +
+			"- Know from the start what is really behind the story, and let each mission reveal a piece of it. Mix fights, deliveries and scouting. When a mission is done, its giver reacts in one or two sentences to what the player did there.\n"
 	}
 	return "- Schiffsnamen in den Beispielsätzen der Anleitung (etwa Wayfarer) sind nur Beispiele. Welches Schiff der Spieler fliegt, sagt dir Wingvox bei jedem Ereignis; die Figuren sprechen ihn mit diesem Schiff oder mit seinem Namen an.\n" +
 		"- Jeder Auftrag braucht einen Ort, den das Spiel prüfen kann: Beginne ihn mit goto ({\"goto\":{\"sector\":53}} oder {\"goto\":{\"station\":411}}), danach dock, destroy oder wait. Nur diese Schritte geben dem Spieler Wegpunkt und Autopilot. Nenne Orte mit ihrer Nummer, nie als Text wie \"sector 53\".\n" +
@@ -29,7 +30,8 @@ func regieRegeln(sprache string) string {
 		"- goto ist nur ein Schritt eines Auftrags, nie eine Aktion. Den Weg zeigst du dem Spieler mit guide: {\"do\":\"guide\",\"place\":{\"station\":411}}. Sag nur dann, ein Wegpunkt sei gesetzt, wenn guide im selben act steht.\n" +
 		"- Ein task ist nur Text. Er hat keinen Wegpunkt und endet nie von selbst: Nimm ihn nur, wenn du ihn selbst mit mission_step beendest. Gib keinen Auftrag, den der Spieler schon hat.\n" +
 		"- Schiffsklassen haben feste Namen: Sieh mit see nach (what: hulls, id der Fraktion), bevor du class benutzt.\n" +
-		"- time eines Auftrags zählt in Sekunden, der Hinflug gehört dazu. Ein anderer Sektor braucht mindestens 1200, oder lass time weg.\n"
+		"- time eines Auftrags zählt in Sekunden, der Hinflug gehört dazu. Ein anderer Sektor braucht mindestens 1200, oder lass time weg.\n" +
+		"- Überlege dir am Anfang, was wirklich hinter der Geschichte steckt, und lass jeden Auftrag ein Stück davon zeigen. Wechsle zwischen Kampf, Botengang und Erkundung. Ist ein Auftrag geschafft, geht sein Auftraggeber in ein, zwei Sätzen darauf ein, was der Spieler dort getan hat.\n"
 }
 
 // schiffDesSpielers merkt sich das Schiff aus den Meldungen an die Begleiter:

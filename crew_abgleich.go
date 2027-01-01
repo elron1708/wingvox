@@ -166,12 +166,7 @@ func (g *crewGroup) abgleichen(ctx context.Context, sitze []spielSitz, ok bool) 
 		if da[k] {
 			continue
 		}
-		if story && erster {
-			// Den hat der Spieler in Wingvox abgewaehlt.
-			g.abgewaehlt = true
-			continue
-		}
-		if story && g.abgewaehlt || !s.Frei || !story && crew >= hoechstensBegleiter {
+		if story && g.ohneErzaehler || !s.Frei || !story && crew >= hoechstensBegleiter {
 			continue
 		}
 		if err := g.nimmAuf(ctx, name); err != nil {
@@ -183,9 +178,6 @@ func (g *crewGroup) abgleichen(ctx context.Context, sitze []spielSitz, ok bool) 
 		if !story {
 			crew++
 		}
-	}
-	if g.abgewaehlt && !slices.ContainsFunc(sitze, func(s spielSitz) bool { return companion.IstStorytellerName(s.Name) }) {
-		g.abgewaehlt = false // laedt er ihn danach neu ein, will er ihn
 	}
 	g.setzeLeer(len(sitze) == 0 || !slices.ContainsFunc(g.alle(), func(p *companion.Controller) bool { return steht(p.Snapshot().BegleiterName) }))
 	if len(weg)+len(dazu) == 0 {

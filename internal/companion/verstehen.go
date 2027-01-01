@@ -131,6 +131,14 @@ func (b *bordbuch) genannte(text string) []map[string]any {
 	return b.beimNamen(text)
 }
 
+// schiffsworte schreibt einen Namen so, wie inWorte einen Satz zerlegt. Sonst fand
+// niemand ein Schiff, das „Matrix (ex-AXM)“ heisst (Meldung 13 auf GitHub).
+func schiffsworte(name string) string { return strings.Join(inWorte(name), " ") }
+
+var reKlammer = regexp.MustCompile(`\s*\([^)]*\)`)
+
+func ohneKlammer(name string) string { return strings.TrimSpace(reKlammer.ReplaceAllString(name, "")) }
+
 func (b *bordbuch) beimNamen(text string) []map[string]any {
 	// Die Spracherkennung schreibt „Autohändler zwei“.
 	text = reZuFuss.ReplaceAllStringFunc(text, func(w string) string { return zahlworte[strings.ToLower(w)] })
@@ -139,11 +147,11 @@ func (b *bordbuch) beimNamen(text string) []map[string]any {
 	satz := " " + strings.Join(worte, " ") + " "
 	var genau, aehnlich []map[string]any
 	for _, s := range b.schiffe {
-		n, _ := s["name"].(string)
-		if n = strings.ToLower(strings.TrimSpace(n)); n == "" || s["id"] == nil {
+		n := schiffsworte(textFeld(s, "name"))
+		if n == "" || s["id"] == nil {
 			continue
 		}
-		if strings.Contains(satz, " "+n+" ") {
+		if kurz := schiffsworte(ohneKlammer(textFeld(s, "name"))); strings.Contains(satz, " "+n+" ") || kurz != "" && strings.Contains(satz, " "+kurz+" ") {
 			genau = append(genau, s)
 		} else if verschrieben(worte, n) {
 			aehnlich = append(aehnlich, s)
@@ -159,7 +167,8 @@ func (b *bordbuch) beimNamen(text string) []map[string]any {
 		da := map[string]bool{}
 		for _, s := range genau {
 			da[fmt.Sprint(s["id"])] = true
-			satz = strings.ReplaceAll(satz, " "+strings.ToLower(strings.TrimSpace(textFeld(s, "name")))+" ", " ")
+			satz = strings.ReplaceAll(satz, " "+schiffsworte(textFeld(s, "name"))+" ", " ")
+			satz = strings.ReplaceAll(satz, " "+schiffsworte(ohneKlammer(textFeld(s, "name")))+" ", " ")
 		}
 		for _, s := range b.beimRufnamen(satz) {
 			if !da[fmt.Sprint(s["id"])] {
@@ -218,7 +227,7 @@ func (c *Controller) ziele() []map[string]any {
 func (c *Controller) merkeGespraech(antwort string) {
 	c.merkeGesagtes(antwort, time.Now())
 	if s := c.buch.genannte(c.frage); len(s) == 1 {
-		c.besprochen = fmt.Sprint(s[0]["id"])
+		c.besprochen, c.besprochenAm = fmt.Sprint(s[0]["id"]), time.Now()
 	} else if len(s) > 1 {
 		c.besprochen = ""
 	}

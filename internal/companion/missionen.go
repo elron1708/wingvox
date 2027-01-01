@@ -192,7 +192,7 @@ func (b *missionsbuch) liesAuftraege(v any) {
 		}
 		if titel := textFeld(x, "title"); titel != "" && id != nil {
 			if eigeneMission(x) && x["ended"] == nil {
-				b.takt.beginnt(titel, time.Time{}) // lief schon vor dem Verbinden
+				b.takt.beginnt(titel) // lief schon vor dem Verbinden
 			}
 			if !eigeneMission(x) && x["script_id"] == nil && x["ended"] == nil && x["tag"] == nil {
 				b.nimmAuf(x, fmt.Sprint(id), titel)
@@ -259,6 +259,9 @@ func (c *Controller) missionsLage(ereignis string) string {
 			text += "\n" + c.t("Von Wingvox: Der Spieler hat einen Schritt deines Auftrags geschafft. Lass jetzt dort etwas geschehen, das er merkt (call, message oder spawn). Ist der nächste Schritt ein task, beende ihn danach mit mission_step.")
 			break
 		}
+	}
+	if len(b.takt.arten) > 0 && len(b.takt.offen) == 0 && b.angebot == nil && b.takt.wartet(time.Now()) == 0 {
+		text += "\n" + c.t("Von Wingvox: Deine letzten Aufträge waren %s. Der nächste soll sich in Art und Ort davon unterscheiden und die Geschichte weiterbringen.", strings.Join(b.takt.arten, ", "))
 	}
 	return text
 }
@@ -630,7 +633,7 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 // entfaellt das Versprechen. Gilt fuer jedes Modell, auch auf dem eigenen PC.
 func (c *Controller) haelteHilfswort(aktionen []any) ([]any, string) {
 	b := &c.erz.missionen
-	if versprichtSchiffe(aktionen) {
+	if !c.erz.hilfeKommt && versprichtSchiffe(aktionen) {
 		if !b.hilfeGefragt {
 			b.hilfeGefragt = true
 			return aktionen, c.t("Eine Figur verspricht Schiffe als Hilfe, aber es kommt keines. Schick dieselbe Szene noch einmal und hol die Schiffe im selben act mit spawn in den Sektor des Spielers oder schick vorhandene mit order. Oder lass das Versprechen weg.")

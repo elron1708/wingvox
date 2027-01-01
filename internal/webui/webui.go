@@ -63,6 +63,7 @@ type Einstellungen struct {
 	Autostart          bool     `json:"autostart"`
 	AutoUpdate         bool     `json:"autoUpdate"`
 	Leise              bool     `json:"leise"`
+	Kontext            int      `json:"kontext"` // Token der lokalen KI, 0 = automatisch
 	SpielOrdner        string   `json:"spielOrdner"`
 	Sprache            string   `json:"sprache"`
 	Schriftstufe       int      `json:"schriftstufe"`
@@ -93,6 +94,7 @@ type ModellWahl struct {
 	Installiert bool   `json:"installiert"`
 	Groesse     string `json:"groesse,omitempty"` // Download, zum Beispiel „ca. 2,5 GB“
 	Empfohlen   bool   `json:"empfohlen"`
+	Eigen       bool   `json:"eigen,omitempty"` // selbst in das Ollama von Wingvox geladen
 }
 
 // Anbieter ist ein waehlbarer KI-Dienst.

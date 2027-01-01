@@ -26,13 +26,15 @@ func TestStorytellerGibtNurEinenAuftrag(t *testing.T) {
 	nennt(t, alleNachrichten(anfragen[len(anfragen)-1]), "hat noch deinen Auftrag „Riss in Pyrialan“")
 }
 
-func TestNaechsterAuftragWartet(t *testing.T) {
-	// Kaum fertig, verlangt das Spiel den naechsten: Dafuer geht jetzt keine Anfrage hinaus.
+func TestImmerEinAuftrag(t *testing.T) {
+	// Kaum fertig, verlangt das Spiel den naechsten: Er kommt sofort.
 	s, anfragen, c := spieleMissionen(t, true, []string{missionFehlt, fertigEins, missionFehlt}, auftragEins, `{"actions":[{"do":"news","text":"b"}]}`, auftragZwei)
-	if strings.Contains(strings.Join(s.akte, ""), "Tyoris") || len(anfragen) > 2 {
+	if !strings.Contains(strings.Join(s.akte, ""), "Tyoris") {
 		t.Fatalf("%d Anfragen, %q", len(anfragen), s.akte)
 	}
+	// Wer ablehnt oder abbricht, hat kurz Ruhe.
 	jetzt := time.Now()
+	c.erz.missionen.takt.offen, c.erz.missionen.takt.zuletzt = nil, jetzt
 	if c.zuViel("x", jetzt) == "" || c.zuViel("x", jetzt.Add(missionsPause+time.Second)) != "" {
 		t.Error("Pause stimmt nicht")
 	}

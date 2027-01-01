@@ -90,15 +90,15 @@ type crewGroup struct {
 	cancel  context.CancelFunc
 
 	// Fuer neue und entlassene Begleiter, siehe crew_abgleich.go.
-	baue       verbinder
-	crew       *companion.Crew
-	geaendert  func(dazu, weg []string)
-	danach     func() // raeumt nach dem Stoppen auf
-	abbau      sync.WaitGroup
-	verglichen bool            // nur im Abgleich
-	abgewaehlt bool            // nur im Abgleich
-	fehlte     map[string]bool // nur im Abgleich
-	sitzFrei   map[string]int  // nur im Abgleich: so oft war der Platz frei, obwohl er laeuft
+	baue          verbinder
+	crew          *companion.Crew
+	geaendert     func(dazu, weg []string)
+	danach        func() // raeumt nach dem Stoppen auf
+	abbau         sync.WaitGroup
+	verglichen    bool            // nur im Abgleich
+	ohneErzaehler bool            // in Wingvox abgewaehlt, dann kommt er auch ueber den Abgleich nicht dazu
+	fehlte        map[string]bool // nur im Abgleich
+	sitzFrei      map[string]int  // nur im Abgleich: so oft war der Platz frei, obwohl er laeuft
 
 	mu          sync.Mutex // schuetzt pilots, clients und alles hier darunter
 	leer        bool

@@ -9,7 +9,7 @@ Wählst du zum Beispiel OpenRouter oder trägst eine eigene KI ein, schickt Wing
 - was du im Funk sagst oder schreibst und was die Crew antwortet,
 - Namen und Beschreibungen deiner Begleiter,
 - Daten aus dem Spiel, zum Beispiel Schiffe, Ladung, Missionen und Ereignisse,
-- Inhalte des Spielbildschirms, wenn die Crew hinschaut. Das kannst du unter KI, „Alle Dienste und Feinheiten“, mit „Crew darf auf den Bildschirm schauen“ abschalten,
+- Inhalte des Spielbildschirms, wenn die Crew hinschaut. Das kannst du unter Einstellungen mit „Crew darf auf den Bildschirm schauen“ abschalten,
 - deinen Schlüssel für diesen Dienst. Wie bei jeder Internetverbindung sieht der Dienst auch deine IP-Adresse.
 Hast du mehrere Dienste eingerichtet und einer macht Pause, springt ein anderer ein und bekommt dann dieselben Daten.
 Trägst du unter „Eigene KI einbinden“ selbst einen Dienst ein, gehen die Daten an die Adresse, die du dort angibst. Wingvox prüft diesen Dienst nicht.
@@ -19,7 +19,7 @@ Bei OpenRouter fragt Wingvox außerdem mit deinem Schlüssel ab, wie viele koste
 Was der Dienst damit macht, steht in seinen eigenen Datenschutzregeln. Viele Dienste sitzen außerhalb der EU. Manche kostenlosen Modelle dürfen Eingaben speichern oder zum Training verwenden. Sag im Funk deshalb nichts Persönliches wie Adressen, Passwörter oder Angaben zur Gesundheit.
 
 KI AUF DEINEM EIGENEN PC
-Deine Gespräche mit Helfer und Begleitern bleiben auf dem PC. Für den Storyteller („Erzähler mitnehmen“) gilt das nicht: Ist er eingeschaltet und hat er einen Zugang, gehen deine Gespräche mit den Figuren des Spiels und Spieldaten an den gewählten Dienst im Internet, auch wenn deine Crew auf deinem PC denkt. Willst du das nicht, schalte ihn unter Crew aus. Hast du für den Storyteller das große Modell auf deinem PC gewählt, bleiben auch diese Gespräche dort. Zum Herunterladen von Ollama und den Modellen braucht Wingvox ebenfalls das Internet. Ausnahme: Hast du außer dem Zugang für den Storyteller noch einen Dienst im Internet eingerichtet, kann er einspringen, wenn die KI auf deinem PC zu lange braucht.
+Deine Gespräche mit Helfer und Begleitern bleiben auf dem PC. Für den Storyteller („Storyteller mitnehmen“) gilt das nicht: Ist er eingeschaltet und hat er einen Zugang, gehen deine Gespräche mit den Figuren des Spiels und Spieldaten an den gewählten Dienst im Internet, auch wenn deine Crew auf deinem PC denkt. Willst du das nicht, schalte ihn unter Crew aus. Hast du für den Storyteller das große Modell auf deinem PC gewählt, bleiben auch diese Gespräche dort. Zum Herunterladen von Ollama und den Modellen braucht Wingvox ebenfalls das Internet. Ausnahme: Hast du außer dem Zugang für den Storyteller noch einen Dienst im Internet eingerichtet, kann er einspringen, wenn die KI auf deinem PC zu lange braucht.
 
 WOMIT SICH WINGVOX SONST VERBINDET
 - GitHub: beim Start, um nach einer neuen Version zu sehen, und zum Herunterladen von Updates und Ollama. Das Herunterladen neuer Versionen schaltest du unter Einstellungen mit „Automatisch aktualisieren“ ab.
@@ -32,7 +32,7 @@ WAS AUF DEINEM PC GESPEICHERT WIRD
 - gelernt.json: was sich Wingvox aus deinen Korrekturen gemerkt hat.
 - gedaechtnis.json: was du der Crew mit der KI auf deinem PC erzählst, damit sie sich daran erinnert. Löschen kannst du es unter Einstellungen mit „Gedächtnis löschen“. Springt ein Dienst im Internet ein, kann er daraus bekommen, was zu deinem Satz passt.
 Du kannst diese Dateien jederzeit löschen.
-Protokolldateien schreibt Wingvox seit Version 1.5.22 nicht mehr. Ältere Versionen haben wingvox-protokoll.txt (auch Funksprüche), wingvox-fehler.txt und startup.log angelegt. Wingvox löscht sie beim Start, dazu Mitschnitte aus Testversionen (spielmitschnitt). Nur Testversionen schreiben ein Protokoll und einen Mitschnitt auf deinem PC, das steht dann im Fenster.
+Protokolldateien schreibt Wingvox seit Version 1.5.22 nicht mehr von selbst. Klickst du auf „Fehlerbericht speichern“, legt Wingvox eine Datei neben seinen Einstellungen auf deinem PC ab: mit Version, Modell, Grafikspeicher, den letzten technischen Meldungen und deinen letzten Sätzen an die Crew. Namen ersetzt es, soweit es sie erkennt, außer du wählst den Bericht mit Namen. Verschickt wird die Datei nicht, und löschen kannst du sie jederzeit selbst. Ältere Versionen haben wingvox-protokoll.txt (auch Funksprüche), wingvox-fehler.txt und startup.log angelegt. Wingvox löscht sie beim Start, dazu Mitschnitte aus Testversionen (spielmitschnitt). Nur Testversionen schreiben ein Protokoll und einen Mitschnitt auf deinem PC, das steht dann im Fenster.
 
 ALTER
 Viele KI-Dienste sind erst ab 18 Jahren erlaubt, auch OpenRouter. Es gelten die Bedingungen des Dienstes. Die KI auf deinem PC braucht kein Konto.

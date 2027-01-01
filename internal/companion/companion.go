@@ -204,7 +204,8 @@ type Controller struct {
 	frage           string            // Text des Spielers im aktuellen Ereignis
 	gehandelt       bool
 	gemahnt         bool
-	merkliste       *gedaechtnis    // frueher Gesagtes, siehe gedaechtnis.go
+	merkliste       *gedaechtnis // frueher Gesagtes, siehe gedaechtnis.go
+	besprochenAm    time.Time
 	besprochen      string          // Kennung des Schiffs, um das es zuletzt ging
 	uebergangen     bool            // Befehl fuer ein ausgenommenes Schiff ausgelassen
 	gemahntSchiff   bool            // schon an ein vergessenes Schiff erinnert
@@ -222,6 +223,7 @@ type Controller struct {
 	getrennt        bool                 // der Spieler hat ihn im Spiel getrennt
 	entlassen       bool                 // waehrend der Sitzung entlassen, geschuetzt durch mu
 	spielFehler     string               // Begruendung der letzten Absage des Spiels
+	eingetragen     map[string]string    // je Schiff der Auftrag, den das Spiel nach dem letzten Befehl nannte
 	laufend         map[string]string    // letzter Befehl je Schiff
 	rueckrufe       map[string]rueckruf  // zurueckgerufene Schiffe, bis sie wirklich kommen
 	zuletztBefohlen map[string]any
@@ -830,6 +832,11 @@ func (c *Controller) schleife(ctx context.Context) error {
 			continue
 		}
 		if c.gefuehrterErzaehler() {
+			c.erz.missionen.takt.merke(ereignis, jetzt)
+			c.entlasseHilfe(ctx, tools, jetzt)
+			if c.fuehreRegie(ctx, tools, ereignis, jetzt) {
+				continue
+			}
 			for offen := ereignis; offen != ""; offen = c.erz.danach {
 				if err := c.erzaehleSzene(ctx, tools, modellTools, offen); err != nil || ctx.Err() != nil || c.getrennt {
 					return err
@@ -2246,8 +2253,11 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		c.protokoll("antwort", c.t("Begleiter sagt: %s", kurzText(gesagt, 800)))
 		return text
 	}
+	if strings.EqualFold(tool.Name, "order") {
+		c.merkeEingetragen(text)
+	}
 	if istAct {
-		c.erz.missionen.takt.merkeAngelegt(args, text, time.Now())
+		c.erz.missionen.takt.merkeAngelegt(args, text)
 		c.bringeAngebot(ctx, tool, args, text)
 		c.erz.missionen.merkeZiel(args, text)
 		if rueck := c.merkeSzene(args, text); rueck != "" {

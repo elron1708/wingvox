@@ -151,7 +151,7 @@ func TestStorytellerErfaehrtWasGalt(t *testing.T) {
 		`note|{"text":"Buch"}`, `{"actions":[{"do":"mission","title":"Bericht","steps":[{"task":"Berichte dem Captain"}]}]}`, `{"actions":[{"do":"news","text":"b"}]}`)
 	nennt(t, alleNachrichten(anfragen[0]), "abgebrochen: „Rhakhar-Anomalie in Tyoris“")
 	nennt(t, alleNachrichten(anfragen[1]), "mission_step")
-	nennt(t, alleNachrichten(anfragen[2]), "bekam gerade erst einen Auftrag") // er hat eben einen abgebrochen
+	nennt(t, alleNachrichten(anfragen[2]), "gerade erst einen abgelehnt oder abgebrochen") // er hat eben einen abgebrochen
 	if len(s.akte) != 2 {
 		t.Fatalf("%q", s.akte)
 	}

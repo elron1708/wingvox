@@ -42,6 +42,7 @@ func (a *app) sichere() error {
 			cfg.Modell = lokal.EmpfehlungFuer(a.grakaDaten()).Modell.ID
 		}
 	}
+	provider.SetzeLokalenKontext(cfg.LokalerKontext)
 	if cfg.SpielOrdner != "" {
 		weich(os.Setenv(game.EnvGameDir, cfg.SpielOrdner))
 	}
@@ -87,6 +88,13 @@ func (a *app) lokalModellInstalliert(id string) bool {
 	}
 	// Auf der Platte steht auch, was noch in der alten Ablage liegt.
 	return lokal.ModellVorhanden(lokal.ModelleAufPlatte(), id)
+}
+
+func (a *app) geladeneModelle() []string {
+	if a.lokalModelleGeprueft {
+		return a.installierteLokalModelle
+	}
+	return lokal.ModelleAufPlatte()
 }
 
 func (a *app) pruefeInstallierteLokalModelle() {
@@ -285,7 +293,7 @@ func (a *app) raeumeModelle() {
 	}
 }
 
-const ollamaStumm = "Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke unter KI auf „Prüfen und reparieren“ oder starte Wingvox neu."
+const ollamaStumm = "Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke unter KI, „Für Fortgeschrittene“, auf „Prüfen und reparieren“ oder starte Wingvox neu."
 
 func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.ChatModel, error) {
 	if cfg.Anbieter != "ollama" {
@@ -428,7 +436,7 @@ func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, er
 			return "", fmt.Errorf(a.t("Das lokale Modell %s fehlt noch. Was du jetzt tust: Klicke unter KI bei „Auf deinem eigenen PC“ auf „Herunterladen“ und warte, bis es fertig ist."), modell)
 		}
 		if err := inst.ChatTest(ctx, modell, cfg.GrakaSchonen == "leise"); err != nil {
-			return "", errors.New(a.fehlerMitSchritt(err, "Klicke unter KI auf „Prüfen und reparieren“ oder wähle ein kleineres Modell."))
+			return "", errors.New(a.fehlerMitSchritt(err, "Klicke unter KI, „Für Fortgeschrittene“, auf „Prüfen und reparieren“ oder wähle ein kleineres Modell."))
 		}
 		return "lokal, Modell " + modell, nil
 	}

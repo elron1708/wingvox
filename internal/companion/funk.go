@@ -342,7 +342,7 @@ func saubererFunkspruch(text, name string, maxZeichen int) string {
 	text = reSayText.ReplaceAllString(text, "$1 ")
 	text = reSayVorsatz.ReplaceAllString(text, "")
 	text = reSayDanach.ReplaceAllString(text, "$1")
-	text = strings.Trim(strings.TrimSpace(text), "\"„“”`")
+	text = ohneRandzeichen(text)
 	if name = strings.TrimSpace(name); name != "" && len(text) > len(name) && strings.EqualFold(text[:len(name)], name) {
 		if rest := strings.TrimSpace(text[len(name):]); strings.HasPrefix(rest, ":") {
 			text = strings.TrimSpace(rest[1:])
@@ -612,4 +612,15 @@ func (c *Controller) merkeRolle(raw string) {
 			}
 		}
 	}
+}
+
+// ohneRandzeichen nimmt Anfuehrungszeichen um den ganzen Spruch weg. Gehoeren
+// sie zu einem Wort darin („Quarz“ finde ich nicht), bleiben sie stehen.
+func ohneRandzeichen(text string) string {
+	text = strings.Trim(strings.TrimSpace(text), "`")
+	kern := strings.Trim(text, "\"„“”")
+	if strings.ContainsAny(kern, "\"„“”") {
+		return text
+	}
+	return kern
 }

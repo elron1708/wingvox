@@ -2,6 +2,7 @@ package lokal
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -168,6 +169,22 @@ func Auswahl(installiert func(id string) bool) []Modell {
 			out = append(out, m)
 		}
 	}
+	return out
+}
+
+// EigeneModelle sind die geladenen, die nicht aus dem Katalog stammen
+// (Meldung 18 auf GitHub). Die Zwischennamen der Downloads gehoeren nicht dazu.
+func EigeneModelle(geladen []string) (out []string) {
+	for _, id := range geladen {
+		bekannt := strings.Contains(strings.ToLower(id), "embed") // beantwortet keine Saetze
+		for _, m := range Katalog {
+			bekannt = bekannt || m.ID == id || m.Quelle != "" && strings.EqualFold(strings.TrimSuffix(m.Quelle, ":latest"), strings.TrimSuffix(id, ":latest"))
+		}
+		if !bekannt && !ModellVorhanden(out, id) {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
 	return out
 }
 

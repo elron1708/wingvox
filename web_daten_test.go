@@ -125,7 +125,7 @@ func TestZerlegeLogText(t *testing.T) {
 func TestEntfernteDienste(t *testing.T) {
 	c := config.Default()
 	c.Entfernt = []string{"nvidia", "gemini", "groq", "mistral", "openai", "anthropic", "xai", "opencode", "opencode-go"}
-	for _, a := range webAnbieter("de", lokal.Empfehlung{}, func(string) bool { return false }) {
+	for _, a := range webAnbieter("de", lokal.Empfehlung{}, func(string) bool { return false }, nil) {
 		if slices.Contains(c.Entfernt, a.ID) {
 			t.Errorf("%s steht noch zur Wahl", a.ID)
 		}

@@ -53,6 +53,7 @@ var befehlsSinn = []struct{ wort, de, en string }{
 	{kommHer, "zum Spieler herkommen: hierher, zu mir, rüber zu mir", "come here to the player: over here, to me"},
 	{"follow", "mitfliegen, dicht hinter dem Spieler oder einem Schiff bleiben", "fly along, stay close behind the player or a ship"},
 	{"protect", "den Spieler oder ein Schiff beschützen, Deckung geben, den Rücken freihalten, Feinde fernhalten", "protect or cover the player or a ship, watch the back, keep enemies away"},
+	{"protect_station", "eine Station bewachen oder beschützen, nur wenn eine Station genannt ist", "guard or protect a station, only if a station is named"},
 	{"attack", "einen Gegner angreifen, verfolgen, sich schnappen, nicht entkommen lassen oder sich um ihn kümmern", "attack, chase or grab an enemy, not let it escape, deal with it"},
 	{"hold", "anhalten, warten, stehen bleiben, sich nicht bewegen, alles abbrechen", "stop, wait, stay put, not move, drop everything"},
 	{"retreat", "abhauen, weg von dort, sich zurückziehen, in Sicherheit, nach Hause oder zur Basis fliegen", "get away, get out of there, withdraw, fly to safety, home or to base"},
@@ -200,8 +201,8 @@ art:
 thema bei question. Prüfe von oben nach unten:
 - game: wie, wo oder womit man im Spiel etwas macht, was eine Taste, ein Zeichen oder ein Wort bedeutet, was etwas kostet, was passiert, wenn man etwas tut. Das gilt auch, wenn es dabei um sein Schiff oder um Aufträge geht: „Wie steige ich aus meinem Schiff aus?“
 - me: ob du selbst etwas kannst („kannst du …“)
-- money: Kontostand jetzt
-- profit: was seine Schiffe verdient, eingespielt oder gekostet haben
+- money: Kontostand jetzt, wie viel Geld er gerade hat
+- profit: was seine Schiffe in letzter Zeit verdient, eingespielt oder gekostet haben
 - prices: wo er eine Ware gut verkauft oder billig kauft, was sie bringt
 - shipyard: ein neues Schiff, das gerade für ihn gebaut wird, wie lange das noch dauert
 - why: warum gerade etwas passiert ist oder warum du etwas getan hast
@@ -231,7 +232,7 @@ art:
 thema for question. Check from top to bottom:
 - game: how, where or with what one does something in the game, what a key, sign or word means, what something costs, what happens if one does something. This also holds if it is about their ship or missions: "How do I leave my ship?"
 - me: whether you yourself can do something ("can you …")
-- money: account balance now
+- money: account balance now, how much money they have right now
 - profit: what their ships earned, brought in or cost
 - prices: where to sell a ware well or buy it cheap, what it brings
 - shipyard: a new ship being built for them right now, how long it still takes
@@ -392,6 +393,8 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	}
 	worte = append(worte, "other")
 	system += "- other: " + c.t("ein anderer Befehl") + "\n"
+	// Sonst rueckt ein kleines Modell jede Zeile ein, und das dauert laenger als der Inhalt.
+	system += "\n" + c.t("Form, alles in einer Zeile: %s", `{"sinn":"…","orders":[{"ship":"…","order":"…","what":"…"}],"art":"…","thema":"…"}`) + "\n"
 
 	namen := map[string]map[string]any{}
 	auswahl := []string{}
@@ -812,7 +815,7 @@ func (c *Controller) kurzeAnfrage(ctx context.Context, zweck, system, text strin
 	gefragt := time.Now()
 	req := provider.Request{
 		System: system, Messages: []provider.Message{{Role: "user", Content: text}},
-		Format: format, Eindeutig: format != nil, Temperature: provider.StandardTemperatur, MaxTokens: maxToken,
+		Format: format, Eindeutig: format != nil && zweck != "auftragsworte" && zweck != "auftragswahl" && zweck != "auftragsidee" && zweck != "auftragsende", Temperature: provider.StandardTemperatur, MaxTokens: maxToken,
 	}
 	antwort, err := c.modell().Chat(mitschnitt.MitHerkunft(ctx, c.cfg.BegleiterName, zweck, 0), req)
 	c.notiereKI(zweck, 0, req, antwort, err, gefragt)
@@ -835,7 +838,7 @@ func (c *Controller) kurzeAnfrage(ctx context.Context, zweck, system, text strin
 var ohneAngaben = map[string]bool{
 	anDieArbeit: true, kommHer: true, "auto_trade": true, "auto_mine": true, "auto_salvage": true, "follow": true, "protect": true,
 	"attack": true, "hold": true, "retreat": true, "patrol": true, "repair": true, "repair_modules": true, "rearm": true, "collect": true,
-	"fly_to": true, "dock": true, "leave_fleet": true,
+	"fly_to": true, "dock": true, "leave_fleet": true, "protect_station": true,
 }
 
 // beantworte versteht den Satz, handelt und antwortet. false heisst: Das Modell
@@ -894,6 +897,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	}
 	for _, auskunft := range []func() string{
 		func() string { return c.stationsAuskunft(ctx, tools, time.Now()) },
+		func() string { return c.letzteAntwort(ctx, tools, time.Now()) },
+		func() string { return c.zweifelAntwort(ctx, tools, time.Now()) },
+		func() string { return c.vergleichAntwort(ctx, tools) },
+		func() string { return c.ortsAuskunft(ctx, tools) },
+		c.unbekanntesSchiff,
 		func() string {
 			if !c.fragtNachGewinn() {
 				return ""
@@ -932,7 +940,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			d = lies()
 		}
 		if !warOffen {
-			if n := c.liesGegen(ctx, d); n != nil {
+			n := c.liesGegen(ctx, d)
+			if n == nil {
+				n = c.stehtHerum(d)
+			}
+			if n != nil {
 				c.frage, c.nachhaken = ganz, n
 				c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
 				c.protokoll("info", c.t("Nicht sicher verstanden, darum fragt er nach: %s", n.frage))
@@ -1000,6 +1012,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 					d.auftraege[i].befehl = "attack" // „schnapp dir den Reaver“ ist kein Ausflug
 				}
 			}
+		}
+		if text := c.klaereSchutz(ctx, tools, d); text != "" {
+			return c.sprich(ctx, tools, text), true
 		}
 		var fakten []string
 		var macht, nein, namen, laeuft []string
@@ -1089,14 +1104,17 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return c.sprich(ctx, tools, text), true // zu einem unbekannten Ort erfindet das Modell sonst einen Namen
 		}
 		// Nur sagen, was gilt: Ein kleines Modell liest auch das „falls“ vor.
-		bericht := c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nMelde ihm in einem kurzen Satz, dass sie das jetzt tun.", strings.Join(macht, "; "))
+		bericht := c.t("Das geschieht jetzt: %s.\nMelde ihm genau das in einem kurzen Satz.", strings.Join(macht, "; "))
 		if len(macht) == 0 {
 			bericht = c.t("Das ging nicht: %s\nSag ihm das in höchstens zwei kurzen Sätzen, mit dem Grund.", strings.Join(nein, " "))
 		} else if len(nein) > 0 {
-			bericht = c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
+			bericht = c.t("Das geschieht jetzt: %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
 		}
 		var spruch string
-		heikles := slices.ContainsFunc(d.gegeben, func(a auftrag) bool { return a.befehl == "retreat" || a.befehl == "sell" })
+		heikles := slices.ContainsFunc(d.gegeben, func(a auftrag) bool {
+			return slices.Contains([]string{"retreat", "sell", "repair", "repair_modules", "rearm"}, a.befehl)
+		}) ||
+			!(&deutung{auftraege: d.gegeben}).einBefehl() // mehrere Befehle auf einmal bringt ein kleines Modell durcheinander
 		if sicher := strings.Join(fakten, " "); sicher != "" && (heikles || len(nein) > 0 || lokal.FesteBestaetigung(c.model.ActiveModel())) {
 			spruch = vorgelesen(sicher)
 		} else {
@@ -1108,6 +1126,12 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		if text := c.fertigeAntwort(ctx, tools, c.themaZu(d.thema)); text != "" {
 			tatsachen = text
 			return c.sprich(ctx, tools, c.inSeinerArt(ctx, text)), true
+		}
+		if c.fuerLagebild(d.thema) {
+			if text, belegt := c.ausDemLagebild(ctx, tools, false); text != "" {
+				tatsachen = belegt
+				return c.sprich(ctx, tools, text), true
+			}
 		}
 		fakten := c.auskunftZuAllem(ctx, tools, d.thema)
 		if fakten == "" {
@@ -1144,11 +1168,24 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		if teile := zweiFragen(c.frage); teile != nil && len(c.gelesen) > 0 && rePreisfrage.MatchString(teile[1]) && !rePreisGenannt.MatchString(text) {
 			text += " " + c.t("Den Preis sehe ich von hier nicht, der steht an der Station auf der jeweiligen Seite.")
 		}
+		if c.ohneAuskunft(text) {
+			// Im Handbuch steht es nicht. Vielleicht meinte er seinen Spielstand oder das Gespraech.
+			if t, b := c.ausDemLagebild(ctx, tools, true); t != "" {
+				text, belegt = t, b
+			}
+		}
 		tatsachen = belegt
 		return c.sprich(ctx, tools, text), true
 	}
+	if plauschAbsicht(c.frage) == plauschFrage && len(c.gefuehrteListe()) > 0 {
+		// Auch beim Plaudern erfindet er sonst, was im Spiel los ist.
+		if text, belegt := c.ausDemLagebild(ctx, tools, false); text != "" {
+			tatsachen = belegt
+			return c.sprich(ctx, tools, text), true
+		}
+	}
 	auftragText := c.t(plauschAbsicht(c.frage)) + " " + c.t("Kündige keine Taten an und erfinde keine Neuigkeiten.")
-	if len(c.buch.beimNamen(c.frage)) > 0 || reSchiffswort.MatchString(c.frage) {
+	if len(c.buch.beimNamen(c.frage)) > 0 || istFrage(c.frage) && reSchiffswort.MatchString(c.frage) {
 		auftragText = c.t("Zur Einordnung, was gerade los ist:") + "\n" + c.schiffsbericht() + "\n" + auftragText
 	}
 	auftragText = c.zusammenhang(time.Now()) + auftragText
@@ -1184,6 +1221,8 @@ var (
 	rePlauschGefuhl = regexp.MustCompile(`(?i)\bich bin (?:\w+ )?(?:müde|traurig|fertig|kaputt|genervt|sauer|allein|einsam|gestresst|krank)\b|\b(?:langweil\w*|mir geht'?s|i'?m (?:tired|sad|bored|lonely))\b`)
 )
 
+const plauschFrage = "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist. Nenne etwas Bestimmtes, biete nicht nur Hilfe an."
+
 // plauschAbsicht gibt auch beim Plaudern genau eine Absicht vor, siehe
 // antwortAbsicht. Sonst sagt ein kleines Modell zu allem „Alles klar“.
 func plauschAbsicht(worte string) string {
@@ -1209,9 +1248,9 @@ func plauschAbsicht(worte string) string {
 	case rePlauschGefuhl.MatchString(worte):
 		return "Er erzählt, wie es ihm geht. Geh mitfühlend darauf ein."
 	case istFrage(worte):
-		return "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist."
+		return plauschFrage
 	}
-	return "Sag ihm in deiner Art, was du zu genau dem meinst, was er gesagt hat. Ergibt der Satz keinen Sinn, frag nach, was er meint."
+	return "Sag ihm in deiner Art, was du zu genau dem meinst, was er gesagt hat. Lacht er, lach mit. Stellt er sich etwas vor oder schwärmt er, spinn den Gedanken mit eigenen Worten weiter. Frag nur dann, was er meint, wenn der Satz gar keinen Sinn ergibt."
 }
 
 func (d *deutung) text() string {
@@ -1366,9 +1405,12 @@ func (c *Controller) redeInRolle(ctx context.Context, sicher, auftrag string, sc
 // reAnIhn: „Mach das jetzt“ sagt der Spieler zum Begleiter, nicht umgekehrt.
 var reAnIhn = regexp.MustCompile(`(?i)^(?:(?:na )?(?:klar|gut|okay|ok|los)[,.!]? )?(?:mach|geh|hau|flieg|schick|fahr|do it|go|ihr)\b`)
 
+// reFalscherTaeter: Nicht er selbst und nicht der Spieler fliegt los, sondern die Schiffe.
+var reFalscherTaeter = regexp.MustCompile(`(?i)^(?:ich (?:bin|komme|fliege)|du (?:kannst|musst|sollst)|i am|i'm|you can|you must)\b`)
+
 // redetMitSchiffen: „Pechvogel, ab in die Werft“ hoert der Spieler, nicht das Schiff.
 func (c *Controller) redetMitSchiffen(spruch string) bool {
-	if reAnIhn.MatchString(spruch) {
+	if reAnIhn.MatchString(spruch) || reFalscherTaeter.MatchString(spruch) {
 		return true
 	}
 	anrede, _, da := strings.Cut(spruch, ",")

@@ -233,7 +233,7 @@ func (c *Controller) beantworteAngebot(ctx context.Context, tools []mcp.Tool, ra
 			b.nachtrag = c.t("Der Spieler hat „%s“ angenommen, aber das Spiel lehnte den Auftrag so ab: %s Schick ihn jetzt verbessert mit mission, ohne noch einmal zu fragen.", titel, KuerzeText(grund, 400)) + c.regieHinweis(args, grund)
 			return false
 		}
-		b.takt.merkeAngelegt(args, res.Text(), jetzt)
+		b.takt.merkeAngelegt(args, res.Text())
 		b.merkeZiel(args, res.Text())
 		b.nachtrag = strings.TrimSpace(c.regieHinweis(args, res.Text()))
 		c.protokoll("info", c.t("Du hast den Auftrag „%s“ angenommen.", titel))

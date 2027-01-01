@@ -100,11 +100,13 @@ func TestAbgleichLaesstDieCrewInRuhe(t *testing.T) {
 
 func TestStorytellerNurWennGewuenscht(t *testing.T) {
 	g, ctx, m := testCrew(t, "Nova")
-	g.abgleichen(ctx, sitze("Nova", "Storyteller"), true) // stand schon da, in Wingvox abgewaehlt
+	g.ohneErzaehler = true // in Wingvox abgewaehlt: kommt nie dazu, auch nicht nach dem Laden
+	g.abgleichen(ctx, sitze("Nova"), true)
+	g.abgleichen(ctx, sitze("Nova", "Storyteller"), true)
 	g.abgleichen(ctx, sitze("Nova", "Storyteller"), true)
 	erwarte(t, g, m, "Nova", "")
-	g.abgleichen(ctx, sitze("Nova"), true)
-	g.abgleichen(ctx, sitze("Nova", "Storyteller"), true) // jetzt neu eingeladen
+	g.ohneErzaehler = false
+	g.abgleichen(ctx, sitze("Nova", "Storyteller"), true)
 	erwarte(t, g, m, "Nova Storyteller", "+Storyteller")
 }
 

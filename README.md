@@ -36,7 +36,7 @@ Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen �
 
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; nur der Storyteller braucht zusätzlich ein großes Modell, auf einem starken PC oder über einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; der Storyteller vergibt damit einfache Aufträge, für lange Geschichten gibst du ihm ein größeres Modell) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
 2. **Spiel:** **„Spiel starten“** klicken (oder wie gewohnt über Steam starten) und den Spielstand laden.
 3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
 4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.
@@ -48,6 +48,48 @@ Jeder Begleiter hat einen eigenen Verlauf und eine eigene MCP-Verbindung. Alle t
 Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI für das aktuelle Benutzerkonto. Auf einem anderen PC den Schlüssel neu einrichten. Bei aktivierter Bildschirmfreigabe können alle Begleiter Spielbilder an den gewählten Anbieter senden. Dafür ist ein bildfähiges Modell nötig.
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
+
+## Neu in v1.5.31
+
+**Deutsch**
+
+- **Storyteller ohne zweites Modell:** Denkt deine Crew auf deinem PC, übernimmt ihre KI jetzt auch den Storyteller. Figuren bieten dir einzelne Aufträge an. Die KI erfindet Anlass, Schritte und Ausgang selbst. Zur Wahl stehen ihr die Orte, Gegner, Stationen und Nachrichten aus deinem laufenden Spielstand, und Wingvox prüft, ob der Auftrag fliegbar ist.
+- **Aufträge mit Ziel:** Jeder dieser Aufträge besteht aus Schritten mit einem festen Ort und startet erst nach deinem „Annehmen“.
+- **Kleine Geschichten:** Aufträge bauen aufeinander auf, mit derselben Figur und denselben Gegnern. Die KI entscheidet, welcher Auftrag kommt, wie es weitergeht und wann Schluss ist. Eine Geschichte hat höchstens fünf Aufträge.
+- **Versprochene Hilfe kommt:** Bittest du eine Figur um Jäger und sie sagt zu, schickt Wingvox zwei echte Schiffe. Geht es gerade nicht, sagt sie das.
+- **Storyteller bleibt aus:** Schaltest du „Storyteller mitnehmen“ aus, kommt er auch nach dem Laden nicht mehr von selbst zurück.
+- **Immer ein Auftrag:** Ist ein Auftrag fertig, darf der nächste gleich kommen. Bisher gab es 10 Minuten Pause. Nach einem Nein oder Abbruch hast du etwa eine Minute Ruhe. Das gilt für alle KIs.
+- **Mehr Abwechslung:** Kampf, Botengang und Erkundung wechseln sich öfter ab. Größere KIs bekommen dafür einen Hinweis, welche Art zuletzt dran war.
+- **Fragen bleiben Fragen:** „Wie geht's der …?“ oder ein Widerspruch löst mit der KI auf deinem PC keinen Befehl mehr aus. Widersprichst du, sieht der Begleiter im Spiel nach, was das Schiff wirklich tut.
+- **Das richtige Schiff:** Schiffe mit einem Zusatz in Klammern im Namen werden erkannt. Kennt der Begleiter ein Schiff nicht, sagt er das, statt von einem anderen zu erzählen.
+- **Orte von der Karte:** „In welchem System liegt …?“ beantwortet der Begleiter mit der Karte deines Spielstands. Eine Station lässt sich jetzt beschützen, und findet er sie nicht, ändert er nichts.
+- **Einfachere Einstellungen:** Unter KI siehst du nur noch zwei Karten, „Crew“ und „Storyteller“. Dort steht, womit sie denken, und mit „Ändern“ wählst du etwas anderes. Seltenes ist eingeklappt.
+- **Unbekannte Fragen:** Die KI auf deinem PC bekommt für Fragen, die Wingvox nicht kennt, jetzt den ganzen Überblick: alle Schiffe, Laderaum, Geld, Gebiet und Feinde in Sicht.
+- **Besseres Gedächtnis im Gespräch:** Der Begleiter weiß, was ihr zuletzt besprochen habt und womit ihr angefangen habt.
+- **Eigene Modelle:** Selbst in das Ollama von Wingvox geladene Modelle stehen unter KI → „Für Fortgeschrittene“ in der Liste. Geprüft sind sie nicht.
+- **Kontextgröße:** Ebenfalls dort stellst du ein, wie viel sich die lokale KI im Gespräch merkt. Mehr braucht mehr Grafikspeicher.
+- **Fehlerbericht speichern:** Unter Einstellungen → Hilfe speicherst du mit einem Klick, was zuletzt passiert ist, ohne Namen. Verschickt wird nichts.
+- **Ehrlich gesagt:** Die Geschichten sind einfacher als mit einem großen Modell, und nach einem Neustart von Wingvox beginnt eine neue. Getestet in einem nachgestellten Spiel, im echten Spiel noch nicht (Stand 1.1.2027).
+
+**English**
+
+- **Unknown questions:** for questions Wingvox does not know, the AI on your PC now gets the full picture: all ships, cargo space, money, territory and enemies in sight.
+- **Better memory in the talk:** the companion knows what you discussed last and how you started.
+- **Your own models:** models you downloaded into Wingvox's Ollama yourself are in the list under AI → “Advanced”. They are not tested.
+- **Context size:** also there you set how much the local AI remembers in a talk. More needs more graphics memory.
+- **Save error report:** under Settings → Help you save with one click what happened last, without names. Nothing is sent.
+- **Storyteller without a second model:** if your crew thinks on your PC, its AI now runs the storyteller too. Characters offer you single missions. The AI invents the reason, the steps and the outcome itself. It can choose from the places, enemies, stations and news in your running save, and Wingvox checks that the mission can be flown.
+- **Missions with a destination:** each of these missions is made of steps with a fixed place and only starts after your “Accept”.
+- **Storyteller stays off:** if you switch off “Bring the storyteller”, it no longer comes back by itself after loading.
+- **Small stories:** missions build on each other, with the same character and the same enemies. The AI decides which mission comes, how it goes on and when it ends. A story has five missions at most.
+- **Promised help arrives:** if you ask a character for fighters and they agree, Wingvox sends two real ships. If it is not possible right now, they say so.
+- **Always a mission:** when one is done, the next may come right away. Before, there was a 10-minute pause. After a no or an abort you get about a minute of peace. This applies to all AIs.
+- **More variety:** fights, errands and scouting alternate more often. Larger AIs get a hint about which kind came last.
+- **Questions stay questions:** with the AI on your PC, "How is the …?" or an objection no longer triggers an order. If you object, the companion checks in the game what the ship is really doing.
+- **The right ship:** ships with an addition in brackets in their name are recognised. If the companion does not know a ship, they say so instead of talking about another one.
+- **Places from the map:** the companion answers "Which system is … in?" from the map of your save. Stations can now be guarded, and if one can't be found, nothing is changed.
+- **Simpler settings:** under AI you only see two cards, “Crew” and “Storyteller”. They show what each one thinks with, and “Change” lets you pick something else. Rarely used things are folded away.
+- **To be honest:** the stories are simpler than with a large model, and a new one begins after restarting Wingvox. Tested in a simulated game, not yet in the real one (as of 1 January 2027).
 
 ## Neu in v1.5.30
 
@@ -323,7 +365,7 @@ None of the three is confirmed in the game yet (as of 31 December 2026). The pro
 - Nimmt den von dir gewählten KI-Anbieter mit **deinem eigenen API-Schlüssel** als Gehirn.
 - Liest das Handbuch aus deinem installierten Spiel, speichert es nur auf deinem PC und schlägt bei Bedarf darin nach. Spielinhalte liegen Wingvox nicht bei.
 - Hört mit `wait(continuous=true)` zu, statt dauernd neue Anfragen zu schicken.
-- Hat `look` (Bildschirm ansehen) standardmäßig **an**, damit die Crew dir Stellen zeigen kann. Abschalten: **KI → „Alle Dienste und Feinheiten“ → „Crew darf auf den Bildschirm schauen“**.
+- Hat `look` (Bildschirm ansehen) standardmäßig **an**, damit die Crew dir Stellen zeigen kann. Abschalten: **Einstellungen → „Crew darf auf den Bildschirm schauen“**.
 - Kann eine lokale KI mit eigener Ollama-Instanz einrichten (kein Konto, kein Schlüssel; braucht einen passenden PC). Ollama und die Modelle liegen im Unterordner `KI` neben der Wingvox.exe. In einem OneDrive-Ordner oder ohne Schreibrecht bleiben sie im Windows-Benutzerordner.
 - Speichert alle Einstellungen und deinen Schlüssel nur lokal in `config.json` neben der Programmdatei.
 
@@ -352,7 +394,7 @@ Wingvox ist ein kostenloses, unsigniertes Hobby-Projekt. Die Release-EXE enthäl
 
 ## Fehler melden
 
-Wingvox schreibt keine Protokolldateien. Klappt etwas nicht, beschreibe den Fehler im Discord oder unter [Issues](https://github.com/elron1708/wingvox/issues): Was hast du gemacht, was ist passiert, was stand auf dem Bildschirm? Bei einem Startfehler zeigt Wingvox ein Fenster mit der Ursache, ein Bild davon hilft. Nur Testversionen schreiben ein Protokoll, das steht dann im Fenster.
+Wingvox schreibt von selbst keine Protokolldateien. Klappt etwas nicht, klicke unter Einstellungen → Hilfe auf „Fehlerbericht speichern“, lies die Datei durch und häng sie an. Beschreibe den Fehler im Discord oder unter [Issues](https://github.com/elron1708/wingvox/issues): Was hast du gemacht, was ist passiert, was stand auf dem Bildschirm? Bei einem Startfehler zeigt Wingvox ein Fenster mit der Ursache, ein Bild davon hilft. Nur Testversionen schreiben ein Protokoll, das steht dann im Fenster.
 
 ## Verantwortung und Rechtliches
 

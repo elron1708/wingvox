@@ -27,8 +27,11 @@ type Regie struct {
 	Figuren     map[string]string // Schluessel -> Name
 	Begleiter   []string
 	Huelle      int
-	Klassen     []string // Schiffsklassen
-	LehntAb     bool     // der naechste Auftrag scheitert, egal wie gut er ist
+	Klassen     []string       // Schiffsklassen
+	Frei        bool           // eine echte KI waehlt selbst, welcher Auftrag kommt
+	Sieh        map[string]any // echte Antworten auf see, zum Beispiel "map" oder "hulls Rhakhar"
+	Nachrichten []string       // Logbuch der Galaxie, das Neueste zuerst
+	LehntAb     bool           // der naechste Auftrag scheitert, egal wie gut er ist
 	Auftrag     *Regieauftrag
 	Erledigt    []string
 	Akte        []Akt // alles, was der Storyteller tat
@@ -154,6 +157,8 @@ func alsRohtext(s string) *mcp.ToolResult {
 
 func (r *Regie) CallTool(ctx context.Context, name string, args map[string]any) (*mcp.ToolResult, error) {
 	if name == "wait" {
+		r.mu.Lock() // erst alles melden, was gerade geschieht
+		r.mu.Unlock()
 		select {
 		case s := <-r.schlange:
 			return alsRohtext(s), nil
@@ -175,7 +180,7 @@ func (r *Regie) CallTool(ctx context.Context, name string, args map[string]any) 
 	case "pilots":
 		return alsText(map[string]any{"ok": true, "pilots": []any{map[string]any{"pilot": "Storyteller", "free": true}}}), nil
 	case "take_pilot":
-		a := map[string]any{"ok": true, "pilot": "Storyteller", "moment": r.moment(), "companions_here": r.Begleiter,
+		a := map[string]any{"ok": true, "pilot": "Storyteller", "moment": r.moment(), "companions_here": r.Begleiter, "book": map[string]any{"players_name": "Ada", "language": "German (de): think in it, do not translate"},
 			"how_to_tell": "You are the hidden storyteller of this galaxy. Every word is somebody's.",
 			"actions":     []any{map[string]any{"do": "call", "needs": "person, text [, choices, seconds]"}, map[string]any{"do": "message", "needs": "person (or from), text"}, map[string]any{"do": "mission", "needs": "title, text, steps [, person, reward, time, difficulty]"}, map[string]any{"do": "mission_step", "needs": "mission"}, map[string]any{"do": "guide", "needs": "place"}, map[string]any{"do": "spawn", "needs": "faction, class, near | sector [, count, order, to]"}, map[string]any{"do": "note", "needs": "key, text"}}}
 		for k, v := range r.Anweisung {
@@ -193,11 +198,22 @@ func (r *Regie) CallTool(ctx context.Context, name string, args map[string]any) 
 }
 
 func (r *Regie) sieh(args map[string]any) *mcp.ToolResult {
+	k := fmt.Sprint(args["what"])
+	if args["id"] != nil {
+		k += " " + fmt.Sprint(args["id"])
+	}
+	if a, ok := r.Sieh[k].(map[string]any); ok {
+		return alsText(a)
+	}
 	switch args["what"] {
 	case "map":
 		var s []any
 		for id, n := range r.Orte {
-			s = append(s, fmt.Sprintf("%d %s (Orden, 1 jumps) -> 5,6", id, n))
+			weit := 1
+			if id == r.Sektor {
+				weit = 0
+			}
+			s = append(s, fmt.Sprintf("%d %s (Orden, %d jumps) -> 5,6", id, n, weit))
 		}
 		return alsText(map[string]any{"ok": true, "sectors": s})
 	case "missions", "player":
@@ -208,7 +224,11 @@ func (r *Regie) sieh(args map[string]any) *mcp.ToolResult {
 		return alsText(map[string]any{"ok": true, "player": map[string]any{"name": "Ada", "credits": 48250, "missions": m, "companions": r.Begleiter,
 			"flies": map[string]any{"id": Spielerschiff, "name": "Sturmvogel", "class": "Tempest", "hull": r.Huelle, "sector": r.Sektor, "sector_name": r.Orte[r.Sektor]}}})
 	case "hulls":
-		return alsText(map[string]any{"ok": true, "hulls": r.Klassen})
+		var h []any
+		for i, k := range r.Klassen {
+			h = append(h, fmt.Sprintf("%s: Leichter Jäger, crew 1, %d Cr", k, 100000*(i+1)))
+		}
+		return alsText(map[string]any{"ok": true, "hulls": h})
 	case "station":
 		id := ganz(args["id"])
 		a, da := r.Stationen[id]
@@ -226,7 +246,10 @@ func (r *Regie) sieh(args map[string]any) *mcp.ToolResult {
 		}
 		return alsText(map[string]any{"ok": true, "sector": map[string]any{"id": id, "name": r.Orte[id], "stations": st}})
 	case "overview":
-		return alsText(map[string]any{"ok": true, "moment": r.moment(), "factions": []any{map[string]any{"id": "Orden", "name": "Orden"}, map[string]any{"id": "Brut", "name": "Brut"}}})
+		return alsText(map[string]any{"ok": true, "moment": r.moment(), "logbook_latest_first": r.Nachrichten, "factions": []any{
+			map[string]any{"id": "Orden", "kind": "great power", "name": "Orden", "standing_with_player": 15},
+			map[string]any{"id": "Brut", "kind": "alien", "name": "Brut", "standing_with_player": -100},
+			map[string]any{"id": "Krallen", "kind": "pirate clan", "name": "Rote Krallen", "standing_with_player": -30}}})
 	}
 	return absage("what is one of overview, player, sector, map, station, missions, hulls", nil)
 }
@@ -234,6 +257,7 @@ func (r *Regie) sieh(args map[string]any) *mcp.ToolResult {
 var (
 	regieTaten = []string{"plan", "chapter", "person", "call", "message", "unsay", "honor", "yield", "news", "chronicle", "recap", "note", "thread", "scene", "drop_scene", "tag",
 		"mission", "mission_step", "fail_mission", "objective", "guide", "spawn", "order", "take_over", "item", "container", "wreck", "credits", "standing", "set_ship", "inventory", "rift"}
+	reZusage        = regexp.MustCompile(`(?i)\b(?:mach ich|klar|ja)\b`)
 	reStationsfigur = regexp.MustCompile(`^st(\d+)_\w+$`)
 )
 
@@ -479,6 +503,14 @@ func (r *Regie) weiter() {
 
 // ---------- Was der Spieler tut ----------
 
+// Umzug bringt den Spieler in eine weit entfernte Gegend mit eigenen Orten.
+func (r *Regie) Umzug(nach int, orte map[int]string, stationen map[int]Amt) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Orte, r.Stationen = orte, stationen
+	r.springe(nach)
+}
+
 // Springe fliegt den Spieler in einen Sektor.
 func (r *Regie) Springe(nach int) {
 	r.mu.Lock()
@@ -606,6 +638,13 @@ func (r *Regie) Sagt(satz string) error {
 		return errors.New("der Spieler spricht gerade mit niemandem")
 	}
 	r.gespraech = wer
+	if n := len(r.Akte); n > 0 && reZusage.MatchString(satz) {
+		for _, a := range r.Akte[:n:n] {
+			if a.Nummer == nr || strings.Contains(fmt.Sprint(a.Tat["choices"]), "Annehmen") {
+				r.Akte = append(r.Akte, Akt{Tat: map[string]any{"do": "spieler", "ja": true, "text": a.Tat["text"]}})
+			}
+		}
+	}
 	r.melde(map[string]any{"event": "answered", "message": fmt.Sprint(nr), "person": wer, "in_their_own_words": true, "answer": satz})
 	return nil
 }

@@ -67,7 +67,7 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 	case "kitest":
 		return "Qwen3 4B: 29 von 31 richtig (erfundenes Beispiel)", nil
 	case "neuerungen":
-		return []webui.Neuerung{{Version: "1.5.30", Punkte: []webui.NeuerungPunkt{
+		return []webui.Neuerung{{Version: "1.5.31", Punkte: []webui.NeuerungPunkt{
 			{Titel: "Lokale KI erinnert sich", Text: "Erzählst du der Crew etwas, weiß sie es auch nach einem Neustart noch."},
 			{Titel: "Token sparen vergisst weniger", Text: "Dein Gespräch bleibt länger im Gedächtnis."}}},
 			{Version: "1.5.10", Punkte: []webui.NeuerungPunkt{{Titel: "Beispiel", Text: "Ein Punkt aus der Version davor."}}}}, nil
@@ -117,6 +117,9 @@ func main() {
 			for i, m := range lokal.Auswahl(func(string) bool { return false }) {
 				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Groesse: strings.TrimSuffix(m.GroesseText, " (ungefähr)"), Hinweis: m.Beschreibung, Empfohlen: i == 0, Installiert: i == 0 && !*leer})
 			}
+		}
+		if p.ID == "ollama" && !*leer {
+			a.Modelle = append(a.Modelle, webui.ModellWahl{ID: "mein-modell:12b", Name: "mein-modell:12b", Installiert: true, Eigen: true, Hinweis: "Dieses Modell hast du selbst geladen. Wingvox hat es nicht geprüft: Es kann Befehle falsch verstehen oder zu groß für deine Grafikkarte sein."})
 		}
 		for _, m := range append([]string{p.StandardModell}, p.Alternativen...) {
 			if m != "" && p.ID != "ollama" {
@@ -176,6 +179,7 @@ func main() {
 	}
 	if *lokale {
 		e.Anbieter, e.Storyteller, e.Verbunden = "ollama", true, []string{}
+		e.ErzaehlerPCGB = 19
 		d.s.Grenze = 0
 	}
 	if *graka {

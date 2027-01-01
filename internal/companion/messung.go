@@ -131,7 +131,14 @@ func merkeTempo(schreiben time.Duration, token int, jetzt time.Time) bool {
 	return true
 }
 
+// OhneTempo: Im nachgestellten Spiel laeuft die KI oft nur auf dem Prozessor. Dort
+// soll der Storyteller trotzdem alles tun, sonst misst man nur sein Schweigen.
+var OhneTempo bool
+
 func kiIstLangsam(jetzt time.Time) bool {
+	if OhneTempo {
+		return false
+	}
 	tempo.Lock()
 	defer tempo.Unlock()
 	return jetzt.Before(tempo.langsamBis)

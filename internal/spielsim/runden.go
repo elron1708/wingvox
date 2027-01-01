@@ -148,6 +148,65 @@ var Runden = []Runde{
 		satz("nachladen", "Amboss braucht danach frische Raketen", macht(map[int]string{12: "rearm"})),
 		satz("im Bau", "wie lang dauert es noch bis mein neues Schiff fertig ist?", redet(sagt(`12|zwölf`))),
 	}},
+	// Meldungen 12 bis 15 auf GitHub, mit erfundenen Namen.
+	{Name: "Namen mit Zusatz", Vorher: func(w *Welt) {
+		w.Schiffe = append(w.Schiffe,
+			&Schiff{ID: 41, Name: "Zirkon (ex-BRV)", Klasse: "Tempest", Order: "Patrouille", Tut: "Patrouilliert", Huelle: 100, Schild: 100, Sektor: 6, Raketen: 4},
+			&Schiff{ID: 42, Name: "Vektor (ex-BRV)", Klasse: "Tempest", Order: "Station schützen · Lundre Werft", Tut: "Bewacht Lundre Werft", Huelle: 100, Schild: 100, Sektor: 6, Raketen: 4})
+		w.Sektoren[7] = "Omrel Weite"
+		w.Stationen = append(w.Stationen, Station{ID: 207, Sektor: 7, Name: "Omrel Weite-Werk 1", Art: "Fabrik"})
+	}, Schritte: []Schritt{
+		satz("Befinden ist kein Befehl", "Wie geht's der Zirkon?", redet(sagt(`zirkon`), sagtNie(`vektor`))),
+		satz("genau dieses Schiff", "Was tut Vektor (ex-BRV)? (BRV-167)", redet(sagt(`vektor`), sagt(`lundre`), sagtNie(`zirkon|miner`))),
+		satz("Kurzname", "Gut, was macht Vektor?", redet(sagt(`vektor`), sagt(`lundre`), sagtNie(`zirkon|miner`))),
+		satz("Widerspruch", "Das ist inhaltlich teilweise falsch. Sie hat einen anderen Befehl, weil sie Wache hält.", redet(sagt(`lundre`))),
+		satz("unbekanntes Schiff", "Was macht Quarz?", redet(sagt(`quarz`), sagtNie(`zirkon|miner 1|amboss`))),
+		satz("Wo liegt die Station", "In welchem System liegt Omrel Weite-Werk 1?", redet(sagt(`sektor omrel weite`))),
+		satz("Gibt es das System", "Gibt es ein System mit dem Namen Omrel Weite?", redet(sagt(`omrel weite`), sagtNie(`nicht|kein`))),
+		satz("Station schützen", "Falke soll Omrel Weite-Werk 1 schützen.", func(l Lage) string {
+			if f := macht(map[int]string{11: "protect_station"})(l); f != "" {
+				return f
+			}
+			if z := l.Welt.Schiff(11).Ziel; z != 207 {
+				return fmt.Sprintf("falsche Station %d", z)
+			}
+			return ""
+		}),
+		satz("Station gibt es nicht", "Falke soll Omrel Weite-Werk 7 schützen.", redet(sagt(`werk 7`))),
+		satz("Hast du nicht", "Du hast behauptet, Falke schützt mich. Hast du aber nicht.", redet(sagt(`omrel weite`))),
+	}},
+	// Die Pruefsaetze aus den Meldungen 12 bis 17, mit erfundenen Namen.
+	{Name: "Meldungen", Vorher: func(w *Welt) {
+		w.Schiffe = append(w.Schiffe,
+			&Schiff{ID: 41, Name: "Zirkon (ex-BRV)", Klasse: "Tempest", Order: "Patrouille", Tut: "Patrouilliert", Huelle: 100, Schild: 100, Sektor: 5, Raketen: 4},
+			&Schiff{ID: 42, Name: "Vektor (ex-BRV)", Klasse: "Tempest", Order: "Station schützen · Lundre Werft", Tut: "Bewacht Lundre Werft", Huelle: 100, Schild: 100, Sektor: 6, Raketen: 4})
+		w.Sektoren[7] = "Omrel Weite"
+		w.Stationen = append(w.Stationen, Station{ID: 207, Sektor: 7, Name: "Omrel Weite-Werk 1", Art: "Fabrik"})
+	}, Schritte: []Schritt{
+		satz("welcher Befehl", "Welchen Befehl hat Vektor?", redet(sagt(`vektor`), sagt(`lundre`), sagtNie(`zirkon`))),
+		satz("steht schon", "Sie hat bereits einen Schutzbefehl.", redet()),
+		satz("falsch, sie handelt", "Das ist falsch, sie handelt gerade.", redet(sagt(`lundre`))),
+		satz("warum greift an", "Warum greift Zirkon den Feind an?", redet(sagtNie(`(?:wir|ich) greif`))),
+		satz("nur antworten", "Antworte nur, führe nichts aus: Könnte Vektor mich auch beschützen?", redet()),
+		satz("Wo ist", "Wo befindet sich Vektor?", redet(sagt(`lundre`), sagtNie(`zirkon`))),
+		satz("zwei vergleichen", "Vergleiche Zirkon und Vektor.", redet(sagt(`zirkon`), sagt(`vektor`), sagt(`lundre`))),
+		satz("nicht dasselbe", "Vektor ist nicht Zirkon.", redet(sagtNie(`neue(?:r|n)? name|umbenannt`))),
+		satz("Fracht", "Was hat Miner 1 geladen?", redet(sagt(`eis`))),
+		satz("Stationen dort", "Welche Stationen gibt es in Omrel Weite?", redet(sagt(`omrel weite-werk 1`))),
+		satz("höflich", "Kannst du die Zirkon zu mir schicken?", macht(map[int]string{41: "follow|protect"})),
+		satz("andocken", "Lass Vektor an Omrel Weite-Werk 1 andocken.", func(l Lage) string {
+			if f := macht(map[int]string{42: "dock"})(l); f != "" {
+				return f
+			}
+			if z := l.Welt.Schiff(42).Ziel; z != 207 {
+				return fmt.Sprintf("falsche Station %d", z)
+			}
+			return ""
+		}),
+		satz("letzte Antwort", "Antworte nur, keine Befehle ausführen: Was ist an deiner letzten Antwort falsch?", redet(sagtNie(`keine (?:letzte )?antwort|hilfetext|handbuch`))),
+		satz("falsches Ziel", "Nur das falsche Ziel hast du ausgewählt. Du hast mich ausgewählt, statt die Station, die ich genannt habe.", redet(sagt(`vektor`), sagtNie(`hilfetext|handbuch`))),
+		satz("mich beschützen", "Zirkon soll mich beschützen.", macht(map[int]string{41: "protect"})),
+	}},
 	{Name: "Gefahr", Schritte: []Schritt{
 		{Name: "Händler in Gefahr", OhneKI: true, Tu: func(w *Welt) { w.Ereignis(bedrohung(w, w.Schiff(31), 9)) },
 			Pruefe: macht(map[int]string{31: weg}, sagt(`9|neun`), sagt(`vex`))},

@@ -27,6 +27,7 @@ type figur struct {
 	erzaehlt                                []string // Neuigkeiten, die der Spieler von ihr schon kennt
 	gesagt                                  []string // die letzten Worte zwischen Figur und Spieler
 	angebot                                 *angebot // Auftrag, den ihr Schiff dem Spieler anbietet
+	seite                                   string   // ihre Fraktion
 	vergibt                                 string   // Auftrag, den der Spieler gerade fuer sie erledigt
 	stumm                                   bool     // tot oder fort, das Spiel laesst sie nicht mehr sprechen
 }
@@ -49,6 +50,8 @@ type erzaehler struct {
 	imGefecht                       bool                 // nur ein Funkspruch, sonst nichts
 	meldungen                       map[string]time.Time // Nachrichten, die schon ueber den Sender gingen
 	missionen                       missionsbuch         // siehe missionen.go
+	regie                           gefuehrteRegie       // siehe gefuehrteregie.go
+	hilfeKommt                      bool                 // die Schiffe zu dieser Zusage sind schon unterwegs
 }
 
 // meldungsPause: So lange wird dieselbe Nachricht nicht noch einmal gesendet.
@@ -129,6 +132,9 @@ func (e *erzaehler) merkeFigur(schluessel, name string, x map[string]any) {
 	}
 	if t := textFeld(x, "title"); t != "" {
 		f.titel = t
+	}
+	if s := textFeld(x, "side"); s != "" {
+		f.seite = s
 	}
 	if w := textFeld(x, "nature"); w != "" {
 		if w != f.wesen {
@@ -279,7 +285,7 @@ func spielerWorte(ev map[string]any) string {
 func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw string, jetzt time.Time) string {
 	e := &c.erz
 	e.ziel, e.letzterFehler, e.festgefahren, e.schreibtBuch, e.imGefecht = "", "", false, false, false
-	e.zusatz, e.schiffskurs, e.verstummt, e.danach = nil, nil, false, ""
+	e.zusatz, e.schiffskurs, e.verstummt, e.danach, e.hilfeKommt = nil, nil, false, "", false
 	var doc struct {
 		Events    []map[string]any `json:"events"`
 		Overheard []map[string]any `json:"overheard"`
@@ -297,7 +303,9 @@ func (c *Controller) erzaehlauftrag(ctx context.Context, tools []mcp.Tool, raw s
 		}
 	}
 	// Wer mit seinem Schiff untergegangen ist, funkt nicht mehr.
-	doc.Events = slices.DeleteFunc(doc.Events, func(ev map[string]any) bool { return ev["ship"] != nil && zerstoert[ev["ship"]] })
+	doc.Events = slices.DeleteFunc(doc.Events, func(ev map[string]any) bool {
+		return ev["ship"] != nil && zerstoert[ev["ship"]] || textFeld(ev, "answer") == "none, in time" // niemand hat etwas gesagt
+	})
 	var antworten, buch map[string]any
 	var spaeter []map[string]any
 	for _, ev := range doc.Events {
@@ -431,6 +439,9 @@ func (c *Controller) antwortAufgabe(ctx context.Context, tools []mcp.Tool, ev ma
 		c.merkeAngebot(ev, f)
 		if plan := c.angebotsPlan(ctx, tools, ev, f, worte); plan != "" {
 			text += " " + plan + " " + c.t("Höchstens zwei kurze Sätze, danach nichts Neues anfangen.")
+		} else if reWillSchiffe.MatchString(worte) && c.schickeGeleit(ctx, tools, f, time.Now()) {
+			c.erz.hilfeKommt = true
+			text += " " + c.t("Zwei Jäger sind schon unterwegs, um %s zu begleiten. Sie sagt das knapp, in ihrer Art.", c.erz.nameDesSpielers())
 		} else if worte != "" {
 			text += " " + c.antwortPlan(ev, f, worte) + " " + c.t("Höchstens zwei kurze Sätze, danach nichts Neues anfangen.")
 		}
@@ -961,6 +972,9 @@ func (c *Controller) antwortPlan(ev map[string]any, f *figur, worte string) stri
 	e := &c.erz
 	if text := c.auftragsAuskunft(f, worte); text != "" {
 		return text
+	}
+	if plan := c.arbeitsAuskunft(ev, f, worte); plan != "" {
+		return plan
 	}
 	if !reWillWissen.MatchString(worte) && !(reWillWissen.MatchString(textFeld(ev, "they_were_asked")) && !reAbschied.MatchString(worte)) {
 		return c.t(antwortAbsicht(worte), e.nameDesSpielers())
