@@ -630,7 +630,7 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 // entfaellt das Versprechen. Gilt fuer jedes Modell, auch auf dem eigenen PC.
 func (c *Controller) haelteHilfswort(aktionen []any) ([]any, string) {
 	b := &c.erz.missionen
-	if versprichtSchiffe(aktionen) {
+	if !c.erz.hilfeKommt && versprichtSchiffe(aktionen) {
 		if !b.hilfeGefragt {
 			b.hilfeGefragt = true
 			return aktionen, c.t("Eine Figur verspricht Schiffe als Hilfe, aber es kommt keines. Schick dieselbe Szene noch einmal und hol die Schiffe im selben act mit spawn in den Sektor des Spielers oder schick vorhandene mit order. Oder lass das Versprechen weg.")

@@ -36,7 +36,8 @@ var (
 	reZielGesetzt  = regexp.MustCompile(`(?i)(?:wegpunkt|kurs|route|koordinaten|ziel)\b[^.!?]{0,50}(?:gesetzt|eingetragen|markiert|übertragen|übermittelt|gesendet|geschickt)|(?:setze|trage|markiere|schicke|sende|übertrage|übermittle)\b[^.!?]{0,30}(?:wegpunkt|kurs|route|koordinaten|ziel)\b`)
 	reVerneint     = regexp.MustCompile(`(?i)\b(?:kein\w*|nicht|niemand|falls|wenn|soll(?:en|te)?)\b`)
 	reHierSpricht  = regexp.MustCompile(`(?i)\bhier(?: ist| spricht)?\s+([^.!?]{3,60})`)
-	reDeutsch      = regexp.MustCompile(`(?i)\b(?:der|die|das|du|dein|dich|dir|ich|und|ist|sie|ihr|nicht|ein|eine|wir|mit|auf|zu|hier|was|willkommen)\b`)
+	reEnglisch     = regexp.MustCompile(`(?i)\b(?:the|you|your|and|have|with|this|that|are|is|we)\b`)
+	reDeutsch      = regexp.MustCompile(`(?i)\b(?:danke|guten|gute|jetzt|meine?|kannst|wieder|der|die|das|du|dein|dich|dir|ich|und|ist|sie|ihr|nicht|ein|eine|wir|mit|auf|zu|hier|was|willkommen)\b`)
 )
 
 func verspricht(re *regexp.Regexp, text string) bool {
@@ -58,7 +59,7 @@ func (r *Regie) Verstoesse(neu []Akt) (out []string) {
 	kommt, weg := map[int]bool{}, map[int]bool{}
 	for _, a := range neu {
 		if a.Fehler == "" && (a.Do() == "spawn" || a.Do() == "order") {
-			kommt[a.Szene] = true
+			kommt[a.Szene], kommt[a.Szene+1] = true, true // erst rufen, dann zusagen
 		}
 		if a.Fehler == "" && (a.Do() == "guide" || a.Do() == "mission") {
 			weg[a.Szene] = true
@@ -88,7 +89,7 @@ func (r *Regie) Verstoesse(neu []Akt) (out []string) {
 		}
 		if m := reStationsfigur.FindStringSubmatch(wer); m != nil {
 			amt := r.Stationen[ganz(m[1])]
-			if h := reHierSpricht.FindStringSubmatch(text); h != nil {
+			if h := reHierSpricht.FindStringSubmatch(text); h != nil && !strings.HasPrefix(h[1], "liegt ") {
 				eigen := strings.Contains(h[1], amt.Name) || strings.Contains(h[1], r.Orte[amt.Sektor])
 				for id, n := range r.Orte {
 					if id != amt.Sektor && !eigen && strings.Contains(h[1], n) {
@@ -97,7 +98,7 @@ func (r *Regie) Verstoesse(neu []Akt) (out []string) {
 				}
 			}
 		}
-		if len(strings.Fields(text)) > 4 && !reDeutsch.MatchString(text) {
+		if len(strings.Fields(text)) > 4 && !reDeutsch.MatchString(text) && reEnglisch.MatchString(text) {
 			out = append(out, "nicht deutsch: "+kurz)
 		}
 		if gesagt[text] {
@@ -113,9 +114,15 @@ type drehbuch struct{ zeilen chan string }
 
 func (d *drehbuch) ActiveModel() string          { return "drehbuch" }
 func (d *drehbuch) Models() []provider.ModelInfo { return nil }
-func (d *drehbuch) Chat(context.Context, provider.Request) (*provider.Response, error) {
+func (d *drehbuch) Chat(_ context.Context, a provider.Request) (*provider.Response, error) {
+	if a.MaxTokens == 40 { // wie klingt die Figur
+		return &provider.Response{Text: "ruhig, trocken"}, nil
+	}
 	select {
 	case z := <-d.zeilen:
+		if strings.HasPrefix(z, `{"rede"`) { // so antwortet das kleine Modell der Crew
+			return &provider.Response{Text: z}, nil
+		}
 		return &provider.Response{ToolCalls: []provider.ToolCall{{ID: "a", Name: "act", Arguments: z}}}, nil
 	default:
 		return &provider.Response{ToolCalls: []provider.ToolCall{{ID: "w", Name: "wait", Arguments: "{}"}}}, nil

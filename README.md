@@ -36,7 +36,7 @@ Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen �
 
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; nur der Storyteller braucht zusätzlich ein großes Modell, auf einem starken PC oder über einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; der Storyteller vergibt damit einfache Aufträge, für lange Geschichten gibst du ihm ein größeres Modell) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
 2. **Spiel:** **„Spiel starten“** klicken (oder wie gewohnt über Steam starten) und den Spielstand laden.
 3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
 4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.
@@ -48,6 +48,22 @@ Jeder Begleiter hat einen eigenen Verlauf und eine eigene MCP-Verbindung. Alle t
 Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI für das aktuelle Benutzerkonto. Auf einem anderen PC den Schlüssel neu einrichten. Bei aktivierter Bildschirmfreigabe können alle Begleiter Spielbilder an den gewählten Anbieter senden. Dafür ist ein bildfähiges Modell nötig.
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
+
+## Neu in v1.5.31
+
+**Deutsch**
+
+- **Storyteller ohne zweites Modell:** Denkt deine Crew auf deinem PC, übernimmt ihre KI jetzt auch den Storyteller. Figuren bieten dir einzelne Aufträge an. Orte, Gegner, Stationen und Anlass liest Wingvox aus deinem laufenden Spielstand, die KI schreibt den Text dazu.
+- **Aufträge mit Ziel:** Jeder dieser Aufträge besteht aus Schritten mit einem festen Ort und startet erst nach deinem „Annehmen“.
+- **Versprochene Hilfe kommt:** Bittest du eine Figur um Jäger und sie sagt zu, schickt Wingvox zwei echte Schiffe. Geht es gerade nicht, sagt sie das.
+- **Ehrlich gesagt:** Die Geschichten sind einfacher als mit einem großen Modell, und einen langen Handlungsbogen gibt es damit nicht. Getestet in einem nachgestellten Spiel, im echten Spiel noch nicht (Stand 1.1.2027).
+
+**English**
+
+- **Storyteller without a second model:** if your crew thinks on your PC, its AI now runs the storyteller too. Characters offer you single missions. Wingvox reads places, enemies, stations and the reason from your running save, the AI writes the words.
+- **Missions with a destination:** each of these missions is made of steps with a fixed place and only starts after your “Accept”.
+- **Promised help arrives:** if you ask a character for fighters and they agree, Wingvox sends two real ships. If it is not possible right now, they say so.
+- **To be honest:** the stories are simpler than with a large model, and there is no long story arc. Tested in a simulated game, not yet in the real one (as of 1 January 2027).
 
 ## Neu in v1.5.30
 

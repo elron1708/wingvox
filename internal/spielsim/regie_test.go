@@ -38,6 +38,25 @@ func TestStorytellerSpieltWieVorgesehen(t *testing.T) {
 	}
 }
 
+func TestGefuehrterStorytellerAufDerCrewKI(t *testing.T) {
+	for _, r := range GefuehrteRunden {
+		t.Setenv("GALAXY_SPAR_CONFIG", t.TempDir()+"/config.json")
+		ordner := t.TempDir()
+		synctest.Test(t, func(t *testing.T) {
+			err := SpieleRegie(context.Background(), r, Regiebesetzung{Name: "x", Lokal: true, Ordner: ordner, Uhr: time.Sleep}, func(e Ergebnis) {
+				if e.Fehler != "" {
+					t.Error(e)
+				} else {
+					t.Log(e)
+				}
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 // Lehnt das Spiel alles ab, muss die KI den Grund lesen. Sonst schickt sie
 // dasselbe immer wieder.
 func TestStorytellerErfaehrtDenGrund(t *testing.T) {

@@ -15,6 +15,7 @@ import (
 	"os"
 	"regexp"
 
+	"galaxyspar/internal/companion"
 	"galaxyspar/internal/provider"
 	"galaxyspar/internal/spielsim"
 )
@@ -26,6 +27,7 @@ func main() {
 	regie := flag.Bool("storyteller", false, "den Storyteller testen statt der Crew")
 	lokal := flag.Bool("lokal", false, "Storyteller so führen wie mit lokaler KI")
 	anweisung := flag.String("anweisung", "", "Datei mit der Anleitung des Spiels für den Storyteller")
+	lagen := flag.String("lagen", "", "Datei mit Lagen aus einem Mitschnitt für -storyteller -lokal")
 	laut := flag.Bool("v", false, "jede Antwort der KI zeigen")
 	flag.Parse()
 	if *modell == "" {
@@ -43,6 +45,7 @@ func main() {
 		fmt.Println(e)
 	}
 	if *regie {
+		companion.OhneTempo = true
 		b := spielsim.Regiebesetzung{Name: *modell, Lokal: *lokal}
 		var err error
 		if *lokal {
@@ -62,7 +65,25 @@ func main() {
 				ende(err)
 			}
 		}
-		for _, r := range spielsim.Regierunden {
+		runden := spielsim.Regierunden
+		if *lokal {
+			runden = spielsim.GefuehrteRunden
+			if *lagen != "" {
+				var l []spielsim.Echtlage
+				roh, err := os.ReadFile(*lagen)
+				if err == nil {
+					err = json.Unmarshal(roh, &l)
+				}
+				if err != nil {
+					ende(err)
+				}
+				runden = nil
+				for _, x := range l {
+					runden = append(runden, x.Runde())
+				}
+			}
+		}
+		for _, r := range runden {
 			if !passt.MatchString(r.Name) {
 				continue
 			}

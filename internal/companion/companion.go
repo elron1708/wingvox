@@ -830,6 +830,11 @@ func (c *Controller) schleife(ctx context.Context) error {
 			continue
 		}
 		if c.gefuehrterErzaehler() {
+			c.erz.missionen.takt.merke(ereignis, jetzt)
+			c.entlasseHilfe(ctx, tools, jetzt)
+			if c.fuehreRegie(ctx, tools, ereignis, jetzt) {
+				continue
+			}
 			for offen := ereignis; offen != ""; offen = c.erz.danach {
 				if err := c.erzaehleSzene(ctx, tools, modellTools, offen); err != nil || ctx.Err() != nil || c.getrennt {
 					return err

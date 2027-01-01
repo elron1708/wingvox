@@ -96,7 +96,7 @@ Das Modell muss Werkzeuge benutzen können („Tools“ oder „Function Calling
 
 ### LiteRouter (nur kostenlose Modelle)
 
-1. Klicke in Wingvox unter **KI** bei „Schritt 2“ auf **„Jetzt einrichten“**, dann auf **„Webseite öffnen“**.
+1. Klicke in Wingvox unter **KI** beim Storyteller bei LiteRouter auf **„Jetzt einrichten“**, dann auf **„Webseite öffnen“**.
 2. Lege auf [literouter.com](https://literouter.com/) ein kostenloses Konto an und öffne dort **„API Keys“**. Erstelle einen Schlüssel und kopiere ihn.
 3. Füge den Schlüssel in Wingvox ein. Fertig.
 
@@ -112,13 +112,13 @@ Das Modell muss Werkzeuge benutzen können („Tools“ oder „Function Calling
 
 ## 4. Lokal-Modus (ohne Konto, ohne Schlüssel, ohne Cloud) – Anleitung für deine lokale KI
 
-Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Konto, ohne Schlüssel, ohne Cloud. Nur der **Storyteller** braucht einen API-Zugang zu einem Dienst im Internet, denn eine gute Geschichte schreibt nur ein großes Modell. **Mit dem Storyteller gehen deine Gespräche mit den Figuren und Spieldaten an diesen Dienst, auch wenn deine Crew lokal läuft.** Ohne diesen Zugang antworten Figuren, wenn du sie anfunkst, aber es gibt keine Geschichte. Wingvox nutzt dafür eine **eigene Ollama-Instanz** auf `127.0.0.1:11435` – du musst nichts in einer anderen Ollama-App eintragen.
+Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Konto, ohne Schlüssel, ohne Cloud. Auch der **Storyteller** läuft damit: Figuren antworten dir und bieten dir einzelne Aufträge mit Orten und Gegnern aus deinem Spielstand an. Für lange Geschichten kannst du ihm ein größeres Modell geben, auf einem starken PC oder über einen Dienst im Internet. **Nimmst du einen Dienst, gehen deine Gespräche mit den Figuren und Spieldaten dorthin, auch wenn deine Crew lokal läuft.** Wingvox nutzt dafür eine **eigene Ollama-Instanz** auf `127.0.0.1:11435` – du musst nichts in einer anderen Ollama-App eintragen.
 
 ### So einfach geht's (1-Klick-Einrichtung)
 
 1. Beende das Spiel. Klicke beim ersten Start auf der Brücke auf **„KI auf diesem PC“**. Passt sie auf deine Grafikkarte, beginnt der Download sofort.
 2. Sonst öffne **KI** und klicke bei **„Auf deinem eigenen PC“** auf **„Herunterladen“**. Nutzt du schon eine andere KI, öffne dort zuerst **„Andere KI wählen oder Reserve einrichten“**. Wingvox lädt Ollama und das Modell, das zu deiner Grafikkarte passt, und zeigt den Fortschritt.
-3. Willst du auch den Storyteller, richte darunter bei **„Schritt 2“** seinen API-Zugang ein. Dort stehen alle Dienste zur Auswahl. Das geht schon, während das Modell lädt.
+3. Willst du lange Geschichten, richte darunter für den Storyteller ein größeres Modell ein. Ohne das vergibt er einfache Aufträge.
 4. Ist alles geladen, steht dort **„In Benutzung“**. Mit **„Jetzt prüfen“** testest du, ob alles klappt.
 5. Spiel und KI teilen sich die Grafikkarte. Ab 8 GB Grafikspeicher läuft die KI auf der Grafikkarte, darunter auf dem Prozessor.
 
@@ -173,7 +173,7 @@ Das **braucht Admin-Rechte**, senkt den Verbrauch und kostet etwas Tempo. Welche
 
 - **Sprich frei:** Du brauchst keine festen Sprachbefehle. Sage im Spiel ganz normal, was du meinst – die KI überlegt zuerst, was du vorhast, und gibt dann den Befehl. Wingvox versucht dabei zu erkennen, ob du befiehlst, etwas fragst oder dich bedankst.
 - **Antworten mit echten Daten:** Die Crew nennt Missionsziel und Restzeit, Marktpreise und den Zustand jedes Schiffs und schlägt in den Hilfetexten des Spiels nach. KI kann sich irren: Antworten, Tipps und Befehle der Crew können falsch sein.
-- **Der Storyteller spricht mit:** Figuren des Spiels antworten auf deine Funksprüche – in kurzen, ganzen Sätzen. Schalte dafür unter **Crew** **„Erzähler mitnehmen“** ein. Die Geschichte selbst braucht einen API-Zugang (**KI → „Schritt 2“**), und die Gespräche mit den Figuren gehen dann an diesen Dienst im Internet, auch bei lokaler KI.
+- **Der Storyteller spricht mit:** Figuren des Spiels antworten auf deine Funksprüche – in kurzen, ganzen Sätzen. Schalte dafür unter **Crew** **„Erzähler mitnehmen“** ein. Mit der KI auf deinem PC bekommst du einfache Aufträge. Lange Geschichten brauchen ein größeres Modell (unter **KI**). Nimmst du dafür einen Dienst im Internet, gehen die Gespräche mit den Figuren dorthin, auch bei lokaler KI.
 - **Ruhiger Funk:** Wie oft sich die Crew meldet, bestimmt das Spiel (Einstellung **Speaks up** dort). Wingvox redet nicht dazwischen.
 - **Lernen aus Korrekturen:** Sagst du „Nein, die sollen handeln“, merkt sich Wingvox, was du mit dem Satz davor gemeint hast – auch nach einem Neustart. Das Gelernte steht nur auf deinem PC in der Datei `gelernt.json`. Mit „Vergiss, was du gelernt hast“ löschst du es wieder.
 
@@ -188,7 +188,7 @@ Das **braucht Admin-Rechte**, senkt den Verbrauch und kostet etwas Tempo. Welche
 | **Hugging Face** | Guthaben oder PRO-Abo nötig | viele offene Modelle | freie Konten bekommen kein Guthaben |
 | **ChatGPT-Abo** | bezahltes Abo (Plus oder Pro) | Anmeldung ohne Schlüssel | zählt auf das Limit deines Abos |
 | **DeepSeek** | kostenpflichtig, siehe Webseite des Anbieters | schnelle Antworten | zu manchen Zeiten günstiger; Schlüssel nur einmal sichtbar |
-| **Lokal (Ollama)** | kostenlos, nur Strom | kein Konto nötig | Tempo hängt von deinem PC ab; der Storyteller braucht einen Dienst im Internet mit dessen Limits; Modelle 2,5–6,2 GB im Ordner `KI`; leistet bei komplexen Aufgaben weniger als die Cloud |
+| **Lokal (Ollama)** | kostenlos, nur Strom | kein Konto nötig | Tempo hängt von deinem PC ab; der Storyteller vergibt einfache Aufträge, lange Geschichten brauchen ein größeres Modell; Modelle 2,5–6,2 GB im Ordner `KI`; leistet bei komplexen Aufgaben weniger als die Cloud |
 | **Eigene KI** | je nach Anbieter | volle Freiheit | auf eigenes Risiko; Einstellungen, „Eigene KI einbinden“ |
 
 Welchen Dienst du nimmst, entscheidest du selbst. Die Tabelle zeigt nur die Unterschiede. Richtest du zwei Dienste ein, springt der zweite ein, wenn der erste Pause macht.
@@ -260,7 +260,7 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 
 - **Datenschutz:** Der Autor bekommt keine Daten, es gibt keine Telemetrie. Ein KI-Dienst im Internet bekommt deine Funksprüche, Spieldaten und, wenn die Crew hinschaut, Inhalte des Spielbildschirms. Alles Genaue steht unter **Einstellungen → „Datenschutz ansehen“** und im [Datenschutzhinweis](internal/webui/seite/DATENSCHUTZ.txt).
 - **Alter:** Viele KI-Dienste sind erst ab 18 Jahren erlaubt, auch OpenRouter.
-- **Schlüssel bleibt lokal:** Dein API-Schlüssel wird nur in `config.json` auf deinem PC gespeichert und nur an den von dir gewählten Anbieter geschickt. Im Lokal-Modus brauchst du nur für den Storyteller einen Schlüssel.
+- **Schlüssel bleibt lokal:** Dein API-Schlüssel wird nur in `config.json` auf deinem PC gespeichert und nur an den von dir gewählten Anbieter geschickt. Im Lokal-Modus brauchst du keinen Schlüssel, außer du gibst dem Storyteller einen Dienst im Internet.
 - **Keine Protokolldateien:** Wingvox schreibt nicht mit, was passiert. Nur Testversionen tun das, das steht dann im Fenster.
 - **Direkte Verbindungen:** Wingvox spricht mit dem Spiel auf deinem PC (lokaler MCP-Server), mit deinem KI-Dienst bzw. deiner lokalen Ollama-Instanz, mit GitHub (Updates, Ollama) und mit Hugging Face (nur beim Laden eines Modells).
 - **Quellcode liegt bei:** Der vollständige Quellcode ist offen einsehbar und kann in [BUILD.md](BUILD.md) selbst gebaut werden.

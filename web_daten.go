@@ -209,9 +209,10 @@ func erzaehlerDienst(id string) bool {
 }
 
 // fuerErzaehler liefert die Einstellungen des Storytellers neben einer lokalen
-// Crew. Eine Geschichte schreibt nur ein grosses Modell: ueber einen Dienst im
+// Crew. Eine grosse Geschichte schreibt nur ein grosses Modell: ueber einen Dienst im
 // Internet oder mit einem eigenen grossen Modell auf dem PC. ok ist falsch,
-// solange der Zugang fehlt.
+// solange keins eingerichtet ist. Dann uebernimmt die KI der Crew mit
+// gefuehrten Auftraegen (companion/gefuehrteregie.go).
 func fuerErzaehler(c config.Config) (config.Config, bool) {
 	if c.Anbieter == "ollama" && c.ErzaehlerAnbieter == config.ErzaehlerPC {
 		// Das zweite Ollama spricht dieselbe Schnittstelle wie ein Dienst.
