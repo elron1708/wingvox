@@ -16,7 +16,7 @@ import (
 // abschliesst. Vergisst er das, macht es Wingvox. Die Begleiter sehen die Liste der
 // Auftraege, nur der Storyteller darf sie aendern, darum geht das ueber die Crew.
 
-const haengtNach = 4 * time.Minute
+const haengtNach = 2 * time.Minute
 
 type haenger struct {
 	titel, schritt string

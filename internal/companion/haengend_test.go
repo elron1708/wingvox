@@ -33,12 +33,12 @@ func TestHaengenderSchrittWirdAbgeschlossen(t *testing.T) {
 		{"id":44,"kind":"Delivery","title":"Fracht","objective":"Ziel: Lieferung"}]}]}`
 	jetzt, tools := time.Now(), []mcp.Tool{{Name: "act"}}
 	pilot.merkeHaengende(lage, jetzt)
-	pilot.merkeHaengende(lage, jetzt.Add(3*time.Minute))
-	erz.schliesseHaengende(context.Background(), tools, jetzt.Add(3*time.Minute))
+	pilot.merkeHaengende(lage, jetzt.Add(time.Minute))
+	erz.schliesseHaengende(context.Background(), tools, jetzt.Add(time.Minute))
 	if len(gesendet) != 0 {
 		t.Fatalf("zu frueh: %v", gesendet)
 	}
-	erz.schliesseHaengende(context.Background(), tools, jetzt.Add(5*time.Minute))
+	erz.schliesseHaengende(context.Background(), tools, jetzt.Add(3*time.Minute))
 	if len(gesendet) != 1 || !strings.Contains(gesendet[0], "mission_step") || !strings.Contains(gesendet[0], "mission:41") {
 		t.Errorf("%v", gesendet)
 	}
