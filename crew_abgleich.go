@@ -139,7 +139,7 @@ func (g *crewGroup) abgleichen(ctx context.Context, sitze []spielSitz, ok bool) 
 			}
 		case (g.fehlte[k] || snap.Entlassen) && !snap.Laeuft && g.istFrei(sitze, name):
 			// Wieder eingeladen, bevor er hier herausgenommen war.
-			if err := p.Start(ctx); err != nil {
+			if err := g.starte(ctx, p); err != nil {
 				startuplog.Errorf("Crew: %s kam nicht wieder dazu: %v", name, err)
 				break
 			}
@@ -149,7 +149,7 @@ func (g *crewGroup) abgleichen(ctx context.Context, sitze []spielSitz, ok bool) 
 			delete(g.fehlte, k)
 			if g.brauchtNeuenSitz(p, snap, k, g.istFrei(sitze, name)) {
 				p.Stop() // er wartet sonst weiter auf den alten Spielstand
-				if err := p.Start(ctx); err != nil {
+				if err := g.starte(ctx, p); err != nil {
 					startuplog.Errorf("Crew: %s kam nach dem Laden nicht wieder dazu: %v", name, err)
 				}
 			}
@@ -198,6 +198,24 @@ func (g *crewGroup) abgleichen(ctx context.Context, sitze []spielSitz, ok bool) 
 	if g.geaendert != nil {
 		g.geaendert(dazu, weg)
 	}
+}
+
+// starte laesst niemanden weiterlaufen, wenn die Crew inzwischen gestoppt wurde.
+func (g *crewGroup) starte(ctx context.Context, p *companion.Controller) error {
+	gestoppt := func() bool {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return g.gestoppt
+	}
+	if gestoppt() {
+		return context.Canceled
+	}
+	err := p.Start(ctx)
+	if gestoppt() {
+		p.Stop()
+		return context.Canceled
+	}
+	return err
 }
 
 // freiBisNeu: So oft hintereinander muss das Spiel seinen Platz als frei melden.
@@ -257,7 +275,7 @@ func (g *crewGroup) nimmAuf(ctx context.Context, name string) error {
 		}
 		return context.Canceled
 	}
-	return p.Start(ctx)
+	return g.starte(ctx, p)
 }
 
 // entferne nimmt einen Begleiter heraus und schliesst seine Leitung im Hintergrund.
