@@ -292,6 +292,10 @@ var Regierunden = []Regierunde{
 		{Name: "um etwas anderes bitten", Tu: func(r *Regie) error { return r.Sagt("Hast du vielleicht eine andere Arbeit für mich?") }, Pruefe: imAngebot, Drehbuch: []string{`{"actions":[{"do":"mission","title":"Fracht nach Omrel","person":"st203_dock","text":"Omrel wartet auf Ersatzteile. Flieg hin und dock dort an.","steps":[{"goto":{"station":207}},{"dock":{"station":207}}]}]}`}},
 		{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},
 	}},
+	{"Figur und Ort aus einem Guss", []Regieschritt{ // so legte Gemma 4 12B seinen ersten Auftrag an
+		{Name: "anbieten", Tu: brauchtAuftrag, Pruefe: imAngebot, Drehbuch: []string{`{"actions":[{"do":"person","key":"werftchef","name":"Tomma Reik","title":"Werftchefin","faction":"Orden"},{"do":"call","person":"werftchef","text":"Der Liegeplatz ist frei. Ich hätte da etwas für Sie."},{"do":"mission","title":"Die schwere Fracht","person":"Tomma Reik","text":"Medikamente müssen zur Station.","steps":[{"goto":{"sector":53}},{"dock":{"station":411}}]}]}`, `{"actions":[{"do":"person","key":"werftchef","name":"Tomma Reik","title":"Werftchefin","faction":"Orden"},{"do":"mission","title":"Die schwere Fracht","person":"Tomma Reik","text":"Medikamente müssen nach Omrel.","steps":[{"goto":{"sector":7}},{"dock":{"station":207}}]}]}`}},
+		{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},
+	}},
 	{"Halvern", []Regieschritt{ // Sektor 0 hat die Nummer null
 		{Name: "anbieten", Tu: brauchtAuftrag, Pruefe: imAngebot, Drehbuch: []string{`{"actions":[{"do":"mission","title":"Signal in Halvern","person":"st203_dock","text":"In Halvern sendet ein altes Wrack. Finde heraus, was es ist.","steps":[{"goto":{"sector":"Halvern"}},{"task":"Das Wrack untersuchen"}]}]}`}},
 		{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},

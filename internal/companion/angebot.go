@@ -55,6 +55,18 @@ func (c *Controller) anbieter(a map[string]any, sprecher string) string {
 	return c.erz.missionen.ortskraft() // Auftraege kommen von Menschen, nicht von „Auftragsangebot“
 }
 
+// figurDerSzene: Eine Figur entsteht oft erst in derselben Szene. Der Auftrag
+// nennt dann ihren Namen, das Spiel kennt aber nur ihren Schluessel.
+func figurDerSzene(szene []any, wer string) string {
+	for _, el := range szene {
+		if a, _ := el.(map[string]any); a != nil && strings.EqualFold(textFeld(a, "do"), "person") && wer != "" &&
+			(strings.EqualFold(textFeld(a, "name"), wer) || strings.EqualFold(textFeld(a, "key"), strings.TrimPrefix(wer, "@"))) {
+			return textFeld(a, "key")
+		}
+	}
+	return ""
+}
+
 // alsAngebot: Statt eines neuen Auftrags funkt die Figur, von der er kommt, den
 // Spieler an, erzaehlt worum es geht und fragt ihn.
 func (c *Controller) alsAngebot(gut []any, jetzt time.Time) []any {
@@ -86,7 +98,13 @@ func (c *Controller) alsAngebot(gut []any, jetzt time.Time) []any {
 	if rede >= 0 {
 		sprecher = textFeld(gut[rede].(map[string]any), "person")
 	}
-	wer := c.anbieter(a, sprecher)
+	wer := figurDerSzene(gut, textFeld(a, "person"))
+	if wer == "" {
+		wer = c.anbieter(a, sprecher)
+	}
+	if strings.Contains(wer, " ") && c.erz.findeFigur(wer) == nil {
+		wer = sprecher // ein Name, den das Spiel nicht kennt
+	}
 	if rede >= 0 && wer != "" && wer == sprecher {
 		// Sie spricht in dieser Szene ohnehin: ein Funkspruch statt zweier.
 		frage = kopie(gut[rede].(map[string]any))
