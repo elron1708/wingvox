@@ -86,6 +86,20 @@ var Katalog = []Modell{
 		Beschreibung: "Großes Modell nur für den Storyteller.",
 	},
 	{
+		// Ein Modell fuer alles auf Karten mit 24 GB: Neben dem Spiel (bis 12 GB)
+		// bleiben dort rund 10 GB, das grosse oben passt dann nicht mehr.
+		ID:           AllesModell24ID,
+		Quelle:       "huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf:Q4_0",
+		Vorlage:      "gemma4",
+		Anzeige:      "Gemma 4 12B (Crew und Storyteller)",
+		Groesse:      "12B",
+		GroesseGB:    7.2,
+		GroesseText:  "ca. 7 GB (ungefähr)",
+		Rolle:        rolleGeschichte,
+		Lizenz:       "Apache-2.0",
+		Beschreibung: "Ein Modell für Crew und Storyteller auf Grafikkarten mit 24 GB.",
+	},
+	{
 		ID:           "qwen3.5:4b-q4_K_M",
 		Quelle:       "huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF:Q4_K_M",
 		Vorlage:      "qwen3.5",
@@ -160,6 +174,27 @@ func Auswahl(installiert func(id string) bool) []Modell {
 // ErzaehlerModellID ist das Modell fuer die Geschichte auf dem eigenen PC.
 const ErzaehlerModellID = "wingvox-nemotron-lightning:30b"
 
+// AllesModell24ID uebernimmt auf Karten mit 24 GB Crew und Storyteller.
+const AllesModell24ID = "wingvox-gemma4:12b"
+
+// ErzaehlerModellFuer waehlt das Modell, das neben das Spiel auf die Karte passt.
+func ErzaehlerModellFuer(vramGB int, bekannt bool) Modell {
+	id := ErzaehlerModellID
+	if bekannt && vramGB >= 22 && vramGB < 30 {
+		id = AllesModell24ID
+	}
+	m, _ := ModellNachID(id)
+	return m
+}
+
+// ErzaehlerModell liest, welches Modell eingestellt ist. Bis 1.5.29 gab es nur eines.
+func ErzaehlerModell(eingestellt string) string {
+	if eingestellt == AllesModell24ID {
+		return eingestellt
+	}
+	return ErzaehlerModellID
+}
+
 const rolleGeschichte = "geschichte"
 
 // FuerGeschichte sagt, ob ein Modell nur dem Storyteller dient.
@@ -174,7 +209,7 @@ func ErzaehlerRat(vramGB int, bekannt bool) (muster string, passt bool) {
 	case vramGB >= 30:
 		return "Deine Grafikkarte hat %d GB. Das große Modell übernimmt Crew und Storyteller. Passt es neben dem Spiel nicht ganz auf die Karte, liegt der Rest im Arbeitsspeicher.", true
 	case vramGB >= 22:
-		return "Deine Grafikkarte hat %d GB. Neben dem Spiel liegt ein Teil im Arbeitsspeicher, der Storyteller antwortet dann langsamer.", true
+		return "Deine Grafikkarte hat %d GB. Ein mittleres Modell übernimmt Crew und Storyteller und soll neben das Spiel auf die Karte passen.", true
 	}
 	return "Deine Grafikkarte hat %d GB. Das Modell liegt dann fast ganz im Arbeitsspeicher: Der Storyteller wird langsam, und das Spiel kann ruckeln.", false
 }
@@ -182,7 +217,9 @@ func ErzaehlerRat(vramGB int, bekannt bool) (muster string, passt bool) {
 // EinModellReicht sagt, ob das grosse Modell neben dem Spiel auf die Karte passt
 // und darum auch die Crew uebernimmt. Auf kleineren Karten liegt ein Teil davon im
 // Arbeitsspeicher, dann antwortet der Crew das kleine schneller.
-func EinModellReicht(vramGB int, bekannt bool) bool { return bekannt && vramGB >= 30 }
+func EinModellReicht(id string, vramGB int, bekannt bool) bool {
+	return bekannt && (vramGB >= 30 || vramGB >= 22 && id == AllesModell24ID)
+}
 
 // StandardModell liefert das kleine Modell, das auch auf Karten mit 8 GB passt.
 func StandardModell() Modell {

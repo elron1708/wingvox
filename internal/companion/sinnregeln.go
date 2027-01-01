@@ -71,6 +71,13 @@ func (c *Controller) sinnregeln(d *deutung) {
 		}
 	}
 
+	// Sollen mehrere Geld verdienen, bleiben Kampfschiffe, wo sie sind: Sie koennen
+	// weder graben noch handeln. Nennt der Spieler eines, gilt sein Wort.
+	kann := func(a auftrag) bool { return enthaelt(arbeiter, a.schiff) }
+	if !genannt && slices.ContainsFunc(d.auftraege, func(a auftrag) bool { return istArbeit(a.befehl) && kann(a) }) {
+		d.auftraege = slices.DeleteFunc(d.auftraege, func(a auftrag) bool { return istArbeit(a.befehl) && !kann(a) })
+	}
+
 	// Verkaufen und danach weiterarbeiten: Zwei Befehle auf einmal wuerden den
 	// Verkauf abbrechen.
 	verkauft := map[string]bool{}

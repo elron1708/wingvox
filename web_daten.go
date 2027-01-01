@@ -215,7 +215,7 @@ func erzaehlerDienst(id string) bool {
 func fuerErzaehler(c config.Config) (config.Config, bool) {
 	if c.Anbieter == "ollama" && c.ErzaehlerAnbieter == config.ErzaehlerPC {
 		// Das zweite Ollama spricht dieselbe Schnittstelle wie ein Dienst.
-		c.Anbieter, c.Modell, c.Schluessel, c.FallbackLokal = "custom", lokal.ErzaehlerModellID, "", false
+		c.Anbieter, c.Modell, c.Schluessel, c.FallbackLokal = "custom", lokal.ErzaehlerModell(c.ErzaehlerModell), "", false
 		c.BasisURL = lokal.ErzaehlerBasisURL + "/v1"
 		return c, true
 	}
@@ -235,10 +235,10 @@ func fuerErzaehler(c config.Config) (config.Config, bool) {
 func einModell(c config.Config, vramGB int, bekannt bool) (config.Config, bool) {
 	namen, err := c.Crew()
 	if err != nil || c.Anbieter != "ollama" || c.ErzaehlerAnbieter != config.ErzaehlerPC || c.GrakaSchonen == "leise" ||
-		!slices.ContainsFunc(namen, companion.IstStorytellerName) || !lokal.EinModellReicht(vramGB, bekannt) {
+		!slices.ContainsFunc(namen, companion.IstStorytellerName) || !lokal.EinModellReicht(lokal.ErzaehlerModell(c.ErzaehlerModell), vramGB, bekannt) {
 		return c, false
 	}
-	c.Modell, c.BasisURL = lokal.ErzaehlerModellID, lokal.ErzaehlerBasisURL
+	c.Modell, c.BasisURL = lokal.ErzaehlerModell(c.ErzaehlerModell), lokal.ErzaehlerBasisURL
 	return c, true
 }
 

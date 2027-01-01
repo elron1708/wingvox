@@ -55,15 +55,21 @@ func TestEinModellNurMitGenugGrafikspeicher(t *testing.T) {
 	c.Anbieter, c.Modell, c.ErzaehlerAnbieter, c.BegleiterName = "ollama", "klein", config.ErzaehlerPC, "Nova"
 	c.StorytellerAktiv = true
 	for _, f := range []struct {
+		modell  string
 		gb      int
 		bekannt bool
 		will    bool
-	}{{32, true, true}, {24, true, false}, {16, true, false}, {32, false, false}} {
+	}{{"", 32, true, true}, {"", 24, true, false}, {"", 16, true, false}, {"", 32, false, false},
+		{lokal.AllesModell24ID, 24, true, true}, {lokal.AllesModell24ID, 32, true, true}, {lokal.AllesModell24ID, 16, true, false}} {
+		c, gross := c, lokal.ErzaehlerModellID
+		if c.ErzaehlerModell = f.modell; f.modell != "" {
+			gross = f.modell
+		}
 		n, ja := einModell(c, f.gb, f.bekannt)
-		if ja != f.will || ja && (n.Modell != lokal.ErzaehlerModellID || n.Anbieter != "ollama") || !ja && n.Modell != "klein" {
+		if ja != f.will || ja && (n.Modell != gross || n.Anbieter != "ollama") || !ja && n.Modell != "klein" {
 			t.Errorf("%+v: %v %q", f, ja, n.Modell)
 		}
-		if e, ok := fuerErzaehler(n); !ok || e.Anbieter != "custom" || e.Modell != lokal.ErzaehlerModellID {
+		if e, ok := fuerErzaehler(n); !ok || e.Anbieter != "custom" || e.Modell != gross {
 			t.Errorf("%+v: der Storyteller verliert sein Modell: %+v", f, e)
 		}
 	}

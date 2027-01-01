@@ -51,35 +51,38 @@ type Zeile struct {
 
 // Einstellungen sind die aenderbaren Werte. Der API-Schluessel fehlt bewusst.
 type Einstellungen struct {
-	Anbieter          string   `json:"anbieter"`
-	SchluesselGesetzt bool     `json:"schluesselGesetzt"`
-	Modell            string   `json:"modell"`
-	BasisURL          string   `json:"basisUrl"`
-	Crew              []string `json:"crew"` // immer 8 Plaetze
-	Storyteller       bool     `json:"storyteller"`
-	Bildschirm        bool     `json:"bildschirm"`
-	SparModus         bool     `json:"sparModus"`
-	FallbackLokal     bool     `json:"fallbackLokal"`
-	Autostart         bool     `json:"autostart"`
-	AutoUpdate        bool     `json:"autoUpdate"`
-	Leise             bool     `json:"leise"`
-	SpielOrdner       string   `json:"spielOrdner"`
-	Sprache           string   `json:"sprache"`
-	Schriftstufe      int      `json:"schriftstufe"`
-	StimmeTippZu      bool     `json:"stimmeTippZu"`
-	Verbunden         []string `json:"verbunden"` // Dienste mit hinterlegtem Schluessel
-	ErzaehlerAnbieter string   `json:"erzaehlerAnbieter"`
-	ErzaehlerModell   string   `json:"erzaehlerModell"`
-	ErzaehlerBereit   bool     `json:"erzaehlerBereit"` // hat neben der lokalen Crew einen eigenen Dienst
-	ErzaehlerTippZu   bool     `json:"erzaehlerTippZu"`
-	ErzaehlerPC       bool     `json:"erzaehlerPC"`    // das grosse Modell liegt auf dem PC
-	ErzaehlerPCRat    string   `json:"erzaehlerPCRat"` // wie gut die Grafikkarte reicht
-	ErzaehlerPCPasst  bool     `json:"erzaehlerPCPasst"`
-	Entfernt          []string `json:"entfernt"`        // Namen herausgenommener Dienste, auf die der Nutzer noch hingewiesen wird
-	ChatGPTNeu        bool     `json:"chatgptNeu"`      // erster Hinweis zur Nutzung des Abos steht aus
-	ChatGPTLimit      bool     `json:"chatgptLimit"`    // das Limit des Abos ist erreicht
-	OpenRouterEcht    int      `json:"openrouterEcht"`  // von OpenRouter gemeldet, 0 = noch unbekannt
-	OpenRouterLimit   int      `json:"openrouterLimit"` // 0 = Standard, -1 = Wingvox bremst nicht
+	Anbieter           string   `json:"anbieter"`
+	SchluesselGesetzt  bool     `json:"schluesselGesetzt"`
+	Modell             string   `json:"modell"`
+	BasisURL           string   `json:"basisUrl"`
+	Crew               []string `json:"crew"` // immer 8 Plaetze
+	Storyteller        bool     `json:"storyteller"`
+	Bildschirm         bool     `json:"bildschirm"`
+	SparModus          bool     `json:"sparModus"`
+	FallbackLokal      bool     `json:"fallbackLokal"`
+	Autostart          bool     `json:"autostart"`
+	AutoUpdate         bool     `json:"autoUpdate"`
+	Leise              bool     `json:"leise"`
+	SpielOrdner        string   `json:"spielOrdner"`
+	Sprache            string   `json:"sprache"`
+	Schriftstufe       int      `json:"schriftstufe"`
+	StimmeTippZu       bool     `json:"stimmeTippZu"`
+	Verbunden          []string `json:"verbunden"` // Dienste mit hinterlegtem Schluessel
+	ErzaehlerAnbieter  string   `json:"erzaehlerAnbieter"`
+	ErzaehlerModell    string   `json:"erzaehlerModell"`
+	ErzaehlerBereit    bool     `json:"erzaehlerBereit"` // hat neben der lokalen Crew einen eigenen Dienst
+	ErzaehlerTippZu    bool     `json:"erzaehlerTippZu"`
+	ErzaehlerPC        bool     `json:"erzaehlerPC"`       // das grosse Modell liegt auf dem PC
+	ErzaehlerPCModell  string   `json:"erzaehlerPCModell"` // das Modell, das zur Grafikkarte passt
+	ErzaehlerPCGB      int      `json:"erzaehlerPCGB"`
+	ErzaehlerPCPassend bool     `json:"erzaehlerPCPassend"` // und es ist auch eingestellt
+	ErzaehlerPCRat     string   `json:"erzaehlerPCRat"`     // wie gut die Grafikkarte reicht
+	ErzaehlerPCPasst   bool     `json:"erzaehlerPCPasst"`
+	Entfernt           []string `json:"entfernt"`        // Namen herausgenommener Dienste, auf die der Nutzer noch hingewiesen wird
+	ChatGPTNeu         bool     `json:"chatgptNeu"`      // erster Hinweis zur Nutzung des Abos steht aus
+	ChatGPTLimit       bool     `json:"chatgptLimit"`    // das Limit des Abos ist erreicht
+	OpenRouterEcht     int      `json:"openrouterEcht"`  // von OpenRouter gemeldet, 0 = noch unbekannt
+	OpenRouterLimit    int      `json:"openrouterLimit"` // 0 = Standard, -1 = Wingvox bremst nicht
 }
 
 // ModellWahl ist ein Eintrag der Modellliste.
