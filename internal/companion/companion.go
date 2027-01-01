@@ -857,6 +857,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), kompaktEreignis) + nachtrag + c.funkbericht()
 		if !c.istLokal() && IstStorytellerName(c.cfg.BegleiterName) {
+			nachricht = c.ohneMissionsdrang(nachricht, time.Now())
 			nachricht += c.wessenSchiffe() + c.missionsLage(ereignis)
 		}
 		// Kleine Modelle vergessen gern das Nachschlagen: passenden Abschnitt
@@ -2207,6 +2208,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 	if istAct {
 		c.erz.missionen.takt.merkeAngelegt(args, text, time.Now())
+		c.erz.missionen.merkeZiel(args, text)
 		if rueck := c.merkeSzene(args, text); rueck != "" {
 			return rueck + c.missionsHinweis(text)
 		}

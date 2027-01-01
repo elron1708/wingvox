@@ -13,6 +13,15 @@ const (
 	// BasisURL ist die interne Adresse des Lokal-Profils.
 	BasisURL = "http://127.0.0.1:11435"
 
+	// ErzaehlerPort: Der Storyteller bekommt ein eigenes Ollama. In einem
+	// gemeinsamen wuerfe jedes Modell das andere hinaus, und jeder Wechsel laedt
+	// 19 GB neu.
+	ErzaehlerPort     = 11436
+	ErzaehlerBasisURL = "http://127.0.0.1:11436"
+	// ErzaehlerKontext: Anleitung, Verlauf und Ereignisse des Storytellers waren in
+	// einer Stunde bis 43000 Token lang. Bei diesem Modell kostet der Kontext kaum Speicher.
+	ErzaehlerKontext = 65536
+
 	// Feste Anfrage-Werte fuer den Lokal-Modus.
 	NumCtx           = 8192
 	NumCtxCPU        = 8192 // Regeln, alle Werkzeuge und Verlauf muessen hineinpassen

@@ -72,6 +72,9 @@ type Einstellungen struct {
 	ErzaehlerModell   string   `json:"erzaehlerModell"`
 	ErzaehlerBereit   bool     `json:"erzaehlerBereit"` // hat neben der lokalen Crew einen eigenen Dienst
 	ErzaehlerTippZu   bool     `json:"erzaehlerTippZu"`
+	ErzaehlerPC       bool     `json:"erzaehlerPC"`    // das grosse Modell liegt auf dem PC
+	ErzaehlerPCRat    string   `json:"erzaehlerPCRat"` // wie gut die Grafikkarte reicht
+	ErzaehlerPCPasst  bool     `json:"erzaehlerPCPasst"`
 	Entfernt          []string `json:"entfernt"`        // Namen herausgenommener Dienste, auf die der Nutzer noch hingewiesen wird
 	ChatGPTNeu        bool     `json:"chatgptNeu"`      // erster Hinweis zur Nutzung des Abos steht aus
 	ChatGPTLimit      bool     `json:"chatgptLimit"`    // das Limit des Abos ist erreicht

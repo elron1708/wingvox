@@ -6,6 +6,7 @@ import (
 	"galaxyspar/internal/companion"
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/game"
+	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/startuplog"
 
@@ -54,6 +55,9 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 				stand = ec
 			}
 			erzCfg, erzModell, funker = ec, sharedModel{ChatModel: em}, shared
+			if ec.BasisURL == lokal.ErzaehlerBasisURL+"/v1" {
+				g.danach = a.erzInst.Stop // gibt den Speicher gleich wieder frei
+			}
 			erzHaushalt = companion.NeuerHaushalt(freieAnfragen(ec, stand, time.Now()), time.Now())
 		}
 	}

@@ -722,10 +722,7 @@ func (c *Controller) ohneSpielerwort(s string, sichtbar bool) string {
 // problem erklaert dem Modell, was es selbst besser machen muss.
 func (c *Controller) richteAktionen(args map[string]any) (problem string) {
 	if s, ok := args["actions"].(string); ok {
-		var v any
-		if json.Unmarshal([]byte(s), &v) == nil {
-			args["actions"] = v
-		}
+		args["actions"] = heileListe(s)
 	}
 	if einzel, ok := args["actions"].(map[string]any); ok {
 		args["actions"] = []any{einzel}

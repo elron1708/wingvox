@@ -36,7 +36,7 @@ Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen �
 
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; nur der Storyteller braucht zusätzlich einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; nur der Storyteller braucht zusätzlich ein großes Modell, auf einem starken PC oder über einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
 2. **Spiel:** **„Spiel starten“** klicken (oder wie gewohnt über Steam starten) und den Spielstand laden.
 3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
 4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.

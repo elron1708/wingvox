@@ -24,6 +24,7 @@ type Crew struct {
 	erzaehlt map[string]erzaehlung
 	partner  gespraech
 	spieler  [2]string // Name und Klasse des Schiffs, in dem der Spieler sitzt
+	wo       string    // Sektor des Spielers, mit Nummer
 }
 
 type kollege struct {

@@ -197,11 +197,16 @@ func (a *app) starteLokalEinrichtung(modell lokal.Modell) {
 			}
 			neu.LokalEingerichtet = true
 			// Den Storyteller darf man waehrend des Ladens einrichten.
-			neu.ErzaehlerAnbieter, neu.ErzaehlerModell, neu.SchluesselAblage = a.cfg.ErzaehlerAnbieter, a.cfg.ErzaehlerModell, a.cfg.SchluesselAblage
+			neu.SchluesselAblage = a.cfg.SchluesselAblage
+			if modell.FuerGeschichte() {
+				neu.ErzaehlerTippZu = false
+			} else {
+				neu.ErzaehlerAnbieter, neu.ErzaehlerModell = a.cfg.ErzaehlerAnbieter, a.cfg.ErzaehlerModell
+			}
 			a.cfg = neu
 			a.speichereStill()
 			a.pruefeInstallierteLokalModelle()
-			a.protokolliere(a.t("Lokale KI ist eingerichtet: %s ist geladen und bereit."), neu.Modell)
+			a.protokolliere(a.t("Lokale KI ist eingerichtet: %s ist geladen und bereit."), modell.ID)
 			a.testText = a.t("Lokale KI ist eingerichtet.")
 		})
 	}()
@@ -301,6 +306,18 @@ func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.Chat
 		}
 		if modell := lokalesModell(cfg); !slices.Contains(modelle, modell) {
 			return nil, fmt.Errorf(a.t("Das lokale Modell %s ist auf diesem PC noch nicht eingerichtet. Was du jetzt tust: Klicke unter KI bei „Auf deinem eigenen PC“ auf „Herunterladen“ und warte, bis der Balken voll ist."), modell)
+		}
+	}
+	if cfg.Anbieter == "custom" && cfg.BasisURL == lokal.ErzaehlerBasisURL+"/v1" {
+		if err := a.erzInst.StarteMit(ctx, cfg.Modell, a.meldeUmzug()); err != nil {
+			return nil, err
+		}
+		modelle, err := a.erzInst.Modelle(ctx)
+		if err != nil {
+			return nil, errors.New(a.t(ollamaStumm))
+		}
+		if !slices.Contains(modelle, cfg.Modell) {
+			return nil, errors.New(a.t("Das große Modell für den Storyteller fehlt auf diesem PC. Was du jetzt tust: Lade es unter KI beim Storyteller noch einmal herunter."))
 		}
 	}
 	m, err := provider.New(provider.Settings{
@@ -768,6 +785,9 @@ func (a *app) schliessen() {
 		}
 		if a.lokalInst != nil {
 			a.lokalInst.Stop()
+		}
+		if a.erzInst != nil {
+			a.erzInst.Stop()
 		}
 		if a.web != nil {
 			a.web.srv.Stop()

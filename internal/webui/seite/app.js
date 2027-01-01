@@ -219,8 +219,8 @@ function erzaehlerKarte() {
   o.hidden = !an;
   if (!an || o.dataset.key === e.sprache) return;
   o.dataset.key = e.sprache;
-  o.replaceChildren(el("h2", {}, L("Dein Storyteller braucht noch einen Zugang", "Your storyteller still needs access")),
-    el("p", {}, L("Helfer und Begleiter denken auf deinem PC. Für die Geschichte braucht der Storyteller ein großes Modell im Internet.", "Helper and companions think on your PC. For the story the storyteller needs a large model on the internet.")),
+  o.replaceChildren(el("h2", {}, L("Dein Storyteller braucht noch eine KI", "Your storyteller still needs an AI")),
+    el("p", {}, L("Helfer und Begleiter denken auf deinem PC. Für die Geschichte braucht der Storyteller ein großes Modell, auf deinem PC oder im Internet.", "Helper and companions think on your PC. For the story the storyteller needs a large model, on your PC or on the internet.")),
     el("div", { class: "reihe" }, el("button", { class: "haupt", onclick: () => wechsle("ki") }, L("Jetzt einrichten", "Set up now")), el("button", { class: "neben", onclick: () => speichere({ erzaehlerTippZu: true }) }, L("Ohne Geschichte spielen", "Play without a story"))));
 }
 // Ein eingerichteter Dienst wurde herausgenommen, der Zugang muss neu her.
@@ -508,12 +508,12 @@ function crewSeite() {
       el("h2", {}, belegt ? L("Deine Crew", "Your crew") : L("Noch ist niemand dabei", "Nobody is here yet")),
       el("div", { class: "plaetze" }, ...Array.from({ length: plaetze }, (_, i) => platz(i))),
       el("details", { open: einladungOffen, ontoggle: ev => { einladungOffen = ev.target.open; } }, el("summary", {}, L("Die Suche findet niemanden?", "The search finds nobody?")), zeile(L("Einladung", "Invitation"), el("input", { id: "einladung", disabled: zu, placeholder: L("Hier einfügen (Strg+V)", "Paste here (Ctrl+V)"), onpaste: einladung }), L("Kopiere im Spiel den Einladungstext und füge ihn hier ein.", "Copy the invitation text in the game and paste it here."))),
-      el("div", { class: "gruppen" }, schalter("storyteller", L("Erzähler mitnehmen", "Bring the storyteller"), L("Steuert die Living Story im Spiel. Er braucht einen KI-Dienst im Internet. Schaltest du ihn ein, gehen Gespräche mit den Figuren an diesen Dienst, auch wenn deine Crew auf deinem PC denkt. Den Zugang richtest du unter KI ein.", "Runs the Living Story in game. It needs an AI service on the internet. If you turn it on, conversations with the characters go to that service, even if your crew thinks on your PC. Set up the access under AI.")))];
+      el("div", { class: "gruppen" }, schalter("storyteller", L("Erzähler mitnehmen", "Bring the storyteller"), L("Steuert die Living Story im Spiel. Er braucht ein großes Modell, auf deinem PC oder bei einem KI-Dienst im Internet. Nimmst du einen Dienst, gehen Gespräche mit den Figuren dorthin, auch wenn deine Crew auf deinem PC denkt. Beides richtest du unter KI ein.", "Runs the Living Story in game. It needs a large model, on your PC or at an AI service on the internet. If you use a service, conversations with the characters go there, even if your crew thinks on your PC. Set up either one under AI.")))];
   });
 }
 
-// Lokal denken nur Helfer und Begleiter. Die Geschichte schreibt ein grosses
-// Modell im Internet, sein Zugang gehoert deshalb zur Einrichtung dazu.
+// Das kleine Modell der Crew schreibt keine Geschichte. Der Storyteller braucht
+// ein grosses, auf dem eigenen PC oder im Internet.
 function erzaehlerTeil() {
   const e = S.einstellungen, zu = gesperrt(), wartet = S.warteErz && S.warte, id = e.erzaehlerAnbieter, bereit = e.erzaehlerBereit;
   const dienste = S.anbieter.filter(a => a.id !== "ollama" && (a.id !== "custom" || a.id === id)), d = dienste.find(a => a.id === id);
@@ -533,17 +533,24 @@ function erzaehlerTeil() {
     teile.push(zeile(L("API-Schlüssel", "API key"), el("div", { class: "reihe" }, holen, ein), d.anleitung), modellZeile());
   }
   const karten = ["literouter", "openrouter", "chatgpt"], andere = d && (id === "literouter" || id === "chatgpt" && bereit || !karten.includes(id));
+  // Ganz ohne Dienst: ein zweites, grosses Modell auf dem eigenen PC.
+  const pc = id === "pc", pcWeg = el("div", { class: "weg" + (pc ? " benutzt" : "") }, el("div", {}, el("h3", {}, L("Auf deinem PC, ohne Schlüssel", "On your PC, no key needed")),
+    el("p", {}, L("Lädt ein zweites, großes Modell, etwa 19 GB. Kein Konto, und die Geschichte bleibt auf deinem PC. Gedacht für Grafikkarten ab 24 GB und PCs mit mindestens 32 GB Arbeitsspeicher. Neu und auf echten Grafikkarten noch nicht gemessen. ", "Downloads a second, large model, about 19 GB. No account, and the story stays on your PC. Meant for graphics cards with 24 GB or more and PCs with at least 32 GB of memory. New and not yet measured on real graphics cards. ")),
+    el("p", {}, e.erzaehlerPCRat)), el("div", { class: "tat" },
+    S.lokalLaeuft ? el("div", {}, balken(), el("p", {}, S.lokalText)) : pc ? el("strong", { class: "aktiv" }, L("In Benutzung", "In use"))
+      : e.erzaehlerPC ? el("button", { class: "haupt", disabled: zu, onclick: () => nimm("pc") }, L("Benutzen", "Use"))
+        : el("button", { class: e.erzaehlerPCPasst ? "haupt" : "neben", disabled: zu, onclick: () => { melde(null); aktion("lokal", { modell: "wingvox-nemotron-lightning:30b" }); } }, L("Herunterladen", "Download"))));
   const genauer = andere ? el("section", { class: "gewaehlt" }, el("h3", {}, d.name), ...teile, id === "custom" ? null : ab18(id.startsWith("openrouter") ? "openrouter" : id)) : null;
   const knopf = a => el("button", { role: "radio", "aria-checked": String(a.id === id), disabled: zu, onclick: () => nimm(a.id) }, el("strong", {}, a.id.startsWith("openrouter") ? a.name : a.name.replace(/ \(.*\)$/, "")), el("small", {}, dienstKurz(a.id)));
   if (!e.storyteller) return [el("div", { class: "pruefung" }, el("p", {}, L("Der Storyteller ist aus und braucht keinen Zugang.", "The storyteller is off and needs no access.")), el("button", { class: "neben", onclick: () => wechsle("crew") }, L("Unter Crew einschalten", "Turn on under Crew")))];
-  const fertig = bereit && !S.fehler, internet = el("p", {}, el("strong", {}, L("Mit dem Storyteller gehen deine Gespräche mit den Figuren und Spieldaten ins Internet, auch bei lokaler KI. ", "With the storyteller, your conversations with the characters and game data go to the internet, even with local AI. ")), L("Der gewählte Dienst bekommt sie. Willst du das nicht, schalte unter Crew den Erzähler aus.", "The service you choose receives them. If you do not want that, turn off the storyteller under Crew."));
+  const fertig = bereit && !S.fehler, internet = pc ? el("p", {}, L("Der Storyteller denkt auf deinem PC. Deine Gespräche und Spieldaten gehen dafür nicht ins Internet.", "The storyteller thinks on your PC. Your conversations and game data do not go to the internet for it.")) : el("p", {}, el("strong", {}, L("Mit dem Storyteller gehen deine Gespräche mit den Figuren und Spieldaten ins Internet, auch bei lokaler KI. ", "With the storyteller, your conversations with the characters and game data go to the internet, even with local AI. ")), L("Der gewählte Dienst bekommt sie. Willst du das nicht, schalte unter Crew den Erzähler aus.", "The service you choose receives them. If you do not want that, turn off the storyteller under Crew."));
   const wahl = [
-    el("p", {}, L("Die KI auf deinem PC reicht für die Crew, aber nicht für eine gute Geschichte. Darum bekommt der Storyteller einen eigenen API-Zugang zu einem großen Modell im Internet.", "The AI on your PC is enough for the crew, but not for a good story. So the storyteller gets its own API access to a large model on the internet.")),
+    el("p", {}, L("Die kleine KI deiner Crew reicht nicht für eine gute Geschichte. Der Storyteller braucht ein großes Modell: entweder auf deinem PC, wenn er stark genug ist, oder mit einem API-Zugang im Internet.", "Your crew's small AI is not enough for a good story. The storyteller needs a large model: either on your PC, if it is powerful enough, or through API access on the internet.")),
     el("ul", { class: "aufgaben" },
-      el("li", {}, el("strong", {}, L("Auf deinem PC: ", "On your PC: ")), L("Helfer und Begleiter. Auch Schiffe, die du wegen eines Auftrags anfunkst, antworten meist von hier. Der Dienst des Storytellers erfährt aber, was sie gesagt haben.", "helper and companions. Ships you call about a job usually answer from here too, but the storyteller's service is told what they said.")),
-      el("li", {}, el("strong", {}, L("Über den API-Zugang: ", "Through the API access: ")), L("die Geschichte mit ihren Figuren, Anrufen, Briefen und Missionen.", "the story with its characters, calls, letters and missions.")),
-      el("li", {}, el("strong", {}, L("Ohne API-Zugang: ", "Without API access: ")), L("Figuren antworten, wenn du sie anfunkst, aber es gibt keine Geschichte.", "characters answer when you call them, but there is no story."))),
-    el("div", { class: "wege" },
+      el("li", {}, el("strong", {}, L("Immer auf deinem PC: ", "Always on your PC: ")), L("Helfer und Begleiter. Auch Schiffe, die du wegen eines Auftrags anfunkst, antworten meist von hier. Der Dienst des Storytellers erfährt aber, was sie gesagt haben.", "helper and companions. Ships you call about a job usually answer from here too, but the storyteller's service is told what they said.")),
+      el("li", {}, el("strong", {}, L("Mit dem großen Modell: ", "With the large model: ")), L("die Geschichte mit ihren Figuren, Anrufen, Briefen und Missionen.", "the story with its characters, calls, letters and missions.")),
+      el("li", {}, el("strong", {}, L("Ohne großes Modell: ", "Without a large model: ")), L("Figuren antworten, wenn du sie anfunkst, aber es gibt keine Geschichte.", "characters answer when you call them, but there is no story."))),
+    el("div", { class: "wege" }, pcWeg,
       weg("literouter", L("LiteRouter mit eigenem Schlüssel", "LiteRouter with your own key"), L("Laut Anbieter bis zu 200 kostenlose Anfragen pro Stunde, dazu ein Tageslimit je Modell. Du legst dort ein Konto an und kopierst einen Schlüssel, Wingvox führt dich Schritt für Schritt. Deine Texte können zum Trainieren von KI genutzt werden, gib nichts Persönliches ein.", "Up to 200 free requests per hour according to the provider, plus a daily limit per model. You create an account there and copy a key, Wingvox guides you step by step. Your texts may be used to train AI, do not enter anything personal."), L("Jetzt einrichten", "Set up now"), () => nimm("literouter")),
       weg("openrouter", L("Mit OpenRouter anmelden", "Sign in with OpenRouter"), L("Mit Google oder E-Mail bei OpenRouter anmelden, den Rest macht Wingvox. Etwa 50 Anfragen am Tag, das reicht der Geschichte nur für einen kurzen Spielabend.", "Sign in at OpenRouter with Google or email, Wingvox does the rest. About 50 requests a day, enough story for a short evening only."), L("Jetzt anmelden", "Sign in now"), () => aktion("anmelden", { erzaehler: true })),
       weg("chatgpt", L("Mit ChatGPT-Abo", "With a ChatGPT plan"), chatgptText(), L("Weiter mit ChatGPT", "Continue with ChatGPT"), () => chatgptHinweise(true))),
@@ -554,9 +561,9 @@ function erzaehlerTeil() {
     id === "literouter" ? null : genauer,
     eigenerHinweis(),
     d && !andere && id !== "chatgpt" ? el("details", { class: "abstand", open: erzMehr, ontoggle: ev => { erzMehr = ev.target.open; } }, el("summary", {}, L("Eigener API-Schlüssel oder anderes Modell für ", "Your own API key or other model for ") + d.name), ...teile) : null];
-  if (!fertig) return [el("h2", { class: "schritt" }, L("Schritt 2: API-Zugang für den Storyteller", "Step 2: API access for the storyteller")), internet, ...wahl];
+  if (!fertig) return [el("h2", { class: "schritt" }, L("Schritt 2: KI für den Storyteller", "Step 2: AI for the storyteller")), internet, ...wahl];
   return [el("h2", { class: "schritt" }, L("Storyteller", "Storyteller")),
-    el("p", { class: "ergebnis gut" }, L("Der Storyteller ist eingerichtet: ", "The storyteller is set up: ") + d.name + (S.erzGrenze ? L(`, heute ${S.erzHeute} von etwa ${S.erzGrenze} Anfragen`, `, ${S.erzHeute} of about ${S.erzGrenze} requests today`) : "")), internet,
+    el("p", { class: "ergebnis gut" }, L("Der Storyteller ist eingerichtet: ", "The storyteller is set up: ") + (pc ? L("auf deinem PC", "on your PC") : d.name) + (S.erzGrenze ? L(`, heute ${S.erzHeute} von etwa ${S.erzGrenze} Anfragen`, `, ${S.erzHeute} of about ${S.erzGrenze} requests today`) : "")), internet,
     el("details", { class: "abstand", open: erzAnders || !!wartet, ontoggle: ev => { erzAnders = ev.target.open; } }, el("summary", {}, L("Zugang des Storytellers ändern", "Change the storyteller’s access")), ...wahl.filter(Boolean))];
 }
 
@@ -639,7 +646,7 @@ function eigeneKi() {
 function kiSeite() {
   const e = S.einstellungen, d = dienst();
   if (e.anbieter === "openrouter-guthaben") holeOrModelle();
-  form("ki", [S.fehler, S.grenze, S.erzGrenze, e.openrouterLimit, e.openrouterEcht, (orModelle || []).length, S.warte, S.warteErz, S.erzHeute, e.erzaehlerAnbieter, e.erzaehlerModell, e.erzaehlerBereit, S.erfolg, e.verbunden, e.anbieter, e.schluesselGesetzt, e.modell, e.basisUrl, e.leise, e.sparModus, e.fallbackLokal, e.bildschirm, S.empfehlung, d.modelle, S.lokalLaeuft && [S.lokalProzent, S.lokalText], S.testLaeuft, S.testText], () => {
+  form("ki", [S.fehler, S.grenze, S.erzGrenze, e.openrouterLimit, e.openrouterEcht, (orModelle || []).length, S.warte, S.warteErz, S.erzHeute, e.erzaehlerAnbieter, e.erzaehlerModell, e.erzaehlerBereit, e.erzaehlerPC, e.erzaehlerPCRat, S.erfolg, e.verbunden, e.anbieter, e.schluesselGesetzt, e.modell, e.basisUrl, e.leise, e.sparModus, e.fallbackLokal, e.bildschirm, S.empfehlung, d.modelle, S.lokalLaeuft && [S.lokalProzent, S.lokalText], S.testLaeuft, S.testText], () => {
     const zu = gesperrt() || S.lokalLaeuft, lokal = e.anbieter === "ollama";
     const wahl = a => el("button", { role: "radio", "aria-checked": String(a.id === e.anbieter), disabled: zu, onclick: () => a.id === "custom" ? eigeneKi() : a.id === "chatgpt" && !e.verbunden.includes("chatgpt") ? chatgptHinweise(false) : speichere({ anbieter: a.id }) }, a.name);
     const ist = (a, art) => art === "lokal" ? a.id === "ollama" : art === "frei" ? a.kostenlos && a.id !== "ollama" : !a.kostenlos && a.id !== "ollama";
@@ -659,7 +666,7 @@ function kiSeite() {
     const wege = [
       weg("openrouter", L("Mit OpenRouter anmelden", "Sign in with OpenRouter"), L("Es öffnet sich eine Webseite. Melde dich dort mit Google oder deiner E-Mail an und bestätige. Den Rest macht Wingvox. ", "A web page opens. Sign in there with Google or your email and confirm. Wingvox does the rest. ") + orReicht(),
         wartet === "openrouter" ? el("button", { class: "neben", onclick: () => aktion("abbrechen") }, L("Wartet auf dich, abbrechen", "Waiting for you, cancel")) : aktivOder("openrouter", el("button", { class: "haupt", disabled: zu, onclick: () => { melde(null); aktion("anmelden"); } }, L("Jetzt anmelden", "Sign in now")))),
-      weg("ollama", L("Auf deinem eigenen PC", "On your own PC"), L("Nur für Helfer und Begleiter: kein Konto nötig. Wie schnell die KI antwortet, hängt von deinem PC ab, dazu kommen deine Stromkosten. Willst du auch den Storyteller, braucht er zusätzlich einen API-Zugang, und dort gelten die Limits des Anbieters. Den richtest du danach in Schritt 2 ein. ", "Only for helper and companions: no account needed. How fast the AI answers depends on your PC, and you pay for your electricity. If you also want the storyteller, it needs API access as well, with the limits of that provider. You set that up afterwards in step 2. ") + S.empfehlung,
+      weg("ollama", L("Auf deinem eigenen PC", "On your own PC"), L("Nur für Helfer und Begleiter: kein Konto nötig. Wie schnell die KI antwortet, hängt von deinem PC ab, dazu kommen deine Stromkosten. Willst du auch den Storyteller, braucht er ein zweites, großes Modell: auf einem starken PC ebenfalls lokal und ohne Schlüssel, sonst über einen API-Zugang. Das wählst du danach in Schritt 2. ", "Only for helper and companions: no account needed. How fast the AI answers depends on your PC, and you pay for your electricity. If you also want the storyteller, it needs a second, large model: on a powerful PC also locally and without a key, otherwise through API access. You choose that afterwards in step 2. ") + S.empfehlung,
         S.lokalLaeuft ? el("div", {}, balken(), el("p", {}, S.lokalText)) : lokal && lokalDa ? el("strong", { class: "aktiv" }, L("In Benutzung", "In use"))
           : el("button", { class: "haupt", disabled: zu, onclick: lokalNehmen }, lokalDa ? L("Benutzen", "Use") : L("Herunterladen", "Download")))];
     wege.unshift(wege.pop());

@@ -165,7 +165,14 @@ func (a *app) webStand() webui.Stand {
 		AktivesModell: a.cfg.Modell, Mitschnitt: mitschnitt.Pfad() != "", Testname: testName(),
 		Neu: a.cfg.GeseheneVersion != a.version,
 	}
+	rat, passt := lokal.ErzaehlerRat(gb, bekannt)
+	if rat = a.t(rat); strings.Contains(rat, "%d") {
+		rat = fmt.Sprintf(rat, gb)
+	}
+	s.Einstellungen.ErzaehlerPC = a.lokalModellInstalliert(lokal.ErzaehlerModellID)
+	s.Einstellungen.ErzaehlerPCRat, s.Einstellungen.ErzaehlerPCPasst = rat, passt
 	if !s.PCGeprueft {
+		s.Einstellungen.ErzaehlerPCRat = a.t("Dein PC wird gerade geprüft …")
 		s.Empfehlung = a.t("Dein PC wird gerade geprüft …")
 	}
 	if a.starting {

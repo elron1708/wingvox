@@ -95,6 +95,13 @@ func NeueInstanz() *Instanz {
 	}
 }
 
+// NeueErzaehlerInstanz ist das zweite Ollama fuer den Storyteller.
+func NeueErzaehlerInstanz() *Instanz {
+	i := NeueInstanz()
+	i.BasisURL = ErzaehlerBasisURL
+	return i
+}
+
 func (i *Instanz) basis() string {
 	if strings.TrimSpace(i.BasisURL) == "" {
 		return BasisURL
@@ -244,6 +251,13 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 		starter = standardStarter
 	}
 	umgebung := OllamaUmgebung()
+	if i.basis() == ErzaehlerBasisURL {
+		umgebung["OLLAMA_HOST"] = Host + ":" + itoa(ErzaehlerPort)
+		umgebung["OLLAMA_CONTEXT_LENGTH"] = itoa(ErzaehlerKontext)
+		umgebung["OLLAMA_KEEP_ALIVE"] = "60m"
+		// 4 GB bleiben auf der Karte frei: fuer die KI der Crew und fuer das Spiel.
+		umgebung["OLLAMA_GPU_OVERHEAD"] = "4294967296"
+	}
 	if ordner := eigeneModelle(); ordner != "" && !i.alteAblage {
 		umgebung["OLLAMA_MODELS"] = ordner
 	}

@@ -30,6 +30,7 @@ type missionsbuch struct {
 	bemerkt []string                  // was Wingvox an der letzten Szene geaendert hat
 	gefragt bool                      // schon einmal nach dem fehlenden Ort gefragt
 	takt    missionstakt              // siehe missionstakt.go
+	ziel    geschichtsziel            // siehe wegweiser.go
 }
 
 type spielauftrag struct{ id, titel, schiff string }
@@ -119,6 +120,7 @@ func (b *missionsbuch) merkeMissionen(raw string) {
 	b.lerneOrte(doc, "")
 	for _, el := range alsListe(doc["events"]) {
 		ev, _ := el.(map[string]any)
+		b.merkeZielstand(ev)
 		titel, typ := textFeld(ev, "title"), textFeld(ev, "event")
 		if ev["mission"] == nil || titel == "" {
 			continue
@@ -491,6 +493,15 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 				}
 			}
 		}
+		if slices.Contains(wegworte, strings.ToLower(textFeld(a, "do"))) {
+			weg, ok := b.alsWegweiser(a)
+			if !ok {
+				b.bemerkt = append(b.bemerkt, c.t("goto gibt es nur als Schritt eines Auftrags. Den Weg zeigst du mit guide und einem Ort, zum Beispiel {\"do\":\"guide\",\"place\":{\"station\":411}}."))
+				continue
+			}
+			c.protokoll("info", c.t("Der Storyteller zeigt dir den Weg: %s", ortsText(weg["place"].(map[string]any))))
+			a = weg
+		}
 		for _, k := range []string{"sector", "station"} {
 			if a[k] != nil {
 				a[k] = b.nummer(k, a[k])
@@ -503,10 +514,15 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 				a[k] = b.ort(m)
 			}
 		}
+		if wer := c.spieltBegleiter(a); wer != "" {
+			b.bemerkt = append(b.bemerkt, c.t("%s ist ein Begleiter des Spielers und spricht selbst. Nimm eine andere Figur.", wer))
+			continue
+		}
 		switch strings.ToLower(textFeld(a, "do")) {
 		case "call", "message":
 			c.anredeRichten(a)
 		case "mission":
+			richteWerte(a)
 			if neueMission(a) && slices.ContainsFunc(gut, func(el any) bool { m, _ := el.(map[string]any); return m != nil && neueMission(m) }) {
 				b.bemerkt = append(b.bemerkt, c.t("„%s“ wurde nicht angelegt: Es läuft immer nur ein Auftrag von dir.", textFeld(a, "title")))
 				continue
@@ -520,6 +536,10 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 			}
 		}
 		gut = append(gut, a)
+	}
+	gut = c.haelteWegwort(gut)
+	if versprichtSchiffe(gut) {
+		b.bemerkt = append(b.bemerkt, c.t("Eine Figur hat Schiffe als Hilfe versprochen, aber es kommt keines. Hol sie jetzt mit spawn in den Sektor des Spielers oder schick vorhandene mit order."))
 	}
 	if len(liste) > 0 {
 		args["actions"] = gut

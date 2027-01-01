@@ -531,3 +531,7 @@ func (c *Config) OnboardingNeuStarten() {
 	c.OnboardingSchritt = 0
 	c.SpracheGewaehlt = false
 }
+
+// ErzaehlerPC steht in ErzaehlerAnbieter, wenn auch der Storyteller auf dem
+// eigenen PC denkt.
+const ErzaehlerPC = "pc"

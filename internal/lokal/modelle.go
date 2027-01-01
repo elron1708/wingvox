@@ -71,6 +71,21 @@ var Katalog = []Modell{
 		Beschreibung: "Für Grafikkarten ab 16 GB: versteht frei gesprochene Befehle, und Gespräche ergeben mehr Sinn. Braucht zusätzlich etwa 4 GB freien Arbeitsspeicher.",
 	},
 	{
+		// Nur fuer den Storyteller. Dasselbe Modell hat in Dans Runde ueber einen
+		// Dienst im Internet erzaehlt. Pro Wort rechnet nur ein kleiner Teil,
+		// darum geht es auch, wenn ein Stueck im Arbeitsspeicher liegt.
+		ID:           ErzaehlerModellID,
+		Quelle:       "huggingface.co/bartowski/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF:IQ4_NL",
+		Vorlage:      "nemotron-3-nano",
+		Anzeige:      "Nemotron 3.5 Lightning 30B (Storyteller)",
+		Groesse:      "30B",
+		GroesseGB:    18.9,
+		GroesseText:  "ca. 19 GB (ungefähr)",
+		Rolle:        rolleGeschichte,
+		Lizenz:       "OpenMDW-1.1",
+		Beschreibung: "Großes Modell nur für den Storyteller.",
+	},
+	{
 		ID:           "qwen3.5:4b-q4_K_M",
 		Quelle:       "huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF:Q4_K_M",
 		Vorlage:      "qwen3.5",
@@ -135,11 +150,33 @@ var Katalog = []Modell{
 func Auswahl(installiert func(id string) bool) []Modell {
 	var out []Modell
 	for _, m := range Katalog {
-		if !m.Veraltet || installiert(m.ID) {
+		if m.Rolle != rolleGeschichte && (!m.Veraltet || installiert(m.ID)) {
 			out = append(out, m)
 		}
 	}
 	return out
+}
+
+// ErzaehlerModellID ist das Modell fuer die Geschichte auf dem eigenen PC.
+const ErzaehlerModellID = "wingvox-nemotron-lightning:30b"
+
+const rolleGeschichte = "geschichte"
+
+// FuerGeschichte sagt, ob ein Modell nur dem Storyteller dient.
+func (m Modell) FuerGeschichte() bool { return m.Rolle == rolleGeschichte }
+
+// ErzaehlerRat sagt, wie gut die Karte fuer den Storyteller auf dem PC reicht.
+// Der erste Wert ist ein Textmuster, in das die GB eingesetzt werden.
+func ErzaehlerRat(vramGB int, bekannt bool) (muster string, passt bool) {
+	switch {
+	case !bekannt:
+		return "Wingvox konnte deine Grafikkarte nicht erkennen. Empfohlen sind mindestens 24 GB Grafikspeicher und 32 GB Arbeitsspeicher.", false
+	case vramGB >= 30:
+		return "Deine Grafikkarte hat %d GB. Ein großer Teil passt neben das Spiel, der Rest liegt im Arbeitsspeicher.", true
+	case vramGB >= 22:
+		return "Deine Grafikkarte hat %d GB. Neben dem Spiel liegt ein Teil im Arbeitsspeicher, der Storyteller antwortet dann langsamer.", true
+	}
+	return "Deine Grafikkarte hat %d GB. Das Modell liegt dann fast ganz im Arbeitsspeicher: Der Storyteller wird langsam, und das Spiel kann ruckeln.", false
 }
 
 // StandardModell liefert das kleine Modell, das auch auf Karten mit 8 GB passt.

@@ -93,6 +93,7 @@ type crewGroup struct {
 	baue       verbinder
 	crew       *companion.Crew
 	geaendert  func(dazu, weg []string)
+	danach     func() // raeumt nach dem Stoppen auf
 	abbau      sync.WaitGroup
 	verglichen bool            // nur im Abgleich
 	abgewaehlt bool            // nur im Abgleich
@@ -150,6 +151,9 @@ func (g *crewGroup) Start(ctx context.Context) error {
 
 func (g *crewGroup) Stop() {
 	g.once.Do(func() {
+		if g.danach != nil {
+			defer g.danach()
+		}
 		g.mu.Lock()
 		g.gestoppt = true
 		cancel := g.cancel

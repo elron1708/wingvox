@@ -81,6 +81,7 @@ type app struct {
 	mu        sync.Mutex
 	ctrl      *crewGroup
 	lokalInst *lokal.Instanz
+	erzInst   *lokal.Instanz // zweites Ollama, nur fuer den Storyteller auf dem PC
 
 	starting   bool
 	stopping   bool
@@ -185,6 +186,7 @@ func runGUIIntern(version string) int {
 		cfgPath:    pfad,
 		cfg:        cfg,
 		lokalInst:  lokal.NeueInstanz(),
+		erzInst:    lokal.NeueErzaehlerInstanz(),
 		logDatei:   protokoll.Datei(filepath.Dir(pfad)),
 		stopTicker: make(chan struct{}),
 	}
