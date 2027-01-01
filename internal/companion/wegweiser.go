@@ -38,6 +38,7 @@ func (z *geschichtsziel) ort() map[string]any {
 
 // merkeZiel haelt fest, was das Spiel von einer Szene angenommen hat.
 func (b *missionsbuch) merkeZiel(args map[string]any, ergebnis string) {
+	b.merkeTexte(args, ergebnis, time.Now())
 	var doc struct {
 		OK      *bool            `json:"ok"`
 		Results []map[string]any `json:"results"`
@@ -189,6 +190,12 @@ const mindestfrist = 1200
 
 // richteWerte berichtigt Angaben, an denen das Spiel einen Auftrag ablehnt.
 func richteWerte(a map[string]any) {
+	if g := textFeld(a, "giver"); reAmtsperson.MatchString(g) { // giver ist eine Fraktion, keine Person
+		if textFeld(a, "person") == "" {
+			a["person"] = g
+		}
+		delete(a, "giver")
+	}
 	switch strings.ToLower(textFeld(a, "difficulty")) {
 	case "medium", "mittel", "moderate":
 		a["difficulty"] = "normal"

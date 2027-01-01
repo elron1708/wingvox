@@ -49,6 +49,30 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.30
+
+**Deutsch**
+
+- **Aufträge des Storytellers starten zuverlässiger:** Wingvox prüft Orte, Schiffe und Aufbau eines Auftrags, bevor die Figur dich fragt. Bisher konntest du „Annehmen“ wählen und das Spiel lehnte den Auftrag danach ab.
+- **Kein Auftrag mehr ohne dein Ja:** In manchen Fällen konnte ein Auftrag die Frage umgehen. Dein Ja gilt jetzt nur für den Auftrag, nach dem du gefragt wurdest.
+- **Keine Aufträge, die sofort vorbei sind:** Spielt ein Auftrag nur dort, wo du gerade bist, und ohne Gegner, muss der Storyteller ihn ändern.
+- **Figuren bleiben an ihrem Ort:** Die Flugleitung einer Station meldet sich nicht mehr im Namen einer anderen.
+- **Keine Notizen des Storytellers im Funk:** Seine internen Stichworte liest dir keine Figur mehr vor.
+- **Keine wörtlichen Wiederholungen:** Denselben Text schickt dir der Storyteller nicht kurz nacheinander noch einmal.
+
+Getestet in einem nachgestellten Spiel, im echten Spiel noch nicht (Stand 1.1.2027).
+
+**English**
+
+- **Storyteller missions start more reliably:** Wingvox checks the places, ships and structure of a mission before the character asks you. Until now you could choose “Accept” and the game would then reject the mission.
+- **No mission without your yes:** in some cases a mission could bypass the question. Your yes now only counts for the mission you were asked about.
+- **No missions that are over at once:** if a mission only takes place where you already are, and without enemies, the storyteller has to change it.
+- **Characters stay in their place:** the traffic control of one station no longer speaks in the name of another.
+- **No storyteller notes on the radio:** characters no longer read its internal keywords to you.
+- **No word-for-word repeats:** the storyteller does not send you the same text again shortly afterwards.
+
+Tested in a simulated game, not yet in the real one (as of 1 January 2027).
+
 ## Neu in v1.5.29
 
 **Deutsch**

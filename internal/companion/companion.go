@@ -2149,6 +2149,9 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 	if res.IsError || hatJSONErr {
 		if hatJSONErr && jsonErrText != "" {
+			if gruende := absagegruende(text); gruende != "" {
+				jsonErrText += "\n" + gruende // „results says why“ hilft nur, wenn results dabeisteht
+			}
 			text = jsonErrText
 		}
 		if text == "" {

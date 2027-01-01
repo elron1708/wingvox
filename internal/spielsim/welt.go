@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -369,6 +370,9 @@ func ganz(v any) int {
 	case json.Number:
 		n, _ := x.Int64()
 		return int(n)
+	case string:
+		n, _ := strconv.Atoi(x)
+		return n
 	}
 	return 0
 }
