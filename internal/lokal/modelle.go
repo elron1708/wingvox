@@ -235,7 +235,11 @@ const nemotronKleinID = "wingvox-nemotron-bolt:e2b"
 
 // FesteBestaetigung sagt, ob Wingvox ausgefuehrte Befehle selbst bestaetigt. Das
 // kleine Nemotron verwechselt dabei, wer kommt und wer gemeint ist.
-func FesteBestaetigung(id string) bool { return strings.TrimSpace(id) == nemotronKleinID }
+// Das grosse Modell sprach in der Probe die Schiffe an statt den Spieler.
+func FesteBestaetigung(id string) bool {
+	id = strings.TrimSpace(id)
+	return id == nemotronKleinID || id == ErzaehlerModellID
+}
 
 // EmpfehlungFuer waehlt anhand des erkannten Grafikspeichers (GB). Der
 // Prozessor ist nur der Notbehelf: Dort dauern Antworten schnell Minuten.
