@@ -274,6 +274,19 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 		if _, hat := schema.Properties["after"]; hat && len(danach) > 0 && danach[0] {
 			args["after"] = true // erst reparieren, dann nachladen
 		}
+		_, kannDanach := schema.Properties["after"]
+		zuerst := ""
+		if kannDanach && arbeitAus(strings.ReplaceAll(b, "_", "-")) != "" {
+			switch {
+			case reVerkaufLaeuft.MatchString(textFeld(s, "order")):
+				args["after"] = true // in Dans Runde ging der Verkauf dabei verloren
+				zuerst = c.t("wird der Verkauf fertig")
+			case reFrachtVoll.MatchString(textFeld(s, "doing")):
+				if zuerst, _ = c.verkaufeLadung(ctx, tools, s, ""); zuerst != "" {
+					args["after"] = true
+				}
+			}
+		}
 		roh, _ := json.Marshal(args)
 		c.spielFehler = ""
 		delete(c.eingetragen, fmt.Sprint(s["id"]))
@@ -307,6 +320,10 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 		if stand := c.falschesZiel(s, was, zusatz); stand != "" {
 			c.notiere("befehl", map[string]any{"verlangt": was, "im_spiel": stand})
 			absagen = append(absagen, c.t("Moment, bei %v steht im Spiel jetzt „%s“. Das war nicht dein Befehl, schau bitte selbst nach.", s["name"], stand))
+			continue
+		}
+		if zuerst != "" {
+			gut = append(gut, fmt.Sprintf("%v (%s)", s["name"], c.t("zuerst %s", zuerst)))
 			continue
 		}
 		gut = append(gut, fmt.Sprint(s["name"]))

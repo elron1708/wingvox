@@ -109,7 +109,7 @@ func TestStationFuerRaketenUndNachfrage(t *testing.T) {
 	karte := map[string]string{"map": `{"map":{"sectors":[{"id":1,"name":"Ostukar","jumps":0,"stations":[{"id":7,"name":"Ostukar Außenposten"}]},{"id":2,"name":"Varna","jumps":1,"stations":[{"id":8,"name":"Varna-Werft"}]}]}}`}
 	_, _, _, sag := flotteBei(t, karte)
 	for _, s := range []string{"wo kann ich in der nähe raketen kaufen", "ja welche station", "WELCHE?"} {
-		if got := sag(s); !strings.Contains(got, "Ostukar Außenposten, hier im Sektor") {
+		if got := sag(s); !strings.Contains(got, "Varna-Werft im Sektor Varna") {
 			t.Errorf("%s: %q", s, got)
 		}
 	}

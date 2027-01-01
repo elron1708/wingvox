@@ -19,6 +19,7 @@ var (
 	reFragtOrt     = regexp.MustCompile(`(?i)\bwo(?:hin)?\b|\bwelche\w*\b|\bnenn\w*\b|\bsag\w*\b|\bzeig\w*\b|\bkenn\w*\b|\bgibt es\b|\bkann ich\b|\bwhere\b|\bwhich\b|\bname\b|\btell\b|\bshow\b|\bcan i\b|\bis there\b`)
 	reAussenposten = regexp.MustCompile(`(?i)außenposten|outpost`)
 	reWerftname    = regexp.MustCompile(`(?i)werft|ausrüstungsdock|shipyard|\byard\b|outfitting`)
+	reHandelsort   = regexp.MustCompile(`(?i)handelsstation|trad(?:e|ing) station`)
 	reDeineSchiffe = regexp.MustCompile(`(?i)\bdeine?[rnms]?\b|\beure?[rnms]?\b|\byour\b`)
 )
 
@@ -31,6 +32,7 @@ type halt struct {
 	km           float64
 	spruenge     float64
 	hier         bool
+	id           string
 }
 
 func (h halt) naeher(a halt) bool {
@@ -117,6 +119,7 @@ func (c *Controller) stationen(ctx context.Context, tools []mcp.Tool) (out []hal
 			gehabt[fmt.Sprint(s["id"])+name] = true
 			h := vorlage
 			h.name = name + "|" + textFeld(s, "kind", "type")
+			h.id = nummer(s["id"])
 			h.km, _ = s["distance"].(float64)
 			out = append(out, h)
 		}

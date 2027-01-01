@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"galaxyspar/internal/config"
@@ -137,8 +138,12 @@ type Controller struct {
 	lahmlegen           string             // Wort des Spiels fuer „lahmlegen“, falls es das anbietet
 	huellen             map[string]float64 // je gefuehrtem Schiff die Huelle aus der letzten Meldung
 	rueckzug            map[string]time.Time
-	wolkePlan           string // letzter Plan des Storytellers, falls er aus dem Verlauf faellt
-	hatBrain            bool   // handelt im Spiel von allein
+	wolkePlan           string               // letzter Plan des Storytellers, falls er aus dem Verlauf faellt
+	ohneRaketen         []string             // Stationen, an denen der Spieler keine bekam
+	beistand            map[string]bool      // schon zum Spieler geschickt, solange Feinde da sind
+	spielerWort         map[string]time.Time // wann der Spieler dem Schiff zuletzt etwas befahl
+	feindeWeg           atomic.Int64         // steigt, wenn die Feinde beim Spieler weg sind
+	hatBrain            bool                 // handelt im Spiel von allein
 	istAssistent        bool
 	crew                *Crew
 	vorgabe             *deutung // vom Kollegen schon verstanden
@@ -717,6 +722,11 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if ctx.Err() != nil || c.getrennt {
 			return nil
 		}
+		if raw := c.erz.regie.anfang; raw != "" {
+			c.erz.regie.anfang = ""
+			c.erz.missionen.merkeMissionen(raw)
+			c.fuehreRegie(ctx, tools, raw, time.Now())
+		}
 		c.setzeStatus(StatusWartet, c.t("Wartet auf das nächste Ereignis."))
 		ereignis, err := c.warten(ctx, waitTool)
 		if err != nil {
@@ -787,6 +797,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 			c.rettetSchiffe(ctx, tools, ereignis, jetzt)
 			c.fliehtVorBeschuss(ctx, tools, ereignis, jetzt)
 			c.merkeVerluste(ereignis, jetzt)
+			if !c.aktuelleAnfrageChat {
+				c.stehtBei(ctx, tools, jetzt)
+			}
 			if !c.aktuelleAnfrageChat && c.reagiertAufBedrohung(ctx, tools, ereignis, jetzt) {
 				continue
 			}
@@ -1190,6 +1203,9 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		if IstStorytellerName(name) {
 			c.erz.lerne(res.Text())
 			c.merkeRegie(res.Text())
+			if c.gefuehrterErzaehler() {
+				c.erz.regie.anfang = momentAus(res.Text())
+			}
 		}
 		maxBriefing := 2800
 		if c.kompakt() {

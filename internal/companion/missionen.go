@@ -541,6 +541,12 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 				}
 			}
 		}
+		if a["do"] == nil && a["goto"] != nil {
+			a["do"] = "goto" // {"goto":{"sector":8}} wie ein Schritt geschrieben
+		}
+		if wahl, ok := a["choices"].([]any); ok && len(wahl) > 4 {
+			a["choices"] = wahl[:4] // mehr lehnt das Spiel ab
+		}
 		entschachtele(a)
 		if time.Now().Before(b.anrufAb) {
 			a = c.alsNachricht(a)

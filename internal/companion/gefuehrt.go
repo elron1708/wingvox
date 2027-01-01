@@ -39,6 +39,7 @@ type bordbuch struct {
 	befehle  []string                  // zuletzt gegebene Befehle
 	notizen  []string                  // was sich die Crew merken soll
 	geld     float64
+	feinde   float64           // Feinde beim Spieler, zuletzt gemeldet
 	spieler  map[string]any    // Schiff, in dem der Spieler sitzt
 	budget   float64           // was der Begleiter ausgeben darf
 	waren    map[string]string // Schluessel -> Name in der Sprache des Spielers
@@ -102,6 +103,9 @@ var reAngedockt = regexp.MustCompile(`(?i)angedockt|docked`)
 func (b *bordbuch) merkeSpieler(m map[string]any) {
 	s := map[string]any{"id": m["id"], "name": m["name"], "sector": m["sector"], "sector_name": m["sector_name"], "docked_at": m["docked_at"], "hull": m["hull"],
 		"class": m["class"], "doing": m["doing"], "shield": m["shield"], "armor": m["armor"], "missiles": m["missiles"], "cargo": m["cargo"], "x": m["x"], "y": m["y"], "z": m["z"]}
+	if n, ok := m["hostile_ships_near"].(float64); ok {
+		b.feinde = n
+	}
 	if m["ship"] != nil { // Fassung aus „situation“
 		s["id"], s["name"] = m["ship"], m["ship_name"]
 	}

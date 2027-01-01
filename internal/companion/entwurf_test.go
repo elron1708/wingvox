@@ -16,7 +16,7 @@ func TestEntwurfWirdFliegbar(t *testing.T) {
 	gegner := []fraktion{{id: "kr", name: "Rote Krallen"}}
 	const anlass = "Die Roten Krallen stören seit heute früh den Funk."
 	baue := func(a string, s ...baustein) (*auftragsplan, string) {
-		return c.baue(context.Background(), nil, &figur{}, entwurf{Anlass: a, Titel: "Stille in Halvern", Schritte: s}, orte, haefen, gegner, "Halvern")
+		return c.baue(context.Background(), nil, &figur{}, entwurf{Anlass: a, Titel: "Stille in Halvern", Schritte: s}, orte, haefen, gegner, "Halvern Lundre")
 	}
 	p, problem := baue(anlass,
 		baustein{"andocken", "Halvern", "keiner", 0}, // nur der Sektor genannt
@@ -32,12 +32,13 @@ func TestEntwurfWirdFliegbar(t *testing.T) {
 		a string
 		s baustein
 	}{
-		"kein Gegner":   {anlass, baustein{"vertreiben", "Halvern", "keiner", 2}},
-		"keine Station": {anlass, baustein{"andocken", "Lundre", "keiner", 0}},
-		"schon dort":    {anlass, baustein{"erkunden", "Lundre", "keiner", 0}},
-		"fremder Ort":   {anlass, baustein{"erkunden", "Atlantis", "keiner", 0}},
-		"Wrack":         {"In Halvern treibt ein Wrack mit wertvoller Ladung.", baustein{"erkunden", "Halvern", "keiner", 0}},
-		"Lohn":          {"In Halvern wartet eine hohe Belohnung auf dich.", baustein{"erkunden", "Halvern", "keiner", 0}},
+		"kein Gegner":     {anlass, baustein{"vertreiben", "Halvern", "keiner", 2}},
+		"keine Station":   {anlass, baustein{"andocken", "Lundre", "keiner", 0}},
+		"schon dort":      {anlass, baustein{"erkunden", "Lundre", "keiner", 0}},
+		"fremder Ort":     {anlass, baustein{"erkunden", "Atlantis", "keiner", 0}},
+		"Wrack":           {"In Halvern treibt ein Wrack mit wertvoller Ladung.", baustein{"erkunden", "Halvern", "keiner", 0}},
+		"Anlass woanders": {"In Lundre haben die Roten Krallen den Funk gestört.", baustein{"erkunden", "Halvern", "keiner", 0}},
+		"Lohn":            {"In Halvern wartet eine hohe Belohnung auf dich.", baustein{"erkunden", "Halvern", "keiner", 0}},
 	} {
 		if p, problem := baue(e.a, e.s); problem == "" {
 			t.Errorf("%s: %+v", name, p)
@@ -53,6 +54,26 @@ func TestDankOhneFragen(t *testing.T) {
 	} {
 		if ist := ohneFragen(rede); ist != soll {
 			t.Errorf("%q", ist)
+		}
+	}
+}
+
+func TestOrtsnamenSindKeinTitel(t *testing.T) {
+	orte := []sektor{{name: "Lundre"}, {name: "Halvern"}}
+	if !nurOrte("Lundre Halvern", orte, nil) || nurOrte("Stille in Halvern", orte, nil) {
+		t.Error("Titel falsch beurteilt")
+	}
+}
+
+func TestVerschriebeneOrte(t *testing.T) {
+	_, _, c := spieleMissionen(t, false, nil)
+	for text, soll := range map[string]string{
+		"Jäger haben Halvarenn angegriffen.": "Jäger haben Halveron angegriffen.",
+		"Bei Halverons Tor ist Ruhe.":        "Bei Halverons Tor ist Ruhe.",
+		"Händler meiden Halvorin.":           "Händler meiden Halvorin.", // gibt es wirklich
+	} {
+		if got := c.ortRichtig(text, "Halveron", "Halveron Halvorin"); got != soll {
+			t.Errorf("%q", got)
 		}
 	}
 }

@@ -49,6 +49,34 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.32
+
+**Deutsch**
+
+- **BRAIN kümmert sich selbst:** Schaltest du im Spiel BRAIN ein, handelt der Begleiter mit der KI auf deinem PC jetzt ungefragt. Volle Schiffe verkaufen und arbeiten danach weiter. Händler und Miner ohne Arbeit legen wieder los.
+- **BRAIN im Kampf:** Sind Feinde bei dir, greifen geführte Kampfschiffe in deinem Sektor ein, nicht erst nach dem ersten Treffer. Bei großer Übermacht ziehen sie sich früher zurück. Was du ihnen gerade befohlen hast, geht vor.
+- **Nachladen und reparieren:** Hat ein geführtes Schiff keine Raketen mehr oder ist es stark beschädigt, schickt er es los, sobald bei dir Ruhe ist. Immer nur eines. Das kostet Credits, höchstens so viel, wie du im Spiel unter „Was sie ausgeben dürfen“ erlaubst.
+- **Verkauf läuft zu Ende:** „An die Arbeit“ bricht einen laufenden Verkauf nicht mehr ab.
+- **Storyteller beginnt gleich:** Mit der KI deiner Crew bietet er den ersten Auftrag bald nach dem Verbinden an, auch wenn du noch angedockt bist.
+- **Aufträge mit Action:** Gibt es Gegner in der Gegend, gehört zu den Aufträgen mit der KI deiner Crew ein Kampf. Nur hinfliegen und warten gibt es dann nicht mehr. Nach einem Kampf kann ein ruhiger Botengang kommen. Auch Axiom und Rift Brood können Gegner sein.
+- **Aufträge ergeben mehr Sinn:** Der Anlass muss zum Ziel passen, und die Figur sagt, wozu der Auftrag gut ist.
+- **Keine veralteten Warnungen:** Sind die Feinde schon weg, warnt dich niemand mehr vor ihnen.
+- **Raketen:** Eine Station, an der du keine bekommen hast, nennt der Begleiter nicht noch einmal. Ob es an einer anderen welche gibt, zeigt das Spiel vorher nicht.
+- **Storyteller mit größeren KIs:** Häufige Formfehler in Aufträgen werden berichtigt, statt dass das Spiel sie ablehnt.
+
+**English**
+
+- **BRAIN takes care of things:** With BRAIN switched on in the game, a companion using the AI on your PC now acts without being asked. Full ships sell and then go back to work. Idle traders and miners start again.
+- **BRAIN in combat:** When enemies are near you, the combat ships it leads in your sector step in, not only after the first hit. Heavily outnumbered, they pull back earlier. What you have just ordered comes first.
+- **Rearming and repairs:** If a ship it leads is out of missiles or badly damaged, it is sent off once things are quiet around you. Only one at a time. This costs credits, never more than you allow in the game for what they may spend.
+- **Sales run to the end:** Telling a ship to get to work no longer cancels a sale in progress.
+- **The Storyteller starts right away:** Using your crew's AI, it offers the first job soon after connecting, even while you are docked.
+- **Jobs with action:** If there are enemies in the area, jobs using your crew's AI include a fight. Just flying there and waiting is gone in that case. After a fight, a quiet errand can follow. Axiom and Rift Brood can be enemies too.
+- **Jobs make more sense:** The reason has to match the destination, and the character says what the job is good for.
+- **No outdated warnings:** Once the enemies are gone, nobody warns you about them any more.
+- **Missiles:** A station where you could not get any is not suggested again. The game does not show in advance whether another one has them.
+- **Storyteller with larger AIs:** Common format mistakes in jobs are corrected instead of being rejected by the game.
+
 ## Neu in v1.5.31
 
 **Deutsch**

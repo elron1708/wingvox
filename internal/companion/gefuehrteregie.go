@@ -21,6 +21,7 @@ import (
 // selbst, und das Modell schreibt nur, wie die Figur davon erzaehlt.
 
 type gefuehrteRegie struct {
+	anfang   string   // die Lage beim Verbinden, siehe momentAus
 	benutzt  []string // Nachrichten, aus denen schon ein Auftrag wurde
 	ziele    []string // die letzten Ziele, damit es nicht zweimal dorthin geht
 	runde    int
@@ -47,6 +48,19 @@ func (r *gefuehrteRegie) laune(i, n int) int {
 	return (i + *r.wuerfel) % n
 }
 
+// momentAus macht aus der Antwort auf take_pilot ein Ereignis ohne Anlass. Am Dock
+// schickt das Spiel sonst minutenlang nichts: In Dans Runde vom 2.1.2027 kam der
+// erste Auftrag erst nach viereinhalb Minuten, obwohl das Spiel ihn gleich verlangte.
+func momentAus(antwort string) string {
+	var doc struct {
+		Moment map[string]any `json:"moment"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(antwort)), &doc) != nil || doc.Moment == nil {
+		return ""
+	}
+	return alsJSON(map[string]any{"ok": true, "events": []any{}, "moment": doc.Moment})
+}
+
 const hilfePause = 15 * time.Minute
 
 type sektor struct {
@@ -68,6 +82,7 @@ type auftragsplan struct {
 	ziel     sektor
 	titel    string // kleine Modelle reihen hier nur Stichwoerter auf
 	anlass   string // wahr, aus dem Spiel
+	wozu     string // was sich dadurch aendert
 	tun      string // was der Spieler tun soll, als Nebensatz mit „zu“
 	schritte []any
 	lohn     float64
@@ -81,6 +96,7 @@ type auftragsplan struct {
 
 var (
 	reKartensektor = regexp.MustCompile(`^(\d+)\s+(.+?)\s+\((.+), (\d+) jumps?\)`)
+	reJaegerbau    = regexp.MustCompile(`(?i)jäger|fighter`)
 	reRumpfzeile   = regexp.MustCompile(`^(\w+):.*\bcrew (\d+), (\d+) Cr`)
 	// Zu gross fuer einen einzelnen Piloten, oder schon vorbei.
 	reNichtJagen = regexp.MustCompile(`(?i)zerstört|destroyed|erobert|conquer|captured|verloren|\blost\b|GROSSE|great rift|nest\b|hive\b|großkampf|capital ship|kriegshalle|war hall|schmiede|forge\b|erwartet|expected|eröffnet|opened in`)
@@ -518,7 +534,8 @@ func (c *Controller) jaeger(ctx context.Context, tools []mcp.Tool, seite string)
 		if m == nil {
 			continue
 		}
-		if leute, _ := strconv.Atoi(m[2]); leute < 1 || leute > 2 {
+		// Axiom und Rift Brood fliegen ohne Besatzung, darum zaehlt zuerst die Bauart.
+		if leute, _ := strconv.Atoi(m[2]); leute > 2 || leute < 1 && !reJaegerbau.MatchString(fmt.Sprint(z)) {
 			continue // Drohnen und grosse Schiffe
 		}
 		preis, _ := strconv.Atoi(m[3])
@@ -548,7 +565,7 @@ var (
 		"Sie sagt es knapp, wie eine Meldung im Einsatz.",
 		"Sie gibt zu, dass ihr das keine Ruhe lässt.",
 		"Sie fragt offen, ob gerade Zeit dafür ist.",
-		"Sie sagt, dass sie dafür sonst niemanden hat.",
+		"Sie sagt, dass sie auf seine Hilfe zählt.",
 	}
 	ahnungen = []string{
 		"Sie glaubt, dass mehr dahintersteckt.",
@@ -581,11 +598,14 @@ func (c *Controller) auftragsWorte(ctx context.Context, f *figur, p *auftragspla
 		}
 	}
 	frage += c.t("Was gerade geschieht: %s", p.anlass) + "\n"
+	if p.wozu != "" {
+		frage += c.t("Darum hilft es: %s", p.wozu) + "\n"
+	}
 	if p.schluss {
 		frage += c.t("Es ist der letzte Auftrag dieser Geschichte, das weiß die Figur.") + "\n"
 	}
 	frage += c.t("Aufgabe: Schreib zwei ganze Sätze, in denen die Figur %s erzählt, was gerade geschieht, und darum bittet, %s. Nenne den Sektor %s beim Namen. %s Keine anderen Orte, keine Zahlen, keine Bezahlung.", name, p.tun, p.ziel.name, c.t(bittLaunen[r.laune(r.runde, len(bittLaunen))]))
-	tatsachen := p.anlass + " " + p.tun + " " + strings.Join(append([]string{p.ziel.name}, r.bisher()...), " ")
+	tatsachen := p.anlass + " " + p.wozu + " " + p.tun + " " + strings.Join(append([]string{p.ziel.name}, r.bisher()...), " ")
 	rede := c.frischeRede(ctx, "auftragsworte", frage, tatsachen, func(rede string) string { return c.pruefeRede(f, p, tatsachen, rede) })
 	if rede != "" {
 		return rede
