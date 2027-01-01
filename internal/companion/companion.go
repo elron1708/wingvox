@@ -223,6 +223,7 @@ type Controller struct {
 	getrennt        bool                 // der Spieler hat ihn im Spiel getrennt
 	entlassen       bool                 // waehrend der Sitzung entlassen, geschuetzt durch mu
 	spielFehler     string               // Begruendung der letzten Absage des Spiels
+	eingetragen     map[string]string    // je Schiff der Auftrag, den das Spiel nach dem letzten Befehl nannte
 	laufend         map[string]string    // letzter Befehl je Schiff
 	rueckrufe       map[string]rueckruf  // zurueckgerufene Schiffe, bis sie wirklich kommen
 	zuletztBefohlen map[string]any
@@ -2251,6 +2252,9 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 		}
 		c.protokoll("antwort", c.t("Begleiter sagt: %s", kurzText(gesagt, 800)))
 		return text
+	}
+	if strings.EqualFold(tool.Name, "order") {
+		c.merkeEingetragen(text)
 	}
 	if istAct {
 		c.erz.missionen.takt.merkeAngelegt(args, text)

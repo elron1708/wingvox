@@ -39,15 +39,42 @@ func (c *Controller) zweifelAntwort(ctx context.Context, tools []mcp.Tool, jetzt
 	if !c.zweifelt() {
 		return ""
 	}
+	zeilen := c.standNachgesehen(ctx, tools, jetzt)
+	if len(zeilen) == 0 {
+		return ""
+	}
+	return c.t("Dann habe ich mich geirrt. Ich habe im Spiel nachgesehen: %s Soll ich das ändern?", strings.Join(zeilen, " "))
+}
+
+var reLetzteAntwort = regexp.MustCompile(`(?i)\b(?:deine[rnm]?|die) (?:letzte|vorige|vorherige)n? (?:antwort|aussage|meldung)\b|\bwas hast du (?:gerade |eben |zuletzt |vorhin ){0,2}gesagt\b|\byour (?:last|previous) (?:answer|reply|message)\b|\bwhat did you just say\b`)
+
+// letzteAntwort: Kleine Modelle behaupten sonst, sie haetten nie etwas gesagt.
+// Meldung 17 auf GitHub.
+func (c *Controller) letzteAntwort(ctx context.Context, tools []mcp.Tool, jetzt time.Time) string {
+	c.mu.Lock()
+	gesagt := c.letzterSpruch
+	c.mu.Unlock()
+	if !reLetzteAntwort.MatchString(c.frage) || gesagt == "" {
+		return ""
+	}
+	text := c.t("Zuletzt sagte ich: „%s“", KuerzeText(gesagt, 200))
+	if zeilen := c.standNachgesehen(ctx, tools, jetzt); len(zeilen) > 0 {
+		text += " " + c.t("Im Spiel steht jetzt: %s", strings.Join(zeilen, " "))
+	}
+	return text
+}
+
+// standNachgesehen holt frisch aus dem Spiel, was die genannten oder zuletzt
+// besprochenen Schiffe tun.
+func (c *Controller) standNachgesehen(ctx context.Context, tools []mcp.Tool, jetzt time.Time) (zeilen []string) {
 	schiffe := c.buch.beimNamen(c.frage)
 	if len(schiffe) == 0 && c.besprochen != "" && jetzt.Sub(c.besprochenAm) < themaGilt {
 		schiffe = []map[string]any{{"id": c.besprochen}}
 	}
 	if len(schiffe) == 0 || len(schiffe) > 3 {
-		return ""
+		return nil
 	}
 	c.frischeLage(ctx, tools)
-	var zeilen []string
 	for _, s := range c.gefuehrteListe() {
 		if !slices.ContainsFunc(schiffe, func(x map[string]any) bool { return fmt.Sprint(x["id"]) == fmt.Sprint(s["id"]) }) {
 			continue
@@ -58,10 +85,26 @@ func (c *Controller) zweifelAntwort(ctx context.Context, tools []mcp.Tool, jetzt
 		}
 		zeilen = append(zeilen, zeile)
 	}
-	if len(zeilen) == 0 {
+	return zeilen
+}
+
+var reVergleich = regexp.MustCompile(`(?i)\bvergleich\w*\b|\bunterschied\w*\b|\bcompare\b|\bdifference\b`)
+
+// vergleichAntwort nennt zu jedem genannten Schiff dessen eigenen Stand. Kleine
+// Modelle werfen zwei Schiffe in einem Satz gern durcheinander.
+func (c *Controller) vergleichAntwort(ctx context.Context, tools []mcp.Tool) string {
+	schiffe := c.buch.beimNamen(c.frage)
+	if !reVergleich.MatchString(c.frage) || len(schiffe) < 2 || len(schiffe) > 4 {
 		return ""
 	}
-	return c.t("Dann habe ich mich geirrt. Ich habe im Spiel nachgesehen: %s Soll ich das ändern?", strings.Join(zeilen, " "))
+	c.frischeLage(ctx, tools)
+	var zeilen []string
+	for _, s := range c.gefuehrteListe() {
+		if enthaelt(schiffe, s) {
+			zeilen = append(zeilen, c.berichtUeber([]map[string]any{s}))
+		}
+	}
+	return strings.Join(zeilen, " ")
 }
 
 var (

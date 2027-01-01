@@ -148,3 +148,21 @@ func TestAnfuehrungszeichenBleibenPaarweise(t *testing.T) {
 		}
 	}
 }
+
+func TestFalschesZielWirdNichtBestaetigt(t *testing.T) {
+	c, _, _ := fernerSpielstand(t)
+	falke := c.buch.beimNamen("Falke")[0]
+	pruefe := func(order, was string, zusatz map[string]any, falsch bool) {
+		t.Helper()
+		c.merkeEingetragen(`{"ok":true,"ship":{"id":7,"order":"` + order + `"}}`)
+		if ist := c.falschesZiel(falke, was, zusatz); (ist != "") != falsch {
+			t.Errorf("%s: %q", order, ist)
+		}
+	}
+	station := map[string]any{"station": 1009.0}
+	pruefe("Schützen · Komet", "Ort 9-Werk 1", station, true)
+	pruefe("Station schützen · Ort 9-Werk 1", "Ort 9-Werk 1", station, false)
+	pruefe("Schützen · Zirkon (ex-BRV)", "Ort 9-Werk 1", station, true)
+	pruefe("Schützen · Komet", "", map[string]any{"target": 1.0}, false)
+	pruefe("Patrouille", "", nil, false)
+}

@@ -897,7 +897,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	}
 	for _, auskunft := range []func() string{
 		func() string { return c.stationsAuskunft(ctx, tools, time.Now()) },
+		func() string { return c.letzteAntwort(ctx, tools, time.Now()) },
 		func() string { return c.zweifelAntwort(ctx, tools, time.Now()) },
+		func() string { return c.vergleichAntwort(ctx, tools) },
 		func() string { return c.ortsAuskunft(ctx, tools) },
 		c.unbekanntesSchiff,
 		func() string {

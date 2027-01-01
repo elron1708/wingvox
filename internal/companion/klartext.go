@@ -276,6 +276,7 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 		}
 		roh, _ := json.Marshal(args)
 		c.spielFehler = ""
+		delete(c.eingetragen, fmt.Sprint(s["id"]))
 		if c.befehlGescheitert(c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(roh)}, tools, nil)) {
 			if s["stopped"] == true && b == "auto_trade" && reKeinPlatz.MatchString(c.spielFehler) {
 				// Angehalten mit voller Ladung: Es war mitten im Geschaeft und soll es zu Ende bringen.
@@ -303,9 +304,49 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 			absagen = append(absagen, absage)
 			continue
 		}
+		if stand := c.falschesZiel(s, was, zusatz); stand != "" {
+			c.notiere("befehl", map[string]any{"verlangt": was, "im_spiel": stand})
+			absagen = append(absagen, c.t("Moment, bei %v steht im Spiel jetzt „%s“. Das war nicht dein Befehl, schau bitte selbst nach.", s["name"], stand))
+			continue
+		}
 		gut = append(gut, fmt.Sprint(s["name"]))
 	}
 	return gut, absagen, true
+}
+
+// merkeEingetragen liest aus der Antwort auf einen Befehl, welcher Auftrag nun gilt.
+func (c *Controller) merkeEingetragen(text string) {
+	var doc struct {
+		Ship map[string]any `json:"ship"`
+	}
+	if json.Unmarshal([]byte(text), &doc) != nil || doc.Ship["id"] == nil {
+		return
+	}
+	if c.eingetragen == nil {
+		c.eingetragen = map[string]string{}
+	}
+	c.eingetragen[fmt.Sprint(doc.Ship["id"])] = textFeld(doc.Ship, "order")
+}
+
+// falschesZiel vergleicht nach einem angenommenen Befehl, was das Spiel wirklich
+// eingetragen hat. Nur wenn dort klar ein anderes eigenes Schiff als Ziel steht,
+// kommt der Eintrag zurueck. Meldung 15 auf GitHub: Station verlangt, Spieler geschuetzt.
+func (c *Controller) falschesZiel(s map[string]any, was string, zusatz map[string]any) string {
+	stand := c.eingetragen[fmt.Sprint(s["id"])]
+	_, ziel, da := strings.Cut(stand, "·")
+	if ziel = ortsworte(ziel); !da || ziel == "" || zusatz["station"] == nil && zusatz["sector"] == nil && zusatz["target"] == nil {
+		return ""
+	}
+	eigene := []map[string]any{c.buch.spieler}
+	for _, x := range c.buch.schiffe {
+		eigene = append(eigene, x)
+	}
+	for _, x := range eigene {
+		if x != nil && ortsworte(textFeld(x, "name")) == ziel && fmt.Sprint(x["id"]) != fmt.Sprint(zusatz["target"]) && ortsworte(was) != ziel {
+			return stand
+		}
+	}
+	return ""
 }
 
 // schonDabei trennt die Schiffe ab, die genau diese Arbeit gerade tun. Wer nur
