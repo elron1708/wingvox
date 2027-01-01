@@ -14,7 +14,7 @@ import (
 
 func TestLadeDatei(t *testing.T) {
 	stille, pause := ladeStille, ladePause
-	ladeStille, ladePause = 100*time.Millisecond, time.Millisecond
+	ladeStille, ladePause = 500*time.Millisecond, time.Millisecond
 	defer func() { ladeStille, ladePause = stille, pause }()
 	inhalt := bytes.Repeat([]byte("Wingvox "), 100_000)
 

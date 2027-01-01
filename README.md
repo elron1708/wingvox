@@ -53,6 +53,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **Deutsch**
 
+- **Ein großes Modell für alles:** Denkt auch der Storyteller auf deinem PC und hat deine Grafikkarte etwa 32 GB oder mehr, benutzt deine Crew dasselbe große Modell. Ein zweites läuft dann nicht mehr. Auf kleineren Karten behält die Crew ihr kleines Modell.
 - **Aufträge des Storytellers starten zuverlässiger:** Wingvox prüft Orte, Schiffe und Aufbau eines Auftrags, bevor die Figur dich fragt. Bisher konntest du „Annehmen“ wählen und das Spiel lehnte den Auftrag danach ab.
 - **Kein Auftrag mehr ohne dein Ja:** In manchen Fällen konnte ein Auftrag die Frage umgehen. Dein Ja gilt jetzt nur für den Auftrag, nach dem du gefragt wurdest.
 - **Keine Aufträge, die sofort vorbei sind:** Spielt ein Auftrag nur dort, wo du gerade bist, und ohne Gegner, muss der Storyteller ihn ändern.
@@ -67,12 +68,13 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Bekannt, Autoroute:** Die Änderungen sind in einem nachgestellten Spiel getestet, im echten Spiel noch nicht (Stand 1.1.2027). Ob die Autoroute bei jedem Auftrag des Storytellers ein Ziel findet, ist dort noch nicht bestätigt.
 - **Bekannt, Storyteller:** Er kann weiter Aufträge anbieten, die das Spiel ablehnt, oder Dinge erzählen, die nicht zum Spiel passen. Wie gut er ist, hängt stark vom Modell ab.
 - **Bekannt, ohne großes Modell:** Es gibt keine eigenen Aufträge des Storytellers, Figuren antworten dann nur.
-- **Bekannt, Storyteller auf dem eigenen PC:** Er ist auf echten Grafikkarten noch nicht getestet. Er lädt ein zweites Modell neben dem deiner Crew und braucht deshalb viel Speicher.
+- **Bekannt, Storyteller auf dem eigenen PC:** Er ist auf echten Grafikkarten noch nicht getestet. Das gilt auch für das eine große Modell für alles. Auf Karten unter etwa 32 GB läuft es neben dem kleinen Modell deiner Crew und braucht viel Speicher.
 - **Bekannt, Befehle:** Sehr locker formulierte Befehle und zwei Befehle in einem Satz versteht die KI auf dem eigenen PC manchmal falsch.
 - **Bekannt, Abdocken:** In einer Testrunde ließ sich das Abdocken einmal erst nach neuem Laden starten. Ob das an Wingvox lag, ist nicht geklärt.
 
 **English**
 
+- **One large model for everything:** if the storyteller also thinks on your PC and your graphics card has about 32 GB or more, your crew uses the same large model. A second one no longer runs then. On smaller cards the crew keeps its small model.
 - **Storyteller missions start more reliably:** Wingvox checks the places, ships and structure of a mission before the character asks you. Until now you could choose “Accept” and the game would then reject the mission.
 - **No mission without your yes:** in some cases a mission could bypass the question. Your yes now only counts for the mission you were asked about.
 - **No missions that are over at once:** if a mission only takes place where you already are, and without enemies, the storyteller has to change it.
@@ -87,7 +89,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Known, auto route:** The changes were tested in a simulated game, not yet in the real one (as of 1 January 2027). Whether the auto route finds a destination for every storyteller mission is not confirmed there yet.
 - **Known, storyteller:** It can still offer missions that the game rejects, or tell things that do not fit the game. How good it is depends heavily on the model.
 - **Known, without a large model:** There are no missions by the storyteller, characters then only answer.
-- **Known, storyteller on your own PC:** It has not been tested on real graphics cards yet. It loads a second model next to your crew's and therefore needs a lot of memory.
+- **Known, storyteller on your own PC:** It has not been tested on real graphics cards yet. The same goes for the one large model for everything. On cards below about 32 GB it runs next to your crew's small model and needs a lot of memory.
 - **Known, orders:** The AI on your own PC sometimes misunderstands very loosely worded orders and two orders in one sentence.
 - **Known, undocking:** In one test session, undocking only worked after reloading. Whether Wingvox caused it is unclear.
 

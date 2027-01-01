@@ -81,6 +81,7 @@ type Instanz struct {
 	warteDone  chan struct{}
 	eigene     bool
 	gestartet  bool
+	fuerAlle   bool // die Crew benutzt das grosse Modell mit
 	alteAblage bool // Umzug ging nicht, siehe ablage.go
 	Programm   string
 	LetzterLog string
@@ -257,6 +258,12 @@ func (i *Instanz) StartetOderPrueft(ctx context.Context) (gestartet bool, wieder
 		umgebung["OLLAMA_KEEP_ALIVE"] = "60m"
 		// 4 GB bleiben auf der Karte frei: fuer die KI der Crew und fuer das Spiel.
 		umgebung["OLLAMA_GPU_OVERHEAD"] = "4294967296"
+		if i.fuerAlle {
+			// Zwei Plaetze: Die Crew antwortet auch, waehrend der Storyteller
+			// schreibt, und jeder behaelt seinen Verlauf im Speicher.
+			umgebung["OLLAMA_NUM_PARALLEL"] = "2"
+			umgebung["OLLAMA_GPU_OVERHEAD"] = "1073741824" // kein zweites Modell auf der Karte
+		}
 	}
 	if ordner := eigeneModelle(); ordner != "" && !i.alteAblage {
 		umgebung["OLLAMA_MODELS"] = ordner
@@ -351,6 +358,18 @@ func (i *Instanz) Stop() {
 	i.warteDone = nil
 	i.eigene = false
 	i.gestartet = false
+}
+
+// FuerAlle legt fest, ob auch die Crew das grosse Modell benutzt. Laeuft Ollama
+// noch anders, startet es beim naechsten Mal neu.
+func (i *Instanz) FuerAlle(ja bool) {
+	i.mu.Lock()
+	anders := i.fuerAlle != ja
+	i.fuerAlle = ja
+	i.mu.Unlock()
+	if anders {
+		i.Stop()
+	}
 }
 
 // Modelle liest die installierten Modelle ueber /api/tags der eigenen Instanz.

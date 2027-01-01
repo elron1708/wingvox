@@ -32,10 +32,11 @@ const (
 // ein Semaphor (nur eine Anfrage gleichzeitig), native Werkzeug-Aufrufe (tools)
 // und entlaedt das Modell am Sitzungsende (keep_alive 0).
 type OllamaClient struct {
-	baseURL string
-	model   string
-	leise   bool // true: num_gpu=0 (nur CPU, "Grafikkarte schonen: leise")
-	hc      *http.Client
+	gemeinsam int // Kontext eines Modells, das auch der Storyteller benutzt, 0: eigenes
+	baseURL   string
+	model     string
+	leise     bool // true: num_gpu=0 (nur CPU, "Grafikkarte schonen: leise")
+	hc        *http.Client
 
 	sem            chan struct{} // Semaphor: Kapazitaet 1
 	letzteBelegung time.Time
@@ -58,6 +59,15 @@ func NewOllamaClient(baseURL, model string, leise bool, hc *http.Client) *Ollama
 		hc:      hc,
 		sem:     make(chan struct{}, 1),
 	}
+}
+
+// NewGemeinsamerOllama spricht mit einem Ollama, dessen Modell sich die Crew mit
+// dem Storyteller teilt. Der legt beim Start fest, wie das Modell geladen wird.
+// Eigene Ladewerte liessen Ollama die 19 GB bei jedem Wechsel neu laden.
+func NewGemeinsamerOllama(baseURL, model string, kontext int) *OllamaClient {
+	c := NewOllamaClient(baseURL, model, false, nil)
+	c.gemeinsam = kontext
+	return c
 }
 
 func (c *OllamaClient) ActiveModel() string { return c.model }
@@ -206,6 +216,12 @@ func (c *OllamaClient) chat(ctx context.Context, req Request, geduld time.Durati
 	options["num_thread"] = cpuKerneNebenDemSpiel(runtime.NumCPU())
 	if c.leise {
 		options["num_gpu"] = 0
+	}
+	if c.gemeinsam > 0 {
+		numCtx = c.gemeinsam
+		for _, k := range []string{"num_ctx", "num_batch", "num_thread", "use_mmap"} {
+			delete(options, k)
+		}
 	}
 
 	payload := map[string]any{

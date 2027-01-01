@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	"galaxyspar/internal/companion"
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/provider"
@@ -225,6 +227,18 @@ func fuerErzaehler(c config.Config) (config.Config, bool) {
 		c.BasisURL = ""
 	}
 	c.Anbieter, c.Modell, c.Schluessel, c.FallbackLokal = c.ErzaehlerAnbieter, c.ErzaehlerModell, key, false
+	return c, true
+}
+
+// einModell stellt die Crew auf das grosse Modell des Storytellers um, wenn die
+// Karte dafuer reicht. Dann laeuft nur ein Modell.
+func einModell(c config.Config, vramGB int, bekannt bool) (config.Config, bool) {
+	namen, err := c.Crew()
+	if err != nil || c.Anbieter != "ollama" || c.ErzaehlerAnbieter != config.ErzaehlerPC || c.GrakaSchonen == "leise" ||
+		!slices.ContainsFunc(namen, companion.IstStorytellerName) || !lokal.EinModellReicht(vramGB, bekannt) {
+		return c, false
+	}
+	c.Modell, c.BasisURL = lokal.ErzaehlerModellID, lokal.ErzaehlerBasisURL
 	return c, true
 }
 

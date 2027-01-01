@@ -172,12 +172,17 @@ func ErzaehlerRat(vramGB int, bekannt bool) (muster string, passt bool) {
 	case !bekannt:
 		return "Wingvox konnte deine Grafikkarte nicht erkennen. Empfohlen sind mindestens 24 GB Grafikspeicher und 32 GB Arbeitsspeicher.", false
 	case vramGB >= 30:
-		return "Deine Grafikkarte hat %d GB. Ein großer Teil passt neben das Spiel, der Rest liegt im Arbeitsspeicher.", true
+		return "Deine Grafikkarte hat %d GB. Das große Modell übernimmt Crew und Storyteller. Passt es neben dem Spiel nicht ganz auf die Karte, liegt der Rest im Arbeitsspeicher.", true
 	case vramGB >= 22:
 		return "Deine Grafikkarte hat %d GB. Neben dem Spiel liegt ein Teil im Arbeitsspeicher, der Storyteller antwortet dann langsamer.", true
 	}
 	return "Deine Grafikkarte hat %d GB. Das Modell liegt dann fast ganz im Arbeitsspeicher: Der Storyteller wird langsam, und das Spiel kann ruckeln.", false
 }
+
+// EinModellReicht sagt, ob das grosse Modell neben dem Spiel auf die Karte passt
+// und darum auch die Crew uebernimmt. Auf kleineren Karten liegt ein Teil davon im
+// Arbeitsspeicher, dann antwortet der Crew das kleine schneller.
+func EinModellReicht(vramGB int, bekannt bool) bool { return bekannt && vramGB >= 30 }
 
 // StandardModell liefert das kleine Modell, das auch auf Karten mit 8 GB passt.
 func StandardModell() Modell {
