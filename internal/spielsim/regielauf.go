@@ -286,6 +286,12 @@ var Regierunden = []Regierunde{
 			return keinAuftrag(r, neu)
 		}, Drehbuch: []string{gebot}},
 	}},
+	{"Bitte um Arbeit", []Regieschritt{ // die Pause gilt nicht, wenn der Spieler selbst fragt
+		{Name: "anbieten", Tu: brauchtAuftrag, Pruefe: imAngebot, Drehbuch: []string{gebot}},
+		{Name: "ablehnen", Tu: func(r *Regie) error { return r.Antworte(2) }, Pruefe: keinAuftrag, Drehbuch: []string{`{"actions":[{"do":"call","person":"st203_dock","text":"Schade. Was suchst du denn?","open":true}]}`}},
+		{Name: "um etwas anderes bitten", Tu: func(r *Regie) error { return r.Sagt("Hast du vielleicht eine andere Arbeit für mich?") }, Pruefe: imAngebot, Drehbuch: []string{`{"actions":[{"do":"mission","title":"Fracht nach Omrel","person":"st203_dock","text":"Omrel wartet auf Ersatzteile. Flieg hin und dock dort an.","steps":[{"goto":{"station":207}},{"dock":{"station":207}}]}]}`}},
+		{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},
+	}},
 	{"Halvern", []Regieschritt{ // Sektor 0 hat die Nummer null
 		{Name: "anbieten", Tu: brauchtAuftrag, Pruefe: imAngebot, Drehbuch: []string{`{"actions":[{"do":"mission","title":"Signal in Halvern","person":"st203_dock","text":"In Halvern sendet ein altes Wrack. Finde heraus, was es ist.","steps":[{"goto":{"sector":"Halvern"}},{"task":"Das Wrack untersuchen"}]}]}`}},
 		{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},

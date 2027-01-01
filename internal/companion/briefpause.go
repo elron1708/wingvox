@@ -15,7 +15,7 @@ const briefPause = 3 * time.Minute
 
 var (
 	reFunkfloskel = regexp.MustCompile(`(?i)[\s,.–-]*(?:über und (?:out|aus|ende)|over and out)[.!]?\s*$`)
-	reAnlass      = regexp.MustCompile(`^(?:mission_(?:accepted|step|completed|failed|over)|attacked|ship_destroyed|ship_lost|player_under_fire|hailed|asked|spoken_to|which_answer)$`)
+	reAnlass      = regexp.MustCompile(`^(?:mission_(?:accepted|step|completed|failed|over)|attacked|ship_destroyed|ship_lost|player_under_fire|hailed|player_wrote|asked|spoken_to|which_answer)$`)
 )
 
 func (b *missionsbuch) merkeAnlass(ev map[string]any) {
