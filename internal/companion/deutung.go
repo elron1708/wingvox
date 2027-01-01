@@ -46,25 +46,25 @@ type befehlsart struct{ wort, sinn string }
 var befehlsSinn = []struct{ wort, de, en string }{
 	{anDieArbeit, "an die Arbeit gehen, loslegen, Geld verdienen, weitermachen wie vorher", "get to work, get going, earn money, go on as before"},
 	{"auto_trade", "selbstständig handeln, zurück in den Handel", "trade on its own, back to trading"},
-	{"auto_mine", "selbstständig Erz oder Eis abbauen", "mine ore or ice on its own"},
+	{"auto_mine", "selbstständig Erz oder Eis abbauen, graben, zurück in die Mine", "mine ore or ice on its own, dig, back to mining"},
 	{"auto_salvage", "Wracks abschleppen", "tow wrecks"},
-	{kommHer, "zum Spieler herkommen", "come here to the player"},
-	{"follow", "mitfliegen, dranbleiben, hinter dem Spieler oder einem Schiff herfliegen", "fly along, stay with the player or a ship"},
-	{"protect", "den Spieler oder ein Schiff beschützen, Deckung geben", "protect or cover the player or a ship"},
-	{"attack", "ein feindliches Schiff angreifen, verfolgen oder sich schnappen, nur wenn ein Gegner gemeint ist", "attack, chase or grab a hostile ship, only if an enemy is meant"},
-	{"hold", "anhalten, warten, stehen bleiben", "stop, wait, stay"},
-	{"retreat", "sich zurückziehen, abhauen, in Sicherheit, nach Hause oder zur Basis fliegen", "withdraw, get away, fly to safety, home or to base"},
-	{"fly_to", "in einen Sektor fliegen, nur wenn ein Ortsname genannt ist", "fly to a sector, only if a place is named"},
+	{kommHer, "zum Spieler herkommen: hierher, zu mir, rüber zu mir", "come here to the player: over here, to me"},
+	{"follow", "mitfliegen, dicht hinter dem Spieler oder einem Schiff bleiben", "fly along, stay close behind the player or a ship"},
+	{"protect", "den Spieler oder ein Schiff beschützen, Deckung geben, den Rücken freihalten, Feinde fernhalten", "protect or cover the player or a ship, watch the back, keep enemies away"},
+	{"attack", "einen Gegner angreifen, verfolgen, sich schnappen, nicht entkommen lassen oder sich um ihn kümmern", "attack, chase or grab an enemy, not let it escape, deal with it"},
+	{"hold", "anhalten, warten, stehen bleiben, sich nicht bewegen, alles abbrechen", "stop, wait, stay put, not move, drop everything"},
+	{"retreat", "abhauen, weg von dort, sich zurückziehen, in Sicherheit, nach Hause oder zur Basis fliegen", "get away, get out of there, withdraw, fly to safety, home or to base"},
+	{"fly_to", "in einen Sektor fliegen, nur wenn der Spieler selbst einen Ortsnamen sagt", "fly to a sector, only if the player says the name of a place"},
 	{"dock", "an einer Station andocken, nur wenn eine Station genannt ist", "dock at a station, only if a station is named"},
-	{"patrol", "Streife fliegen", "fly a patrol"},
-	{"repair", "das Schiff reparieren lassen, in die Werft oder Werkstatt bringen", "have the ship repaired, take it to a yard"},
+	{"patrol", "Streife fliegen, Runden drehen, die Gegend absuchen", "fly a patrol, make rounds, scout the area"},
+	{"repair", "das Schiff reparieren lassen, weil es beschädigt ist: Werft, Werkstatt, Mechaniker", "have the ship repaired because it is damaged: yard, mechanic"},
 	{"repair_modules", "einzelne Module reparieren: Triebwerk, Schild, Waffe", "repair single modules: engine, shield, weapon"},
 	{"rearm", "Raketen und Munition nachladen", "reload missiles and ammunition"},
-	{"collect", "herumtreibende Container und Schrott einsammeln", "collect floating containers and scrap"},
+	{"collect", "Container und Schrott einsammeln, die draußen im All treiben", "collect containers and scrap floating in space"},
 	{"buy", "Ware einkaufen", "buy goods"},
-	{"sell", "geladene Ware verkaufen", "sell goods on board"},
+	{"sell", "verkaufen, was das Schiff geladen hat, es zu Geld machen", "sell what the ship has on board, turn it into money"},
 	{"take_mission", "einen Auftrag annehmen", "accept a mission"},
-	{"do_mission", "einen Auftrag des Spielers übernehmen", "take over a mission of the player"},
+	{"do_mission", "einen Auftrag des Spielers übernehmen, nur wenn er von einem Auftrag spricht", "take over a mission of the player, only if they speak of a mission"},
 	{"fit_module", "aufrüsten: ein Modul einbauen oder tauschen", "upgrade: fit or swap a module"},
 	{"join_fleet", "sich der Flotte eines Schiffs anschließen", "join the fleet of a ship"},
 	{"clear_area", "alle Feinde in der Gegend vernichten", "destroy all enemies in the area"},
@@ -188,10 +188,10 @@ sinn: Gib zuerst in höchstens zwölf einfachen Worten wieder, was er meint: wel
 
 Die geführten Schiffe nehmen Befehle an. Das eigene Schiff des Spielers fliegt nur er selbst.
 
-orders: Soll laut sinn ein Schiff etwas tun, steht hier jedes gemeinte Schiff mit seinem Befehl, sonst bleibt es leer. what ist das Ziel, der Ort oder die Ware, wenn er sie nennt. Nennt er kein Schiff, meint er alle, außer das Gespräch davor zeigt, wen er meint.
+orders: Soll laut sinn ein Schiff etwas tun, steht hier jedes gemeinte Schiff mit seinem Befehl, sonst bleibt es leer. what ist das Ziel, der Ort oder die Ware, wenn er sie nennt. Nennt er kein Schiff, meint er alle, außer das Gespräch davor zeigt, wen er meint. Auch „alle“, „ihr“, „keiner“ oder „niemand“ meint alle. Sagt er mehreren Schiffen Verschiedenes, bekommt jedes seine eigene Zeile.
 
 art:
-- order: Er will, dass Schiffe etwas tun, auch wenn er es als Bitte, Wunsch, Frage oder Hinweis sagt.
+- order: Er will, dass Schiffe etwas tun, auch wenn er es als Bitte, Wunsch, Frage oder Hinweis sagt, oder nebenbei zu etwas anderem. Anhalten, warten, folgen und beschützen gehören dazu.
 - question: Er will etwas wissen oder einen Rat.
 - talk: Plaudern, Gruß, Dank, Lob, Gefühl, Witz, Verbot. Kein Schiff soll etwas Neues tun.
 
@@ -215,10 +215,10 @@ sinn: First say in at most twelve simple words what they mean: which ship shall 
 
 The ships you lead take orders. The player flies their own ship themselves.
 
-orders: If by sinn a ship shall do something, list every ship meant with its order, otherwise leave it empty. what is the target, place or ware if they name one. If they name no ship, they mean all, unless the talk before shows whom they mean.
+orders: If by sinn a ship shall do something, list every ship meant with its order, otherwise leave it empty. what is the target, place or ware if they name one. If they name no ship, they mean all, unless the talk before shows whom they mean. "All", "you", "nobody" also mean all. If they tell several ships different things, each gets its own line.
 
 art:
-- order: They want ships to do something, even if said as a request, wish, question or hint.
+- order: They want ships to do something, even if said as a request, wish, question or hint, or along with something else. Stopping, waiting, following and protecting count too.
 - question: They want to know something or want advice.
 - talk: chatting, greeting, thanks, praise, feeling, joke, prohibition. No ship shall do anything new.
 
@@ -435,6 +435,12 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		roh.Orders = nil
 	}
+	if len(roh.Orders) == 0 && c.klingtNachBefehl(roh.Art) {
+		// Kleine Modelle geben den Satz richtig wieder und lassen den Befehl weg.
+		if roh.Orders = c.fasseNach(ctx, arten, liste1, text); len(roh.Orders) > 0 {
+			roh.Art = artBefehl
+		}
+	}
 	d := &deutung{sinn: roh.Sinn, art: roh.Art, thema: roh.Thema}
 	if d.art != artBefehl && len(c.aenderungen) > 0 && reNeuerung.MatchString(c.frage) {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "game"}
@@ -526,6 +532,18 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	}
 	bedacht := map[string]bool{}
 	dazu := func(s map[string]any, wort, was string) {
+		if wort == "fly_to" && reNurGraben.MatchString(was) && slices.Contains(worte, "auto_mine") {
+			wort, was = "auto_mine", "" // „zurück zum Eis“
+		}
+		if wort == "fly_to" && !reHierher.MatchString(was) && (reWegDa.MatchString(was) || !c.ortGenannt(was)) {
+			// „Nichts wie weg da“: Kleine Modelle erfinden dazu einen Ort.
+			switch {
+			case reWegDa.MatchString(c.frage) && slices.Contains(worte, "retreat"):
+				wort, was = "retreat", ""
+			case reGraben.MatchString(c.frage) && slices.Contains(worte, "auto_mine"):
+				wort, was = "auto_mine", ""
+			}
+		}
 		if (wort == "dock" || wort == "fly_to") && (reHierher.MatchString(was) || reDieseStation.MatchString(was)) {
 			wort, was = kommHer, "" // „hier andocken“ heisst: beim Spieler
 		}
@@ -596,6 +614,85 @@ var (
 	reBetont   = regexp.MustCompile(`\*[^*\n]{1,40}\*|_[^_\n]{1,40}_`)
 	reZeitwort = regexp.MustCompile(`(?i)\b(?:stunden?|minuten?|sekunden?|hours?|minutes?|seconds?)\b`)
 )
+
+const keinBefehl = "nothing"
+
+const nachfassenDe = `Im Weltraumspiel Galaxy Unwritten spricht der Spieler mit dem Funker seiner Schiffe. Welches Schiff soll nach diesem Satz was tun? Spricht er alle an oder nennt er kein Schiff, nimm alle. Erzählt er nur, lobt, schimpft, scherzt oder verbietet er etwas, nimm nothing.
+
+Befehle:
+- nothing: kein Schiff soll etwas Neues tun
+`
+
+const nachfassenEn = `In the space game Galaxy Unwritten the player talks to the radio operator of their ships. Which ship shall do what after this sentence? If they speak to all or name no ship, take all. If they only tell, praise, scold, joke or forbid something, take nothing.
+
+Orders:
+- nothing: no ship shall do anything new
+`
+
+// reAufforderung ist nur der Anlass, noch einmal nachzusehen. Was gemeint ist,
+// entscheidet das Modell.
+var reAufforderung = regexp.MustCompile(`(?i)\b(?:deck\w*|beweg\w*|rühr\w*|liegen ?lassen|stehen ?lassen|hinter ?her|mir nach|hinter mir|ran\b|los\b|ab jetzt|cover|move|behind me|after me|on me)\b`)
+
+// klingtNachBefehl: kein Befehl verstanden, obwohl der Satz nach einem klingt.
+func (c *Controller) klingtNachBefehl(art string) bool {
+	if istFrage(c.frage) || nurVerbot(c.frage) || reNichts.MatchString(c.frage) || reSollenWir.MatchString(c.frage) || reWasTun.MatchString(c.frage) {
+		return false
+	}
+	switch art {
+	case artBefehl:
+		return true
+	case artPlausch:
+		return reAufforderung.MatchString(c.frage) || reBefehlswort.MatchString(c.frage) && !reIchTue.MatchString(c.frage)
+	}
+	return false
+}
+
+// fasseNach stellt dieselbe Frage noch einmal kuerzer: nur Schiff und Befehl.
+func (c *Controller) fasseNach(ctx context.Context, arten []befehlsart, schiffe json.RawMessage, text string) []rohBefehl {
+	system := nachfassenDe
+	if c.spracheJetzt() == "en" {
+		system = nachfassenEn
+	}
+	worte := []string{keinBefehl}
+	for _, a := range arten {
+		worte = append(worte, a.wort)
+		system += "- " + a.wort + ": " + a.sinn + "\n"
+	}
+	liste, _ := json.Marshal(worte)
+	schema := json.RawMessage(`{"type":"object","properties":{"order":{"type":"string","enum":` + string(liste) + `},` +
+		`"ships":{"type":"array","maxItems":10,"items":{"type":"string","enum":` + string(schiffe) + `}},"what":{"type":"string"}},"required":["order","ships"]}`)
+	var roh struct {
+		Order string   `json:"order"`
+		Ships []string `json:"ships"`
+		What  string   `json:"what"`
+	}
+	if json.Unmarshal([]byte(c.kurzeAnfrage(ctx, "verstehen", system, text, schema, 160)), &roh) != nil || roh.Order == keinBefehl {
+		return nil
+	}
+	var out []rohBefehl
+	for _, s := range roh.Ships {
+		out = append(out, rohBefehl{Ship: s, Order: roh.Order, What: roh.What})
+	}
+	return out
+}
+
+var (
+	reWegDa  = regexp.MustCompile(`(?i)\b(?:weg|raus|abhauen|haut? ab|verschwinde\w*|verzieh\w*|verkrümel\w*|flieh\w*|flüchte\w*|get (?:out|away)|run away|flee)\b`)
+	reGraben = regexp.MustCompile(`(?i)\b(?:minen?|erze?|eis|grab\w*|buddel\w*|schürf\w*|abbau\w*|dig\w*|mining|ore|ice)\b`)
+)
+
+var reNurGraben = regexp.MustCompile(`(?i)^\W*(?:(?:zum|zur|zu|ins?|das|die|der|to|the) )*(?:eis|erze?|minen?|bergbau|abbau|ice|ore|mines?|mining)\W*$`)
+
+// ortGenannt: Kommt der Ort im Satz oder im Gespraech davor vor, auch verhoert?
+func (c *Controller) ortGenannt(ort string) bool {
+	gesagt := inWorte(c.frage + " " + c.zuvor)
+	for _, w := range inWorte(ort) {
+		if slices.ContainsFunc(gesagt, func(g string) bool { return g == w || len(w) > 3 && abstand(g, w) <= len([]rune(w))/3 }) {
+			return true
+		}
+	}
+	return false
+}
 
 var reWerft = regexp.MustCompile(`(?i)^\W*(?:(?:der|die|in|zur|a|the) )*(?:werft|werkstatt|reparatur\w*|repair\w*|shipyard|yard)\W*$`)
 

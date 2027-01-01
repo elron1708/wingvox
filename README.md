@@ -10,9 +10,9 @@ Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein klei
 >
 > **Note:** Wingvox is a hobby project in development and may still contain bugs. No guarantee of completeness, accuracy or error-free operation.
 
-> **Spiel-Version 1.1.3:** KI-Begleiter und Storyteller gehören laut den [Patchnotes](https://steamdb.info/patchnotes/27793903/) wieder zum normalen Spiel. Wer nur dafür in den Steam-Zweig „modder“ gewechselt ist, kann in die Standardversion zurück. Stand 31.12.2026, mit Wingvox noch nicht getestet.
+> **Spiel-Version 1.1.3:** KI-Begleiter und Storyteller gehören laut den [Patchnotes](https://steamdb.info/patchnotes/27793903/) wieder zum normalen Spiel. Wer nur dafür in den Steam-Zweig „modder“ gewechselt ist, kann in die Standardversion zurück. Dafür brauchst du Wingvox ab 1.5.29. Stand 1.1.2027, im laufenden Spiel noch nicht getestet.
 >
-> **Game version 1.1.3:** according to the [patch notes](https://steamdb.info/patchnotes/27793903/), AI companions and the storyteller are part of the regular game again. If you only switched to the Steam branch “modder” for them, you can go back to the default version. As of 31 December 2026, not yet tested with Wingvox.
+> **Game version 1.1.3:** according to the [patch notes](https://steamdb.info/patchnotes/27793903/), AI companions and the storyteller are part of the regular game again. If you only switched to the Steam branch “modder” for them, you can go back to the default version. You need Wingvox 1.5.29 or later for this. As of 1 January 2027, not yet tested in the running game.
 
 > **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox empfiehlt keine. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
 >
@@ -53,6 +53,9 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **Deutsch**
 
+- **Läuft wieder mit Spiel 1.1.3:** Die KI-Erweiterung liegt seit diesem Update an einer anderen Stelle im Spielordner, bisherige Versionen von Wingvox finden sie dort nicht. Node.js, das die Erweiterung sonst braucht, musst du nicht installieren: Fehlt es, übernimmt Wingvox die Verbindung selbst.
+- **Download von Ollama bricht nicht mehr nach 20 Minuten ab:** Reißt die Verbindung, geht es an derselben Stelle weiter.
+- **Freie Sätze besser verstanden:** Das betrifft die KI auf dem eigenen PC, vor allem Befehle an alle Schiffe und Befehle ohne genaue Worte.
 - **Neues kleines KI-Modell für Karten ab 8 GB:** Für Grafikkarten mit 8 bis unter 16 GB und für PCs ohne passende Karte lädt Wingvox jetzt Nemotron 3.5 Bolt klein statt Qwen3 4B. In unseren Tests war es schneller, brauchte weniger Speicher und verstand frei gesprochene Befehle etwa gleich gut.
 - **Befehle werden mit festen Sätzen bestätigt:** Das gilt für das neue kleine Modell, damit es dabei nichts verwechselt. Fragen und Plaudern beantwortet weiter die KI.
 - **Du nutzt schon Qwen3 4B?** Es bleibt eingestellt. Willst du wechseln, lade das neue Modell auf der Seite „KI“.
@@ -61,6 +64,9 @@ Getestet ohne Grafikkarte und ohne Spiel (Stand 1.1.2027). Der Download ist etwa
 
 **English**
 
+- **Works with game 1.1.3 again:** since that update the AI extension sits in a different place in the game folder, where earlier versions of Wingvox do not find it. You do not need to install Node.js, which the extension otherwise requires: if it is missing, Wingvox makes the connection itself.
+- **The Ollama download no longer stops after 20 minutes:** if the connection drops, it continues where it left off.
+- **Free speech understood better:** this concerns the AI on your own PC, above all orders to all ships and loosely worded orders.
 - **New small AI model for cards from 8 GB:** for graphics cards with 8 to under 16 GB and PCs without a suitable card, Wingvox now downloads Nemotron 3.5 Bolt small instead of Qwen3 4B. In our tests it was faster, needed less memory and understood freely spoken orders about equally well.
 - **Orders are confirmed with fixed sentences:** this applies to the new small model, so that it does not mix anything up. Questions and small talk are still answered by the AI.
 - **Already using Qwen3 4B?** It stays selected. If you want to switch, download the new model on the “AI” page.
