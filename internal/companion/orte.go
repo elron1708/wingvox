@@ -271,8 +271,16 @@ func (c *Controller) klaereSchutz(ctx context.Context, tools []mcp.Tool, d *deut
 			}
 			return c.t("Welche Station soll %v schützen?", a.schiff["name"])
 		}
-		if was == "" {
-			continue
+		if was == "" { // kleine Modelle lassen das Ziel gern weg, gesagt hat der Spieler es trotzdem
+			if !reStationswort.MatchString(ohneNamen(c.frage, a.schiff)) {
+				continue
+			}
+			alle := c.plaetze(ctx, tools, func(p []platz) bool { return stationIm(p, c.frage) != nil })
+			if p := stationIm(alle, c.frage); p != nil {
+				d.auftraege[i].befehl, d.auftraege[i].was = "protect_station", p.name
+				continue
+			}
+			return c.t("Diese Station finde ich nicht auf der Karte, die mir das Spiel zeigt. Darum ändere ich nichts. Nenn mir bitte den genauen Namen.")
 		}
 		schiff := slices.DeleteFunc(c.buch.beimNamen(was), func(s map[string]any) bool { return fmt.Sprint(s["id"]) == fmt.Sprint(a.schiff["id"]) })
 		if _, fremde := c.genannteSchiffe(was); len(schiff) > 0 || len(fremde) > 0 {
@@ -298,4 +306,22 @@ func (c *Controller) klaereSchutz(ctx context.Context, tools []mcp.Tool, d *deut
 		}
 	}
 	return ""
+}
+
+// reStationswort: Im Satz steht eine Station, nicht „mich“ oder ein Schiff.
+var reStationswort = regexp.MustCompile(`(?i)\bstation\b|\p{L}-?(?:werk|posten|werft|fabrik|plattform|raffinerie|schmelze)\b|\b(?:werk|werft|fabrik|außenposten|factory|outpost|refinery)\b`)
+
+func ohneNamen(satz string, schiff map[string]any) string {
+	return strings.ReplaceAll(satz, textFeld(schiff, "name"), "")
+}
+
+// stationIm findet die Station, deren voller Name im Satz steht.
+func stationIm(alle []platz, satz string) (beste *platz) {
+	satz = " " + ortsworte(satz) + " "
+	for i, p := range alle {
+		if n := ortsworte(p.name); p.istStation() && len([]rune(n)) > 2 && strings.Contains(satz, " "+n+" ") && (beste == nil || len(n) > len(ortsworte(beste.name))) {
+			beste = &alle[i]
+		}
+	}
+	return
 }

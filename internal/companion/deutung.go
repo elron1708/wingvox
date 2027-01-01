@@ -201,8 +201,8 @@ art:
 thema bei question. Prüfe von oben nach unten:
 - game: wie, wo oder womit man im Spiel etwas macht, was eine Taste, ein Zeichen oder ein Wort bedeutet, was etwas kostet, was passiert, wenn man etwas tut. Das gilt auch, wenn es dabei um sein Schiff oder um Aufträge geht: „Wie steige ich aus meinem Schiff aus?“
 - me: ob du selbst etwas kannst („kannst du …“)
-- money: Kontostand jetzt
-- profit: was seine Schiffe verdient, eingespielt oder gekostet haben
+- money: Kontostand jetzt, wie viel Geld er gerade hat
+- profit: was seine Schiffe in letzter Zeit verdient, eingespielt oder gekostet haben
 - prices: wo er eine Ware gut verkauft oder billig kauft, was sie bringt
 - shipyard: ein neues Schiff, das gerade für ihn gebaut wird, wie lange das noch dauert
 - why: warum gerade etwas passiert ist oder warum du etwas getan hast
@@ -232,7 +232,7 @@ art:
 thema for question. Check from top to bottom:
 - game: how, where or with what one does something in the game, what a key, sign or word means, what something costs, what happens if one does something. This also holds if it is about their ship or missions: "How do I leave my ship?"
 - me: whether you yourself can do something ("can you …")
-- money: account balance now
+- money: account balance now, how much money they have right now
 - profit: what their ships earned, brought in or cost
 - prices: where to sell a ware well or buy it cheap, what it brings
 - shipyard: a new ship being built for them right now, how long it still takes
@@ -394,7 +394,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	worte = append(worte, "other")
 	system += "- other: " + c.t("ein anderer Befehl") + "\n"
 	// Sonst rueckt ein kleines Modell jede Zeile ein, und das dauert laenger als der Inhalt.
-	system += "\n" + c.t("Form, alles in einer Zeile: %s", `{"sinn":"…","orders":[{"ship":"…","order":"…"}],"art":"…","thema":"…"}`) + "\n"
+	system += "\n" + c.t("Form, alles in einer Zeile: %s", `{"sinn":"…","orders":[{"ship":"…","order":"…","what":"…"}],"art":"…","thema":"…"}`) + "\n"
 
 	namen := map[string]map[string]any{}
 	auswahl := []string{}

@@ -130,7 +130,21 @@ func TestStationStattSpielerSchuetzen(t *testing.T) {
 	}
 	pruefe("Falke soll Ort 9-Werk 1 schützen", "Ort 9-Werk 1", "protect_station", "Ort 9-Werk 1", "")
 	pruefe("Falke soll Ort 9-Werk 3 schützen", "Ort 9-Werk 3", "", "", "„Ort 9-Werk 3“ finde ich nicht")
+	pruefe("Falke soll Ort 9-Werk 1 schützen", "", "protect_station", "Ort 9-Werk 1", "") // das Modell liess das Ziel weg
+	pruefe("Falke soll Ort 9-Werk 3 schützen", "", "", "", "Diese Station finde ich nicht")
 	pruefe("Falke soll Zirkon schützen", "Zirkon", "protect", "Zirkon", "")
 	pruefe("Falke, schütz mich", "mich", "protect", "", "")
 	pruefe("Falke, pass auf", "Spieler", "protect", "", "")
+}
+
+func TestAnfuehrungszeichenBleibenPaarweise(t *testing.T) {
+	for ein, aus := range map[string]string{
+		"„Quarz“ finde ich nicht.": "„Quarz“ finde ich nicht.",
+		"„Wir fliegen los.“":       "Wir fliegen los.",
+		"\"Wir fliegen los.\"":     "Wir fliegen los.",
+	} {
+		if r := ohneRandzeichen(ein); r != aus {
+			t.Errorf("%s: %s", ein, r)
+		}
+	}
 }
