@@ -563,7 +563,7 @@ func (c *Controller) lauf(ctx context.Context) {
 	if fehlt {
 		c.setzeStatus(StatusGetrennt, c.t("Im Spiel entlassen."))
 		if c.uebernommen || crewDa {
-			c.protokoll("info", c.t("Begleiter %q wurde im Spiel entlassen und ist nicht mehr in der Crew. Lädst du ihn wieder ein, findet ihn „Im Spiel suchen“.", c.cfg.BegleiterName))
+			c.protokoll("info", c.t("Begleiter %q wurde im Spiel entlassen und ist nicht mehr in der Crew. Lädst du ihn wieder ein, fliegt er sofort wieder mit.", c.cfg.BegleiterName))
 			c.mu.Lock()
 			c.entlassen = true
 			c.stand++
@@ -1058,7 +1058,7 @@ func (c *Controller) fehltImSpiel() (fehlt, crewDa bool) {
 	if !ok || steht(c.cfg.BegleiterName) {
 		return false, false
 	}
-	return true, slices.ContainsFunc(c.kollegen, func(n string) bool { return !IstStorytellerName(n) && steht(n) })
+	return true, slices.ContainsFunc(c.kollegenNamen(), func(n string) bool { return !IstStorytellerName(n) && steht(n) })
 }
 
 // sitzTakt und sitzGeduld: Nach einem Neustart haelt das Spiel den alten Sitz

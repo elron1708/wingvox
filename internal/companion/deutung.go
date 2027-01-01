@@ -45,7 +45,7 @@ type befehlsart struct{ wort, sinn string }
 // nicht, weil ein Update ihn gebracht hat, gilt die Beschreibung des Spiels.
 var befehlsSinn = []struct{ wort, de, en string }{
 	{anDieArbeit, "an die Arbeit gehen, loslegen, Geld verdienen, weitermachen wie vorher", "get to work, get going, earn money, go on as before"},
-	{"auto_trade", "selbstständig handeln, zurück in den Handel", "trade on its own, back to trading"},
+	{"auto_trade", "selbstständig handeln, Waren herumfahren, zurück in den Handel", "trade on its own, haul goods, back to trading"},
 	{"auto_mine", "selbstständig Erz oder Eis abbauen, graben, zurück in die Mine", "mine ore or ice on its own, dig, back to mining"},
 	{"auto_salvage", "Wracks abschleppen", "tow wrecks"},
 	{kommHer, "zum Spieler herkommen: hierher, zu mir, rüber zu mir", "come here to the player: over here, to me"},
@@ -460,7 +460,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	if len(roh.Orders) > 0 && d.art == artPlausch {
 		d.art, d.umgedeutet = artBefehl, true // „Macht mal Pause“: Befehl erkannt, nur falsch einsortiert
 	}
-	if d.art == artBefehl && !reHaltwort.MatchString(c.frage) && !reBefehlswort.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 && len(roh.Orders) > 0 &&
+	if d.art == artBefehl && !reNichtRegen.MatchString(c.frage) && !reHaltwort.MatchString(c.frage) && !reBefehlswort.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 && len(roh.Orders) > 0 &&
 		!slices.ContainsFunc(roh.Orders, func(o rohBefehl) bool { return o.Order != "hold" }) {
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema} // „Da steht Auftrag C dran“ haelt niemanden an
 	}

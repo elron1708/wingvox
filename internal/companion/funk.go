@@ -98,7 +98,7 @@ func (c *Controller) istKollege(von string) bool {
 	if von == "" {
 		return false
 	}
-	for _, n := range c.kollegen {
+	for _, n := range c.kollegenNamen() {
 		if strings.EqualFold(strings.TrimSpace(n), von) {
 			return true
 		}
@@ -107,9 +107,18 @@ func (c *Controller) istKollege(von string) bool {
 }
 
 // SetzeKollegen teilt dem Begleiter die Namen der uebrigen Crew mit, damit
-// deren Funksprueche nicht mit dem Spieler verwechselt werden. Vor Start aufrufen.
+// deren Funksprueche nicht mit dem Spieler verwechselt werden. Kommt im Spiel
+// jemand dazu oder geht, gilt die neue Liste sofort.
 func (c *Controller) SetzeKollegen(namen []string) {
+	c.mu.Lock()
 	c.kollegen = append([]string(nil), namen...)
+	c.mu.Unlock()
+}
+
+func (c *Controller) kollegenNamen() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.kollegen
 }
 
 // klassifiziere ordnet ein wait-Ergebnis ein; die wichtigste Klasse gewinnt.
