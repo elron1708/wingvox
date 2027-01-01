@@ -38,6 +38,7 @@ func (z *geschichtsziel) ort() map[string]any {
 
 // merkeZiel haelt fest, was das Spiel von einer Szene angenommen hat.
 func (b *missionsbuch) merkeZiel(args map[string]any, ergebnis string) {
+	b.merkeTexte(args, ergebnis, time.Now())
 	var doc struct {
 		OK      *bool            `json:"ok"`
 		Results []map[string]any `json:"results"`
@@ -189,6 +190,12 @@ const mindestfrist = 1200
 
 // richteWerte berichtigt Angaben, an denen das Spiel einen Auftrag ablehnt.
 func richteWerte(a map[string]any) {
+	if g := textFeld(a, "giver"); reAmtsperson.MatchString(g) { // giver ist eine Fraktion, keine Person
+		if textFeld(a, "person") == "" {
+			a["person"] = g
+		}
+		delete(a, "giver")
+	}
 	switch strings.ToLower(textFeld(a, "difficulty")) {
 	case "medium", "mittel", "moderate":
 		a["difficulty"] = "normal"
@@ -227,7 +234,7 @@ func heileListe(s string) any {
 }
 
 // reHilfeVersprochen: Die Flugleitung schickte „zwei Caldera-Jäger“, die es nie gab.
-var reHilfeVersprochen = regexp.MustCompile(`(?i)(?:ich|wir)\s+(?:schicke?n?|entsende?n?|sende?n?)\b[^.!?]{0,50}(?:verstärkung|jäger|schiffe?|geschwader|patrouille|eskorte|geleitschutz|hilfe|unterstützung)|(?:verstärkung|jäger|geschwader|patrouille|eskorte)\b[^.!?]{0,40}(?:unterwegs|auf dem weg|begleite[nt]|trifft|treffen)|(?:i am|i'm|we are|we're|i'll|we'll|i|we)\s+(?:send(?:ing)?|dispatch(?:ing)?)\b[^.!?]{0,50}(?:reinforcements?|fighters?|ships?|wing|patrol|escort|help|support|backup)|(?:reinforcements?|fighters|backup|escort)\b[^.!?]{0,40}(?:on (?:the|their|its) way|en route|inbound)`)
+var reHilfeVersprochen = regexp.MustCompile(`(?i)(?:ich|wir)\s+(?:schicke?n?|entsende?n?|sende?n?)\b[^.!?]{0,50}(?:verstärkung|jäger|schiffe?|geschwader|patrouille|eskorte|geleitschutz|hilfe|unterstützung)|(?:verstärkung|jäger|geschwader|patrouille|eskorte)\b[^.!?]{0,40}(?:unterwegs|auf dem weg|begleite[nt]|trifft|treffen)|(?:ich|wir)\s+(?:schicke?n?|sende?n?)\s+(?:(?:dir|euch|ihnen)\s+)?(?:sie|welche|jemanden)\b[^.!?]{0,20}[.!]|\bsie (?:sind|kommen)\b[^.!?]{0,20}auf dem weg zu (?:dir|euch|ihnen)|(?:i am|i'm|we are|we're|i'll|we'll|i|we)\s+(?:send(?:ing)?|dispatch(?:ing)?)\b[^.!?]{0,50}(?:reinforcements?|fighters?|ships?|wing|patrol|escort|help|support|backup)|(?:reinforcements?|fighters|backup|escort)\b[^.!?]{0,40}(?:on (?:the|their|its) way|en route|inbound)`)
 
 func versprichtSchiffe(aktionen []any) (ja bool) {
 	for _, el := range aktionen {

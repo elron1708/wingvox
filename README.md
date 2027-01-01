@@ -49,6 +49,48 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
 
+## Neu in v1.5.30
+
+**Deutsch**
+
+- **Aufträge des Storytellers starten zuverlässiger:** Wingvox prüft Orte, Schiffe und Aufbau eines Auftrags, bevor die Figur dich fragt. Bisher konntest du „Annehmen“ wählen und das Spiel lehnte den Auftrag danach ab.
+- **Kein Auftrag mehr ohne dein Ja:** In manchen Fällen konnte ein Auftrag die Frage umgehen. Dein Ja gilt jetzt nur für den Auftrag, nach dem du gefragt wurdest.
+- **Keine Aufträge, die sofort vorbei sind:** Spielt ein Auftrag nur dort, wo du gerade bist, und ohne Gegner, muss der Storyteller ihn ändern.
+- **Storyteller lernt aus Absagen:** Lehnt das Spiel eine ganze Szene ab, erfährt er jetzt den Grund und kann sie verbessern, statt dasselbe noch einmal zu schicken.
+- **Figuren bleiben an ihrem Ort:** Die Flugleitung einer Station meldet sich nicht mehr im Namen einer anderen.
+- **Keine leeren Versprechen der kleinen KI:** Läuft auf deinem PC nur die KI deiner Crew und kein großes Modell für den Storyteller, können Figuren keine Schiffe schicken. Bittest du um Jäger, sollen sie das jetzt ehrlich sagen.
+- **Keine Notizen des Storytellers im Funk:** Seine internen Stichworte liest dir keine Figur mehr vor.
+- **Keine wörtlichen Wiederholungen:** Denselben Text schickt dir der Storyteller nicht kurz nacheinander noch einmal.
+
+**Bekannte Fehler und offene Punkte**
+
+- **Bekannt, Autoroute:** Die Änderungen sind in einem nachgestellten Spiel getestet, im echten Spiel noch nicht (Stand 1.1.2027). Ob die Autoroute bei jedem Auftrag des Storytellers ein Ziel findet, ist dort noch nicht bestätigt.
+- **Bekannt, Storyteller:** Er kann weiter Aufträge anbieten, die das Spiel ablehnt, oder Dinge erzählen, die nicht zum Spiel passen. Wie gut er ist, hängt stark vom Modell ab.
+- **Bekannt, ohne großes Modell:** Es gibt keine eigenen Aufträge des Storytellers, Figuren antworten dann nur.
+- **Bekannt, Storyteller auf dem eigenen PC:** Er ist auf echten Grafikkarten noch nicht getestet. Er lädt ein zweites Modell neben dem deiner Crew und braucht deshalb viel Speicher.
+- **Bekannt, Befehle:** Sehr locker formulierte Befehle und zwei Befehle in einem Satz versteht die KI auf dem eigenen PC manchmal falsch.
+- **Bekannt, Abdocken:** In einer Testrunde ließ sich das Abdocken einmal erst nach neuem Laden starten. Ob das an Wingvox lag, ist nicht geklärt.
+
+**English**
+
+- **Storyteller missions start more reliably:** Wingvox checks the places, ships and structure of a mission before the character asks you. Until now you could choose “Accept” and the game would then reject the mission.
+- **No mission without your yes:** in some cases a mission could bypass the question. Your yes now only counts for the mission you were asked about.
+- **No missions that are over at once:** if a mission only takes place where you already are, and without enemies, the storyteller has to change it.
+- **The storyteller learns from rejections:** if the game rejects a whole scene, it now gets the reason and can correct it instead of sending the same again.
+- **Characters stay in their place:** the traffic control of one station no longer speaks in the name of another.
+- **No empty promises from the small AI:** if only your crew's AI runs on your PC and no large model for the storyteller, characters cannot send ships. If you ask for fighters, they should now say so honestly.
+- **No storyteller notes on the radio:** characters no longer read its internal keywords to you.
+- **No word-for-word repeats:** the storyteller does not send you the same text again shortly afterwards.
+
+**Known bugs and open points**
+
+- **Known, auto route:** The changes were tested in a simulated game, not yet in the real one (as of 1 January 2027). Whether the auto route finds a destination for every storyteller mission is not confirmed there yet.
+- **Known, storyteller:** It can still offer missions that the game rejects, or tell things that do not fit the game. How good it is depends heavily on the model.
+- **Known, without a large model:** There are no missions by the storyteller, characters then only answer.
+- **Known, storyteller on your own PC:** It has not been tested on real graphics cards yet. It loads a second model next to your crew's and therefore needs a lot of memory.
+- **Known, orders:** The AI on your own PC sometimes misunderstands very loosely worded orders and two orders in one sentence.
+- **Known, undocking:** In one test session, undocking only worked after reloading. Whether Wingvox caused it is unclear.
+
 ## Neu in v1.5.29
 
 **Deutsch**

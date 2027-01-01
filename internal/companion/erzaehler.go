@@ -1034,6 +1034,8 @@ func antwortAbsicht(worte string) string {
 		return "Sie erwidert das freundlich und verabschiedet %s."
 	case reDrohung.MatchString(worte):
 		return "%s droht ihr. Sie bleibt trotzig und kündigt an, dass sie sich wehrt."
+	case reWillSchiffe.MatchString(worte):
+		return "%s bittet um Schiffe oder Hilfe. Sie kann keine schicken und sagt das ehrlich und knapp, in ihrer Art."
 	case istFrage(worte):
 		return "Sie beantwortet %s genau diese Frage, aus dem, was hier steht oder aus ihrem Alltag."
 	case len(strings.Fields(worte)) < 2:
@@ -1041,6 +1043,9 @@ func antwortAbsicht(worte string) string {
 	}
 	return "Sie geht genau auf das ein, was %s gesagt hat."
 }
+
+// Eine Figur auf dem eigenen PC kann nur reden. Schiffe holt sie nicht.
+var reWillSchiffe = regexp.MustCompile(`(?i)verstärkung|geleitschutz|eskort|unterstützung|\b(?:schickt?|schicken|gebt?|geben|mitgeben|brauche?n?|hol\w*)\b[^.!?]{0,40}(?:jäger|schiffe?|hilfe|geschwader|patrouille)|(?:jäger|schiffe?|geschwader)\b[^.!?]{0,40}(?:schicken|mitgeben|geben|abstellen|entsenden|helfen)|reinforcement|backup|escort|\b(?:send|need|give|spare|lend)\b[^.!?]{0,40}(?:fighters?|ships?|help|support|wing)`)
 
 var (
 	reSeufzer   = regexp.MustCompile(`(?i)^(?:seufz(?:t|end)?|sigh(?:s|ing)?|grins(?:t)?|lacht|laughs)[.,!…:]*\s+`)

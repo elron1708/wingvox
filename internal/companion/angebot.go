@@ -52,7 +52,7 @@ func (c *Controller) anbieter(a map[string]any, sprecher string) string {
 			return wer
 		}
 	}
-	return ""
+	return c.erz.missionen.ortskraft() // Auftraege kommen von Menschen, nicht von „Auftragsangebot“
 }
 
 // alsAngebot: Statt eines neuen Auftrags funkt die Figur, von der er kommt, den
@@ -77,8 +77,8 @@ func (c *Controller) alsAngebot(gut []any, jetzt time.Time) []any {
 	}
 	a := gut[nr].(map[string]any)
 	titel := textFeld(a, "title")
-	if b.zugesagt { // der Spieler hat schon Ja gesagt, nur das Spiel lehnte ab
-		b.zugesagt = false
+	if b.gilt(titel, jetzt) { // der Spieler hat schon Ja gesagt, nur das Spiel lehnte ab
+		b.zugesagt = ""
 		return gut
 	}
 	frage, worte := map[string]any{"do": "call"}, textFeld(a, "text", "brief", "briefing", "description")
@@ -211,7 +211,7 @@ func (c *Controller) beantworteAngebot(ctx context.Context, tools []mcp.Tool, ra
 				grund = res.Text()
 			}
 			c.protokoll("info", c.t("Das Spiel hat den Auftrag „%s“ abgelehnt: %s", titel, kurzText(grund, 200)))
-			b.zugesagt = true
+			b.zugesagt, b.zugesagtSeit = titel, jetzt
 			b.nachtrag = c.t("Der Spieler hat „%s“ angenommen, aber das Spiel lehnte den Auftrag so ab: %s Schick ihn jetzt verbessert mit mission, ohne noch einmal zu fragen.", titel, KuerzeText(grund, 400)) + c.regieHinweis(args, grund)
 			return false
 		}
