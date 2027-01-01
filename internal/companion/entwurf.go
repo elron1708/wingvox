@@ -114,13 +114,23 @@ func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u
 	if len(gegner) > 0 {
 		tun = append(tun, "vertreiben")
 	}
+	// Ein kleines Modell nimmt sonst jedes Mal „sieh dich dort um“: Was zuletzt dran
+	// war, steht nicht noch einmal zur Wahl, und zum Auftakt geht es meist gleich los.
+	zuletzt := map[string]string{"erkundung": "erkunden", "bote": "andocken", "jagd": "vertreiben"}[r.letzte]
+	if zuletzt == "" && r.laune(1, 3) > 0 {
+		zuletzt = "erkunden"
+	}
+	wahl := slices.DeleteFunc(slices.Clone(tun), func(t string) bool { return t == zuletzt })
+	if len(wahl) == 0 {
+		wahl = tun
+	}
 	vorn, vornPflicht := "", ""
 	if !weiter { // erst wissen, worauf es hinauslaeuft, dann erzaehlen
 		vorn, vornPflicht = `"geheim":{"type":"string"},`, `"geheim",`
 	}
 	// Die Reihenfolge zaehlt: Das Modell schreibt die Felder, wie sie hier stehen.
 	form := json.RawMessage(fmt.Sprintf(`{"type":"object","properties":{%s"anlass":{"type":"string"},"titel":{"type":"string"},"schritte":{"type":"array","minItems":1,"maxItems":%d,"items":{"type":"object","properties":{"tun":{"type":"string","enum":%s},"wo":{"type":"string","enum":%s},"gegner":{"type":"string","enum":%s},"anzahl":{"type":"integer","minimum":0,"maximum":3}},"required":["tun","wo","gegner","anzahl"]}},"ende":{"type":"boolean"}},"required":[%s"anlass","titel","schritte","ende"]}`,
-		vorn, entwurfSchritte, alsJSON(tun), alsJSON(ortsnamen), alsJSON(namen), vornPflicht))
+		vorn, entwurfSchritte, alsJSON(wahl), alsJSON(ortsnamen), alsJSON(namen), vornPflicht))
 
 	spieler := c.erz.nameDesSpielers()
 	frage := c.t("Figur: %s.", f.kurz(130)) + "\n" + c.t("Sektoren und Stationen:") + "\n" + liste

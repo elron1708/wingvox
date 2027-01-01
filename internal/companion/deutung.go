@@ -393,6 +393,8 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	}
 	worte = append(worte, "other")
 	system += "- other: " + c.t("ein anderer Befehl") + "\n"
+	// Sonst rueckt ein kleines Modell jede Zeile ein, und das dauert laenger als der Inhalt.
+	system += "\n" + c.t("Form, alles in einer Zeile: %s", `{"sinn":"…","orders":[{"ship":"…","order":"…"}],"art":"…","thema":"…"}`) + "\n"
 
 	namen := map[string]map[string]any{}
 	auswahl := []string{}

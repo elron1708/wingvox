@@ -129,7 +129,7 @@ func passendeOrte(alle []platz, art, name string) []platz {
 		switch n := ortsworte(p.name); {
 		case n == gesucht:
 			genau = append(genau, p)
-		case strings.Contains(" "+n+" ", " "+gesucht+" "), strings.Contains(" "+gesucht+" ", " "+n+" "), !andereZahl(n, gesucht) && abstand(n, gesucht) <= len([]rune(n))/6:
+		case strings.Contains(" "+n+" ", " "+gesucht+" "), !andereZahl(n, gesucht) && (strings.Contains(" "+gesucht+" ", " "+n+" ") || abstand(n, gesucht) <= len([]rune(n))/6):
 			fast = append(fast, p)
 		}
 	}

@@ -58,6 +58,11 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Kleine Geschichten:** Aufträge bauen aufeinander auf, mit derselben Figur und denselben Gegnern. Die KI entscheidet, welcher Auftrag kommt, wie es weitergeht und wann Schluss ist. Eine Geschichte hat höchstens fünf Aufträge.
 - **Versprochene Hilfe kommt:** Bittest du eine Figur um Jäger und sie sagt zu, schickt Wingvox zwei echte Schiffe. Geht es gerade nicht, sagt sie das.
 - **Storyteller bleibt aus:** Schaltest du „Erzähler mitnehmen“ aus, kommt er auch nach dem Laden nicht mehr von selbst zurück.
+- **Immer ein Auftrag:** Ist ein Auftrag fertig, darf der nächste gleich kommen. Bisher gab es 10 Minuten Pause. Nach einem Nein oder Abbruch hast du etwa eine Minute Ruhe. Das gilt für alle KIs.
+- **Mehr Abwechslung:** Kampf, Botengang und Erkundung wechseln sich öfter ab. Größere KIs bekommen dafür einen Hinweis, welche Art zuletzt dran war.
+- **Fragen bleiben Fragen:** „Wie geht's der …?“ oder ein Widerspruch löst mit der KI auf deinem PC keinen Befehl mehr aus. Widersprichst du, sieht der Begleiter im Spiel nach, was das Schiff wirklich tut.
+- **Das richtige Schiff:** Schiffe mit einem Zusatz in Klammern im Namen werden erkannt. Kennt der Begleiter ein Schiff nicht, sagt er das, statt von einem anderen zu erzählen.
+- **Orte von der Karte:** „In welchem System liegt …?“ beantwortet der Begleiter mit der Karte deines Spielstands. Eine Station lässt sich jetzt beschützen, und findet er sie nicht, ändert er nichts.
 - **Ehrlich gesagt:** Die Geschichten sind einfacher als mit einem großen Modell, und nach einem Neustart von Wingvox beginnt eine neue. Getestet in einem nachgestellten Spiel, im echten Spiel noch nicht (Stand 1.1.2027).
 
 **English**
@@ -67,6 +72,11 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Storyteller stays off:** if you switch off “Bring the storyteller”, it no longer comes back by itself after loading.
 - **Small stories:** missions build on each other, with the same character and the same enemies. The AI decides which mission comes, how it goes on and when it ends. A story has five missions at most.
 - **Promised help arrives:** if you ask a character for fighters and they agree, Wingvox sends two real ships. If it is not possible right now, they say so.
+- **Always a mission:** when one is done, the next may come right away. Before, there was a 10-minute pause. After a no or an abort you get about a minute of peace. This applies to all AIs.
+- **More variety:** fights, errands and scouting alternate more often. Larger AIs get a hint about which kind came last.
+- **Questions stay questions:** with the AI on your PC, "How is the …?" or an objection no longer triggers an order. If you object, the companion checks in the game what the ship is really doing.
+- **The right ship:** ships with an addition in brackets in their name are recognised. If the companion does not know a ship, they say so instead of talking about another one.
+- **Places from the map:** the companion answers "Which system is … in?" from the map of your save. Stations can now be guarded, and if one can't be found, nothing is changed.
 - **To be honest:** the stories are simpler than with a large model, and a new one begins after restarting Wingvox. Tested in a simulated game, not yet in the real one (as of 1 January 2027).
 
 ## Neu in v1.5.30
