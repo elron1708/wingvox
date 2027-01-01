@@ -19,6 +19,7 @@ const tatsachePause = 15 * time.Minute // so lange wird dieselbe Sache nicht wie
 var (
 	reAlltag     = regexp.MustCompile(`^(?:situation|sector|docked|undocked|sector_entered|idle)$`)
 	reArbeitet   = regexp.MustCompile(`^(?:Bringt|Holt|Verkauft|Kauft|Baut|Liefert|Sammelt|Repariert) `)
+	reVoll       = regexp.MustCompile(`(?i)^(?:frachtraum voll|cargo (?:hold )?full|hold full)`)
 	reArbeitslos = regexp.MustCompile(`(?i)^(?:sucht arbeit|wartet|keine befehle|looking for work|idle|no orders)`)
 )
 
@@ -232,6 +233,14 @@ func (c *Controller) beobachtung(ereignisse []map[string]any, jetzt time.Time) s
 				return c.t("Für „%s“ hast du noch %d Minuten.", titel, int(rest/60))
 			}
 		}
+	}
+	for _, s := range schiffe {
+		if !c.istEigenes(s) && reVoll.MatchString(textFeld(s, "doing")) && neu("voll"+fmt.Sprint(s["id"])) {
+			return c.t("%s ist voll und steht still. Sag einfach „verkaufen“.", s["name"])
+		}
+	}
+	if c.stufe() != redenOft {
+		return "" // jede einzelne Fracht will nur hoeren, wer viel Funk eingestellt hat
 	}
 	for _, s := range schiffe {
 		if !c.istEigenes(s) && c.spracheJetzt() == "de" && reArbeitet.MatchString(textFeld(s, "doing")) && neu("tut"+fmt.Sprint(s["id"])) {

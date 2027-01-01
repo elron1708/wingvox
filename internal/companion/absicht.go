@@ -303,6 +303,9 @@ func (c *Controller) meldeFest(ctx context.Context, tools []mcp.Tool, raw string
 				continue
 			}
 			satz := c.t("Der Auftrag „%s“ ist gescheitert.", titel)
+			if strings.Contains(textFeld(ev, "why", "reason"), "given up") {
+				satz = c.t("Den Auftrag „%s“ hast du abgebrochen.", titel)
+			}
 			if textFeld(ev, "ended") == "done" {
 				satz = c.t("Der Auftrag „%s“ ist geschafft.", titel)
 				if lohn := textFeld(ev, "reward"); lohn != "" {

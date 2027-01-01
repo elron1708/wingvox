@@ -32,8 +32,14 @@ type missionsbuch struct {
 	takt    missionstakt              // siehe missionstakt.go
 	ziel    geschichtsziel            // siehe wegweiser.go
 
-	anrufAb      time.Time // vorher nimmt das Spiel keinen ungefragten Anruf an
-	hilfeGefragt bool      // die Figur hatte Schiffe versprochen, aber keine geschickt
+	anrufAb      time.Time        // vorher nimmt das Spiel keinen ungefragten Anruf an
+	brief        time.Time        // letzte Nachricht einer Figur, siehe briefpause.go
+	anlass       bool             // seitdem ist etwas geschehen, das eine neue verdient
+	sprecher     string           // wer zuletzt fuer den Storyteller sprach
+	zugesagt     bool             // der Spieler hat Ja gesagt, der Auftrag braucht nur eine Korrektur
+	nachtrag     string           // geht mit dem naechsten Ereignis ans Modell
+	angebot      *auftragsangebot // wartet auf das Ja des Spielers, siehe angebot.go
+	hilfeGefragt bool             // die Figur hatte Schiffe versprochen, aber keine geschickt
 }
 
 type spielauftrag struct{ id, titel, schiff string }
@@ -125,6 +131,7 @@ func (b *missionsbuch) merkeMissionen(raw string) {
 	for _, el := range alsListe(doc["events"]) {
 		ev, _ := el.(map[string]any)
 		b.merkeZielstand(ev)
+		b.merkeAnlass(ev)
 		titel, typ := textFeld(ev, "title"), textFeld(ev, "event")
 		if ev["mission"] == nil || titel == "" {
 			continue
@@ -213,6 +220,9 @@ func (c *Controller) siehNach(ctx context.Context, tools []mcp.Tool) {
 // auch wenn der Spieler gerade einen Auftrag vom Missionsbrett fliegt.
 func (c *Controller) missionsLage(ereignis string) string {
 	b, text := &c.erz.missionen, ""
+	if b.nachtrag != "" {
+		text, b.nachtrag = "\n"+c.t("Hinweis von Wingvox: %s", b.nachtrag), ""
+	}
 	if len(b.laufend) > 0 {
 		var titel []string
 		for _, a := range b.laufend {
@@ -538,6 +548,11 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 		switch strings.ToLower(textFeld(a, "do")) {
 		case "call", "message":
 			c.anredeRichten(a)
+			c.richteBrief(a)
+			if !b.briefErlaubt(a, time.Now()) {
+				b.bemerkt = append(b.bemerkt, c.t("Diese Nachricht ging nicht hinaus: Der Spieler bekam gerade erst eine, und seitdem ist nichts Neues geschehen. Lass stattdessen etwas geschehen, zum Beispiel mit spawn, guide oder mission, oder warte mit wait."))
+				continue
+			}
 		case "mission":
 			richteWerte(a)
 			if neueMission(a) && slices.ContainsFunc(gut, func(el any) bool { m, _ := el.(map[string]any); return m != nil && neueMission(m) }) {
@@ -551,10 +566,12 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 			if !behalten {
 				continue
 			}
+		case "scene":
+			c.ohneAuftraege(a)
 		}
 		gut = append(gut, a)
 	}
-	gut = c.haelteWegwort(gut)
+	gut = c.haelteWegwort(c.alsAngebot(gut, time.Now()))
 	if versprichtSchiffe(gut) {
 		if !b.hilfeGefragt {
 			b.hilfeGefragt = true

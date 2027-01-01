@@ -763,6 +763,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if IstStorytellerName(c.cfg.BegleiterName) {
 			c.erz.lerne(ereignis)
 			c.erz.missionen.merkeMissionen(ereignis)
+			if c.beantworteAngebot(ctx, tools, ereignis, time.Now()) {
+				continue
+			}
 			c.schliesseHaengende(ctx, tools, time.Now())
 		}
 		c.klasse = c.klassifiziere(ereignis)
@@ -836,7 +839,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if IstStorytellerName(c.cfg.BegleiterName) {
 			t := &c.erz.missionen.takt
 			t.merke(ereignis, jetzt)
-			if nurMissionVerlangt(ereignis) && t.wartet(jetzt) > 0 {
+			if nurMissionVerlangt(ereignis) && (t.wartet(jetzt) > 0 || c.erz.missionen.angebotOffen(jetzt)) {
 				c.protokoll("info", c.t("Der nächste Auftrag des Storytellers wartet noch, damit es nicht zu viele werden."))
 				continue
 			}
@@ -2199,6 +2202,9 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			c.protokoll("info", c.t("say übersprungen (Spieler im Funkgespräch): %s", kurzText(text, 160)))
 			return c.t("Der Spieler spricht gerade im Funk. Wiederhole say jetzt nicht und beende die Runde.")
 		}
+		if istAct && c.bringeAngebot(ctx, tool, args, text) {
+			return strings.Join(c.erz.missionen.bemerkt, " ")
+		}
 		if istAct {
 			// Eine Absage gehoert zum Erzaehlen: Das Modell liest den Grund und macht es
 			// anders. Rot erschien sie wie ein Fehler, den der Spieler beheben muss.
@@ -2230,6 +2236,7 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 	if istAct {
 		c.erz.missionen.takt.merkeAngelegt(args, text, time.Now())
+		c.bringeAngebot(ctx, tool, args, text)
 		c.erz.missionen.merkeZiel(args, text)
 		if rueck := c.merkeSzene(args, text); rueck != "" {
 			return rueck + c.missionsHinweis(text)
