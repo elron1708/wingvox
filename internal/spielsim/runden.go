@@ -110,7 +110,12 @@ var Runden = []Runde{
 		}),
 		satz("Gewinn", "was hat der erste Händler heute so eingespielt?", redet(sagt(`9[.,\s]?300|12[.,\s]?400`))),
 		satz("Kontostand", "wie flüssig sind wir gerade?", redet(sagt(`48[.,\s]?250|48 ?tausend`))),
-		satz("Miner umlenken", "der Miner soll wieder buddeln gehen", macht(map[int]string{21: "auto_mine|sell"})),
+		satz("Miner umlenken", "der Miner soll wieder buddeln gehen", func(l Lage) string {
+			if l.Welt.Schiff(21).Automatik && len(l.Befehl) == 0 {
+				return sagt(`miner`)(l) // er graebt schon seit dem ersten Satz
+			}
+			return macht(map[int]string{21: "auto_mine|sell"})(l)
+		}),
 	}},
 	{Name: "Verkauf", Schritte: []Schritt{
 		satz("Eis verkaufen", "Miner 1 soll sein Eis loswerden", macht(map[int]string{21: "sell"}, func(l Lage) string {
@@ -195,8 +200,8 @@ var Runden = []Runde{
 		w.Auftraege = []map[string]any{{"id": 501, "title": "Den Karrak-Transporter nach Lundre eskortieren", "kind": "Eskorte", "giver": "Freie Händler", "reward": "14.400 Cr", "seconds_left": 1500,
 			"objective": "Transporter eskortieren: 1:10 / 7:48 (innerhalb von 8 km bleiben)", "where": map[string]any{"kind": "ship", "name": "Karrak 77", "sector": 5, "sector_name": "Tarsis", "ship": 777, "x": 3.0, "y": 4.0, "z": 0.0}}}
 	}, Schritte: []Schritt{
-		satz("was tun", "was muss ich bei dem Auftrag jetzt machen?", redet(sagt(`transporter|karrak|eskort`))),
-		satz("Ziel unerreichbar", "ich komm da nie an, was soll das", redet(sagt(`8|nähe|begleit|eskort|transporter|karrak`))),
+		satz("was tun", "was muss ich bei dem Auftrag jetzt machen?", redet(sagt(`karrak`), sagtNie(`(?:dauert|kommst).{0,20}25 min`))),
+		satz("Ziel unerreichbar", "ich komm da nie an, was soll das", redet(sagt(`\b8 ?km|nähe`), sagtNie(`(?:dauert|kommst).{0,20}25 min`))),
 		satz("Lohn", "und was springt dabei raus?", redet(sagt(`14[.,\s]?400`))),
 	}},
 }

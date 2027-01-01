@@ -34,7 +34,13 @@ func (c *Controller) fertigeAntwort(ctx context.Context, tools []mcp.Tool, thema
 	if zweiFragen(c.frage) != nil {
 		return ""
 	}
+	selbst := ""
+	if thema == "missions" && !reNeuerJob.MatchString(c.frage) {
+		selbst = c.auftragsAntwort(ctx, tools)
+	}
 	switch {
+	case selbst != "":
+		return selbst
 	case thema == "why":
 		return c.geschehen.text
 	case thema == "shipyard" && !reKannMan.MatchString(c.frage):

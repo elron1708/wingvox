@@ -106,6 +106,7 @@ func (c *Controller) reagiertAufBedrohung(ctx context.Context, tools []mcp.Tool,
 				r.fruehestens = jetzt.Add(fluchtDauer)
 			}
 			texte = append(texte, text+" "+c.t("Ich bringe es in Sicherheit."))
+			c.geschehen = geschehnis{text + " " + c.t("Darum habe ich es in Sicherheit gebracht."), jetzt}
 			continue
 		}
 		if c.crew == nil || !c.schonGewarnt(textFeld(ev, "sector_name"), jetzt) {
@@ -148,7 +149,7 @@ func (c *Controller) merkeVerluste(raw string, jetzt time.Time) {
 }
 
 var (
-	reNurWarum   = regexp.MustCompile(`(?i)^\W*(?:(?:und|aber|ja|hä|äh|and|but)\W+)?(?:warum|wieso|weshalb|weswegen|wie das|wie kam das|was ist (?:da |denn )?(?:passiert|los)|why|how come|what happened)(?:\W+(?:das|denn|ist das so|that|so))?\W*$`)
+	reNurWarum   = regexp.MustCompile(`(?i)^\W*(?:(?:und|aber|ja|hä|äh|and|but)\W+)?(?:warum|wieso|weshalb|weswegen|wie das|wie kam das|was ist (?:da |denn )?(?:passiert|los)|why|how come|what happened)(?:\W+(?:das|denn|jetzt|nun|auf einmal|ist das so|that|so)){0,3}\W*$`)
 	reNurZeichen = regexp.MustCompile(`^\s*\?[?!\s]*$`)
 )
 

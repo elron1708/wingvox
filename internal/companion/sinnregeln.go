@@ -2,6 +2,7 @@ package companion
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -18,6 +19,9 @@ var (
 	reInDeckung   = regexp.MustCompile(`(?i)\b(?:in|to|into) (?:deckung|sicherheit|safety|cover)\b|\btake cover\b`)
 	reFuerMich    = regexp.MustCompile(`(?i)\b(?:mich|mir|me)\b`)
 	reFrachterort = regexp.MustCompile(`(?i)\b(?:frachter|transporter|händler|miner|bergbauschiffe?|arbeitsschiffe?|freighters?|haulers?|traders?|cargo ships?)n?\b`)
+	reAnEinen     = regexp.MustCompile(`(?i)\b(?:komm|kehr|flieg|folge?|bleib|halt|stopp|dreh|du|dich|dir|come|you)\b`)
+	reSchnapp     = regexp.MustCompile(`(?i)\b(?:hol\w*|schnapp\w*|krall\w*|kauf\w*|get|take) (?:ihn|den|die|sie|him|her|them)\b`)
+	reFracht      = regexp.MustCompile(`(?i)fracht|container|kiste|ladung|beute|ware|erz|trümmer|cargo|crate|loot|wreck`)
 	reDannArbeit  = regexp.MustCompile(`(?i)\bweiter ?(?:arbeit|mach|grab|buddel|abbau|schürf|handel)|\bwieder (?:an die )?(?:arbeit|grab|buddel|abbau|schürf|handel)|\b(?:back to|resume|keep|continue) (?:work|mining|trading)`)
 )
 
@@ -64,10 +68,21 @@ func (c *Controller) sinnregeln(d *deutung) {
 	}
 
 	befehl := d.auftraege[0].befehl
+	if !genannt && len(d.auftraege) > 1 && c.besprochen != "" && reAnEinen.MatchString(c.frage) && !reAnMehrere.MatchString(c.frage) && !reSchiffe.MatchString(c.frage) && !reFrachterort.MatchString(c.frage) {
+		// „Falke, hol ihn dir“, dann „komm zurück“: Gemeint ist weiter Falke.
+		if einer := slices.DeleteFunc(slices.Clone(d.auftraege), func(a auftrag) bool { return fmt.Sprint(a.schiff["id"]) != c.besprochen }); len(einer) > 0 {
+			d.auftraege = einer
+		}
+	}
 	switch {
+	case befehl == "collect" && reSchnapp.MatchString(c.frage) && !reFracht.MatchString(c.frage):
+		for i := range d.auftraege {
+			d.auftraege[i].befehl, d.sicher = "attack", true // „Hol ihn dir“ meint den Gegner
+		}
 	case reInDeckung.MatchString(c.frage) && !reFuerMich.MatchString(c.frage) &&
 		slices.Contains([]string{"protect", "follow", "hold", kommHer, "retreat"}, befehl):
 		// „Die Frachter in Deckung!“ soll niemanden beschuetzen lassen.
+		d.sicher = true
 		if !genannt && reFrachterort.MatchString(c.frage) && len(arbeiter) > 0 {
 			d.auftraege = nil
 			for _, s := range arbeiter {
@@ -152,6 +167,21 @@ func (c *Controller) kmText(km float64) string {
 	return strings.Replace(t, ".", ",", 1)
 }
 
+// ausDerGruppe liefert alle Haendler oder Bergbauschiffe, wenn der Text sie nennt.
+func (b *bordbuch) ausDerGruppe(text string) (out []map[string]any) {
+	for _, g := range schiffsgruppen {
+		if !g.schiff.MatchString(text) {
+			continue
+		}
+		for _, s := range b.mitKennung() {
+			if b.gewohnteArbeit(s) == g.befehl {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
 // streiche nimmt ein verlorenes Schiff aus der Liste.
 func (b *bordbuch) streiche(id any) {
 	for k, s := range b.schiffe {
@@ -159,4 +189,89 @@ func (b *bordbuch) streiche(id any) {
 			delete(b.schiffe, k)
 		}
 	}
+}
+
+// wieWeiter nennt nach dem Ende eines Auftrags den naechsten: erst einen, den der
+// Spieler schon hat, sonst den lohnendsten freien. Leer, wenn es keinen gibt.
+func (c *Controller) wieWeiter(ctx context.Context, tools []mcp.Tool) string {
+	tool, ok := FindeTool(tools, "missions")
+	if !ok {
+		return ""
+	}
+	res, err := c.host.CallTool(ctx, tool.Name, map[string]any{})
+	if err != nil || res == nil || res.IsError {
+		return ""
+	}
+	var doc struct {
+		Missions struct{ Active, Offers, Boards []map[string]any } `json:"missions"`
+	}
+	if json.Unmarshal([]byte(res.Text()), &doc) != nil {
+		return ""
+	}
+	if a := doc.Missions.Active; len(a) > 0 {
+		if t := textFeld(a[0], "title"); t != "" {
+			return c.t("Offen ist noch „%s“.", KuerzeText(t, titelLang))
+		}
+		return ""
+	}
+	var bester map[string]any
+	lohn := -1.0
+	for _, o := range doc.Missions.Offers {
+		if n, _ := o["reward_credits"].(float64); o["can_take_now"] != false && textFeld(o, "title") != "" && n > lohn {
+			bester, lohn = o, n
+		}
+	}
+	for _, b := range doc.Missions.Boards {
+		if bester != nil && fmt.Sprint(b["station"]) == fmt.Sprint(bester["board"]) && textFeld(b, "name") != "" {
+			return c.t("Der lohnendste freie Auftrag ist gerade „%s“, anzunehmen bei %s.", KuerzeText(textFeld(bester, "title"), titelLang), textFeld(b, "name"))
+		}
+	}
+	return ""
+}
+
+var reLohnfrage = regexp.MustCompile(`(?i)lohn|springt|bringt|verdien|credits|\bgeld\b|belohn|reward|\bpay`)
+
+// einzigerAuftrag liefert den laufenden Auftrag, wenn es genau einen gibt.
+func (c *Controller) einzigerAuftrag(ctx context.Context, tools []mcp.Tool) map[string]any {
+	tool, ok := FindeTool(tools, "missions")
+	if !ok {
+		return nil
+	}
+	res, err := c.host.CallTool(ctx, tool.Name, map[string]any{})
+	if err != nil || res == nil || res.IsError {
+		return nil
+	}
+	var doc struct {
+		Missions struct{ Active []map[string]any } `json:"missions"`
+	}
+	if json.Unmarshal([]byte(res.Text()), &doc) != nil || len(doc.Missions.Active) != 1 {
+		return nil
+	}
+	return doc.Missions.Active[0]
+}
+
+// auftragsAntwort nennt Lohn und Eskorte selbst. Ein kleines Modell machte aus der
+// Frist sonst eine Ankunftszeit und aus dem Lohn eine Entfernung.
+func (c *Controller) auftragsAntwort(ctx context.Context, tools []mcp.Tool) string {
+	a := c.einzigerAuftrag(ctx, tools)
+	if a == nil {
+		return ""
+	}
+	if reLohnfrage.MatchString(c.frage) {
+		if lohn := textFeld(a, "reward"); lohn != "" {
+			return c.t("Für „%s“ bekommst du %s.", KuerzeText(textFeld(a, "title"), titelLang), strings.Replace(strings.TrimSuffix(lohn, "."), "Cr", "Credits", 1))
+		}
+		return ""
+	}
+	bleib := c.eskorteDabei(textFeld(a, "objective"))
+	wo, _ := a["where"].(map[string]any)
+	if bleib == "" || textFeld(wo, "name") == "" {
+		return ""
+	}
+	c.frischeLage(ctx, tools)
+	text := c.t("Folge dem Schiff %s.", textFeld(wo, "name"))
+	if km, ok := c.kmZumSpieler(wo); ok {
+		text += " " + c.t("Es ist gerade %s km von dir entfernt.", c.kmText(km))
+	}
+	return text + bleib
 }

@@ -203,13 +203,17 @@ func TestSinnregeln(t *testing.T) {
 		{"ich brauch Geld, seht zu dass ihr was reinholt", map[string]string{"32": "auto_trade"}, "21:auto_mine 32:auto_trade", false},
 		{"Autohändler 2 soll handeln", map[string]string{"32": "auto_trade"}, "32:auto_trade", false},
 		{"dann mach ihn leer und lass ihn weiterarbeiten", map[string]string{"21": "sell"}, "21:sell", true},
+		{"gut, Falke, hol ihn dir", map[string]string{"11": "collect"}, "11:attack", false},
+		{"Falke, hol die Kiste da", map[string]string{"11": "collect"}, "11:collect", false},
+		{"nee lass, komm zurück zu mir", map[string]string{"11": "follow", "21": "follow", "32": "follow"}, "11:follow", false},
+		{"kommt alle zurück zu mir", map[string]string{"11": "follow", "21": "follow", "32": "follow"}, "11:follow 21:follow 32:follow", false},
 	} {
 		c, err := New(config.Config{Anbieter: "ollama", Modell: "x", BegleiterName: "Kim"}, &customCallHost{}, &drehbuchModell{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		c.buch.schiffe = map[string]map[string]any{"11": falke, "21": miner, "32": haendler}
-		c.frage = f.satz
+		c.frage, c.besprochen = f.satz, "11"
 		d := &deutung{art: artBefehl}
 		for _, s := range alle {
 			if b := f.rein[fmt.Sprint(s["id"])]; b != "" {
@@ -225,5 +229,24 @@ func TestSinnregeln(t *testing.T) {
 		if strings.Join(ist, " ") != f.raus || d.danachArbeit != f.danach {
 			t.Errorf("%s: %v %v", f.satz, ist, d.danachArbeit)
 		}
+	}
+}
+
+func TestAusserDenHaendlern(t *testing.T) {
+	b := &bordbuch{schiffe: map[string]map[string]any{"11": {"id": 11.0, "name": "Falke"}, "21": {"id": 21.0, "name": "Miner 1"}, "31": {"id": 31.0, "name": "Autohändler 1"}, "32": {"id": 32.0, "name": "Autohändler 2"}}}
+	for satz, soll := range map[string]string{"alle zu mir außer den Händlern": "Falke Miner 1", "alle zu mir außer Autohändler 1": "Falke Miner 1 Autohändler 2", "alle zu mir": "Falke Miner 1 Autohändler 1 Autohändler 2"} {
+		var ist []string
+		for _, s := range b.genannte(satz) {
+			ist = append(ist, fmt.Sprint(s["name"]))
+		}
+		if strings.Join(ist, " ") != soll {
+			t.Errorf("%s: %v", satz, ist)
+		}
+	}
+	if istFrage("und keiner greift irgendwen an, klar?") || !nurVerbot("und keiner greift irgendwen an, klar?") || !istFrage("ist das klar?") {
+		t.Error("„klar?“ am Ende ist keine Frage")
+	}
+	if !reNurWarum.MatchString("wieso das denn?") || !reNurWarum.MatchString("warum denn das jetzt?") || reNurWarum.MatchString("warum macht der Miner nix?") {
+		t.Error("blankes Warum")
 	}
 }

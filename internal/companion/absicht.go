@@ -143,7 +143,7 @@ func (c *Controller) alsFrage(wort string) string {
 // liesGegen liest einen ungewohnten Satz ein zweites Mal. Kommt dabei etwas
 // anderes heraus, ist das Modell unsicher. nil heisst: alles klar.
 func (c *Controller) liesGegen(ctx context.Context, d *deutung) *nachfrage {
-	if d == nil || d.art != artBefehl || !d.einBefehl() || c.lese == nil || reBefehlswort.MatchString(c.frage) || len(inWorte(c.frage)) < 2 {
+	if d == nil || d.sicher || d.art != artBefehl || !d.einBefehl() || c.lese == nil || reBefehlswort.MatchString(c.frage) || len(inWorte(c.frage)) < 2 {
 		return nil
 	}
 	if _, note := c.gelerntZu(c.frage); note >= fastGleich {
@@ -336,6 +336,11 @@ func (c *Controller) meldeFest(ctx context.Context, tools []mcp.Tool, raw string
 		return nurTrust || gehoert // Rechte geaendert oder schon vom Kollegen gesagt
 	}
 	if !c.nurAufAnfrage {
+		if slices.ContainsFunc(doc.Events, func(ev map[string]any) bool { return textFeld(ev, "event") == "mission_over" }) {
+			if weiter := c.wieWeiter(ctx, tools); weiter != "" {
+				saetze = append(saetze, weiter)
+			}
+		}
 		c.melde(ctx, tools, strings.Join(saetze, " "))
 	}
 	return true

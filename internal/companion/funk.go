@@ -482,7 +482,11 @@ func (c *Controller) merkeSpruch(text string, jetzt time.Time) {
 }
 
 // istFrage erkennt Fragen, fuer die sich ein Blick ins Handbuch lohnt.
+// reKlar: „Keiner schießt, klar?“ fragt nach nichts.
+var reKlar = regexp.MustCompile(`(?i)[,.!]\s*(?:klar|verstanden|kapiert|is(?:t)? das klar|got it|understood|clear)\s*\?+\s*$`)
+
 func istFrage(text string) bool {
+	text = reKlar.ReplaceAllString(text, "")
 	if strings.Contains(text, "?") {
 		return true
 	}

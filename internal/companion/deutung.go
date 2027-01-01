@@ -36,6 +36,7 @@ type deutung struct {
 	gegeben          []auftrag // alle verstandenen Befehle, auch wenn sie schon erledigt sind
 	sinn, art, thema string
 	umgedeutet       bool
+	sicher           bool // eine Regel hat entschieden, Nachfragen waere laestig
 	danachArbeit     bool // nach dem Verkauf geht die Arbeit weiter
 	auftraege        []auftrag
 }
