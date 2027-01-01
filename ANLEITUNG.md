@@ -96,7 +96,7 @@ Das Modell muss Werkzeuge benutzen können („Tools“ oder „Function Calling
 
 ### LiteRouter (nur kostenlose Modelle)
 
-1. Klicke in Wingvox unter **KI** beim Storyteller bei LiteRouter auf **„Jetzt einrichten“**, dann auf **„Webseite öffnen“**.
+1. Klicke in Wingvox unter **KI** in der Karte **„Storyteller“** auf **„Ändern“**, dann auf **„Dienste ansehen“**. Klicke bei LiteRouter auf **„Jetzt einrichten“**, dann auf **„Webseite öffnen“**.
 2. Lege auf [literouter.com](https://literouter.com/) ein kostenloses Konto an und öffne dort **„API Keys“**. Erstelle einen Schlüssel und kopiere ihn.
 3. Füge den Schlüssel in Wingvox ein. Fertig.
 
@@ -118,7 +118,7 @@ Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Kont
 
 1. Beende das Spiel. Klicke beim ersten Start auf der Brücke auf **„KI auf diesem PC“**. Passt sie auf deine Grafikkarte, beginnt der Download sofort.
 2. Sonst öffne **KI** und klicke bei **„Auf deinem eigenen PC“** auf **„Herunterladen“**. Nutzt du schon eine andere KI, klicke dort zuerst in der Karte **„Crew“** auf **„Ändern“**. Wingvox lädt Ollama und das Modell, das zu deiner Grafikkarte passt, und zeigt den Fortschritt.
-3. Willst du lange Geschichten, richte darunter für den Storyteller ein größeres Modell ein. Ohne das vergibt er einfache Aufträge.
+3. Der Storyteller nutzt dieselbe KI und vergibt einfache Aufträge. Willst du lange Geschichten, klicke in der Karte **„Storyteller“** auf **„Ändern“** und gib ihm ein größeres Modell oder einen Dienst im Internet.
 4. Ist alles geladen, steht dort **„In Benutzung“**. Mit **„Jetzt prüfen“** testest du, ob alles klappt.
 5. Spiel und KI teilen sich die Grafikkarte. Ab 8 GB Grafikspeicher läuft die KI auf der Grafikkarte, darunter auf dem Prozessor.
 
@@ -134,11 +134,28 @@ Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Kont
 | 8 bis 16 GB | **Nemotron 3.5 Bolt klein** (ca. 3,4 GB), neben dem Spiel kann es ruckeln | Grafikkarte |
 | unter 8 GB / ohne passende Karte | **Nemotron 3.5 Bolt klein** (ca. 3,4 GB), sehr langsam | Prozessor |
 
+Diese Modelle übernehmen Crew und Storyteller zusammen. Für längere Geschichten gibt es auf großen Karten ein größeres, das dann ebenfalls beides macht. Du lädst es unter **KI** in der Karte **„Storyteller“** mit **„Ändern“** bei **„Eigenes großes Modell auf deinem PC“**:
+
+| Grafikspeicher | Modell |
+| --- | --- |
+| 24 GB | **Gemma 4 12B** (ca. 7 GB) |
+| ab etwa 32 GB | **Nemotron 3.5 Lightning 30B** (ca. 19 GB) |
+
+Auf echten Grafikkarten dieser Größe sind beide noch nicht getestet (Stand 1.1.2027).
+
 Auf dem Prozessor kann eine Antwort Minuten dauern. Dann ist ein Dienst im Internet die spielbare Alternative.
 
 ### Welches Modell ist auf deinem PC das beste?
 
 Unter **KI → „Für Fortgeschrittene“** gibt es bei der lokalen KI den Knopf **„Bestes Modell finden“**: Er stellt allen geladenen Modellen dieselben 15 Funkaufgaben, misst Treffer und Tempo auf deinem PC und stellt das beste Modell ein.
+
+### Eigenes Modell benutzen
+
+Hast du selbst ein Modell in das Ollama von Wingvox geladen, steht es unter **KI → „Für Fortgeschrittene“** in der Liste bei **„Modell“**, mit dem Zusatz **„(von dir geladen)“**. Wingvox hat solche Modelle nicht geprüft.
+
+### Gedächtnis im Gespräch
+
+Ebenfalls unter **„Für Fortgeschrittene“** stellst du bei **„Gedächtnis im Gespräch“** ein, wie viel sich die lokale KI in einem Gespräch merkt (Kontextgröße). Ab Werk steht es auf **Automatisch**. Mehr braucht mehr Grafikspeicher. Ruckelt das Spiel danach, stell es zurück.
 
 ### Grafikkarte schonen
 
@@ -172,8 +189,8 @@ Das **braucht Admin-Rechte**, senkt den Verbrauch und kostet etwas Tempo. Welche
 ## 4a. Frei sprechen, Storyteller und Lernen (lokale KI)
 
 - **Sprich frei:** Du brauchst keine festen Sprachbefehle. Sage im Spiel ganz normal, was du meinst – die KI überlegt zuerst, was du vorhast, und gibt dann den Befehl. Wingvox versucht dabei zu erkennen, ob du befiehlst, etwas fragst oder dich bedankst.
-- **Antworten mit echten Daten:** Die Crew nennt Missionsziel und Restzeit, Marktpreise und den Zustand jedes Schiffs und schlägt in den Hilfetexten des Spiels nach. KI kann sich irren: Antworten, Tipps und Befehle der Crew können falsch sein.
-- **Der Storyteller spricht mit:** Figuren des Spiels antworten auf deine Funksprüche – in kurzen, ganzen Sätzen. Schalte dafür unter **Crew** **„Storyteller mitnehmen“** ein. Mit der KI auf deinem PC bekommst du einfache Aufträge. Lange Geschichten brauchen ein größeres Modell (unter **KI**). Nimmst du dafür einen Dienst im Internet, gehen die Gespräche mit den Figuren dorthin, auch bei lokaler KI.
+- **Antworten mit echten Daten:** Die Crew nennt Missionsziel und Restzeit, Marktpreise und den Zustand jedes Schiffs und schlägt in den Hilfetexten des Spiels nach. Kennt Wingvox eine Frage nicht, bekommt die KI den Überblick über alle Schiffe, Laderaum, Geld und Umgebung. Versteht sie einen Satz nicht sicher, fragt sie nach. Redewendungen versteht sie manchmal falsch. KI kann sich irren: Antworten, Tipps und Befehle der Crew können falsch sein.
+- **Der Storyteller spricht mit:** Figuren des Spiels antworten auf deine Funksprüche – in kurzen, ganzen Sätzen. Schalte dafür unter **Crew** **„Storyteller mitnehmen“** ein. Mit der KI deiner Crew bekommst du einfache Aufträge und kurze Geschichten mit bis zu fünf Aufträgen. Ein Auftrag startet erst, wenn du im Spiel auf „Annehmen“ gehst. Ist einer fertig, darf der nächste gleich kommen. Lange Geschichten brauchen ein größeres Modell (unter **KI**). Nimmst du dafür einen Dienst im Internet, gehen die Gespräche mit den Figuren dorthin, auch bei lokaler KI.
 - **Ruhiger Funk:** Wie oft sich die Crew meldet, bestimmt das Spiel (Einstellung **Speaks up** dort). Wingvox redet nicht dazwischen.
 - **Lernen aus Korrekturen:** Sagst du „Nein, die sollen handeln“, merkt sich Wingvox, was du mit dem Satz davor gemeint hast – auch nach einem Neustart. Das Gelernte steht nur auf deinem PC in der Datei `gelernt.json`. Mit „Vergiss, was du gelernt hast“ löschst du es wieder.
 
@@ -252,6 +269,7 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 | **Spiel nicht gefunden** | Trage unter **Einstellungen** bei **„Spielordner“** den Ordner von Galaxy Unwritten (dort liegt die Spiel-EXE bzw. die `.mcpb`-Datei) ein. |
 | **Lokale KI läuft nicht** | Klicke auf **„Etwas klappt nicht?“**. Hilft das nicht, klicke unter **KI → „Für Fortgeschrittene“** auf **„Prüfen und reparieren“**. |
 | **Windows meldet, dass „WebView2 Runtime“ fehlt** | Das ist eine kostenlose Komponente von Microsoft, mit der Wingvox sein Fenster zeigt. Klicke auf **Ja**, öffne die geladene Datei und starte Wingvox neu. |
+| **Die Crew versteht dich falsch oder etwas anderes stimmt nicht** | Klicke unter **Einstellungen → Hilfe** auf **„Fehlerbericht speichern“**. Die Datei bleibt auf deinem PC. Lies sie durch und häng sie im Discord oder auf GitHub an deine Meldung. |
 | **Wingvox startet nicht / schließt sich** | Starte den PC neu und versuche es noch einmal. Klappt es nicht, beschreibe den Fehler im Discord, am besten mit einem Bild des Fehlerfensters. |
 
 ---
