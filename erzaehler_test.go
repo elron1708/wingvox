@@ -84,3 +84,20 @@ func TestEinModellNurMitGenugGrafikspeicher(t *testing.T) {
 		t.Error("der Storyteller denkt im Internet")
 	}
 }
+
+// Dan hatte einen Dienst fuer den Storyteller eingetragen und konnte nicht mehr
+// zur KI der Crew zurueck.
+func TestStorytellerZurueckZurCrewKI(t *testing.T) {
+	c := config.Default()
+	c.Anbieter, c.BasisURL, c.ErzaehlerAnbieter, c.ErzaehlerModell = "ollama", "https://a.example/v1", "custom", "gross"
+	if _, ok := fuerErzaehler(c); !ok {
+		t.Fatal("der eigene Dienst gilt nicht")
+	}
+	c, err := wendePatchAn(c, json.RawMessage(`{"erzaehlerAnbieter":""}`), false, lokal.Empfehlung{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fuerErzaehler(c); ok || c.ErzaehlerAnbieter != "" {
+		t.Fatalf("Storyteller läuft weiter über %q", c.ErzaehlerAnbieter)
+	}
+}

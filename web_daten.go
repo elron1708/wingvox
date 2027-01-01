@@ -127,7 +127,7 @@ func wendePatchAn(c config.Config, daten json.RawMessage, laeuft bool, emp lokal
 		}
 	}
 	if p.ErzaehlerAnbieter != nil && *p.ErzaehlerAnbieter != c.ErzaehlerAnbieter {
-		if !erzaehlerDienst(*p.ErzaehlerAnbieter) {
+		if *p.ErzaehlerAnbieter != "" && !erzaehlerDienst(*p.ErzaehlerAnbieter) { // leer: die KI der Crew
 			return c, errors.New(texte.T(c.Sprache, "Diesen KI-Dienst kennt Wingvox nicht."))
 		}
 		c.ErzaehlerAnbieter, c.ErzaehlerModell = *p.ErzaehlerAnbieter, ""
