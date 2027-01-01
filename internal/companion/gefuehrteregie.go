@@ -26,11 +26,13 @@ type gefuehrteRegie struct {
 	dank     int
 	geber    string // wer den laufenden Auftrag gab
 	worum    string // was zu tun ist, in einem Satz
-	tat      string // was der Spieler zuletzt geschafft hat
 	hilfeAb  time.Time
 	hilfeNr  int
 	hilfeDa  bool // die zugesagten Schiffe sind im Spiel
 	maschine map[string]string
+	faden    *faden
+	imFaden  bool     // der laufende Auftrag gehoert zur Geschichte
+	reden    []string // die letzten Funksprueche zu Auftraegen
 }
 
 const hilfePause = 15 * time.Minute
@@ -57,6 +59,10 @@ type auftragsplan struct {
 	tun      string // was der Spieler tun soll, als Nebensatz mit „zu“
 	schritte []any
 	lohn     float64
+	art      string // jagd, bote, erkundung
+	feind    fraktion
+	station  string
+	schluss  bool // damit endet die Geschichte
 }
 
 var (
@@ -116,23 +122,26 @@ func (c *Controller) fuehreRegie(ctx context.Context, tools []mcp.Tool, raw stri
 		if f = c.sprecher(bitte); f == nil || f.haltung == magNicht || f.angebot != nil {
 			return false
 		}
-	} else {
+	} else if g := c.erz.regie.faden; g != nil && g.geschafft > 0 { // die Geschichte erzaehlt weiter, wer sie begann
+		f = c.erz.figuren[g.geber]
+	}
+	if f == nil {
 		f = c.auftraggeber(ctx, tools)
 	}
 	if f == nil || f.stumm {
 		return false
 	}
 	c.siehNach(ctx, tools)
-	plan := c.planeAuftrag(ctx, tools, f)
+	plan, weiter := c.planeAuftrag(ctx, tools, f)
 	if plan == nil {
 		return false
 	}
 	c.setzeStatus(StatusArbeitet, c.t("Denkt über das Ereignis nach."))
 	c.lerneKlang(ctx, f)
-	return c.bietePlanAn(ctx, tools, f, plan, c.auftragsWorte(ctx, f, plan), jetzt)
+	return c.bietePlanAn(ctx, tools, f, plan, c.auftragsWorte(ctx, f, plan, weiter), weiter, jetzt)
 }
 
-func (c *Controller) bietePlanAn(ctx context.Context, tools []mcp.Tool, f *figur, plan *auftragsplan, rede string, jetzt time.Time) bool {
+func (c *Controller) bietePlanAn(ctx context.Context, tools []mcp.Tool, f *figur, plan *auftragsplan, rede string, weiter bool, jetzt time.Time) bool {
 	act, da := FindeTool(tools, "act")
 	if !da {
 		return false
@@ -167,6 +176,8 @@ func (c *Controller) bietePlanAn(ctx context.Context, tools []mcp.Tool, f *figur
 		f.merke(f.name + ": " + KuerzeText(rede, 160))
 	}
 	r.geber, r.worum = f.schluessel, plan.tun
+	r.merkeRede(rede)
+	c.knuepfe(f, plan, weiter)
 	r.ziele = append(r.ziele, plan.ziel.name)
 	r.ziele = r.ziele[max(0, len(r.ziele)-3):]
 	r.benutzt = append(r.benutzt, plan.anlass)
@@ -232,90 +243,121 @@ func (c *Controller) sieh(ctx context.Context, tools []mcp.Tool, args map[string
 
 // ---------- Was zu tun ist ----------
 
-func (c *Controller) planeAuftrag(ctx context.Context, tools []mcp.Tool, f *figur) *auftragsplan {
-	r := &c.erz.regie
-	var nah []sektor
+func (c *Controller) schauUm(ctx context.Context, tools []mcp.Tool) umschau {
+	var u umschau
 	karte := c.sieh(ctx, tools, map[string]any{"what": "map", "jumps": 3})
 	for _, z := range alsListe(karte["sectors"]) {
 		if m := reKartensektor.FindStringSubmatch(fmt.Sprint(z)); m != nil {
 			id, _ := strconv.ParseFloat(m[1], 64)
 			n, _ := strconv.Atoi(m[4])
 			if n <= 3 {
-				nah = append(nah, sektor{id, m[2], m[3], n})
+				u.gegend = append(u.gegend, sektor{id, m[2], m[3], n})
 			}
 		}
 	}
 	lage := c.sieh(ctx, tools, map[string]any{"what": "overview"})
-	var maechte []fraktion
 	for _, el := range alsListe(lage["factions"]) {
 		m, _ := el.(map[string]any)
 		n, _ := m["standing_with_player"].(float64)
-		maechte = append(maechte, fraktion{textFeld(m, "id"), textFeld(m, "name"), textFeld(m, "kind"), n})
+		f := fraktion{textFeld(m, "id"), textFeld(m, "name"), textFeld(m, "kind"), n}
+		u.alle = append(u.alle, f)
+		if f.feind() {
+			u.feinde = append(u.feinde, f)
+		}
 	}
-	feindlich := func(s sektor) bool {
-		return slices.ContainsFunc(maechte, func(f fraktion) bool { return f.feind() && (f.id == s.herr || f.name == s.herr) })
-	}
-	nah = slices.DeleteFunc(nah, func(s sektor) bool { return feindlich(s) || slices.Contains(r.ziele, s.name) })
-	sort.Slice(nah, func(i, j int) bool {
-		return nah[i].spruen < nah[j].spruen || nah[i].spruen == nah[j].spruen && nah[i].id < nah[j].id
+	u.gegend = slices.DeleteFunc(u.gegend, func(s sektor) bool {
+		return slices.ContainsFunc(u.feinde, func(f fraktion) bool { return f.id == s.herr || f.name == s.herr })
 	})
-
-	// Zuerst das, was im Spiel wirklich geschieht.
-	var neues []string
+	sort.Slice(u.gegend, func(i, j int) bool {
+		a, b := u.gegend[i], u.gegend[j]
+		return a.spruen < b.spruen || a.spruen == b.spruen && a.id < b.id
+	})
 	for _, z := range alsListe(lage["logbook_latest_first"]) {
 		if n, ok := strings.CutPrefix(fmt.Sprint(z), "Nachrichten: "); ok {
-			neues = append(neues, strings.TrimSpace(n))
+			u.neues = append(u.neues, strings.TrimSpace(n))
 		} else if n, ok := strings.CutPrefix(fmt.Sprint(z), "News: "); ok {
-			neues = append(neues, strings.TrimSpace(n))
+			u.neues = append(u.neues, strings.TrimSpace(n))
 		}
 	}
 	for _, n := range c.erz.neuigkeiten {
-		if !slices.Contains(neues, n) {
-			neues = append(neues, n)
+		if !slices.Contains(u.neues, n) {
+			u.neues = append(u.neues, n)
 		}
 	}
-	for _, n := range neues {
-		if slices.Contains(r.benutzt, n) || reNichtJagen.MatchString(n) {
+	return u
+}
+
+// planeAuftrag fuehrt eine begonnene Geschichte weiter (true) oder beginnt neu.
+func (c *Controller) planeAuftrag(ctx context.Context, tools []mcp.Tool, f *figur) (*auftragsplan, bool) {
+	r, u := &c.erz.regie, c.schauUm(ctx, tools)
+	if g := r.faden; g != nil {
+		switch {
+		case g.geschafft == 0: // nie angenommen
+			r.faden = nil
+		case g.geber == f.schluessel:
+			if p := c.waehle(ctx, f, c.fortsetzungen(ctx, tools, f, u), true); p != nil {
+				p.titel = c.t("%s Teil %d", p.titel, g.geschafft+1)
+				return p, true
+			}
+			r.faden = nil
+		}
+	}
+	return c.waehle(ctx, f, c.anfaenge(ctx, tools, f, u), false), false
+}
+
+// anfaenge nennt, womit eine Geschichte beginnen kann. Zuerst das, was im Spiel
+// wirklich geschieht.
+func (c *Controller) anfaenge(ctx context.Context, tools []mcp.Tool, f *figur, u umschau) []*auftragsplan {
+	r := &c.erz.regie
+	var out []*auftragsplan
+	nah := slices.DeleteFunc(slices.Clone(u.gegend), func(s sektor) bool { return slices.Contains(r.ziele, s.name) })
+	for _, n := range u.neues {
+		if len(out) >= 2 || slices.Contains(r.benutzt, n) || reNichtJagen.MatchString(n) {
 			continue
 		}
 		s, da := c.ortDerNachricht(n, nah)
-		if !da {
+		if !da || slices.ContainsFunc(out, func(p *auftragsplan) bool { return p.ziel.id == s.id }) {
 			continue
 		}
-		for _, m := range maechte {
-			if m.feind() && nenntMacht(n, m) && !zuViele(n) {
-				if p := c.jagd(ctx, tools, f, s, m, n); p != nil {
-					return p
-				}
+		i := slices.IndexFunc(u.feinde, func(m fraktion) bool { return nenntMacht(n, m) })
+		if i < 0 { // eine friedliche Nachricht ist auch ein Grund hinzufliegen
+			if s.spruen > 0 {
+				out = append(out, c.erkundung(f, s, n))
+			}
+			continue
+		}
+		zahl := 2.0
+		if reEinzeln.MatchString(n) {
+			zahl = 1
+		}
+		if !zuViele(n) {
+			if p := c.jagd(ctx, tools, f, s, u.feinde[i], n, zahl); p != nil {
+				out = append(out, p)
 			}
 		}
 	}
-	nah = slices.DeleteFunc(nah, func(s sektor) bool { return s.spruen == 0 })
+	nah = slices.DeleteFunc(nah, func(s sektor) bool {
+		return s.spruen == 0 || slices.ContainsFunc(out, func(p *auftragsplan) bool { return p.ziel.id == s.id })
+	})
 	if len(nah) == 0 {
-		return nil
+		return out
 	}
-	ziel := nah[r.runde%min(len(nah), 4)]
-	piraten := slices.DeleteFunc(maechte, func(f fraktion) bool { return !f.feind() || !strings.Contains(strings.ToLower(f.art), "pirat") })
-	switch r.runde % 3 {
-	case 0:
-		if len(piraten) > 0 {
-			m := piraten[r.runde/3%len(piraten)]
-			if p := c.jagd(ctx, tools, f, ziel, m, c.t("Im Sektor %s wurden Schiffe von %s gesichtet.", ziel.name, m.name)); p != nil {
-				return p
-			}
-		}
-	case 1:
-		if p := c.botengang(ctx, tools, ziel); p != nil {
-			return p
+	stelle := func(i int) sektor { return nah[(r.runde+i)%len(nah)] }
+	if p := u.piraten(); len(p) > 0 {
+		m, s := p[r.runde%len(p)], stelle(0)
+		if j := c.jagd(ctx, tools, f, s, m, c.t("Im Sektor %s wurden Schiffe von %s gesichtet.", s.name, m.name), 2); j != nil {
+			out = append(out, j)
 		}
 	}
-	for _, n := range neues { // eine friedliche Nachricht ist auch ein Grund hinzufliegen
-		if s, da := c.ortDerNachricht(n, nah); da && !slices.Contains(r.benutzt, n) && !reNichtJagen.MatchString(n) &&
-			!slices.ContainsFunc(maechte, func(m fraktion) bool { return m.feind() && nenntMacht(n, m) }) {
-			return c.erkundung(f, s, n)
-		}
+	if p := c.botengang(ctx, tools, stelle(1)); p != nil {
+		out = append(out, p)
 	}
-	return c.erkundung(f, ziel, c.t("Aus dem Sektor %s kam länger keine Meldung.", ziel.name))
+	if a, b := stelle(2), stelle(3); a.id != b.id {
+		out = append(out, c.patrouille(f, a, b, c.t("Aus den Sektoren %s und %s kam länger keine Meldung.", a.name, b.name)))
+	} else {
+		out = append(out, c.erkundung(f, a, c.t("Aus dem Sektor %s kam länger keine Meldung.", a.name)))
+	}
+	return out
 }
 
 // ortDerNachricht: „hat A geräumt und zieht weiter nach B“ spielt in B.
@@ -375,16 +417,16 @@ var reStationsamtNr = regexp.MustCompile(`^st(\d+)_\w+$`)
 
 var gefahrTitel = []string{"Gefahr in %s", "Einsatz in %s", "Ruhe für %s"}
 
-func (c *Controller) jagd(ctx context.Context, tools []mcp.Tool, f *figur, s sektor, m fraktion, anlass string) *auftragsplan {
+func (c *Controller) jagd(ctx context.Context, tools []mcp.Tool, f *figur, s sektor, m fraktion, anlass string, zahl float64) *auftragsplan {
 	klasse := c.jaeger(ctx, tools, m.id)
 	if klasse == "" {
 		return nil
 	}
-	zahl, was := 2.0, c.t("im Sektor %s zwei Jäger von %s zu vertreiben", s.name, m.name)
-	if reEinzeln.MatchString(anlass) {
-		zahl, was = 1, c.t("im Sektor %s einen Jäger von %s zu vertreiben", s.name, m.name)
+	was := c.t("im Sektor %s zwei Jäger von %s zu vertreiben", s.name, m.name)
+	if zahl == 1 {
+		was = c.t("im Sektor %s einen Jäger von %s zu vertreiben", s.name, m.name)
 	}
-	p := &auftragsplan{titel: c.t(gefahrTitel[c.erz.regie.runde%len(gefahrTitel)], s.name), ziel: s, anlass: anlass, tun: was, lohn: 5000 + 8000*zahl + 3000*float64(s.spruen)}
+	p := &auftragsplan{art: "jagd", feind: m, titel: c.t(gefahrTitel[c.erz.regie.runde%len(gefahrTitel)], s.name), ziel: s, anlass: anlass, tun: was, lohn: 5000 + 8000*zahl + 3000*float64(s.spruen)}
 	if s.spruen > 0 {
 		p.schritte = append(p.schritte, map[string]any{"goto": map[string]any{"sector": s.id}, "text": c.t("Flieg nach %s", s.name)})
 	}
@@ -394,11 +436,15 @@ func (c *Controller) jagd(ctx context.Context, tools []mcp.Tool, f *figur, s sek
 }
 
 func (c *Controller) erkundung(f *figur, s sektor, anlass string) *auftragsplan {
-	return &auftragsplan{titel: c.t("Erkundung von %s", s.name), ziel: s, anlass: anlass, tun: c.t("in den Sektor %s zu fliegen und sich dort kurz umzusehen", s.name), lohn: 4000 + 3000*float64(s.spruen),
-		schritte: append([]any{
-			map[string]any{"goto": map[string]any{"sector": s.id}, "text": c.t("Flieg nach %s", s.name)},
-			map[string]any{"wait": float64(erkundungsDauer), "text": c.t("Sieh dich in %s um", s.name)},
-		}, c.zurueck(f)...)}
+	return &auftragsplan{art: "erkundung", titel: c.t("Erkundung von %s", s.name), ziel: s, anlass: anlass, tun: c.t("in den Sektor %s zu fliegen und sich dort kurz umzusehen", s.name), lohn: 4000 + 3000*float64(s.spruen),
+		schritte: append(c.umsehen(s), c.zurueck(f)...)}
+}
+
+func (c *Controller) umsehen(s sektor) []any {
+	return []any{
+		map[string]any{"goto": map[string]any{"sector": s.id}, "text": c.t("Flieg nach %s", s.name)},
+		map[string]any{"wait": float64(erkundungsDauer), "text": c.t("Sieh dich in %s um", s.name)},
+	}
 }
 
 // botengang fuehrt zu einer echten Station im Nachbarsektor.
@@ -413,7 +459,7 @@ func (c *Controller) botengang(ctx context.Context, tools []mcp.Tool, s sektor) 
 			continue
 		}
 		c.erz.missionen.merkeOrt("station", name, id)
-		return &auftragsplan{titel: c.t("Nachricht für %s", name), ziel: s, anlass: c.t("Eine eilige Nachricht muss zur Station %s im Sektor %s, aber niemand fliegt dorthin.", name, s.name),
+		return &auftragsplan{art: "bote", station: name, titel: c.t("Nachricht für %s", name), ziel: s, anlass: c.t("Eine eilige Nachricht muss zur Station %s im Sektor %s, aber niemand fliegt dorthin.", name, s.name),
 			tun: c.t("die Nachricht zur Station %s im Sektor %s zu bringen und dort anzudocken", name, s.name), lohn: 4000 + 3000*float64(s.spruen),
 			schritte: []any{map[string]any{"goto": map[string]any{"sector": s.id}, "text": c.t("Flieg nach %s", s.name)},
 				map[string]any{"dock": id, "text": c.t("Dock an der Station %s an", name)}}}
@@ -469,19 +515,28 @@ func (c *Controller) jaeger(ctx context.Context, tools []mcp.Tool, seite string)
 
 // ---------- Was die Figur dazu sagt ----------
 
-// Mit Temperatur 0 und derselben Figur klaenge sonst jeder Auftrag gleich.
+// Ein kleines Modell greift sonst jedes Mal zu denselben Wendungen.
 var (
 	bittLaunen = []string{
-		"Sie macht sich Sorgen und bittet freundlich.",
-		"Sie hat selbst niemanden, den sie losschicken kann.",
-		"Sie fragt, ob gerade Zeit dafür ist.",
-		"Sie bleibt ruhig, aber es ist ihr wichtig.",
+		"Sie erzählt es wie eine Neuigkeit, die sie eben erst gehört hat.",
+		"Sie beginnt mit der Bitte und nennt erst danach den Grund.",
+		"Sie sagt es knapp, wie eine Meldung im Einsatz.",
+		"Sie gibt zu, dass ihr das keine Ruhe lässt.",
+		"Sie fragt offen, ob gerade Zeit dafür ist.",
+		"Sie sagt, dass sie dafür sonst niemanden hat.",
+	}
+	ahnungen = []string{
+		"Sie fragt sich laut, was wirklich dahintersteckt.",
+		"Irgendetwas kommt ihr an der Sache noch seltsam vor.",
+		"Sie will weiter die Ohren offen halten.",
+		"Sie traut der Ruhe noch nicht.",
 	}
 	dankLaunen = []string{
 		"Die Figur ist erleichtert und bedankt sich bei %s.",
 		"Die Figur hatte kaum noch daran geglaubt und lobt %s.",
-		"Die Figur sagt %s, dass jetzt wieder Ruhe einkehrt, und bedankt sich.",
+		"Die Figur sagt %s, was sich dort jetzt ändert, und bedankt sich.",
 		"Die Figur sagt %s, dass sie sich das merken wird.",
+		"Die Figur ist beeindruckt, wie schnell %s war.",
 	}
 )
 
@@ -489,28 +544,58 @@ var reInSektor = regexp.MustCompile(`\bin Sektor\b`)
 
 // auftragsWorte laesst das Modell erzaehlen. Nennt es einen anderen Ort oder
 // erfindet es Zahlen, gilt nach dem zweiten Versuch der schlichte Satz mit den Tatsachen.
-func (c *Controller) auftragsWorte(ctx context.Context, f *figur, p *auftragsplan) string {
-	name := c.erz.nameDesSpielers()
-	system := c.systemPromptFigur()
-	frage := c.t("Figur: %s.", f.kurz(130)) + "\n" + c.t("Was gerade geschieht: %s", p.anlass) + "\n"
-	if t := c.erz.regie.tat; t != "" {
-		frage += c.t("Zuletzt hat %s geholfen, %s.", name, t) + "\n"
-	}
-	frage += c.t("Aufgabe: Schreib zwei ganze Sätze. Im ersten erzählt die Figur %s, was gerade geschieht, in ihren eigenen Worten. Im zweiten bittet sie %s, %s. Nenne den Sektor %s beim Namen. %s Keine anderen Orte, keine Zahlen, keine Bezahlung.", name, name, p.tun, p.ziel.name, c.t(bittLaunen[c.erz.regie.runde%len(bittLaunen)]))
-	hinweis := ""
-	for range 2 {
-		m := argumentAlsMap(c.kurzeAnfrage(ctx, "auftrag", system, frage+hinweis, redeForm, 180))
-		rede := reInSektor.ReplaceAllString(figurenSatz(textFeld(m, "rede")), "im Sektor")
-		problem := c.pruefeRede(f, p, rede)
-		if problem == "" {
-			return rede
+func (c *Controller) auftragsWorte(ctx context.Context, f *figur, p *auftragsplan, weiter bool) string {
+	name, r := c.erz.nameDesSpielers(), &c.erz.regie
+	frage := c.t("Figur: %s.", f.kurz(130)) + "\n"
+	if weiter {
+		for _, t := range r.faden.bisher {
+			frage += c.t("Bisher: %s hat geholfen, %s.", name, t) + "\n"
 		}
-		hinweis = "\n" + c.t("Verbessere: %s", problem)
+	}
+	frage += c.t("Was gerade geschieht: %s", p.anlass) + "\n"
+	if p.schluss {
+		frage += c.t("Es ist der letzte Auftrag dieser Geschichte, das weiß die Figur.") + "\n"
+	}
+	frage += c.t("Aufgabe: Schreib zwei ganze Sätze, in denen die Figur %s erzählt, was gerade geschieht, und darum bittet, %s. Nenne den Sektor %s beim Namen. %s Keine anderen Orte, keine Zahlen, keine Bezahlung.", name, p.tun, p.ziel.name, c.t(bittLaunen[r.runde%len(bittLaunen)]))
+	tatsachen := p.anlass + " " + p.tun + " " + strings.Join(append([]string{p.ziel.name}, r.bisher()...), " ")
+	rede := c.frischeRede(ctx, "auftragsworte", frage, tatsachen, func(rede string) string { return c.pruefeRede(f, p, tatsachen, rede) })
+	if rede != "" {
+		return rede
 	}
 	return p.anlass + " " + c.t("Ich bitte dich, %s.", p.tun)
 }
 
-func (c *Controller) pruefeRede(f *figur, p *auftragsplan, rede string) string {
+func (r *gefuehrteRegie) bisher() []string {
+	if r.faden == nil {
+		return nil
+	}
+	return r.faden.bisher
+}
+
+// frischeRede fragt bis zu dreimal. Falsches gilt nie, eine abgenutzte Wendung nur,
+// wenn dem Modell nichts Besseres einfaellt.
+func (c *Controller) frischeRede(ctx context.Context, zweck, frage, tatsachen string, pruefe func(string) string) string {
+	hinweis, notfalls := "", ""
+	for range 3 {
+		m := argumentAlsMap(c.kurzeAnfrage(ctx, zweck, c.systemPromptFigur(), frage+hinweis, redeForm, 180))
+		rede := reInSektor.ReplaceAllString(figurenSatz(textFeld(m, "rede")), "im Sektor")
+		problem := pruefe(rede)
+		if problem == "" {
+			alt := c.erz.regie.abgenutzt(rede, tatsachen)
+			if alt == "" {
+				return rede
+			}
+			if notfalls == "" {
+				notfalls = rede
+			}
+			problem = c.t("Die Worte „%s“ hat sie zuletzt schon benutzt. Sag es anders.", alt)
+		}
+		hinweis = "\n" + c.t("Verbessere: %s", problem)
+	}
+	return notfalls
+}
+
+func (c *Controller) pruefeRede(f *figur, p *auftragsplan, tatsachen, rede string) string {
 	n := len([]rune(rede))
 	switch {
 	case n < 25:
@@ -519,6 +604,8 @@ func (c *Controller) pruefeRede(f *figur, p *auftragsplan, rede string) string {
 		return c.t("Höchstens zwei kurze Sätze.")
 	case !strings.Contains(strings.ToLower(rede), strings.ToLower(p.ziel.name)):
 		return c.t("Der Sektor %s fehlt.", p.ziel.name)
+	case p.station != "" && !strings.Contains(strings.ToLower(rede), strings.ToLower(p.station)):
+		return c.t("Die Station %s fehlt, dort soll der Spieler andocken.", p.station)
 	case reHonorar.MatchString(rede):
 		return c.t("Sprich nicht über Bezahlung.")
 	case reHilfeVersprochen.MatchString(rede):
@@ -529,19 +616,19 @@ func (c *Controller) pruefeRede(f *figur, p *auftragsplan, rede string) string {
 		return c.t("Das hat sie schon gesagt.")
 	}
 	for _, z := range reZahlwort.FindAllString(rede, -1) {
-		if !slices.Contains(reZahlwort.FindAllString(p.anlass+" "+p.tun+" "+p.ziel.name, -1), z) {
+		if !slices.Contains(reZahlwort.FindAllString(tatsachen, -1), z) {
 			return c.t("Erfinde keine Zahlen.")
 		}
 	}
-	if o := c.fremderOrt(rede, p); o != "" {
+	if o := c.fremderOrt(rede, tatsachen); o != "" {
 		return c.t("%s hat damit nichts zu tun.", o)
 	}
 	return ""
 }
 
 // fremderOrt nennt einen Ort aus dem Spiel, der nicht zu diesem Auftrag gehoert.
-func (c *Controller) fremderOrt(text string, p *auftragsplan) string {
-	low, erlaubt := strings.ToLower(text), strings.ToLower(p.anlass+" "+p.tun+" "+p.ziel.name)
+func (c *Controller) fremderOrt(text, tatsachen string) string {
+	low, erlaubt := strings.ToLower(text), strings.ToLower(tatsachen)
 	b := &c.erz.missionen
 	for name, o := range b.orte {
 		if len([]rune(name)) < 5 || strings.Contains(erlaubt, name) || !strings.Contains(low, name) {
@@ -561,26 +648,64 @@ func (c *Controller) fremderOrt(text string, p *auftragsplan) string {
 // nachAuftrag: Wer den Auftrag gab, meldet sich, wenn er vorbei ist.
 func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[string]any) bool {
 	r := &c.erz.regie
-	f, worum := c.erz.figuren[r.geber], r.worum
+	f, worum, fertig := c.erz.figuren[r.geber], r.worum, textFeld(ev, "event") == "mission_completed"
 	r.geber, r.worum = "", ""
-	if f == nil || f.stumm || worum == "" || strings.Contains(textFeld(ev, "reason", "why"), "given up") {
+	if worum == "" {
 		return false
 	}
 	name := c.erz.nameDesSpielers()
-	aufgabe := c.t("Die Figur ist enttäuscht, dass die Zeit abgelaufen ist, und nimmt es %s nicht übel.", name)
 	stand := c.t("%s hatte versprochen, %s. Daraus wurde nichts.", name, worum)
-	if textFeld(ev, "event") == "mission_completed" {
-		r.tat = worum
+	aufgabe := c.t("Die Figur ist enttäuscht, dass die Zeit abgelaufen ist, und nimmt es %s nicht übel.", name)
+	if fertig {
 		stand = c.t("%s hatte versprochen, %s. Das ist jetzt geschafft.", name, worum)
 		aufgabe = c.t(dankLaunen[r.dank%len(dankLaunen)], name)
 		r.dank++
 	}
-	m := argumentAlsMap(c.kurzeAnfrage(ctx, "auftragsende", c.systemPromptFigur(), c.t("Figur: %s.", f.kurz(130))+"\n"+stand+"\n"+
-		c.t("Aufgabe: %s Kein neuer Auftrag, keine Bezahlung. Höchstens zwei kurze Sätze.", aufgabe), redeForm, 120))
-	rede := figurenSatz(textFeld(m, "rede"))
-	if rede == "" || reHonorar.MatchString(rede) || reHilfeVersprochen.MatchString(rede) || f.hatGesagt(rede) {
+	tatsachen := worum
+	if g := r.faden; g != nil && r.imFaden {
+		if !fertig {
+			r.faden = nil // die Geschichte endet hier
+		} else {
+			tatsachen += " " + strings.Join(g.bisher, " ")
+			g.geschafft++
+			if !g.schluss {
+				aufgabe += " " + c.t(ahnungen[r.dank%len(ahnungen)])
+			} else {
+				for _, t := range g.bisher {
+					stand = c.t("Bisher: %s hat geholfen, %s.", name, t) + "\n" + stand
+				}
+				aufgabe = c.t("Damit ist die ganze Geschichte gut ausgegangen. Die Figur blickt kurz zurück und dankt %s für alles.", name)
+			}
+			g.bisher = append(g.bisher, worum)
+			if g.schluss {
+				r.faden = nil
+			}
+		}
+	}
+	if f == nil || f.stumm || strings.Contains(textFeld(ev, "reason", "why"), "given up") {
 		return false
 	}
+	rede := c.frischeRede(ctx, "auftragsende", c.t("Figur: %s.", f.kurz(130))+"\n"+stand+"\n"+
+		c.t("Aufgabe: %s Kein neuer Auftrag, keine Bezahlung. Höchstens zwei kurze Sätze.", aufgabe), tatsachen, func(rede string) string {
+		switch {
+		case len([]rune(rede)) < 8:
+			return c.t("Die Rede ist zu kurz.")
+		case reHonorar.MatchString(rede):
+			return c.t("Sprich nicht über Bezahlung.")
+		case reHilfeVersprochen.MatchString(rede):
+			return c.t("Die Figur kann keine Schiffe schicken.")
+		case f.hatGesagt(rede):
+			return c.t("Das hat sie schon gesagt.")
+		}
+		if o := c.fremderOrt(rede, tatsachen); o != "" {
+			return c.t("%s hat damit nichts zu tun.", o)
+		}
+		return ""
+	})
+	if rede == "" {
+		return false
+	}
+	r.merkeRede(rede)
 	return c.sendeFunk(ctx, tools, f.schluessel, rede)
 }
 
@@ -614,6 +739,9 @@ func (c *Controller) arbeitsAuskunft(ev map[string]any, f *figur, worte string) 
 	b, r, name := &c.erz.missionen, &c.erz.regie, c.erz.nameDesSpielers()
 	switch {
 	case worte == c.t("Ablehnen"):
+		if r.imFaden {
+			r.faden = nil
+		}
 		return c.t("%[1]s kann gerade nicht helfen. Die Figur sagt zu %[1]s, dass das nicht schlimm ist, und wünscht guten Flug.", name)
 	case b.angebotOffen(time.Now()) && r.geber == f.schluessel:
 		return c.t("Sie hat %s gebeten, %s. Sie erklärt das noch einmal genau so und fragt, ob %s das macht.", name, r.worum, name)

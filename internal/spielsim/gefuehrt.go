@@ -24,7 +24,15 @@ func angebotNach(ort string) func(*Regie, []Akt) string {
 		if f := imAngebot(r, neu); f != "" {
 			return f
 		}
-		if t := wort(r.Frage().Tat, "text"); !strings.Contains(t, ort) {
+		t := wort(r.Frage().Tat, "text")
+		if r.Frei {
+			for _, o := range r.Orte {
+				if strings.Contains(t, o) {
+					return ""
+				}
+			}
+		}
+		if !strings.Contains(t, ort) {
 			return "der Auftrag nennt " + ort + " nicht: " + t
 		}
 		return ""
@@ -123,6 +131,8 @@ var GefuehrteRunden = []Regierunde{
 		{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},
 		{Name: "Autoroute bis zum Ende", Tu: (*Regie).Autoroute, Pruefe: bedanktSich, Drehbuch: []string{`{"rede":"Danke, Ada. Das hilft uns sehr."}`}},
 	}},
+	geschichte("Geschichte mit Feinden", meldung("Brut-Schwarm (2) hat Tarsis geräumt und zieht weiter nach Kessandra."), "Kessandra"),
+	geschichte("Geschichte ohne Meldung", meldung(), ""),
 	{"Echte Hilfe", []Regieschritt{
 		{Name: "um Jäger bitten", Tu: func(r *Regie) error {
 			r.Docke(203)
@@ -130,6 +140,42 @@ var GefuehrteRunden = []Regierunde{
 		}, Pruefe: schiffeDa(2), Drehbuch: []string{`{"rede":"Zwei Jäger sind schon unterwegs zu dir. Bring sie heil zurück."}`}},
 		{Name: "gleich noch einmal", Tu: func(r *Regie) error { return r.Sagt("Schick mir noch mehr Jäger!") }, Pruefe: schiffeDa(2), Drehbuch: []string{`{"rede":"Mehr habe ich nicht, Ada. Damit musst du auskommen."}`}},
 	}},
+}
+
+// geschichte spielt drei Auftraege hintereinander. Jeder muss sich fliegen lassen,
+// und der letzte muss die Geschichte beenden.
+func geschichte(name string, beginn func(*Regie) error, ort string) Regierunde {
+	titel := map[string]bool{}
+	teil := func(nr int) func(*Regie, []Akt) string {
+		return func(r *Regie, neu []Akt) string {
+			if f := imAngebot(r, neu); f != "" {
+				return f
+			}
+			t := wort(r.Frage().Tat, "text")
+			if nr == 1 && !r.Frei && !strings.Contains(t, ort) {
+				return "der Auftrag nennt " + ort + " nicht: " + t
+			}
+			if fort := fmt.Sprintf(" Teil %d“", nr); (nr > 1) != strings.Contains(t, fort) {
+				return "kein Teil " + fmt.Sprint(nr) + " der Geschichte: " + t
+			}
+			if titel[t] {
+				return "derselbe Auftrag noch einmal: " + t
+			}
+			titel[t] = true
+			return ""
+		}
+	}
+	arbeit := func(r *Regie) error { r.Docke(203); return r.Sagt("Gibt es noch etwas zu tun für mich?") }
+	var s []Regieschritt
+	for nr := 1; nr <= 3; nr++ {
+		tu := arbeit
+		if nr == 1 {
+			tu = beginn
+		}
+		s = append(s, Regieschritt{Name: fmt.Sprintf("Teil %d anbieten", nr), Tu: tu, Pruefe: teil(nr)}, Regieschritt{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},
+			Regieschritt{Name: fmt.Sprintf("Teil %d fliegen", nr), Tu: (*Regie).Autoroute, Pruefe: bedanktSich, Drehbuch: []string{fmt.Sprintf(`{"rede":"%s"}`, []string{"Danke, Ada. Ich melde mich, sobald ich mehr weiß.", "Gut gemacht, Ada! Etwas stimmt hier trotzdem nicht.", "Jetzt ist es überstanden. Das vergessen wir dir nie, Ada."}[nr-1])}})
+	}
+	return Regierunde{name, s}
 }
 
 // Echtlage ist ein Augenblick aus einem echten Mitschnitt: Karte, Maechte und

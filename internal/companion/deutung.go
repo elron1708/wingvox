@@ -812,7 +812,7 @@ func (c *Controller) kurzeAnfrage(ctx context.Context, zweck, system, text strin
 	gefragt := time.Now()
 	req := provider.Request{
 		System: system, Messages: []provider.Message{{Role: "user", Content: text}},
-		Format: format, Eindeutig: format != nil, Temperature: provider.StandardTemperatur, MaxTokens: maxToken,
+		Format: format, Eindeutig: format != nil && zweck != "auftragsworte" && zweck != "auftragswahl" && zweck != "auftragsende", Temperature: provider.StandardTemperatur, MaxTokens: maxToken,
 	}
 	antwort, err := c.modell().Chat(mitschnitt.MitHerkunft(ctx, c.cfg.BegleiterName, zweck, 0), req)
 	c.notiereKI(zweck, 0, req, antwort, err, gefragt)

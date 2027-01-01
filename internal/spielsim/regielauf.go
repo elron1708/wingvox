@@ -115,6 +115,9 @@ type drehbuch struct{ zeilen chan string }
 func (d *drehbuch) ActiveModel() string          { return "drehbuch" }
 func (d *drehbuch) Models() []provider.ModelInfo { return nil }
 func (d *drehbuch) Chat(_ context.Context, a provider.Request) (*provider.Response, error) {
+	if a.MaxTokens == 90 { // welcher Auftrag: der erste
+		return &provider.Response{Text: `{"warum":"","nummer":0}`}, nil
+	}
 	if a.MaxTokens == 40 { // wie klingt die Figur
 		return &provider.Response{Text: "ruhig, trocken"}, nil
 	}
@@ -155,6 +158,7 @@ func SpieleRegie(ctx context.Context, runde Regierunde, b Regiebesetzung, zeigen
 	}
 	buch := &drehbuch{zeilen: make(chan string, 16)}
 	modell := b.Modell
+	r.Frei = modell != nil
 	if modell == nil {
 		modell = buch
 	}

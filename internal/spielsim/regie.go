@@ -28,6 +28,7 @@ type Regie struct {
 	Begleiter   []string
 	Huelle      int
 	Klassen     []string       // Schiffsklassen
+	Frei        bool           // eine echte KI waehlt selbst, welcher Auftrag kommt
 	Sieh        map[string]any // echte Antworten auf see, zum Beispiel "map" oder "hulls Rhakhar"
 	Nachrichten []string       // Logbuch der Galaxie, das Neueste zuerst
 	LehntAb     bool           // der naechste Auftrag scheitert, egal wie gut er ist

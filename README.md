@@ -55,15 +55,17 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 - **Storyteller ohne zweites Modell:** Denkt deine Crew auf deinem PC, übernimmt ihre KI jetzt auch den Storyteller. Figuren bieten dir einzelne Aufträge an. Orte, Gegner, Stationen und Anlass liest Wingvox aus deinem laufenden Spielstand, die KI schreibt den Text dazu.
 - **Aufträge mit Ziel:** Jeder dieser Aufträge besteht aus Schritten mit einem festen Ort und startet erst nach deinem „Annehmen“.
+- **Kleine Geschichten:** Aufträge bauen aufeinander auf, mit derselben Figur und denselben Gegnern. Die KI entscheidet, welcher Auftrag kommt, wie es weitergeht und wann Schluss ist. Eine Geschichte hat höchstens fünf Aufträge.
 - **Versprochene Hilfe kommt:** Bittest du eine Figur um Jäger und sie sagt zu, schickt Wingvox zwei echte Schiffe. Geht es gerade nicht, sagt sie das.
-- **Ehrlich gesagt:** Die Geschichten sind einfacher als mit einem großen Modell, und einen langen Handlungsbogen gibt es damit nicht. Getestet in einem nachgestellten Spiel, im echten Spiel noch nicht (Stand 1.1.2027).
+- **Ehrlich gesagt:** Die Geschichten sind einfacher als mit einem großen Modell, und nach einem Neustart von Wingvox beginnt eine neue. Getestet in einem nachgestellten Spiel, im echten Spiel noch nicht (Stand 1.1.2027).
 
 **English**
 
 - **Storyteller without a second model:** if your crew thinks on your PC, its AI now runs the storyteller too. Characters offer you single missions. Wingvox reads places, enemies, stations and the reason from your running save, the AI writes the words.
 - **Missions with a destination:** each of these missions is made of steps with a fixed place and only starts after your “Accept”.
+- **Small stories:** missions build on each other, with the same character and the same enemies. The AI decides which mission comes, how it goes on and when it ends. A story has five missions at most.
 - **Promised help arrives:** if you ask a character for fighters and they agree, Wingvox sends two real ships. If it is not possible right now, they say so.
-- **To be honest:** the stories are simpler than with a large model, and there is no long story arc. Tested in a simulated game, not yet in the real one (as of 1 January 2027).
+- **To be honest:** the stories are simpler than with a large model, and a new one begins after restarting Wingvox. Tested in a simulated game, not yet in the real one (as of 1 January 2027).
 
 ## Neu in v1.5.30
 
