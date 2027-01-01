@@ -646,10 +646,10 @@ func (w *webFenster) nimmSchluessel(key, dienst string, erz bool) error {
 	}
 	if fremd != "" {
 		p, _ := provider.Preset(fremd)
-		return errors.New(a.t("Das ist ein Schlüssel von %s. Wähle unter „Alle Dienste“ zuerst diesen Dienst aus und füge ihn dann ein.", a.t(p.Name)))
+		return errors.New(a.t("Das ist ein Schlüssel von %s. Wähle unter „Für Fortgeschrittene“ zuerst diesen Dienst aus und füge ihn dann ein.", a.t(p.Name)))
 	}
 	if key == "" || dienst == "" {
-		return errors.New(a.t("Diesen Schlüssel kann Wingvox keinem Dienst zuordnen. Wähle unten unter „Alle Dienste“ den passenden aus und füge ihn dort ein."))
+		return errors.New(a.t("Diesen Schlüssel kann Wingvox keinem Dienst zuordnen. Wähle unten unter „Für Fortgeschrittene“ den passenden aus und füge ihn dort ein."))
 	}
 	if dienst == "cloudflare" && !strings.Contains(strings.Trim(key, ":"), ":") {
 		return errors.New(a.t("Bei Cloudflare braucht Wingvox beides: die Account ID und das Token."))

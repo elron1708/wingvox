@@ -29,7 +29,7 @@ Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen 
 - **Etwas klappt nicht?** auf der Brücke prüft Spiel und KI und sagt dir, was fehlt.
 - **Schriftgröße:** Oben rechts stellst du eine von drei Schriftgrößen ein. Wingvox ist für Tastatur, Vorleseprogramme und stärkere Kontraste ausgelegt.
 - **Updates:** Wingvox aktualisiert sich ab Werk selbst. Abschalten kannst du es unter **Einstellungen** mit „Automatisch aktualisieren“. Dort gibt es zusätzlich den Knopf **„Nach Updates suchen“**.
-- Andere KI-Dienste findest du unter **KI** bei **„Andere KI wählen oder Reserve einrichten“** und bei **„Alle Dienste und Feinheiten“**: Webseite öffnen, Schlüssel kopieren, auf **„Kopierten Schlüssel einfügen“** klicken.
+- Andere KI-Dienste findest du unter **KI** in der Karte **„Crew“** mit **„Ändern“** und ganz unten bei **„Für Fortgeschrittene“**: Webseite öffnen, Schlüssel kopieren, auf **„Kopierten Schlüssel einfügen“** klicken.
 
 > **Tipp:** Bei OpenRouter zeigt das Fenster, welches kostenlose Modell gerade aktiv ist und wie viele Anfragen du heute schon verbraucht hast.
 
@@ -44,7 +44,7 @@ Mit der KI auf deinem PC und mit dem Schalter **„Token sparen“** arbeitet Wi
 - **Eingebautes Nachschlagewerk:** Wingvox liest das Handbuch aus deinem installierten Spiel, speichert es nur auf deinem PC und schlägt bei Bedarf darin nach.
 - **Spar-Tricks + Cache (KI auf dem PC oder „Token sparen“):** Knappe Antworten, wiederholter Text wird beim Anbieter automatisch günstiger abgerechnet (Prefix-Caching), und alte Gesprächsteile werden gekürzt.
 - **Nur Änderungen senden (KI auf dem PC oder „Token sparen“):** Bei Statusmeldungen des Spiels schickt Wingvox nur das mit, was sich geändert hat (Delta-Ereignisse). Wie viel das spart, hängt von Spiel und Dienst ab. Am meisten spart der Schalter „Token sparen“, dafür meldet sich die Crew seltener. Auch die Werkzeug-Beschreibungen des Spiels werden gekürzt an die KI gegeben, ohne dass etwas Wichtiges fehlt.
-- **`look` (Bildschirm ansehen) ist standardmäßig an:** So kann dir der Begleiter Stellen zeigen und Fragen zu deinem Bildschirm beantworten. Abschalten kannst du es unter **KI → „Alle Dienste und Feinheiten“** – das spart Tokens und schützt deine Privatsphäre.
+- **`look` (Bildschirm ansehen) ist standardmäßig an:** So kann dir der Begleiter Stellen zeigen und Fragen zu deinem Bildschirm beantworten. Abschalten kannst du es unter **Einstellungen → „Crew darf auf den Bildschirm schauen“** – das spart Tokens und schützt deine Privatsphäre.
 
 ---
 
@@ -117,7 +117,7 @@ Beim Lokal-Modus laufen Helfer und Begleiter auf deinem eigenen PC – ohne Kont
 ### So einfach geht's (1-Klick-Einrichtung)
 
 1. Beende das Spiel. Klicke beim ersten Start auf der Brücke auf **„KI auf diesem PC“**. Passt sie auf deine Grafikkarte, beginnt der Download sofort.
-2. Sonst öffne **KI** und klicke bei **„Auf deinem eigenen PC“** auf **„Herunterladen“**. Nutzt du schon eine andere KI, öffne dort zuerst **„Andere KI wählen oder Reserve einrichten“**. Wingvox lädt Ollama und das Modell, das zu deiner Grafikkarte passt, und zeigt den Fortschritt.
+2. Sonst öffne **KI** und klicke bei **„Auf deinem eigenen PC“** auf **„Herunterladen“**. Nutzt du schon eine andere KI, klicke dort zuerst in der Karte **„Crew“** auf **„Ändern“**. Wingvox lädt Ollama und das Modell, das zu deiner Grafikkarte passt, und zeigt den Fortschritt.
 3. Willst du lange Geschichten, richte darunter für den Storyteller ein größeres Modell ein. Ohne das vergibt er einfache Aufträge.
 4. Ist alles geladen, steht dort **„In Benutzung“**. Mit **„Jetzt prüfen“** testest du, ob alles klappt.
 5. Spiel und KI teilen sich die Grafikkarte. Ab 8 GB Grafikspeicher läuft die KI auf der Grafikkarte, darunter auf dem Prozessor.
@@ -138,11 +138,11 @@ Auf dem Prozessor kann eine Antwort Minuten dauern. Dann ist ein Dienst im Inter
 
 ### Welches Modell ist auf deinem PC das beste?
 
-Unter **KI → „Alle Dienste und Feinheiten“** gibt es bei der lokalen KI den Knopf **„Bestes Modell finden“**: Er stellt allen geladenen Modellen dieselben 15 Funkaufgaben, misst Treffer und Tempo auf deinem PC und stellt das beste Modell ein.
+Unter **KI → „Für Fortgeschrittene“** gibt es bei der lokalen KI den Knopf **„Bestes Modell finden“**: Er stellt allen geladenen Modellen dieselben 15 Funkaufgaben, misst Treffer und Tempo auf deinem PC und stellt das beste Modell ein.
 
 ### Grafikkarte schonen
 
-Unter **KI → „Alle Dienste und Feinheiten“** wählst du bei der lokalen KI, worauf sie läuft:
+Unter **KI → „Für Fortgeschrittene“** wählst du bei der lokalen KI, worauf sie läuft:
 
 - **Grafikkarte:** Antworten kommen schnell.
 - **Prozessor, sehr langsam:** nur als Notbehelf.
@@ -173,7 +173,7 @@ Das **braucht Admin-Rechte**, senkt den Verbrauch und kostet etwas Tempo. Welche
 
 - **Sprich frei:** Du brauchst keine festen Sprachbefehle. Sage im Spiel ganz normal, was du meinst – die KI überlegt zuerst, was du vorhast, und gibt dann den Befehl. Wingvox versucht dabei zu erkennen, ob du befiehlst, etwas fragst oder dich bedankst.
 - **Antworten mit echten Daten:** Die Crew nennt Missionsziel und Restzeit, Marktpreise und den Zustand jedes Schiffs und schlägt in den Hilfetexten des Spiels nach. KI kann sich irren: Antworten, Tipps und Befehle der Crew können falsch sein.
-- **Der Storyteller spricht mit:** Figuren des Spiels antworten auf deine Funksprüche – in kurzen, ganzen Sätzen. Schalte dafür unter **Crew** **„Erzähler mitnehmen“** ein. Mit der KI auf deinem PC bekommst du einfache Aufträge. Lange Geschichten brauchen ein größeres Modell (unter **KI**). Nimmst du dafür einen Dienst im Internet, gehen die Gespräche mit den Figuren dorthin, auch bei lokaler KI.
+- **Der Storyteller spricht mit:** Figuren des Spiels antworten auf deine Funksprüche – in kurzen, ganzen Sätzen. Schalte dafür unter **Crew** **„Storyteller mitnehmen“** ein. Mit der KI auf deinem PC bekommst du einfache Aufträge. Lange Geschichten brauchen ein größeres Modell (unter **KI**). Nimmst du dafür einen Dienst im Internet, gehen die Gespräche mit den Figuren dorthin, auch bei lokaler KI.
 - **Ruhiger Funk:** Wie oft sich die Crew meldet, bestimmt das Spiel (Einstellung **Speaks up** dort). Wingvox redet nicht dazwischen.
 - **Lernen aus Korrekturen:** Sagst du „Nein, die sollen handeln“, merkt sich Wingvox, was du mit dem Satz davor gemeint hast – auch nach einem Neustart. Das Gelernte steht nur auf deinem PC in der Datei `gelernt.json`. Mit „Vergiss, was du gelernt hast“ löschst du es wieder.
 
@@ -195,7 +195,7 @@ Welchen Dienst du nimmst, entscheidest du selbst. Die Tabelle zeigt nur die Unte
 
 **Tipps zum Sparen:**
 
-- **„Bildschirm ansehen“ (look) ist standardmäßig an.** Schalte es unter **KI → „Alle Dienste und Feinheiten“** aus, wenn du es nicht brauchst – das spart Anfragen und Tokens.
+- **„Bildschirm ansehen“ (look) ist standardmäßig an.** Schalte es unter **Einstellungen** aus, wenn du es nicht brauchst – das spart Anfragen und Tokens.
 - Im Spiel unter **Speaks up** **Only when asked** wählen, damit der Begleiter nicht ungefragt redet.
 - Bei **„429“** oder **„Rate-Limit“** kurz warten, Modell wechseln oder Guthaben aufladen.
 - Der **Budget-Regler** im Spiel begrenzt nur Spiel-Credits, nicht die Token deines KI-Anbieters.
@@ -213,7 +213,7 @@ Auf der **Brücke** kannst du deiner KI unten eine Frage schreiben, auch wenn da
 
 ## 4e. Automatisch verbinden
 
-Unter **Einstellungen** schaltest du **„Automatisch verbinden“** ein oder aus. Eingeschaltet verbindet sich die Crew, sobald das Spiel läuft und ein Spielstand geladen ist, und trennt sich, wenn du das Spiel beendest. Schließt du dabei das Fenster, läuft Wingvox neben der Uhr weiter. Ganz beenden kannst du es unter **Einstellungen → „Wingvox beenden“**.
+Unter **Einstellungen** schaltest du **„Crew automatisch verbinden“** ein oder aus. Eingeschaltet verbindet sich die Crew, sobald das Spiel läuft und ein Spielstand geladen ist, und trennt sich, wenn du das Spiel beendest. Schließt du dabei das Fenster, läuft Wingvox neben der Uhr weiter. Ganz beenden kannst du es unter **Einstellungen → „Wingvox beenden“**.
 
 ## 4f. Etwas klappt nicht?
 
@@ -250,7 +250,7 @@ Jede Meldung in Wingvox sagt dir auch, was du jetzt tun kannst. Die häufigsten 
 | **Der Begleiter schläft / reagiert nicht** | Tippe im Spiel **`continue`** und klicke in Wingvox auf **„Crew trennen“** und danach auf **„Crew verbinden“**. Prüfe, ob der Name genau wie im Spiel geschrieben ist. |
 | **Schlüssel falsch** | Prüfe, ob du den ganzen Schlüssel ohne Leerzeichen eingefügt hast und ob er zum gewählten Anbieter gehört. Erstelle notfalls beim Anbieter einen neuen Schlüssel. |
 | **Spiel nicht gefunden** | Trage unter **Einstellungen** bei **„Spielordner“** den Ordner von Galaxy Unwritten (dort liegt die Spiel-EXE bzw. die `.mcpb`-Datei) ein. |
-| **Lokale KI läuft nicht** | Klicke auf **„Etwas klappt nicht?“**. Hilft das nicht, klicke unter **KI → „Alle Dienste und Feinheiten“** auf **„Prüfen und reparieren“**. |
+| **Lokale KI läuft nicht** | Klicke auf **„Etwas klappt nicht?“**. Hilft das nicht, klicke unter **KI → „Für Fortgeschrittene“** auf **„Prüfen und reparieren“**. |
 | **Windows meldet, dass „WebView2 Runtime“ fehlt** | Das ist eine kostenlose Komponente von Microsoft, mit der Wingvox sein Fenster zeigt. Klicke auf **Ja**, öffne die geladene Datei und starte Wingvox neu. |
 | **Wingvox startet nicht / schließt sich** | Starte den PC neu und versuche es noch einmal. Klappt es nicht, beschreibe den Fehler im Discord, am besten mit einem Bild des Fehlerfensters. |
 

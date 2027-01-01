@@ -176,6 +176,7 @@ func main() {
 	}
 	if *lokale {
 		e.Anbieter, e.Storyteller, e.Verbunden = "ollama", true, []string{}
+		e.ErzaehlerPCGB = 19
 		d.s.Grenze = 0
 	}
 	if *graka {

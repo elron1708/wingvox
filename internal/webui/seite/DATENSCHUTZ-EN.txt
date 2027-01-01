@@ -9,7 +9,7 @@ If you choose OpenRouter, for example, or enter your own AI, Wingvox sends direc
 - what you say or write on the radio and what the crew answers,
 - names and descriptions of your companions,
 - data from the game, such as ships, cargo, missions and events,
-- contents of the game screen when the crew looks at it. You can switch this off under AI, “All services and details”, with “Crew may look at the screen”,
+- contents of the game screen when the crew looks at it. You can switch this off under Settings with “Crew may look at the screen”,
 - your key for this service. As with every internet connection, the service also sees your IP address.
 If you have set up several services and one pauses, another one takes over and then receives the same data.
 If you enter a service yourself under “Add your own AI”, the data goes to the address you give there. Wingvox does not check that service.
