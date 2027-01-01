@@ -1,0 +1,46 @@
+package companion
+
+import (
+	"context"
+	"testing"
+)
+
+// Was das kleine Modell erfindet, muss man fliegen koennen.
+func TestEntwurfWirdFliegbar(t *testing.T) {
+	_, _, c := spieleMissionen(t, false, nil)
+	hier, hin := sektor{id: 1, name: "Lundre"}, sektor{id: 2, name: "Halvern", spruen: 1}
+	c.erz.missionen.hier = &hier.id
+	c.erz.regie.maschine = map[string]string{"kr": "Lancer"}
+	orte := []sektor{hin, hier}
+	haefen := []hafen{{20, "Halvern-Außenposten", hin}}
+	gegner := []fraktion{{id: "kr", name: "Rote Krallen"}}
+	const anlass = "Die Roten Krallen stören seit heute früh den Funk."
+	baue := func(a string, s ...baustein) (*auftragsplan, string) {
+		return c.baue(context.Background(), nil, &figur{}, entwurf{Anlass: a, Titel: "Stille in Halvern", Schritte: s}, orte, haefen, gegner, "Halvern")
+	}
+	p, problem := baue(anlass,
+		baustein{"andocken", "Halvern", "keiner", 0}, // nur der Sektor genannt
+		baustein{"vertreiben", "Halvern", "Rote Krallen", 9})
+	if problem != "" || len(p.schritte) != 3 || p.ziel != hin || p.titel != "Stille in Halvern" {
+		t.Fatalf("%q %+v", problem, p)
+	}
+	schritt := func(i int) map[string]any { return p.schritte[i].(map[string]any) }
+	if schritt(0)["goto"] == nil || schritt(1)["dock"] != 20.0 || schritt(2)["destroy"].(map[string]any)["count"] != 3.0 {
+		t.Fatalf("%+v", p.schritte)
+	}
+	for name, e := range map[string]struct {
+		a string
+		s baustein
+	}{
+		"kein Gegner":   {anlass, baustein{"vertreiben", "Halvern", "keiner", 2}},
+		"keine Station": {anlass, baustein{"andocken", "Lundre", "keiner", 0}},
+		"schon dort":    {anlass, baustein{"erkunden", "Lundre", "keiner", 0}},
+		"fremder Ort":   {anlass, baustein{"erkunden", "Atlantis", "keiner", 0}},
+		"Wrack":         {"In Halvern treibt ein Wrack mit wertvoller Ladung.", baustein{"erkunden", "Halvern", "keiner", 0}},
+		"Lohn":          {"In Halvern wartet eine hohe Belohnung auf dich.", baustein{"erkunden", "Halvern", "keiner", 0}},
+	} {
+		if p, problem := baue(e.a, e.s); problem == "" {
+			t.Errorf("%s: %+v", name, p)
+		}
+	}
+}

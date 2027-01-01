@@ -1,0 +1,366 @@
+package companion
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"galaxyspar/internal/mcp"
+)
+
+// Das kleine Modell erfindet seine Auftraege selbst, wie ein grosses. An der
+// langen Anleitung des Spiels scheiterte es nicht aus Mangel an Ideen: Es
+// verschachtelte die Befehle falsch und verwechselte Figur und Spieler. Hier
+// bekommt es vier Bausteine und eine Liste der Orte und Gegner, die es im
+// Spielstand gerade gibt. Andere kann es gar nicht nennen, Wingvox uebersetzt.
+
+const (
+	entwurfSchritte = 4
+	entwurfOrte     = 5 // so viele Sektoren zur Wahl, mit ihren Stationen
+)
+
+type baustein struct {
+	Tun    string `json:"tun"`
+	Wo     string `json:"wo"`
+	Gegner string `json:"gegner"`
+	Anzahl int    `json:"anzahl"`
+}
+
+type entwurf struct {
+	Geheim   string     `json:"geheim"`
+	Anlass   string     `json:"anlass"`
+	Titel    string     `json:"titel"`
+	Schritte []baustein `json:"schritte"`
+	Ende     bool       `json:"ende"`
+}
+
+type hafen struct {
+	id   float64
+	name string
+	in   sektor
+}
+
+// reVage: Damit ist nichts erzaehlt. Beim ersten Versuch soll es genauer werden.
+var reVage = regexp.MustCompile(`(?i)aktivität|\bdaten\b|stabilität|\blage\b|activity|\bdata\b|stability`)
+
+// So etwas kann der Spieler dort nicht finden, Wingvox stellt es nicht hin.
+var reNichtDa = regexp.MustCompile(`(?i)\b(?:wracks?|frachter\w*|konvois?|schätze?|container|kisten?|artefakt\w*|geiseln?|gefangene\w*|überlebende\w*|signal\w*|anomalie\w*|notruf\w*|bergen|sammel\w*|abhol\w*|wreck\w*|freighters?|convoy|treasure|hostages?|survivors?|distress)\b`)
+
+// entwerfe laesst das Modell den naechsten Auftrag erfinden. nil: Zweimal kam
+// nichts, das man fliegen kann.
+func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u umschau, weiter bool) *auftragsplan {
+	r := &c.erz.regie
+	// Wo der Spieler gerade ist, steht nicht zur Wahl: Der Auftrag haette kein Ziel.
+	hier := func(s sektor) bool { h := c.erz.missionen.hier; return h != nil && *h == s.id }
+	var orte []sektor
+	if weiter {
+		s, da := u.sektor(r.faden.ort.id)
+		if !da {
+			return nil // der Spieler ist weit weggeflogen
+		}
+		if !hier(s) {
+			orte = append(orte, s)
+		}
+	}
+	for _, s := range u.gegend {
+		if len(orte) < entwurfOrte && !hier(s) && !slices.Contains(orte, s) && (weiter || !slices.Contains(r.ziele, s.name)) {
+			orte = append(orte, s)
+		}
+	}
+	var halte []hafen
+	for _, s := range orte {
+		for _, h := range c.haefen(ctx, tools, s) {
+			halte = append(halte, h)
+			if n := len(halte); n > 1 && halte[n-2].in.id == s.id {
+				break // zwei je Sektor genuegen
+			}
+		}
+	}
+	if len(orte) == 0 {
+		return nil
+	}
+	ortsnamen, liste := []string{}, ""
+	for _, s := range orte {
+		ortsnamen = append(ortsnamen, s.name)
+		liste += s.name
+		for _, h := range halte {
+			if h.in.id == s.id {
+				ortsnamen = append(ortsnamen, h.name)
+				liste += ", " + c.t("Station %s", h.name)
+			}
+		}
+		liste += "\n"
+	}
+	// Ein Teil der Feinde genuegt, der aus der laufenden Geschichte zuerst.
+	feinde := slices.Clone(u.feinde)
+	slices.SortStableFunc(feinde, func(a, b fraktion) int { return c.naehe(u, b) - c.naehe(u, a) })
+	gegner, namen := []fraktion{}, []string{"keiner"}
+	for _, m := range feinde {
+		if len(gegner) < 4 && !slices.Contains(namen, m.name) && c.jaeger(ctx, tools, m.id) != "" {
+			gegner, namen = append(gegner, m), append(namen, m.name)
+		}
+	}
+	tun := []string{"erkunden"}
+	if len(halte) > 0 {
+		tun = append(tun, "andocken")
+	}
+	if len(gegner) > 0 {
+		tun = append(tun, "vertreiben")
+	}
+	vorn, vornPflicht := "", ""
+	if !weiter { // erst wissen, worauf es hinauslaeuft, dann erzaehlen
+		vorn, vornPflicht = `"geheim":{"type":"string"},`, `"geheim",`
+	}
+	// Die Reihenfolge zaehlt: Das Modell schreibt die Felder, wie sie hier stehen.
+	form := json.RawMessage(fmt.Sprintf(`{"type":"object","properties":{%s"anlass":{"type":"string"},"titel":{"type":"string"},"schritte":{"type":"array","minItems":1,"maxItems":%d,"items":{"type":"object","properties":{"tun":{"type":"string","enum":%s},"wo":{"type":"string","enum":%s},"gegner":{"type":"string","enum":%s},"anzahl":{"type":"integer","minimum":0,"maximum":3}},"required":["tun","wo","gegner","anzahl"]}},"ende":{"type":"boolean"}},"required":[%s"anlass","titel","schritte","ende"]}`,
+		vorn, entwurfSchritte, alsJSON(tun), alsJSON(ortsnamen), alsJSON(namen), vornPflicht))
+
+	spieler := c.erz.nameDesSpielers()
+	frage := c.t("Figur: %s.", f.kurz(130)) + "\n" + c.t("Sektoren und Stationen:") + "\n" + liste
+	if len(gegner) > 0 {
+		frage += c.t("Gegner: %s.", strings.Join(namen[1:], ", ")) + "\n"
+	}
+	var neues []string
+	for _, n := range u.neues {
+		if _, da := c.ortDerNachricht(n, orte); da && len(neues) < 3 && !slices.Contains(r.benutzt, n) && !reNichtJagen.MatchString(n) {
+			neues = append(neues, n)
+		}
+	}
+	if len(neues) > 0 {
+		frage += c.t("Nachrichten aus der Gegend: %s", strings.Join(neues, " ")) + "\n"
+	}
+	if weiter {
+		if r.faden.geheim != "" {
+			frage += c.t("geheim, das weiß nur der Erzähler: %s", r.faden.geheim) + "\n"
+		}
+		for i, t := range r.faden.bisher {
+			if i < len(r.faden.anlaesse) {
+				frage += c.t("Die Figur erzählte: %s", r.faden.anlaesse[i]) + "\n"
+			}
+			frage += c.t("Bisher: %s hat geholfen, %s.", spieler, t) + "\n"
+		}
+		frage += c.t("Erfinde, wie diese Geschichte weitergeht. Der neue Anlass bringt ein Stück vom Geheimnis ans Licht. ende ist true, wenn sie mit diesem Auftrag zu Ende geht.")
+		if r.faden.geschafft >= fadenHoechstens-1 {
+			frage += " " + c.t("Jetzt muss sie enden.")
+		}
+	} else {
+		frage += c.t("Erfinde den Anfang einer neuen Geschichte. ende ist false.")
+		if len(r.benutzt) > 0 {
+			frage += " " + c.t("Nicht schon wieder: %s", r.benutzt[len(r.benutzt)-1])
+		}
+	}
+	if art := map[string]string{"erkundung": "erkunden", "bote": "andocken", "jagd": "vertreiben"}[r.letzte]; art != "" && len(tun) > 1 {
+		frage += " " + c.t("Der letzte Auftrag war %s, jetzt ist etwas anderes dran, zum Beispiel %s.", art, strings.Join(slices.DeleteFunc(slices.Clone(tun), func(t string) bool { return t == art }), c.t(" oder ")))
+	}
+	tatsachen := liste + " " + strings.Join(namen, " ") + " " + strings.Join(neues, " ") + " " + strings.Join(r.bisher(), " ")
+	hinweis := ""
+	for versuch := range 2 {
+		var e entwurf
+		problem := c.t("Das war unvollständig.")
+		if json.Unmarshal([]byte(c.kurzeAnfrage(ctx, "auftragsidee", c.regieAnweisung(spieler), frage+hinweis, form, 400)), &e) == nil {
+			var p *auftragsplan
+			if p, problem = c.baue(ctx, tools, f, e, orte, halte, gegner, tatsachen); problem == "" && versuch == 0 && reVage.MatchString(e.Anlass) {
+				problem = c.t("Der Anlass ist zu vage. Sag, wer was getan hat.")
+			}
+			if problem == "" {
+				p.geheim = c.pruefeGeheim(e.Geheim, tatsachen)
+				for _, n := range neues {
+					if strings.Contains(n, p.ziel.name) {
+						p.quelle = append(p.quelle, n)
+					}
+				}
+				p.schluss = weiter && (e.Ende && r.faden.geschafft >= 2 || r.faden.geschafft >= fadenHoechstens-1)
+				return p
+			}
+		}
+		c.protokoll("info", kurzText(problem, 200))
+		hinweis = "\n" + c.t("Verbessere: %s", problem)
+	}
+	return nil
+}
+
+// pruefeGeheim nimmt das Geheimnis der Geschichte nur, wenn sie es einloesen kann.
+func (c *Controller) pruefeGeheim(g, tatsachen string) string {
+	g = strings.TrimSpace(g)
+	if n := len([]rune(g)); n < 15 || n > 260 || reHonorar.MatchString(g) || reNichtDa.MatchString(g) || c.fremderOrt(g, tatsachen) != "" {
+		return ""
+	}
+	return g
+}
+
+func alsJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// naehe: je hoeher, desto eher passt ein Gegner in die Geschichte.
+func (c *Controller) naehe(u umschau, m fraktion) int {
+	n := 0
+	if g := c.erz.regie.faden; g != nil && g.feind.id == m.id {
+		n += 4
+	}
+	if slices.ContainsFunc(u.neues, func(z string) bool { return nenntMacht(z, m) }) {
+		n += 2
+	}
+	if strings.Contains(strings.ToLower(m.art), "pirat") {
+		n++
+	}
+	return n
+}
+
+func (c *Controller) regieAnweisung(spieler string) string {
+	arten := []string{
+		"- erkunden: in einen Sektor fliegen und sich umsehen\n",
+		"- andocken: eine Station besuchen, zum Beispiel um eine Nachricht, eine Warnung oder einen Bericht zu bringen\n",
+		"- vertreiben: ein bis drei feindliche Jäger in einem Sektor bekämpfen, mit gegner und anzahl. Bei den anderen Schritten ist gegner „keiner“ und anzahl 0.\n",
+	}
+	// Kleine Modelle arbeiten eine Liste gern von oben ab. Darum wandert der Anfang.
+	d := c.erz.regie.runde % len(arten)
+	arten = append(arten[d:], arten[:d]...)
+	sprache := c.spielerSprache()
+	if strings.HasPrefix(strings.ToLower(sprache), "german") {
+		sprache = "Deutsch"
+	}
+	return "Du bist der Erzähler eines Weltraumspiels und erfindest Aufträge für den Piloten " + spieler + ". Die Figur gibt " + spieler + " den Auftrag.\n" +
+		"geheim: nur am Anfang, ein Satz, was wirklich dahintersteckt: welcher der genannten Gegner oder welche Person welchen Plan verfolgt. Die Figur weiß das noch nicht.\n" +
+		"anlass: ein bis zwei kurze Sätze, was gerade geschehen ist und warum es wichtig ist, aus Sicht der Figur. Sag genau, wer was getan hat, statt von Aktivität, Daten oder Lage zu reden. Es soll neugierig machen und zu den Schritten passen.\n" +
+		"titel: zwei bis vier Wörter.\n" +
+		"schritte, in der Reihenfolge, in der " + spieler + " sie fliegt. Oft genügt einer, selten sind es mehr als zwei, und jeder muss zum Anlass passen. Nicht jeder Auftrag ist ein Kampf.\n" +
+		strings.Join(arten, "") +
+		"Der Anlass nennt den Ort, an den es geht, und was dort los ist. Er baut auf dem auf, was unter Nachrichten oder Bisher steht.\n" +
+		"Mehr gibt es nicht: keine Wracks, Frachter, Fracht, Notrufe oder verschwundenen Leute, denn die findet der Spieler dort nicht. Keine Bezahlung.\n" +
+		"Nichts Sexuelles, keine echten Personen, keine Hetze. Sprache: " + sprache + ".\n"
+}
+
+// baue uebersetzt den Entwurf in Schritte des Spiels, oder sagt, was nicht geht.
+func (c *Controller) baue(ctx context.Context, tools []mcp.Tool, f *figur, e entwurf, orte []sektor, haefen []hafen, gegner []fraktion, tatsachen string) (*auftragsplan, string) {
+	anlass := strings.TrimSpace(e.Anlass)
+	switch n := len([]rune(anlass)); {
+	case n < 20:
+		return nil, c.t("Der Anlass fehlt.")
+	case n > 260:
+		return nil, c.t("Der Anlass ist zu lang, höchstens zwei kurze Sätze.")
+	case reHonorar.MatchString(anlass):
+		return nil, c.t("Sprich nicht über Bezahlung.")
+	}
+	if w := reNichtDa.FindString(anlass); w != "" && !strings.Contains(strings.ToLower(tatsachen), strings.ToLower(w)) {
+		return nil, c.t("„%s“ kommt im Spiel dort nicht vor.", w)
+	}
+	if o := c.fremderOrt(anlass, tatsachen); o != "" {
+		return nil, c.t("%s hat damit nichts zu tun.", o)
+	}
+	for _, z := range reZahlwort.FindAllString(anlass, -1) {
+		if !slices.Contains(reZahlwort.FindAllString(tatsachen, -1), z) {
+			return nil, c.t("Erfinde keine Zahlen.")
+		}
+	}
+	p := &auftragsplan{anlass: anlass, lohn: 3000}
+	var taten []string
+	zuletzt, hier := -1.0, -1.0 // wohin der letzte Schritt fuehrte, wo der Spieler jetzt ist
+	if h := c.erz.missionen.hier; h != nil {
+		hier = *h
+		zuletzt = hier
+	}
+	vorher := baustein{}
+	etwas := false // ein Schritt, fuer den man wirklich etwas tun muss
+	for i, s := range e.Schritte {
+		if i >= entwurfSchritte || s.Tun == vorher.Tun && s.Wo == vorher.Wo && s.Gegner == vorher.Gegner && s.Tun != "vertreiben" {
+			continue
+		}
+		vorher = s
+		var ort sektor
+		var h *hafen
+		if j := slices.IndexFunc(haefen, func(h hafen) bool { return h.name == s.Wo }); j >= 0 {
+			h, ort = &haefen[j], haefen[j].in
+		} else if j := slices.IndexFunc(orte, func(o sektor) bool { return o.name == s.Wo }); j >= 0 {
+			ort = orte[j]
+		} else {
+			return nil, c.t("Den Ort „%s“ gibt es nicht.", s.Wo)
+		}
+		hin := map[string]any{"goto": map[string]any{"sector": ort.id}, "text": c.t("Flieg nach %s", ort.name)}
+		if ort.id != zuletzt {
+			p.schritte = append(p.schritte, hin)
+			p.lohn += 2000 + 1000*float64(ort.spruen)
+		}
+		if p.ziel.name == "" || p.ziel.id == hier {
+			p.ziel = ort
+		}
+		switch s.Tun {
+		case "andocken":
+			if h == nil { // das Modell nannte nur den Sektor
+				if j := slices.IndexFunc(haefen, func(h hafen) bool { return h.in.id == ort.id }); j >= 0 {
+					h = &haefen[j]
+				} else {
+					return nil, c.t("Im Sektor %s gibt es keine Station zum Andocken.", ort.name)
+				}
+			}
+			if h.id == c.erz.missionen.dock && len(taten) == 0 {
+				continue // dort ist der Spieler schon
+			}
+			p.schritte = append(p.schritte, map[string]any{"dock": h.id, "text": c.t("Dock an der Station %s an", h.name)})
+			p.station, p.art, etwas = h.name, "bote", true
+			taten = append(taten, c.t("an der Station %s anzudocken", h.name))
+		case "vertreiben":
+			j := slices.IndexFunc(gegner, func(m fraktion) bool { return m.name == s.Gegner })
+			if j < 0 {
+				return nil, c.t("Bei vertreiben fehlt der Gegner.")
+			}
+			zahl := min(max(s.Anzahl, 1), 3)
+			p.schritte = append(p.schritte, map[string]any{"destroy": map[string]any{"faction": gegner[j].id, "class": c.jaeger(ctx, tools, gegner[j].id), "count": float64(zahl), "sector": ort.id}, "text": c.t("Gegner: Jäger von %s", gegner[j].name)})
+			p.feind, p.art, etwas = gegner[j], "jagd", true
+			p.lohn += 7000 * float64(zahl)
+			taten = append(taten, c.t([]string{"im Sektor %s einen Jäger von %s zu vertreiben", "im Sektor %s zwei Jäger von %s zu vertreiben", "im Sektor %s drei Jäger von %s zu vertreiben"}[zahl-1], ort.name, gegner[j].name))
+		default:
+			if len(p.schritte) == 0 {
+				continue // dort ist der Spieler schon, das waere kein Ziel
+			}
+			p.schritte = append(p.schritte, map[string]any{"wait": float64(erkundungsDauer), "text": c.t("Sieh dich in %s um", ort.name)})
+			p.art = "erkundung"
+			etwas = etwas || ort.id != hier
+			if !slices.ContainsFunc(e.Schritte, func(b baustein) bool { // der Kampf oder die Station dort sagt schon genug
+				return b.Tun != s.Tun && (b.Wo == ort.name || slices.ContainsFunc(haefen, func(h hafen) bool { return h.name == b.Wo && h.in.id == ort.id }))
+			}) {
+				taten = append(taten, c.t("sich im Sektor %s umzusehen", ort.name))
+			}
+		}
+		zuletzt = ort.id
+	}
+	if !etwas {
+		return nil, c.t("Der Auftrag führt nirgends hin. Nimm einen anderen Sektor.")
+	}
+	p.tun = strings.Join(taten, c.t(" und dann "))
+	if p.station == "" {
+		p.schritte = append(p.schritte, c.zurueck(f)...)
+	}
+	p.titel = c.pruefeTitel(e.Titel, p, tatsachen)
+	return p, ""
+}
+
+// pruefeTitel nimmt den Titel des Modells, wenn er einer ist.
+func (c *Controller) pruefeTitel(t string, p *auftragsplan, tatsachen string) string {
+	t = strings.Trim(strings.TrimSpace(t), " .„“\"")
+	if n := len(strings.Fields(t)); n >= 2 && n <= 6 && len([]rune(t)) <= 48 && !strings.ContainsAny(t, "{}[]:") && !reHonorar.MatchString(t) && !reNichtDa.MatchString(t) && !reZahlwort.MatchString(t) && c.fremderOrt(t, tatsachen) == "" {
+		return t
+	}
+	return c.t("Einsatz in %s", p.ziel.name)
+}
+
+// haefen nennt, wo man in einem Sektor andocken darf.
+func (c *Controller) haefen(ctx context.Context, tools []mcp.Tool, s sektor) []hafen {
+	doc := c.sieh(ctx, tools, map[string]any{"what": "sector", "id": fmt.Sprint(s.id)})
+	innen, _ := doc["sector"].(map[string]any)
+	var out []hafen
+	for _, el := range alsListe(innen["stations"]) {
+		m, _ := el.(map[string]any)
+		id, ok := zahl(m["id"])
+		name := textFeld(m, "name")
+		if ok && name != "" && textFeld(m, "stance") != "hostile" {
+			c.erz.missionen.merkeOrt("station", name, id)
+			out = append(out, hafen{id, name, s})
+		}
+	}
+	return out
+}

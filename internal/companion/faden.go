@@ -26,6 +26,8 @@ type faden struct {
 	ort       sektor
 	feind     fraktion // leer: eine friedliche Geschichte
 	station   string   // wohin zuletzt eine Nachricht ging
+	geheim    string   // was wirklich dahintersteckt, vom Modell erfunden, erfaehrt der Spieler erst nach und nach
+	anlaesse  []string // was die Figur zu den letzten Auftraegen erzaehlt hat
 	bisher    []string // was der Spieler geschafft hat, als Nebensatz mit „zu“
 }
 
@@ -204,12 +206,13 @@ func (c *Controller) knuepfe(f *figur, p *auftragsplan, weiter bool) {
 	r := &c.erz.regie
 	r.imFaden = weiter || r.faden == nil
 	if r.faden == nil {
-		r.faden = &faden{geber: f.schluessel, ort: p.ziel, feind: p.feind}
+		r.faden = &faden{geber: f.schluessel, ort: p.ziel, feind: p.feind, geheim: p.geheim}
 	}
 	if !r.imFaden {
 		return // ein einzelner Auftrag von jemand anderem, die Geschichte wartet
 	}
 	r.faden.art, r.faden.schluss = p.art, p.schluss
+	r.faden.anlaesse = append(r.faden.anlaesse, p.anlass)
 	if p.station != "" {
 		r.faden.station = p.station
 	}

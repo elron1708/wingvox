@@ -23,6 +23,7 @@ type gefuehrteRegie struct {
 	benutzt  []string // Nachrichten, aus denen schon ein Auftrag wurde
 	ziele    []string // die letzten Ziele, damit es nicht zweimal dorthin geht
 	runde    int
+	letzte   string // erkundung, bote oder jagd: die Art des letzten Auftrags
 	dank     int
 	geber    string // wer den laufenden Auftrag gab
 	worum    string // was zu tun ist, in einem Satz
@@ -62,7 +63,9 @@ type auftragsplan struct {
 	art      string // jagd, bote, erkundung
 	feind    fraktion
 	station  string
-	schluss  bool // damit endet die Geschichte
+	quelle   []string // Nachrichten, die das Modell dazu kannte
+	geheim   string   // siehe faden
+	schluss  bool     // damit endet die Geschichte
 }
 
 var (
@@ -72,7 +75,7 @@ var (
 	reNichtJagen = regexp.MustCompile(`(?i)zerstört|destroyed|erobert|conquer|captured|verloren|\blost\b|GROSSE|great rift|nest\b|hive\b|großkampf|capital ship|kriegshalle|war hall|schmiede|forge\b|erwartet|expected|eröffnet|opened in`)
 	reZahlwort   = regexp.MustCompile(`\d+`)
 	reEinzeln    = regexp.MustCompile(`(?i)einzeln|\bein \S*Späher|\b1 schiff|\(1\)|\bsingle\b|\ba \S* ?scout|\b1 ship`)
-	reHonorar    = regexp.MustCompile(`(?i)credits?\b|belohnung|reward|lohn\b`)
+	reHonorar    = regexp.MustCompile(`(?i)credits?\b|belohnung|bezahl\w*|reward|payment|lohn\b`)
 )
 
 // fuehreRegie bietet einen Auftrag an oder reagiert auf sein Ende. true: Damit ist
@@ -180,8 +183,9 @@ func (c *Controller) bietePlanAn(ctx context.Context, tools []mcp.Tool, f *figur
 	c.knuepfe(f, plan, weiter)
 	r.ziele = append(r.ziele, plan.ziel.name)
 	r.ziele = r.ziele[max(0, len(r.ziele)-3):]
-	r.benutzt = append(r.benutzt, plan.anlass)
+	r.benutzt = append(append(r.benutzt, plan.quelle...), plan.anlass)
 	r.runde++
+	r.letzte = plan.art
 	return true
 }
 
@@ -295,12 +299,19 @@ func (c *Controller) planeAuftrag(ctx context.Context, tools []mcp.Tool, f *figu
 		case g.geschafft == 0: // nie angenommen
 			r.faden = nil
 		case g.geber == f.schluessel:
-			if p := c.waehle(ctx, f, c.fortsetzungen(ctx, tools, f, u), true); p != nil {
+			p := c.entwerfe(ctx, tools, f, u, true)
+			if p == nil { // zur Reserve aus dem, was sicher geht
+				p = c.waehle(ctx, f, c.fortsetzungen(ctx, tools, f, u), true)
+			}
+			if p != nil {
 				p.titel = c.t("%s Teil %d", p.titel, g.geschafft+1)
 				return p, true
 			}
 			r.faden = nil
 		}
+	}
+	if p := c.entwerfe(ctx, tools, f, u, false); p != nil {
+		return p, false
 	}
 	return c.waehle(ctx, f, c.anfaenge(ctx, tools, f, u), false), false
 }
@@ -449,16 +460,8 @@ func (c *Controller) umsehen(s sektor) []any {
 
 // botengang fuehrt zu einer echten Station im Nachbarsektor.
 func (c *Controller) botengang(ctx context.Context, tools []mcp.Tool, s sektor) *auftragsplan {
-	doc := c.sieh(ctx, tools, map[string]any{"what": "sector", "id": fmt.Sprint(s.id)})
-	innen, _ := doc["sector"].(map[string]any)
-	for _, el := range alsListe(innen["stations"]) {
-		m, _ := el.(map[string]any)
-		id, ok := zahl(m["id"])
-		name := textFeld(m, "name")
-		if !ok || name == "" || textFeld(m, "stance") == "hostile" {
-			continue
-		}
-		c.erz.missionen.merkeOrt("station", name, id)
+	for _, h := range c.haefen(ctx, tools, s) {
+		id, name := h.id, h.name
 		return &auftragsplan{art: "bote", station: name, titel: c.t("Nachricht für %s", name), ziel: s, anlass: c.t("Eine eilige Nachricht muss zur Station %s im Sektor %s, aber niemand fliegt dorthin.", name, s.name),
 			tun: c.t("die Nachricht zur Station %s im Sektor %s zu bringen und dort anzudocken", name, s.name), lohn: 4000 + 3000*float64(s.spruen),
 			schritte: []any{map[string]any{"goto": map[string]any{"sector": s.id}, "text": c.t("Flieg nach %s", s.name)},
@@ -526,7 +529,7 @@ var (
 		"Sie sagt, dass sie dafür sonst niemanden hat.",
 	}
 	ahnungen = []string{
-		"Sie fragt sich laut, was wirklich dahintersteckt.",
+		"Sie glaubt, dass mehr dahintersteckt.",
 		"Irgendetwas kommt ihr an der Sache noch seltsam vor.",
 		"Sie will weiter die Ohren offen halten.",
 		"Sie traut der Ruhe noch nicht.",
@@ -692,6 +695,8 @@ func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[s
 			return c.t("Die Rede ist zu kurz.")
 		case reHonorar.MatchString(rede):
 			return c.t("Sprich nicht über Bezahlung.")
+		case strings.Contains(rede, "?"):
+			return c.t("Die Figur fragt jetzt nichts.")
 		case reHilfeVersprochen.MatchString(rede):
 			return c.t("Die Figur kann keine Schiffe schicken.")
 		case f.hatGesagt(rede):
