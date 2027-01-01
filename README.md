@@ -59,6 +59,11 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Antworten aus den Spieldaten:** Gewinn je Schiff, Schiffe im Bau und die nächste Station für Raketen, soweit das Spiel die Daten liefert.
 - **Dauerbefehl bei Angriff:** „Wenn ihr angegriffen werdet, immer fliehen“ gilt, bis du es änderst oder Wingvox neu startest.
 - **Storyteller hält Versprechen:** Versprochene Ziele trägt Wingvox auf dem Bildschirm ein. Kündigt eine Figur Schiffe an, müssen sie auch kommen, sonst entfällt die Ankündigung.
+- **Aufträge des Storytellers nur mit deinem Ja:** Die Figur, von der ein Auftrag kommt, bietet ihn dir erst an. Er beginnt, wenn du „Annehmen“ wählst.
+- **Aufträge mit Ziel:** Jeder Schritt eines neuen Storyteller-Auftrags bekommt einen Ort für die Autoroute. Hängt ein Auftrag an einem Schritt ohne Ort, schließt Wingvox den Schritt nach etwa zwei Minuten ab.
+- **Weniger Funk ohne Inhalt:** Figuren schreiben nicht mehr mehrmals hintereinander dasselbe, und Begleiter auf dem eigenen PC melden nicht mehr jede einzelne Fracht.
+- **Händler und Miner fliehen früher:** Meldet das Spiel bewaffnete Feinde, schickt die KI auf dem eigenen PC unbewaffnete Schiffe sofort in Sicherheit und sagt dir, wer dort ist.
+- **Nach dem Laden wieder verbunden:** Lädst du einen Spielstand, verbinden sich alle Begleiter von selbst neu.
 - **Storyteller auf dem eigenen PC, ohne Schlüssel:** Auf der Seite „KI“ als eigene Auswahl für sehr große Grafikkarten. Der Download ist etwa 19 GB groß. Auf einer echten Grafikkarte noch nicht getestet.
 - **Download von Ollama bricht nicht mehr nach 20 Minuten ab:** Reißt die Verbindung, geht es an derselben Stelle weiter.
 - **Freie Sätze besser verstanden:** Das betrifft die KI auf dem eigenen PC, vor allem Befehle an alle Schiffe und Befehle ohne genaue Worte.
@@ -76,6 +81,11 @@ Getestet ohne Grafikkarte und ohne Spiel (Stand 1.1.2027). Der Download ist etwa
 - **Answers from the game data:** profit per ship, ships being built and the nearest station for missiles, as far as the game provides the data.
 - **Standing order under attack:** “If you are attacked, always flee” holds until you change it or restart Wingvox.
 - **The storyteller keeps promises:** Wingvox marks promised destinations on the screen. If a character announces ships, they have to come, otherwise the announcement is dropped.
+- **Storyteller missions only with your yes:** the character a mission comes from offers it to you first. It begins when you choose “Accept”.
+- **Missions with a destination:** every step of a new storyteller mission gets a place for the auto route. If a mission is stuck on a step without a place, Wingvox completes that step after about two minutes.
+- **Less empty radio:** characters no longer write the same thing several times in a row, and companions on your own PC no longer report every single cargo run.
+- **Traders and miners flee earlier:** when the game reports armed enemies, the AI on your own PC sends unarmed ships to safety at once and tells you who is there.
+- **Connected again after loading:** when you load a savegame, all companions reconnect by themselves.
 - **Storyteller on your own PC, without a key:** a separate choice on the “AI” page for very large graphics cards. The download is about 19 GB. Not yet tested on a real graphics card.
 - **The Ollama download no longer stops after 20 minutes:** if the connection drops, it continues where it left off.
 - **Free speech understood better:** this concerns the AI on your own PC, above all orders to all ships and loosely worded orders.

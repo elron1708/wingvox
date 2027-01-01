@@ -294,6 +294,7 @@ var englisch = map[string]string{
 	"Den Auftrag „%s“ hast du abgebrochen.":                 "You called off the mission “%s”.",
 	"%s ist voll und steht still. Sag einfach „verkaufen“.": "%s is full and not moving. Just say “sell”.",
 	"Diese Nachricht ging nicht hinaus: Der Spieler bekam gerade erst eine, und seitdem ist nichts Neues geschehen. Lass stattdessen etwas geschehen, zum Beispiel mit spawn, guide oder mission, oder warte mit wait.": "This message was not sent: the player just received one, and nothing new has happened since. Make something happen instead, for example with spawn, guide or mission, or wait with wait.",
+	"Du musst nicht ankommen, nur höchstens %d km entfernt bleiben, noch etwa %d Minuten.":                                                                                                                              "You don't have to reach it, just stay within %d km, for about %d more minutes.",
 	"Auftragsangebot": "Mission offer",
 	"Annehmen":        "Accept",
 	"Ablehnen":        "Decline",

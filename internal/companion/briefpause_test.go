@@ -33,3 +33,11 @@ func TestBriefNenntDieFigur(t *testing.T) {
 		}
 	}
 }
+
+func TestEskorteErklaertDasZiel(t *testing.T) {
+	c := &Controller{}
+	c.sprache = "de"
+	ev := map[string]any{"changed": []any{"mission 7 (Transporter nach Varna): Transporter eskortieren: 0:06 / 7:48 (innerhalb von 8 km bleiben) - flown by the player (was: Bei Varna zum Transporter stoßen (innerhalb von 3 km) - flown by the player)"}}
+	text, _ := c.aenderung(ev, func(string) bool { return true }, time.Now())
+	nennt(t, text, "Transporter eskortieren", "höchstens 8 km", "noch etwa 8 Minuten")
+}
