@@ -46,8 +46,11 @@ type hafen struct {
 // reVage: Damit ist nichts erzaehlt. Beim ersten Versuch soll es genauer werden.
 var reVage = regexp.MustCompile(`(?i)aktivität|\bdaten\b|stabilität|\blage\b|activity|\bdata\b|stability`)
 
+// reAnzahl: „Brut-Schwarm (2)“ steht so in den Nachrichten, spricht aber niemand.
+var reAnzahl = regexp.MustCompile(`\s*\(\d+\)`)
+
 // So etwas kann der Spieler dort nicht finden, Wingvox stellt es nicht hin.
-var reNichtDa = regexp.MustCompile(`(?i)\b(?:wracks?|frachter\w*|konvois?|schätze?|container|kisten?|artefakt\w*|geiseln?|gefangene\w*|überlebende\w*|signal\w*|anomalie\w*|notruf\w*|bergen|sammel\w*|abhol\w*|wreck\w*|freighters?|convoy|treasure|hostages?|survivors?|distress)\b`)
+var reNichtDa = regexp.MustCompile(`(?i)\b(?:wracks?|frachter\w*|konvois?|schätze?|container|sendung\w*|lieferung\w*|pakete?|kisten?|artefakt\w*|geiseln?|gefangene\w*|überlebende\w*|signal\w*|anomalie\w*|notruf\w*|bergen|sammel\w*|abhol\w*|wreck\w*|freighters?|convoy|treasure|hostages?|survivors?|distress)\b`)
 
 // entwerfe laesst das Modell den naechsten Auftrag erfinden. nil: Zweimal kam
 // nichts, das man fliegen kann.
@@ -125,8 +128,8 @@ func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u
 	}
 	var neues []string
 	for _, n := range u.neues {
-		if _, da := c.ortDerNachricht(n, orte); da && len(neues) < 3 && !slices.Contains(r.benutzt, n) && !reNichtJagen.MatchString(n) {
-			neues = append(neues, n)
+		if _, da := c.ortDerNachricht(n, orte); da && len(neues) < 3 && !slices.Contains(r.benutzt, n) && !slices.Contains(r.benutzt, reAnzahl.ReplaceAllString(n, "")) && !reNichtJagen.MatchString(n) {
+			neues = append(neues, reAnzahl.ReplaceAllString(n, ""))
 		}
 	}
 	if len(neues) > 0 {
@@ -237,7 +240,7 @@ func (c *Controller) regieAnweisung(spieler string) string {
 
 // baue uebersetzt den Entwurf in Schritte des Spiels, oder sagt, was nicht geht.
 func (c *Controller) baue(ctx context.Context, tools []mcp.Tool, f *figur, e entwurf, orte []sektor, haefen []hafen, gegner []fraktion, tatsachen string) (*auftragsplan, string) {
-	anlass := strings.TrimSpace(e.Anlass)
+	anlass := strings.TrimSpace(reAnzahl.ReplaceAllString(e.Anlass, ""))
 	switch n := len([]rune(anlass)); {
 	case n < 20:
 		return nil, c.t("Der Anlass fehlt.")

@@ -323,7 +323,7 @@ func (c *Controller) anfaenge(ctx context.Context, tools []mcp.Tool, f *figur, u
 	var out []*auftragsplan
 	nah := slices.DeleteFunc(slices.Clone(u.gegend), func(s sektor) bool { return slices.Contains(r.ziele, s.name) })
 	for _, n := range u.neues {
-		if len(out) >= 2 || slices.Contains(r.benutzt, n) || reNichtJagen.MatchString(n) {
+		if len(out) >= 2 || slices.Contains(r.benutzt, n) || slices.Contains(r.benutzt, reAnzahl.ReplaceAllString(n, "")) || reNichtJagen.MatchString(n) {
 			continue
 		}
 		s, da := c.ortDerNachricht(n, nah)
@@ -653,6 +653,8 @@ func (c *Controller) fremderOrt(text, tatsachen string) string {
 	return ""
 }
 
+var reAuftragsrede = regexp.MustCompile(`(?i)\baufträge?n?\b|\bauftrags?\b|\b(?:missions?|jobs?)\b`)
+
 var reFragesatz = regexp.MustCompile(`[^.!?]*\?+["“]?\s*`)
 
 // ohneFragen laesst beim Dank Saetze wie „Aber was war das eigentlich?“ weg.
@@ -699,7 +701,7 @@ func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[s
 		return false
 	}
 	rede := c.frischeRede(ctx, "auftragsende", c.t("Figur: %s.", f.kurz(130))+"\n"+stand+"\n"+
-		c.t("Aufgabe: %s Kein neuer Auftrag, keine Bezahlung. Höchstens zwei kurze Sätze.", aufgabe), tatsachen, func(rede string) string {
+		c.t("Aufgabe: %s Sie erwähnt weder Aufträge noch Bezahlung und fragt nichts. Höchstens zwei kurze Sätze.", aufgabe), tatsachen, func(rede string) string {
 		switch {
 		case len([]rune(rede)) < 8:
 			return c.t("Die Rede ist zu kurz.")
@@ -709,6 +711,8 @@ func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[s
 			return c.t("Die Figur fragt jetzt nichts.")
 		case reHilfeVersprochen.MatchString(rede):
 			return c.t("Die Figur kann keine Schiffe schicken.")
+		case reAuftragsrede.MatchString(ohneFragen(rede)):
+			return c.t("Sprich nicht von Aufträgen.")
 		case f.hatGesagt(rede):
 			return c.t("Das hat sie schon gesagt.")
 		}
