@@ -599,6 +599,11 @@ func (c *Controller) frischeRede(ctx context.Context, zweck, frage, tatsachen st
 }
 
 func (c *Controller) pruefeRede(f *figur, p *auftragsplan, tatsachen, rede string) string {
+	for _, o := range []string{p.ziel.name, p.station} {
+		if o != "" && regexp.MustCompile(`(?i)\b(?:hier|here) (?:auf|in|an|bei|im|at|on) (?:der |dem |the )?(?:station |sektor |sector )?`+regexp.QuoteMeta(o)).MatchString(rede) {
+			return c.t("Die Figur ist selbst nicht in %s.", o)
+		}
+	}
 	n := len([]rune(rede))
 	switch {
 	case n < 25:
@@ -648,6 +653,11 @@ func (c *Controller) fremderOrt(text, tatsachen string) string {
 	return ""
 }
 
+var reFragesatz = regexp.MustCompile(`[^.!?]*\?+["“]?\s*`)
+
+// ohneFragen laesst beim Dank Saetze wie „Aber was war das eigentlich?“ weg.
+func ohneFragen(rede string) string { return strings.TrimSpace(reFragesatz.ReplaceAllString(rede, "")) }
+
 // nachAuftrag: Wer den Auftrag gab, meldet sich, wenn er vorbei ist.
 func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[string]any) bool {
 	r := &c.erz.regie
@@ -695,7 +705,7 @@ func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[s
 			return c.t("Die Rede ist zu kurz.")
 		case reHonorar.MatchString(rede):
 			return c.t("Sprich nicht über Bezahlung.")
-		case strings.Contains(rede, "?"):
+		case len([]rune(ohneFragen(rede))) < 8:
 			return c.t("Die Figur fragt jetzt nichts.")
 		case reHilfeVersprochen.MatchString(rede):
 			return c.t("Die Figur kann keine Schiffe schicken.")
@@ -707,6 +717,7 @@ func (c *Controller) nachAuftrag(ctx context.Context, tools []mcp.Tool, ev map[s
 		}
 		return ""
 	})
+	rede = ohneFragen(rede)
 	if rede == "" {
 		return false
 	}

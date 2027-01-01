@@ -44,3 +44,15 @@ func TestEntwurfWirdFliegbar(t *testing.T) {
 		}
 	}
 }
+
+func TestDankOhneFragen(t *testing.T) {
+	for rede, soll := range map[string]string{
+		"Danke, das ist erledigt. Aber was war das eigentlich?": "Danke, das ist erledigt.",
+		"Ist das alles? Danke dir.":                             "Danke dir.",
+		"Gut gemacht.":                                          "Gut gemacht.",
+	} {
+		if ist := ohneFragen(rede); ist != soll {
+			t.Errorf("%q", ist)
+		}
+	}
+}

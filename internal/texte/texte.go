@@ -379,6 +379,7 @@ var englisch = map[string]string{
 	"warum: höchstens zehn Wörter.": "warum: at most ten words.",
 	" oder ":                        " or ",
 	"Der letzte Auftrag war %s, jetzt ist etwas anderes dran, zum Beispiel %s.": "The last job was %s, now it is time for something else, for example %s.",
+	"Die Figur ist selbst nicht in %s.":                                         "The character is not in %s itself.",
 	"Die Figur fragt jetzt nichts.":                                             "The character asks nothing now.",
 	"geheim, das weiß nur der Erzähler: %s":                                     "geheim, only the narrator knows: %s",
 	"Die Figur erzählte: %s":                                                    "The character said: %s",
