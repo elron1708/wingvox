@@ -11,6 +11,8 @@ import (
 	"galaxyspar/internal/mcp"
 )
 
+var marktDabei bool
+
 // flotteBei baut einen Begleiter mit Kampfschiff, Miner und Haendler.
 func flotteBei(t *testing.T, antworten map[string]string, deutungen ...string) (*Controller, *[]string, *[]string, func(string) string) {
 	t.Helper()
@@ -36,6 +38,10 @@ func flotteBei(t *testing.T, antworten map[string]string, deutungen ...string) (
 	c.SetzeKonfigurationspfad(t.TempDir() + "/config.json")
 	c.buch.lerne(`{"led_ships":[{"id":1,"name":"Miner 1","sector_name":"Varna"},{"id":2,"name":"Autohändler 1","order":"Auto-Handel","doing":"Nach Varna: kauft 59 Eis"},{"id":3,"name":"Kestrel","sector_name":"Varna","shield":40}],"player_ship":{"id":99,"name":"Tempest 1","sector_name":"Ostukar"}}`)
 	tools := []mcp.Tool{{Name: "say"}, {Name: "state"}, {Name: "map"}, spielOrderGanz, {Name: "options", Description: "about: finance, ship_orders"}}
+	if marktDabei {
+		tools = append(tools, mcp.Tool{Name: "market"})
+		tools[3].InputSchema = []byte(`{"type":"object","properties":{"order":{"type":"string"},"ship":{"type":"integer"},"station":{"type":"integer"},"ware":{"type":"string"},"amount":{"type":"integer"},"after":{"type":"boolean"}},"required":["order"]}`)
+	}
 	return c, &befehle, &gesagt, func(satz string) string {
 		vorher := len(gesagt)
 		c.frage, c.aktuelleAnfrageChat, c.lastEvent, c.gegeben, c.deut, c.sprueche = satz, true, time.Now(), nil, nil, 0

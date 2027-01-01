@@ -158,6 +158,11 @@ func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, er
 			texte = append(texte, c.t("Läuft schon.")+" "+strings.Join(laeuft, " "))
 			continue
 		}
+		voll, rest := c.leertVolle(ctx, tools, gruppe{b, "", rest})
+		if texte = append(texte, voll...); len(rest) == 0 && len(voll) > 0 {
+			texte = append(texte, laeuft...)
+			continue
+		}
 		schiffe = rest
 		gut, absagen, ok := c.gibBefehle(ctx, tools, ereignis, b, "", schiffe, i > 0)
 		if !ok {
@@ -308,7 +313,7 @@ func (c *Controller) schonDabei(g gruppe) (laeuft []string, rest []map[string]an
 	}
 	for _, s := range g.schiffe {
 		arbeit, tut := arbeitAus(textFeld(s, "order")), textFeld(s, "doing")
-		if arbeit == "" || tut == "" || reArbeitslos.MatchString(tut) || g.befehl != anDieArbeit && g.befehl != arbeit {
+		if arbeit == "" || tut == "" || reArbeitslos.MatchString(tut) || reFrachtVoll.MatchString(tut) || g.befehl != anDieArbeit && g.befehl != arbeit {
 			rest = append(rest, s)
 			continue
 		}

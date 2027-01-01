@@ -147,6 +147,12 @@ func (g *crewGroup) abgleichen(ctx context.Context, sitze []spielSitz, ok bool) 
 			dazu = append(dazu, name)
 		default:
 			delete(g.fehlte, k)
+			if g.brauchtNeuenSitz(p, snap, k, g.istFrei(sitze, name)) {
+				p.Stop() // er wartet sonst weiter auf den alten Spielstand
+				if err := p.Start(ctx); err != nil {
+					startuplog.Errorf("Crew: %s kam nach dem Laden nicht wieder dazu: %v", name, err)
+				}
+			}
 		}
 		da[k] = true
 		if !story {
@@ -192,6 +198,29 @@ func (g *crewGroup) abgleichen(ctx context.Context, sitze []spielSitz, ok bool) 
 	if g.geaendert != nil {
 		g.geaendert(dazu, weg)
 	}
+}
+
+// freiBisNeu: So oft hintereinander muss das Spiel seinen Platz als frei melden.
+const freiBisNeu = 3
+
+// brauchtNeuenSitz: Nach dem Laden eines Spielstands haelt das Spiel die Plaetze
+// wieder frei. Der eine Begleiter hoert dabei auf, der andere wartet ohne Antwort.
+func (g *crewGroup) brauchtNeuenSitz(p *companion.Controller, snap companion.Snapshot, k string, frei bool) bool {
+	if g.sitzFrei == nil {
+		g.sitzFrei = map[string]int{}
+	}
+	if !frei || snap.Laeuft && snap.Status == companion.StatusVerbinde {
+		delete(g.sitzFrei, k)
+		return false
+	}
+	if !snap.Laeuft {
+		return p.WartetAufSpielstand()
+	}
+	if g.sitzFrei[k]++; g.sitzFrei[k] < freiBisNeu {
+		return false
+	}
+	delete(g.sitzFrei, k)
+	return true
 }
 
 func (g *crewGroup) istFrei(sitze []spielSitz, name string) bool {

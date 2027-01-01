@@ -15,10 +15,11 @@ import (
 // machen danach weiter wie vorher. Die Idee stammt aus Squadron, siehe
 // THIRD-PARTY-NOTICES.md.
 type rueckkehr struct {
-	vorher   string // Befehl laut Spiel, bevor Wingvox eingriff
-	danach   string // Befehl laut Spiel, seit Wingvox eingriff
-	abzug    bool   // schwer beschaedigt abgezogen
-	gepflegt bool   // Reparatur schon versucht
+	vorher      string    // Befehl laut Spiel, bevor Wingvox eingriff
+	danach      string    // Befehl laut Spiel, seit Wingvox eingriff
+	abzug       bool      // schwer beschaedigt abgezogen
+	gepflegt    bool      // Reparatur schon versucht
+	fruehestens time.Time // vorher sind die Feinde vermutlich noch dort
 }
 
 const (
@@ -109,7 +110,7 @@ func (c *Controller) schickeZurueck(ctx context.Context, tools []mcp.Tool, jetzt
 	var weiter []string
 	for _, id := range sortierteKennungen(c.rueckkehrer) {
 		r, s := c.rueckkehrer[id], c.gefuehrtesSchiff(id)
-		if s == nil || ctx.Err() != nil {
+		if s == nil || ctx.Err() != nil || jetzt.Before(r.fruehestens) {
 			continue
 		}
 		if huelle, ok := s["hull"].(float64); r.abzug && ok && huelle < huelleEinsatzbar {
@@ -155,6 +156,8 @@ func (c *Controller) alteArbeit(s map[string]any, vorher string) map[string]any 
 	switch a := arbeitAus(vorher); {
 	case a != "":
 		args["order"] = a
+	case reHandelsfahrt.MatchString(vorher):
+		args["order"] = c.buch.gewohnteArbeit(s)
 	case reSchutzText.MatchString(vorher) && spieler != nil:
 		args["order"], args["target"] = "protect", spieler
 	case (reFolgtText.MatchString(vorher) || reImKampf.MatchString(vorher) || reOhneBefehl.MatchString(strings.TrimSpace(vorher))) && spieler != nil:

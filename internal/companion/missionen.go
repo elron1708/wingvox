@@ -46,6 +46,7 @@ var (
 	reOrtName    = regexp.MustCompile(`(?i)^(sector|sektor|station)\s*:\s*(\D.*)$`)
 	reErkunden   = regexp.MustCompile(`(?i)untersuch|erkund|scann|\bscan\b|überprüf|prüfe?\b|beobacht|auskundschaft|sieh dich|schau dich|investigat|explor|inspect|survey|observe|look around|check out`)
 	reKampfwort  = regexp.MustCompile(`(?i)zerstör|vernicht|jag[et]?\b|bekämpf|besieg|abschieß|abwehr|verhinder|destroy|kill|hunt|defeat|fight|repel`)
+	reGespraech  = regexp.MustCompile(`(?i)sprich|spreche|rede\b|reden\b|frag|verhand[el]|antwort|entscheid|überzeug|überrede|funk|talk|speak|ask\b|negotiat|answer|decid|choose|persuade|call`)
 	reWortteil   = regexp.MustCompile(`[\p{L}]{4,}`)
 	aktionsworte = []string{"note", "thread", "person", "tag", "scene", "recap", "plan", "call", "message", "news", "mission", "mission_step", "spawn", "order", "rift"}
 )
@@ -378,15 +379,20 @@ func (c *Controller) richteMission(ctx context.Context, tools []mcp.Tool, a map[
 	}
 	neu := make([]any, 0, len(schritte)+1)
 	amOrt := false
+	var letzter any // dort spielt auch ein Schritt ohne eigenen Ort
 	for _, s := range schritte {
 		for _, k := range []string{"goto", "dock"} {
 			if s[k] != nil {
 				s[k], amOrt = b.ort(s[k]), true
+				letzter = alsPlatz(k, s[k])
 			}
 		}
 		if d, ok := s["destroy"].(map[string]any); ok {
 			b.ort(d)
 			amOrt = amOrt || d["sector"] != nil || d["station"] != nil
+			if d["sector"] != nil {
+				letzter = map[string]any{"sector": d["sector"]}
+			}
 		}
 		aufgabe, istText := s["task"].(string)
 		if !istText || s["goto"] != nil || s["dock"] != nil || s["destroy"] != nil {
@@ -423,12 +429,16 @@ func (c *Controller) richteMission(ctx context.Context, tools []mcp.Tool, a map[
 		}
 		if ziel != nil {
 			neu = append(neu, map[string]any{"goto": ziel, "text": aufgabe})
-			amOrt = true
+			amOrt, letzter = true, ziel
 			b.bemerkt = append(b.bemerkt, c.t("„%s“ hat jetzt einen Schritt goto vor dem task, damit der Spieler einen Wegpunkt sieht.", titel))
 		}
-		if amOrt && reErkunden.MatchString(aufgabe) && !reKampfwort.MatchString(aufgabe) {
+		if letzter != nil {
+			s["at"] = letzter // sonst hat die Autoroute hier kein Ziel
+		}
+		if amOrt && !reKampfwort.MatchString(aufgabe) && (reErkunden.MatchString(aufgabe) || !reGespraech.MatchString(aufgabe)) {
 			// Eine Untersuchung endete nie: Der Spieler war da, und nichts geschah.
 			delete(s, "task")
+			delete(s, "at")
 			s["wait"] = float64(erkundungsDauer)
 			if textFeld(s, "text") == "" {
 				s["text"] = aufgabe
@@ -479,6 +489,7 @@ func (b *missionsbuch) inhalt(titel string) map[string]bool {
 func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map[string]any) (problem string) {
 	b := &c.erz.missionen
 	b.bemerkt = nil
+	richteAuswahl(args["actions"])
 	liste, _ := args["actions"].([]any)
 	gut := make([]any, 0, len(liste))
 	for _, el := range liste {

@@ -436,7 +436,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		roh.Orders = nil
 	}
-	if len(roh.Orders) == 0 && c.klingtNachBefehl(roh.Art) {
+	if len(roh.Orders) == 0 && (c.klingtNachBefehl(roh.Art) || roh.Art == artPlausch && !istFrage(c.frage) && !nurVerbot(c.frage) && !reIchTue.MatchString(c.frage) && reSinnSoll.MatchString(roh.Sinn)) {
 		// Kleine Modelle geben den Satz richtig wieder und lassen den Befehl weg.
 		if roh.Orders = c.fasseNach(ctx, arten, liste1, text); len(roh.Orders) > 0 {
 			roh.Art = artBefehl
@@ -646,6 +646,9 @@ Orders:
 // entscheidet das Modell.
 var reAufforderung = regexp.MustCompile(`(?i)\b(?:deck\w*|beweg\w*|rühr\w*|liegen ?lassen|stehen ?lassen|hinter ?her|mir nach|hinter mir|ran\b|los\b|ab jetzt|cover|move|behind me|after me|on me)\b`)
 
+// reSinnSoll: Im sinn steht „Soll Geld verdienen“, der Befehl fehlt.
+var reSinnSoll = regexp.MustCompile(`(?i)\b(?:soll|sollen|sollt|should|shall|wants? (?:the )?ships?)\b`)
+
 // klingtNachBefehl: kein Befehl verstanden, obwohl der Satz nach einem klingt.
 func (c *Controller) klingtNachBefehl(art string) bool {
 	if istFrage(c.frage) || nurVerbot(c.frage) || reNichts.MatchString(c.frage) || reSollenWir.MatchString(c.frage) || reWasTun.MatchString(c.frage) {
@@ -840,6 +843,20 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		}
 		return c.sprich(ctx, tools, sicher), true
 	}
+	if c.loeseNummer(time.Now()) {
+		c.deut = &deutung{sinn: c.frage, art: artPlausch}
+		return c.sprich(ctx, tools, c.t("Gut, dann ändere ich nichts.")), true
+	}
+	if c.vorgabe == nil && c.nachhaken == nil {
+		text := c.warumAntwort(time.Now())
+		if nurVertippt(c.frage) {
+			text = c.t("Bei mir kam nur „%s“ an. Was soll ich tun?", strings.TrimSpace(c.frage))
+		}
+		if text != "" {
+			c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+			return c.sprich(ctx, tools, text), true
+		}
+	}
 	ganz := c.frage
 	if reCrewWort.MatchString(ganz) && len(c.andere()) > 0 {
 		c.frischeLage(ctx, tools)
@@ -909,6 +926,10 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		return "", true
 	}
 	if d == nil || d.art == artBefehl {
+		if text := c.fragtNachNummer(time.Now()); text != "" && ctx.Err() == nil {
+			c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+			return c.sprich(ctx, tools, text), true
+		}
 		if text := c.fremderBefehl(); text != "" && ctx.Err() == nil {
 			c.deut = &deutung{sinn: c.frage, art: artPlausch}
 			return c.sprich(ctx, tools, text), true
@@ -964,12 +985,23 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 				return "", false
 			}
 		}
-		offen := false
+		offen, geleert := false, false
 		for _, g := range d.gruppen() {
 			var gut, absagen []string
 			ok := false
 			if schon, rest := c.schonDabei(g); len(schon) > 0 {
 				laeuft = append(laeuft, schon...)
+				for _, s := range g.schiffe {
+					if !enthaelt(rest, s) {
+						d.erledigt(s)
+					}
+				}
+				if g.schiffe = rest; len(rest) == 0 {
+					continue
+				}
+			}
+			if voll, rest := c.leertVolle(ctx, tools, g); len(voll) > 0 {
+				laeuft, geleert = append(laeuft, voll...), true
 				for _, s := range g.schiffe {
 					if !enthaelt(rest, s) {
 						d.erledigt(s)
@@ -1022,6 +1054,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		tatsachen = text
 		if len(fakten) == 0 && len(laeuft) > 0 {
 			// Ein laufender Befehl noch einmal wuerde die Arbeit nur unterbrechen.
+			if geleert {
+				return c.sprich(ctx, tools, text), true
+			}
 			return c.sprich(ctx, tools, c.t("Läuft schon.")+" "+text), true
 		}
 		if len(macht) == 0 && slices.ContainsFunc(d.auftraege, func(a auftrag) bool { return a.befehl == "fly_to" || a.befehl == "dock" }) {
@@ -1035,7 +1070,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			bericht = c.t("Du hast das gerade an die Schiffe weitergegeben. %s.\nDas ging nicht: %s\nMelde ihm beides in höchstens zwei kurzen Sätzen.", strings.Join(macht, "; "), strings.Join(nein, " "))
 		}
 		var spruch string
-		heikles := slices.ContainsFunc(d.gegeben, func(a auftrag) bool { return a.befehl == "retreat" })
+		heikles := slices.ContainsFunc(d.gegeben, func(a auftrag) bool { return a.befehl == "retreat" || a.befehl == "sell" })
 		if sicher := strings.Join(fakten, " "); sicher != "" && (heikles || len(nein) > 0 || lokal.FesteBestaetigung(c.model.ActiveModel())) {
 			spruch = vorgelesen(sicher)
 		} else {

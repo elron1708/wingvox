@@ -143,6 +143,11 @@ type Controller struct {
 	crew                *Crew
 	vorgabe             *deutung // vom Kollegen schon verstanden
 	lese                *lesehilfe
+	bedroht             map[string]bedrohung
+	geflohen            map[string]time.Time // vor Feinden, siehe gefahr.go
+	bleibt              map[string]time.Time // der Spieler hat es danach selbst wieder losgeschickt
+	geschehen           geschehnis
+	nummerOffen         *nummernfrage
 	nachhaken           *nachfrage // wartet auf die Antwort des Spielers
 	ortsfrage           ortsfrage
 	thema               string // worum es in der letzten Frage ging
@@ -391,6 +396,13 @@ func (c *Controller) Stop() {
 		case <-time.After(15 * time.Second):
 		}
 	}
+}
+
+// WartetAufSpielstand: Er hoerte nur auf, weil gerade kein Spielstand geladen war.
+func (c *Controller) WartetAufSpielstand() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return !c.running && c.fehler != "" && c.fehler == ohneSpielstand(c.cfg.Sprache).Titel
 }
 
 // Warte wartet bis die laufende Schleife beendet ist (fuer Tests).
@@ -746,10 +758,12 @@ func (c *Controller) schleife(ctx context.Context) error {
 
 		c.buch.lerne(ereignis)
 		c.meldeCrew()
+		c.merkeHaengende(ereignis, time.Now())
 		c.merkeRedewunsch(ereignis)
 		if IstStorytellerName(c.cfg.BegleiterName) {
 			c.erz.lerne(ereignis)
 			c.erz.missionen.merkeMissionen(ereignis)
+			c.schliesseHaengende(ctx, tools, time.Now())
 		}
 		c.klasse = c.klassifiziere(ereignis)
 		c.frage, c.gehandelt, c.gemahnt, c.gemahntSchiff, c.befohlen = "", false, false, false, nil
@@ -766,6 +780,10 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName) {
 			c.rettetSchiffe(ctx, tools, ereignis, jetzt)
 			c.fliehtVorBeschuss(ctx, tools, ereignis, jetzt)
+			c.merkeVerluste(ereignis, jetzt)
+			if !c.aktuelleAnfrageChat && c.reagiertAufBedrohung(ctx, tools, ereignis, jetzt) {
+				continue
+			}
 			c.pruefeRueckrufe(ctx, tools, ereignis, jetzt)
 			c.schickeZurueck(ctx, tools, jetzt)
 			c.fliegeAuftraege(ctx, tools, jetzt)
@@ -798,12 +816,6 @@ func (c *Controller) schleife(ctx context.Context) error {
 			if c.klasse == klasseKollege && !c.angesprochen(ereignis) {
 				continue // sonst antworten sich zwei Begleiter endlos
 			}
-		}
-		if gefuehrt && !c.aktuelleAnfrageChat && c.crew != nil && nurBedrohung(ereignis) {
-			if c.crew.kurzVorher(crewFeinde, feindeGesagt, jetzt) {
-				continue // die Warnung kam gerade, auch vom anderen Begleiter
-			}
-			c.crew.merke(crewFeinde, c.cfg.BegleiterName, jetzt)
 		}
 		if !darf {
 			c.merkeAusgelassen(c.klasse, ereignis)

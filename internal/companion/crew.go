@@ -18,6 +18,7 @@ import (
 // Schiffe fuehrt und wer einen offenen Funkspruch beantwortet. Das Spiel schickt
 // einen Satz ohne Namen an alle; ohne Absprache antworteten auch alle.
 type Crew struct {
+	haengt   map[string]haenger // siehe haengend.go
 	mu       sync.Mutex
 	leute    map[string]kollege
 	urteile  map[string]urteil

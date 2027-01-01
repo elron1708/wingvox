@@ -67,7 +67,7 @@ func (c *Controller) verkaufe(ctx context.Context, tool mcp.Tool, args map[strin
 	if args["station"] != nil && !c.markt {
 		// Kleine Modelle verwechseln, wer die Ware verkauft und wer sie ankauft.
 		if kaeufer := c.kaeufer(ctx, tools, ware); len(kaeufer) > 0 && !slices.ContainsFunc(kaeufer, func(k ankauf) bool { return fmt.Sprint(k.station) == fmt.Sprint(args["station"]) }) {
-			args["station"] = besterKaeufer(kaeufer, c.frage).station
+			args["station"] = besterKaeufer(kaeufer, c.frage, textFeld(schiff, "sector_name")).station
 		}
 		return ""
 	}
@@ -90,6 +90,7 @@ type ankauf struct {
 	station any
 	name    string
 	preis   float64
+	sektor  string
 }
 
 var (
@@ -120,7 +121,7 @@ func (c *Controller) kaeufer(ctx context.Context, tools []mcp.Tool, ware string)
 				station, hat = fuehrendeZahl(x["id"])
 			}
 			if preis, da := x["price"].(float64); hat && da && reAnkauf.MatchString(liste) {
-				out = append(out, ankauf{station, textFeld(x, "name", "station_name"), preis})
+				out = append(out, ankauf{station, textFeld(x, "name", "station_name"), preis, textFeld(x, "sector_name")})
 			}
 			for _, k := range sortierteFelder(x) {
 				suche(x[k], k)
@@ -135,11 +136,20 @@ func (c *Controller) kaeufer(ctx context.Context, tools []mcp.Tool, ware string)
 	return out
 }
 
-// besterKaeufer: Nennt der Spieler eine Station, gilt sie, sonst der hoechste Preis.
-func besterKaeufer(liste []ankauf, worte string) ankauf {
+// fastGleicherPreis: Fuer so wenig mehr lohnt der Flug in einen anderen Sektor nicht.
+const fastGleicherPreis = 0.95
+
+// besterKaeufer: Nennt der Spieler eine Station, gilt sie. Sonst der hoechste Preis,
+// bei fast gleichem Preis die Station im Sektor des Schiffs.
+func besterKaeufer(liste []ankauf, worte, sektor string) ankauf {
 	worte = strings.ToLower(worte)
 	for _, k := range liste {
 		if k.name != "" && strings.Contains(worte, strings.ToLower(k.name)) {
+			return k
+		}
+	}
+	for _, k := range liste {
+		if sektor != "" && k.sektor == sektor && k.preis >= liste[0].preis*fastGleicherPreis {
 			return k
 		}
 	}
@@ -157,20 +167,24 @@ func (c *Controller) verkaufeLadung(ctx context.Context, tools []mcp.Tool, schif
 	if w := c.genannteWare(worte); w != "" && ladung[w] != nil {
 		waren = []string{w}
 	}
-	var teile []string
+	var teile, unterwegs []string
 	for _, w := range waren {
 		menge, _ := ladung[w].(float64)
 		kaeufer := c.kaeufer(ctx, tools, w)
 		if menge <= 0 || len(kaeufer) == 0 {
 			continue
 		}
-		k := besterKaeufer(kaeufer, worte)
+		k := besterKaeufer(kaeufer, worte, textFeld(schiff, "sector_name"))
 		args := map[string]any{"order": "sell", "ship": schiff["id"], "ware": w, "amount": menge, "station": k.station}
 		if len(teile) > 0 {
 			args["after"] = true
 		}
 		c.markt = true // die Station steht schon fest
 		if g := c.gibSpielBefehl(ctx, tools, args); g != "" {
+			if reSchonVerplant.MatchString(g) {
+				unterwegs = append(unterwegs, fmt.Sprintf("%v %s", ladung[w], c.wareName(w)))
+				continue
+			}
 			grund = g
 			continue
 		}
@@ -179,6 +193,13 @@ func (c *Controller) verkaufeLadung(ctx context.Context, tools []mcp.Tool, schif
 			wo = c.t("Station %v", k.station)
 		}
 		teile = append(teile, c.t("verkauft %v %s an %s", ladung[w], c.wareName(w), wo))
+	}
+	if len(unterwegs) > 0 {
+		text := c.t("ist schon zum Verkaufen unterwegs: %s", strings.Join(unterwegs, c.t(" und ")))
+		if _, ziel, da := strings.Cut(textFeld(schiff, "order"), "·"); da && strings.TrimSpace(ziel) != "" {
+			text += ", " + c.t("nächster Halt %s", strings.TrimSpace(ziel))
+		}
+		teile = append(teile, text)
 	}
 	return strings.Join(teile, ", "), grund
 }

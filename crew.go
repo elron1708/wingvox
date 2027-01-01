@@ -98,6 +98,7 @@ type crewGroup struct {
 	verglichen bool            // nur im Abgleich
 	abgewaehlt bool            // nur im Abgleich
 	fehlte     map[string]bool // nur im Abgleich
+	sitzFrei   map[string]int  // nur im Abgleich: so oft war der Platz frei, obwohl er laeuft
 
 	mu          sync.Mutex // schuetzt pilots, clients und alles hier darunter
 	leer        bool
@@ -259,6 +260,11 @@ func (g *crewGroup) StatusListe() []PilotStatus {
 	return out
 }
 
+// laeuftEiner: Dann holt der Abgleich die anderen nach dem Laden von selbst zurueck.
+func (g *crewGroup) laeuftEiner(pilots []*companion.Controller) bool {
+	return slices.ContainsFunc(pilots, func(p *companion.Controller) bool { return p.Snapshot().Laeuft })
+}
+
 func (g *crewGroup) Snapshot() companion.Snapshot {
 	var out companion.Snapshot
 	var logs []companion.LogEntry
@@ -280,7 +286,7 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 		if s.Entlassen {
 			crew--
 		}
-		if s.Fehler != "" {
+		if s.Fehler != "" && !(len(pilots) > 1 && g.laeuftEiner(pilots) && p.WartetAufSpielstand()) {
 			failed = s
 		}
 		version += s.LogVersion

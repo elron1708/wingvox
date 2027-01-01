@@ -90,6 +90,9 @@ func (c *Controller) mitAuswahl(ctx context.Context, tools []mcp.Tool, wort, was
 // das Spiel ihn ablehnt.
 func (c *Controller) gibSpielBefehl(ctx context.Context, tools []mcp.Tool, args map[string]any) string {
 	roh, _ := json.Marshal(args)
+	if id := nummer(args["ship"]); !c.eigenerZug && c.geflohen[id] != (time.Time{}) && time.Since(c.geflohen[id]) < rueckzugPause {
+		c.bleibt[id] = time.Now() // er schickt es trotz der Feinde los, dann gilt sein Wort
+	}
 	c.spielFehler, c.festerBefehl = "", true
 	defer func() { c.festerBefehl = false }()
 	if !c.befehlGescheitert(c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(roh)}, tools, nil)) {

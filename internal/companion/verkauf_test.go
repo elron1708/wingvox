@@ -168,7 +168,7 @@ func TestVollerHaendlerVerkauftZuerst(t *testing.T) {
 	if fmt.Sprint(rufe) != fmt.Sprint(soll) {
 		t.Errorf("%q", rufe)
 	}
-	if k := besterKaeufer(c.kaeufer(context.Background(), tools, "x"), "verkauf das an der Werft"); k.name != "Werft" {
+	if k := besterKaeufer(c.kaeufer(context.Background(), tools, "x"), "verkauf das an der Werft", ""); k.name != "Werft" {
 		t.Errorf("genannte Station gilt: %+v", k)
 	}
 	if gut, _, ok := c.mitAuswahl(context.Background(), tools, "sell", "420 Energiezellen", schiff); !ok || len(gut) != 1 {
