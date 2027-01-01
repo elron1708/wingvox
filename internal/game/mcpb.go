@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"galaxyspar/internal/anschluss"
 )
 
 // Manifest-Bausteine einer .mcpb-Datei (ZIP mit manifest.json).
@@ -340,6 +342,9 @@ func ErkenneMcpb(mcpbPfad, entpackBasis string) (Launch, error) {
 			}
 		}
 	}
+	if eigen, ok := ohneNode(launch, doc.Server.EntryPoint); ok {
+		return eigen, nil
+	}
 	if launch.Command == "" && strings.TrimSpace(doc.Server.EntryPoint) != "" {
 		ep := ersetzePlatzhalter(strings.TrimSpace(doc.Server.EntryPoint), entpackOrdner)
 		ep = filepath.FromSlash(ep)
@@ -387,6 +392,36 @@ func ErkenneMcpb(mcpbPfad, entpackBasis string) (Launch, error) {
 		return Launch{}, fmt.Errorf("Server-Befehl aus %s nicht nutzbar: %w", filepath.Base(mcpbPfad), err)
 	}
 	return launch, nil
+}
+
+// ohneNode: Die Erweiterung des Spiels ist seit 1.1.3 ein Node-Skript. Die
+// wenigsten Spieler haben Node.js, dann uebernimmt Wingvox die Verbindung selbst.
+func ohneNode(l Launch, einstieg string) (Launch, bool) {
+	skript := strings.TrimSpace(ersetzePlatzhalter(einstieg, l.Dir))
+	if skript == "" || l.Command != "" && l.Command != "node" && l.Command != "node.exe" {
+		return l, false
+	}
+	switch strings.ToLower(filepath.Ext(skript)) {
+	case ".js", ".mjs", ".cjs":
+	default:
+		return l, false
+	}
+	if _, err := exec.LookPath("node"); err == nil {
+		return l, false
+	}
+	if skript = filepath.FromSlash(skript); !filepath.IsAbs(skript) {
+		skript = filepath.Join(l.Dir, skript)
+	}
+	ordner := filepath.Dir(skript)
+	if info, err := os.Stat(filepath.Join(ordner, anschluss.WerkzeugDatei)); err != nil || info.IsDir() {
+		return l, false
+	}
+	selbst, err := os.Executable()
+	if err != nil {
+		return l, false
+	}
+	l.Command, l.Args = selbst, []string{anschluss.Schalter, ordner}
+	return l, true
 }
 
 func sichererOrdnername(s string) string {

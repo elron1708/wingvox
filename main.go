@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"galaxyspar/internal/anschluss"
 	"galaxyspar/internal/game"
 	"galaxyspar/internal/protokoll"
 	"galaxyspar/internal/selftest"
@@ -56,6 +57,14 @@ func main() {
 
 	// Test-MCP-Server fuer den Selbsttest (wird von der eigenen .exe gestartet).
 	// Muss VOR flag.Parse stehen, weil --fake-mcp kein regulaeres Flag ist.
+	if len(os.Args) == 3 && os.Args[1] == anschluss.Schalter {
+		// Wingvox startet sich selbst als Anschluss ans Spiel, wenn Node.js fehlt.
+		if err := anschluss.Laufe(os.Args[2], os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	for _, a := range os.Args[1:] {
 		if a == "--fake-mcp" || a == "-fake-mcp" {
 			if err := selftest.FakeServer(os.Stdin, os.Stdout); err != nil {

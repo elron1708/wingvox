@@ -271,6 +271,12 @@ func Run(log io.Writer, selfExe string) error {
 	}
 	ok("CLI-Fallback: GalaxyPilot.exe -> pilot guide \"Stern\", stdio-MCP funktioniert (Annahme)")
 
+	// --- 6b. Spiel ab 1.1.3 ohne Node.js: Wingvox ist selbst der Anschluss ---
+	if err := pruefeAnschluss(filepath.Join(basis, "anschluss"), selfExe); err != nil {
+		return fail("Anschluss ohne Node.js: %v", err)
+	}
+	ok("Anschluss ohne Node.js: Frage und Antwort ueber die Dateien des Spiels")
+
 	// --- 7. Kein Anschluss: verstaendliche Fehlermeldung mit \"Was du jetzt tust\" ---
 	leer := filepath.Join(basis, "leer")
 	mussOrdner(log, leer)

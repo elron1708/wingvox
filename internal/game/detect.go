@@ -105,10 +105,14 @@ func sammleDateien(wurzel string, maxTiefe int) []dateiEintrag {
 	return ergebnis
 }
 
-// FindeMcpbDateien liefert alle *.mcpb bis Tiefe 2, sortiert nach Tiefe und Name.
+// suchTiefe reicht bis zur Erweiterung des Spiels. Sie liegt seit 1.1.3 unter
+// GalaxyUnwritten/Content/Data/AiPilot, also vier Ordner tief.
+const suchTiefe = 8
+
+// FindeMcpbDateien liefert alle *.mcpb im Spielordner, sortiert nach Tiefe und Name.
 func FindeMcpbDateien(spielOrdner string) []string {
 	var treffer []dateiEintrag
-	for _, f := range sammleDateien(spielOrdner, 2) {
+	for _, f := range sammleDateien(spielOrdner, suchTiefe) {
 		if strings.EqualFold(filepath.Ext(f.name), ".mcpb") {
 			treffer = append(treffer, f)
 		}
@@ -126,6 +130,11 @@ func FindeMcpbDateien(spielOrdner string) []string {
 	return out
 }
 
+// istGuModder: das Zusatzprogramm des Spiels, das selbst MCP spricht.
+func istGuModder(name string) bool {
+	return strings.EqualFold(name, "gu_modder.exe")
+}
+
 func cliRang(name string) int {
 	n := strings.ToLower(name)
 	switch {
@@ -135,6 +144,8 @@ func cliRang(name string) int {
 		return 1
 	case n == "galaxymodder.exe" || n == "galaxyunwrittenmodder.exe":
 		return 2
+	case istGuModder(n):
+		return 3
 	}
 	return -1
 }
@@ -143,7 +154,7 @@ func cliRang(name string) int {
 // "mcp", "pilot" oder "modder" enthaelt (Rang: mcp, dann pilot, dann modder).
 func FindeCliProgramm(spielOrdner string) string {
 	var treffer []dateiEintrag
-	for _, f := range sammleDateien(spielOrdner, 8) {
+	for _, f := range sammleDateien(spielOrdner, suchTiefe) {
 		ext := strings.ToLower(filepath.Ext(f.name))
 		if ext != ".exe" && ext != ".com" {
 			continue
@@ -202,10 +213,14 @@ func Detect(spielOrdner, entpackBasis string) (Launch, error) {
 	}
 
 	if prog := FindeCliProgramm(ordner); prog != "" {
+		args := []string{"pilot", "guide", CompanionPlaceholder}
+		if istGuModder(filepath.Base(prog)) {
+			args = []string{"mcp", "pilot"}
+		}
 		return Launch{
 			Kind:    KindCLI,
 			Command: prog,
-			Args:    []string{"pilot", "guide", CompanionPlaceholder},
+			Args:    args,
 			Dir:     ordner,
 			Source:  prog,
 		}, nil
