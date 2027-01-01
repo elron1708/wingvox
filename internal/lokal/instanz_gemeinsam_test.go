@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -14,7 +16,11 @@ func (keinNetz) RoundTrip(*http.Request) (*http.Response, error) { return nil, e
 
 // Teilen sich Crew und Storyteller ein Modell, braucht Ollama zwei Plaetze.
 func TestEinModellFuerAlleHatZweiPlaetze(t *testing.T) {
-	t.Setenv(EnvOllamaProgramm, "/bin/true")
+	programm := filepath.Join(t.TempDir(), "ollama.exe")
+	if err := os.WriteFile(programm, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvOllamaProgramm, programm)
 	for _, alle := range []bool{false, true} {
 		i := NeueErzaehlerInstanz()
 		i.HTTP = &http.Client{Transport: keinNetz{}} // ein laufendes Ollama stört sonst
