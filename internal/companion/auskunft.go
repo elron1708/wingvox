@@ -27,6 +27,9 @@ func (c *Controller) themaZu(thema string) string {
 	if thema == "why" && (c.geschehen.text == "" || time.Since(c.geschehen.wann) >= geschehenGilt || len(c.buch.beimNamen(c.frage)) > 0) {
 		thema = "ships" // „Warum macht der Miner nichts?“ steht in seiner Lage
 	}
+	if thema != "ships" && thema != "own" && reWarumNichts.MatchString(c.frage) && (len(c.buch.beimNamen(c.frage)) > 0 || reFrachterort.MatchString(c.frage)) {
+		thema = "ships"
+	}
 	if thema == "screen" && c.fragtNachJobs() {
 		return "missions"
 	}

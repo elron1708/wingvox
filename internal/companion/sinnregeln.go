@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"galaxyspar/internal/mcp"
 )
@@ -22,6 +23,13 @@ var (
 	reAnEinen     = regexp.MustCompile(`(?i)\b(?:komm|kehr|flieg|folge?|bleib|halt|stopp|dreh|du|dich|dir|come|you)\b`)
 	reSchnapp     = regexp.MustCompile(`(?i)\b(?:hol\w*|schnapp\w*|krall\w*|kauf\w*|get|take) (?:ihn|den|die|sie|him|her|them)\b`)
 	reFracht      = regexp.MustCompile(`(?i)fracht|container|kiste|ladung|beute|ware|erz|trümmer|cargo|crate|loot|wreck`)
+	reGeld        = regexp.MustCompile(`(?i)\bgeld\b|\bkohle\b|verdien|profit|\bmoney\b|\bcash\b`)
+	reBeiMir      = regexp.MustCompile(`(?i)\bstay (?:close|with|near)|\bbleibt? (?:\S+ ){0,2}(?:bei mir|dran|hinter|an mir|in der nähe)`)
+	reLohnBezug   = regexp.MustCompile(`(?i)\b(?:dabei|davon|dafür|for it|from it)\b`)
+	reWarumNichts = regexp.MustCompile(`(?i)\b(?:warum|wieso|weshalb|why)\b.*\b(?:nichts?|nix|nothing|idle|rum|herum)\b`)
+	reNieDa       = regexp.MustCompile(`(?i)\bkomm\w* (?:\S+ ){0,4}(?:an|hin|ran)\b|erreich|unerreichbar|\b(?:never|can't|cannot) (?:\S+ ){0,2}(?:reach|arrive|get there)`)
+	reIhn         = regexp.MustCompile(`(?i)\b(?:ihn|ihm|him|it)\b`)
+	reLeeren      = regexp.MustCompile(`(?i)\bleer\w*\b|\bausl[aä]d|\bentlad|\bunload|\bempty\b`)
 	reDannArbeit  = regexp.MustCompile(`(?i)\bweiter ?(?:arbeit|mach|grab|buddel|abbau|schürf|handel)|\bwieder (?:an die )?(?:arbeit|grab|buddel|abbau|schürf|handel)|\b(?:back to|resume|keep|continue) (?:work|mining|trading)`)
 )
 
@@ -47,6 +55,22 @@ func (c *Controller) sinnregeln(d *deutung) {
 	arbeiter := c.arbeitsschiffe()
 	genannt := len(c.buch.beimNamen(c.frage)) > 0
 
+	if reAusnahme.MatchString(c.frage) && reAlleSchiffe.MatchString(c.frage) {
+		// Wer ausgenommen ist, bekommt gar keinen Befehl, auch kein Anhalten.
+		if gemeint := c.buch.genannte(c.frage); len(gemeint) > 0 {
+			d.auftraege = slices.DeleteFunc(d.auftraege, func(a auftrag) bool { return !enthaelt(gemeint, a.schiff) })
+		}
+		if len(d.auftraege) == 0 {
+			return
+		}
+	}
+
+	for i, a := range d.auftraege {
+		if slices.Contains([]string{"collect", "leave_fleet", "hold", "continue"}, a.befehl) && reLeeren.MatchString(c.frage) && c.angeboten("sell") {
+			d.auftraege[i].befehl = "sell" // „Mach ihn leer“ heisst verkaufen
+		}
+	}
+
 	// Verkaufen und danach weiterarbeiten: Zwei Befehle auf einmal wuerden den
 	// Verkauf abbrechen.
 	verkauft := map[string]bool{}
@@ -63,6 +87,10 @@ func (c *Controller) sinnregeln(d *deutung) {
 	if len(verkauft) > 0 && reDannArbeit.MatchString(c.frage) {
 		d.danachArbeit = true
 	}
+	if len(verkauft) > 0 && d.danachArbeit && reIhn.MatchString(c.frage) && !reAnMehrere.MatchString(c.frage) {
+		// „Mach ihn leer und lass ihn weiterarbeiten“ meint nur dieses eine.
+		d.auftraege = slices.DeleteFunc(d.auftraege, func(a auftrag) bool { return !verkauft[fmt.Sprint(a.schiff["id"])] })
+	}
 	if !d.einBefehl() {
 		return
 	}
@@ -72,6 +100,12 @@ func (c *Controller) sinnregeln(d *deutung) {
 		// „Falke, hol ihn dir“, dann „komm zurück“: Gemeint ist weiter Falke.
 		if einer := slices.DeleteFunc(slices.Clone(d.auftraege), func(a auftrag) bool { return fmt.Sprint(a.schiff["id"]) != c.besprochen }); len(einer) > 0 {
 			d.auftraege = einer
+		}
+	}
+	if (befehl == "collect" || befehl == "sell") && !genannt && reGeld.MatchString(c.frage) && !reFracht.MatchString(c.frage) && !reVerkaufen.MatchString(c.frage) {
+		befehl = anDieArbeit // „Ich brauch Geld“ nennt keine Ladung
+		for i := range d.auftraege {
+			d.auftraege[i].befehl, d.auftraege[i].was = befehl, ""
 		}
 	}
 	switch {
@@ -274,4 +308,55 @@ func (c *Controller) auftragsAntwort(ctx context.Context, tools []mcp.Tool) stri
 		text += " " + c.t("Es ist gerade %s km von dir entfernt.", c.kmText(km))
 	}
 	return text + bleib
+}
+
+// willAnhalten: Der Satz spricht selbst vom Anhalten oder Warten.
+func (c *Controller) willAnhalten() bool {
+	return reNichtRegen.MatchString(c.frage) || reHaltwort.MatchString(c.frage) && !reBeiMir.MatchString(c.frage)
+}
+
+// kurzVorher: Ging es eben noch um dieses Thema?
+func (c *Controller) kurzVorher(thema string) bool {
+	return c.thema == thema && time.Since(c.themaWann) < themaGilt
+}
+
+// ohneFalschesHalten ersetzt ein unbegruendetes hold durch das, was das zweite
+// Lesen ergab. Bleibt es dort bei hold, gilt es, auch in anderen Sprachen.
+func (c *Controller) ohneFalschesHalten(erst, zweit []rohBefehl) (out []rohBefehl) {
+	if len(zweit) > 0 && !(len(c.buch.beimNamen(c.frage)) > 1 && reUnd.MatchString(c.frage)) {
+		return zweit // dann war alles abgeschrieben
+	}
+	for _, o := range erst {
+		if o.Order != "hold" {
+			out = append(out, o)
+		}
+	}
+	rest := len(out) > 0
+	for _, z := range zweit {
+		if !slices.ContainsFunc(out, func(o rohBefehl) bool { return o.Ship == z.Ship }) && (!rest || slices.ContainsFunc(erst, func(o rohBefehl) bool { return o.Ship == z.Ship })) {
+			out = append(out, z)
+		}
+	}
+	return out
+}
+
+func (c *Controller) angeboten(wort string) bool {
+	return slices.ContainsFunc(c.angebot, func(a befehlsart) bool { return a.wort == wort })
+}
+
+// warumStehtEs beantwortet „Warum macht der Miner nix?“ aus der Lage, wenn klar
+// ist, welches eine Schiff gemeint ist.
+func (c *Controller) warumStehtEs(ctx context.Context, tools []mcp.Tool) string {
+	if !reWarumNichts.MatchString(c.frage) {
+		return ""
+	}
+	c.frischeLage(ctx, tools)
+	gemeint := c.buch.beimNamen(c.frage)
+	if len(gemeint) == 0 {
+		gemeint = c.buch.ausDerGruppe(c.frage)
+	}
+	if len(gemeint) != 1 {
+		return ""
+	}
+	return c.berichtUeber(gemeint)
 }

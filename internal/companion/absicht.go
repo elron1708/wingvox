@@ -67,8 +67,15 @@ var reKurzeNachfrage = regexp.MustCompile(`(?i)^\W*(?:(?:ja|und|ok|okay|nein|na|
 
 // beimThema laesst eine kurze Nachfrage beim Thema davor.
 func (c *Controller) beimThema(d *deutung, jetzt time.Time) *deutung {
+	if d != nil && d.art == artBefehl && c.kurzVorher("missions") && reNieDa.MatchString(c.frage) && reAnSichSelbt.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+		d = &deutung{sinn: d.sinn, art: artFrage, thema: c.thema} // „Ich komm da nie an“ schickt niemanden los
+	}
 	if d == nil || d.art == artBefehl {
 		return d
+	}
+	if c.thema == "missions" && jetzt.Sub(c.themaWann) < themaGilt && (reLohnBezug.MatchString(c.frage) && reLohnfrage.MatchString(c.frage) || reNieDa.MatchString(c.frage)) {
+		c.themaWann = jetzt
+		return &deutung{sinn: d.sinn, art: artFrage, thema: c.thema}
 	}
 	if d.thema != "" && d.thema != "other" && d.thema != "screen" && d.art == artFrage {
 		c.thema, c.themaWann = d.thema, jetzt

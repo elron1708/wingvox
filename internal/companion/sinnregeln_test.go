@@ -24,3 +24,24 @@ func TestNachDemAuftragNenntErDenNaechsten(t *testing.T) {
 		}
 	}
 }
+
+// E2B schrieb den Befehl von vorhin ab: „stay close and cover me“ wurde Anhalten.
+func TestAbgeschriebenesAnhalten(t *testing.T) {
+	hold := []rohBefehl{{Ship: "Falke", Order: "hold"}}
+	c := &Controller{}
+	for satz, soll := range map[string]bool{"Falke, stay close and cover me": false, "und was springt dabei raus?": false, "Falke, bleib da stehen": true, "Keiner bewegt sich": true} {
+		if c.frage = satz; c.willAnhalten() != soll {
+			t.Errorf("%s: %v", satz, !soll)
+		}
+	}
+	c.frage = "Falke, stay close and cover me"
+	if o := c.ohneFalschesHalten(hold, []rohBefehl{{Ship: "Falke", Order: "protect"}}); len(o) != 1 || o[0].Order != "protect" {
+		t.Errorf("%v", o)
+	}
+	if o := c.ohneFalschesHalten(hold, nil); len(o) != 0 {
+		t.Errorf("%v", o)
+	}
+	if o := c.ohneFalschesHalten(hold, hold); len(o) != 1 {
+		t.Error("zweimal gelesen ist es doch ein Anhalten, etwa in einer anderen Sprache")
+	}
+}

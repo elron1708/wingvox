@@ -428,7 +428,9 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		text += c.t("Davor:") + " " + davor + "\n"
 	}
 	text += c.lernHinweis(c.frage)
-	text += "\n" + c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400))
+	satz := "\n" + c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400))
+	ohneDavor := strings.Replace(text, c.t("Davor:")+" "+c.davor(time.Now())+"\n", "", 1) + satz
+	text += satz
 	c.lese = &lesehilfe{arten, liste1, text}
 	antwort := c.kurzeAnfrage(ctx, "verstehen", system, text, schema, 160+45*len(auswahl)) // je Schiff eine Zeile
 	var roh struct {
@@ -450,6 +452,17 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		// Kleine Modelle geben den Satz richtig wieder und lassen den Befehl weg.
 		if roh.Orders = c.fasseNach(ctx, arten, liste1, text); len(roh.Orders) > 0 {
 			roh.Art = artBefehl
+		}
+	}
+	if slices.ContainsFunc(roh.Orders, func(o rohBefehl) bool { return o.Order == "hold" }) && !c.willAnhalten() {
+		// Kleine Modelle schreiben gern den Befehl von vorhin ab. Ohne das Gespraech
+		// davor lesen sie den Satz noch einmal.
+		roh.Orders = c.ohneFalschesHalten(roh.Orders, c.fasseNach(ctx, arten, liste1, ohneDavor))
+		if len(roh.Orders) == 0 {
+			roh.Art = artPlausch
+			if istFrage(c.frage) || c.kurzVorher("missions") {
+				roh.Art = artFrage
+			}
 		}
 	}
 	if len(roh.Orders) == 0 && reNichtRegen.MatchString(c.frage) && !istFrage(c.frage) && slices.Contains(worte, "hold") {
@@ -712,7 +725,7 @@ var reNurGraben = regexp.MustCompile(`(?i)^\W*(?:(?:zum|zur|zu|ins?|das|die|der|
 var (
 	// reUndIhr: „Ich fliege los, bleibt hinter mir“ redet erst von ihm, dann befiehlt er.
 	reUndIhr     = regexp.MustCompile(`(?i)(?:,|\bund|\band)\s+(?:bleibt?|folgt?|kommt?|wartet?|haltet|passt|helft|greift|stay|follow|wait|hold|come|cover)\b`)
-	reVerkaufen  = regexp.MustCompile(`(?i)\b(?:verkauf|vertick|verscherbel|verhöker|versilber)|\bzu geld mach|\bsell(?:s|ing)?\b`)
+	reVerkaufen  = regexp.MustCompile(`(?i)\b(?:verkauf|vertick|verscherbel|verhöker|versilber|loswerd|loszuwerd|losschlag)|\bwerd\w* .*\blos\b|\bzu geld mach|\bsell(?:s|ing)?\b`)
 	reJagd       = regexp.MustCompile(`(?i)\bnicht (?:entkommen|entwischen)\b|\bdon't let .*\b(?:escape|get away)\b`)
 	reNichtRegen = regexp.MustCompile(`(?i)\b(?:keiner|niemand)\b.*\bbeweg|\bbeweg\w* sich (?:keiner|niemand)\b|\b(?:nobody|no one) moves?\b`)
 )

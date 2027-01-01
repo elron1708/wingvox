@@ -38,6 +38,9 @@ func (c *Controller) fertigeAntwort(ctx context.Context, tools []mcp.Tool, thema
 	if thema == "missions" && !reNeuerJob.MatchString(c.frage) {
 		selbst = c.auftragsAntwort(ctx, tools)
 	}
+	if selbst == "" {
+		selbst = c.warumStehtEs(ctx, tools)
+	}
 	switch {
 	case selbst != "":
 		return selbst

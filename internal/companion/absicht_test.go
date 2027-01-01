@@ -203,9 +203,11 @@ func TestSinnregeln(t *testing.T) {
 		{"ich brauch Geld, seht zu dass ihr was reinholt", map[string]string{"32": "auto_trade"}, "21:auto_mine 32:auto_trade", false},
 		{"Autohändler 2 soll handeln", map[string]string{"32": "auto_trade"}, "32:auto_trade", false},
 		{"dann mach ihn leer und lass ihn weiterarbeiten", map[string]string{"21": "sell"}, "21:sell", true},
+		{"mach ihn leer und lass ihn weiterarbeiten", map[string]string{"11": "continue", "21": "sell", "32": "auto_trade"}, "21:sell", true},
 		{"gut, Falke, hol ihn dir", map[string]string{"11": "collect"}, "11:attack", false},
 		{"Falke, hol die Kiste da", map[string]string{"11": "collect"}, "11:collect", false},
 		{"nee lass, komm zurück zu mir", map[string]string{"11": "follow", "21": "follow", "32": "follow"}, "11:follow", false},
+		{"alle zu mir außer den Händlern", map[string]string{"11": "follow", "21": "follow", "32": "hold"}, "11:follow 21:follow", false},
 		{"kommt alle zurück zu mir", map[string]string{"11": "follow", "21": "follow", "32": "follow"}, "11:follow 21:follow 32:follow", false},
 	} {
 		c, err := New(config.Config{Anbieter: "ollama", Modell: "x", BegleiterName: "Kim"}, &customCallHost{}, &drehbuchModell{})

@@ -200,7 +200,7 @@ func TestFrageMitBefehlUndHandelsroute(t *testing.T) {
 		return d
 	}
 	frage := `{"sinn":"fragt nach der Dauer","art":"question","thema":"ships","orders":[]}`
-	her := `{"sinn":"alle kommen","art":"order","thema":"other","orders":[{"ship":"Autohändler 1","order":"hold"}]}`
+	her := `{"sinn":"alle kommen","art":"order","thema":"other","orders":[{"ship":"Autohändler 1","order":"follow"}]}`
 	if d := deute("Sag mir, wie lang du brauchst, oder hol mal alle meine Schiffe her", frage, her); d == nil || d.art != artBefehl {
 		t.Errorf("Befehl hinter der Frage verloren: %+v", d)
 	}
