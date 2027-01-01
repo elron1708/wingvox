@@ -24,7 +24,20 @@ func TestUeberholteModelleNurWennInstalliert(t *testing.T) {
 }
 
 func TestAuswahlBleibtUebersichtlich(t *testing.T) {
-	if n := len(Auswahl(func(string) bool { return false })); n != 3 {
-		t.Errorf("%d Modelle zur Auswahl, erwartet 3", n)
+	if n := len(Auswahl(func(string) bool { return false })); n != 4 {
+		t.Errorf("%d Modelle zur Auswahl, erwartet 4", n)
+	}
+}
+
+// Kleine Karten bekommen das kleine Nemotron, und es braucht dort am wenigsten Platz.
+func TestKleinesNemotron(t *testing.T) {
+	m := StandardModell()
+	if m.ID != nemotronKleinID || m.Vorlage != "gemma4" || m.Quelle == "" || !FesteBestaetigung(m.ID) || FesteBestaetigung(nemotronID) {
+		t.Errorf("%+v", m)
+	}
+	for _, k := range Katalog[1:] {
+		if BedarfGB(k.ID) <= BedarfGB(m.ID) {
+			t.Errorf("%s braucht weniger als %s", k.ID, m.ID)
+		}
 	}
 }

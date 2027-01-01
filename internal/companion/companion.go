@@ -142,7 +142,18 @@ type Controller struct {
 	istAssistent        bool
 	crew                *Crew
 	vorgabe             *deutung // vom Kollegen schon verstanden
-	nurHilfe            bool     // nur antworten, wenn es eine Frage zum Spiel ist
+	lese                *lesehilfe
+	bedroht             map[string]bedrohung
+	geflohen            map[string]time.Time // vor Feinden, siehe gefahr.go
+	bleibt              map[string]time.Time // der Spieler hat es danach selbst wieder losgeschickt
+	geschehen           geschehnis
+	nummerOffen         *nummernfrage
+	nachhaken           *nachfrage // wartet auf die Antwort des Spielers
+	ortsfrage           ortsfrage
+	thema               string // worum es in der letzten Frage ging
+	themaWann           time.Time
+	flieht              bool // Dauerbefehl: unter Beschuss in Sicherheit
+	nurHilfe            bool // nur antworten, wenn es eine Frage zum Spiel ist
 	spruchNr            string
 	abgegeben           bool // der Helfer antwortet
 	festerBefehl        bool // Wingvox gibt ihn selbst, nicht das Modell
@@ -387,6 +398,13 @@ func (c *Controller) Stop() {
 	}
 }
 
+// WartetAufSpielstand: Er hoerte nur auf, weil gerade kein Spielstand geladen war.
+func (c *Controller) WartetAufSpielstand() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return !c.running && c.fehler != "" && c.fehler == ohneSpielstand(c.cfg.Sprache).Titel
+}
+
 // Warte wartet bis die laufende Schleife beendet ist (fuer Tests).
 func (c *Controller) Warte() {
 	c.mu.Lock()
@@ -563,7 +581,7 @@ func (c *Controller) lauf(ctx context.Context) {
 	if fehlt {
 		c.setzeStatus(StatusGetrennt, c.t("Im Spiel entlassen."))
 		if c.uebernommen || crewDa {
-			c.protokoll("info", c.t("Begleiter %q wurde im Spiel entlassen und ist nicht mehr in der Crew. Lädst du ihn wieder ein, findet ihn „Im Spiel suchen“.", c.cfg.BegleiterName))
+			c.protokoll("info", c.t("Begleiter %q wurde im Spiel entlassen und ist nicht mehr in der Crew. Lädst du ihn wieder ein, fliegt er sofort wieder mit.", c.cfg.BegleiterName))
 			c.mu.Lock()
 			c.entlassen = true
 			c.stand++
@@ -740,10 +758,15 @@ func (c *Controller) schleife(ctx context.Context) error {
 
 		c.buch.lerne(ereignis)
 		c.meldeCrew()
+		c.merkeHaengende(ereignis, time.Now())
 		c.merkeRedewunsch(ereignis)
 		if IstStorytellerName(c.cfg.BegleiterName) {
 			c.erz.lerne(ereignis)
 			c.erz.missionen.merkeMissionen(ereignis)
+			if c.beantworteAngebot(ctx, tools, ereignis, time.Now()) {
+				continue
+			}
+			c.schliesseHaengende(ctx, tools, time.Now())
 		}
 		c.klasse = c.klassifiziere(ereignis)
 		c.frage, c.gehandelt, c.gemahnt, c.gemahntSchiff, c.befohlen = "", false, false, false, nil
@@ -759,6 +782,11 @@ func (c *Controller) schleife(ctx context.Context) error {
 			!(ungefragt && spart && c.sparWartet(c.klasse, ereignis, jetzt))
 		if c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName) {
 			c.rettetSchiffe(ctx, tools, ereignis, jetzt)
+			c.fliehtVorBeschuss(ctx, tools, ereignis, jetzt)
+			c.merkeVerluste(ereignis, jetzt)
+			if !c.aktuelleAnfrageChat && c.reagiertAufBedrohung(ctx, tools, ereignis, jetzt) {
+				continue
+			}
 			c.pruefeRueckrufe(ctx, tools, ereignis, jetzt)
 			c.schickeZurueck(ctx, tools, jetzt)
 			c.fliegeAuftraege(ctx, tools, jetzt)
@@ -769,7 +797,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		gefuehrt := c.istLokal() && !IstStorytellerName(c.cfg.BegleiterName)
 		if gefuehrt && !c.aktuelleAnfrageChat {
 			// Diese Meldungen kosten keine Anfrage und halten ihre eigenen Pausen ein.
-			if c.meldeUebergabe(ctx, tools, ereignis) {
+			if c.meldeUebergabe(ctx, tools, ereignis) || c.meldeFest(ctx, tools, ereignis, jetzt) {
 				continue
 			}
 			if c.meldeBeobachtung(ctx, tools, ereignis, jetzt) {
@@ -792,12 +820,6 @@ func (c *Controller) schleife(ctx context.Context) error {
 				continue // sonst antworten sich zwei Begleiter endlos
 			}
 		}
-		if gefuehrt && !c.aktuelleAnfrageChat && c.crew != nil && nurBedrohung(ereignis) {
-			if c.crew.kurzVorher(crewFeinde, feindeGesagt, jetzt) {
-				continue // die Warnung kam gerade, auch vom anderen Begleiter
-			}
-			c.crew.merke(crewFeinde, c.cfg.BegleiterName, jetzt)
-		}
 		if !darf {
 			c.merkeAusgelassen(c.klasse, ereignis)
 			c.mu.Lock()
@@ -817,7 +839,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if IstStorytellerName(c.cfg.BegleiterName) {
 			t := &c.erz.missionen.takt
 			t.merke(ereignis, jetzt)
-			if nurMissionVerlangt(ereignis) && t.wartet(jetzt) > 0 {
+			if nurMissionVerlangt(ereignis) && (t.wartet(jetzt) > 0 || c.erz.missionen.angebotOffen(jetzt)) {
 				c.protokoll("info", c.t("Der nächste Auftrag des Storytellers wartet noch, damit es nicht zu viele werden."))
 				continue
 			}
@@ -857,6 +879,7 @@ func (c *Controller) schleife(ctx context.Context) error {
 		}
 		nachricht := EreignisNachrichtSprache(c.spracheJetzt(), kompaktEreignis) + nachtrag + c.funkbericht()
 		if !c.istLokal() && IstStorytellerName(c.cfg.BegleiterName) {
+			nachricht = c.ohneMissionsdrang(nachricht, time.Now())
 			nachricht += c.wessenSchiffe() + c.missionsLage(ereignis)
 		}
 		// Kleine Modelle vergessen gern das Nachschlagen: passenden Abschnitt
@@ -928,6 +951,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 		history, err = c.modellTurn(ctx, history, modellTools, tools)
 		if n := len(history); err == nil && c.funk.modell != nil && time.Now().Before(c.pauseBis) && (n == 0 || history[n-1].Role == "user") {
 			err = c.funke(ctx, tools, ereignis) // der Dienst fiel aus, bevor jemand geantwortet hat
+		}
+		if gefuehrt && c.frage != "" && err == nil && ctx.Err() == nil && c.sprueche == 0 && !c.gehandelt && c.spielFehler == "" {
+			c.sprich(ctx, tools, c.t(NichtVerstanden)) // nie schweigen
 		}
 		if gefuehrt {
 			history = vergissLage(history, nachricht, c.frage, c.sprueche > 0 || c.gehandelt)
@@ -1058,7 +1084,7 @@ func (c *Controller) fehltImSpiel() (fehlt, crewDa bool) {
 	if !ok || steht(c.cfg.BegleiterName) {
 		return false, false
 	}
-	return true, slices.ContainsFunc(c.kollegen, func(n string) bool { return !IstStorytellerName(n) && steht(n) })
+	return true, slices.ContainsFunc(c.kollegenNamen(), func(n string) bool { return !IstStorytellerName(n) && steht(n) })
 }
 
 // sitzTakt und sitzGeduld: Nach einem Neustart haelt das Spiel den alten Sitz
@@ -2176,6 +2202,9 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 			c.protokoll("info", c.t("say übersprungen (Spieler im Funkgespräch): %s", kurzText(text, 160)))
 			return c.t("Der Spieler spricht gerade im Funk. Wiederhole say jetzt nicht und beende die Runde.")
 		}
+		if istAct && c.bringeAngebot(ctx, tool, args, text) {
+			return strings.Join(c.erz.missionen.bemerkt, " ")
+		}
 		if istAct {
 			// Eine Absage gehoert zum Erzaehlen: Das Modell liest den Grund und macht es
 			// anders. Rot erschien sie wie ein Fehler, den der Spieler beheben muss.
@@ -2207,6 +2236,8 @@ func (c *Controller) fuehreToolAus(ctx context.Context, tc provider.ToolCall, mc
 	}
 	if istAct {
 		c.erz.missionen.takt.merkeAngelegt(args, text, time.Now())
+		c.bringeAngebot(ctx, tool, args, text)
+		c.erz.missionen.merkeZiel(args, text)
 		if rueck := c.merkeSzene(args, text); rueck != "" {
 			return rueck + c.missionsHinweis(text)
 		}

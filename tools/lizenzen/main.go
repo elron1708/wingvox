@@ -31,7 +31,7 @@ Nicht in Wingvox enthalten, nur auf Knopfdruck geladen /
 not part of Wingvox, downloaded only when you ask for it:
 - Ollama, MIT, https://github.com/ollama/ollama
 - Qwen3 4B und Qwen3.5 4B, Apache-2.0, https://huggingface.co/Qwen
-- NVIDIA Nemotron 3.5 Bolt E4B, OpenMDW-1.1, https://openmdw.ai/license/1-1/
+- NVIDIA Nemotron 3.5 Bolt E4B und E2B, OpenMDW-1.1, https://openmdw.ai/license/1-1/
   auf Basis von / based on Google Gemma 4, Apache-2.0
 
 Die folgenden Teile stecken in der Wingvox.exe /

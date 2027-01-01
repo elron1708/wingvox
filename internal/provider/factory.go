@@ -46,6 +46,11 @@ func basisPruefen(basis, presetID string) (string, error) {
 	return basis, nil
 }
 
+func aufDemPC(basis string) bool {
+	u, err := url.Parse(basis)
+	return err == nil && (strings.EqualFold(u.Hostname(), "localhost") || net.ParseIP(u.Hostname()).IsLoopback())
+}
+
 // bekannterDienst nennt den Dienst, der unter dieser Adresse laeuft, sonst "custom".
 func bekannterDienst(basis string) string {
 	for _, p := range presets {
@@ -131,6 +136,11 @@ func New(s Settings) (ChatModel, error) {
 		hc := s.HTTPClient
 		if hc == nil {
 			hc = defaultHTTPClient()
+		}
+		if s.HTTPClient == nil && p.ID == "custom" && aufDemPC(basis) {
+			// Ein grosses Modell auf dem eigenen PC wird beim ersten Mal erst
+			// geladen und liest dann die ganze Anleitung.
+			hc = &http.Client{Timeout: 15 * time.Minute}
 		}
 		// Ein selbst eingetragener Dienst, den Wingvox kennt, bekommt dessen
 		// Eigenheiten, zum Beispiel andere Feldnamen.

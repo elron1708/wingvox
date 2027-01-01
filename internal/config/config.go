@@ -454,6 +454,34 @@ func (c Config) Crew() ([]string, error) {
 	return names, nil
 }
 
+// MitBegleiter traegt ein, wen der Spieler im Spiel eingeladen hat.
+func (c *Config) MitBegleiter(name string) bool {
+	name = strings.TrimSpace(name)
+	if strings.EqualFold(name, "Storyteller") {
+		neu := !c.StorytellerAktiv
+		c.StorytellerAktiv = true
+		return neu
+	}
+	plaetze := []*string{&c.BegleiterName}
+	for i := range c.Weitere {
+		plaetze = append(plaetze, &c.Weitere[i])
+	}
+	var frei *string
+	for _, p := range plaetze {
+		if strings.EqualFold(strings.TrimSpace(*p), name) {
+			return false
+		}
+		if frei == nil && strings.TrimSpace(*p) == "" {
+			frei = p
+		}
+	}
+	if name == "" || frei == nil {
+		return false
+	}
+	*frei = name
+	return true
+}
+
 // OhneBegleiter nimmt einen entlassenen Begleiter aus der Crew. Der letzte
 // bleibt stehen, sonst waere Wingvox nicht mehr eingerichtet.
 func (c *Config) OhneBegleiter(name string) bool {
@@ -503,3 +531,7 @@ func (c *Config) OnboardingNeuStarten() {
 	c.OnboardingSchritt = 0
 	c.SpracheGewaehlt = false
 }
+
+// ErzaehlerPC steht in ErzaehlerAnbieter, wenn auch der Storyteller auf dem
+// eigenen PC denkt.
+const ErzaehlerPC = "pc"

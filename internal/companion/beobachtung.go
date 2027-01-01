@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ const tatsachePause = 15 * time.Minute // so lange wird dieselbe Sache nicht wie
 var (
 	reAlltag     = regexp.MustCompile(`^(?:situation|sector|docked|undocked|sector_entered|idle)$`)
 	reArbeitet   = regexp.MustCompile(`^(?:Bringt|Holt|Verkauft|Kauft|Baut|Liefert|Sammelt|Repariert) `)
+	reVoll       = regexp.MustCompile(`(?i)^(?:frachtraum voll|cargo (?:hold )?full|hold full)`)
 	reArbeitslos = regexp.MustCompile(`(?i)^(?:sucht arbeit|wartet|keine befehle|looking for work|idle|no orders)`)
 )
 
@@ -79,6 +81,23 @@ func schrittText(s string) string {
 	return strings.Trim(reNochKeins.ReplaceAllString(s, "$1 "), " .")
 }
 
+var reEskorte = regexp.MustCompile(`(\d+):(\d\d)\s*/\s*(\d+):(\d\d)[^\d]*(?:innerhalb von|within)\s+(\d+)\s*km`)
+
+// eskorteDabei: Das Ziel einer Eskorte fliegt mit. Ein Spieler hielt es darum fuer
+// unerreichbar, obwohl er nur in der Naehe bleiben musste.
+func (c *Controller) eskorteDabei(schritt string) string {
+	m := reEskorte.FindStringSubmatch(schritt)
+	if m == nil {
+		return ""
+	}
+	n := make([]int, len(m))
+	for i := 1; i < len(m); i++ {
+		n[i], _ = strconv.Atoi(m[i])
+	}
+	rest := (n[3]*60 + n[4] - n[1]*60 - n[2] + 59) / 60
+	return " " + c.t("Du musst nicht ankommen, nur höchstens %d km entfernt bleiben, noch etwa %d Minuten.", n[5], max(rest, 1))
+}
+
 // titelLang: Auftragsnamen spricht er ganz aus, „zur Strecke br…“ versteht niemand.
 const titelLang = 220
 
@@ -107,9 +126,9 @@ func (c *Controller) aenderung(ev map[string]any, neu func(string) bool, jetzt t
 				continue // nur die Entfernung oder der Zaehler hat sich geaendert
 			}
 			if m[1] != "" {
-				text = c.t("Neuer Auftrag: „%s“. Als Nächstes: %s.", KuerzeText(m[3], titelLang), KuerzeText(schritt, titelLang)) + c.zeitDafuer(ev, m[2], jetzt)
+				text = c.t("Neuer Auftrag: „%s“. Als Nächstes: %s.", KuerzeText(m[3], titelLang), KuerzeText(schritt, titelLang)) + c.eskorteDabei(m[4]) + c.zeitDafuer(ev, m[2], jetzt)
 			} else {
-				text = c.t("Nächster Schritt für „%s“: %s.", KuerzeText(m[3], titelLang), KuerzeText(schritt, titelLang))
+				text = c.t("Nächster Schritt für „%s“: %s.", KuerzeText(m[3], titelLang), KuerzeText(schritt, titelLang)) + c.eskorteDabei(m[4])
 			}
 			continue
 		}
@@ -232,6 +251,14 @@ func (c *Controller) beobachtung(ereignisse []map[string]any, jetzt time.Time) s
 				return c.t("Für „%s“ hast du noch %d Minuten.", titel, int(rest/60))
 			}
 		}
+	}
+	for _, s := range schiffe {
+		if !c.istEigenes(s) && reVoll.MatchString(textFeld(s, "doing")) && neu("voll"+fmt.Sprint(s["id"])) {
+			return c.t("%s ist voll und steht still. Sag einfach „verkaufen“.", s["name"])
+		}
+	}
+	if c.stufe() != redenOft {
+		return "" // jede einzelne Fracht will nur hoeren, wer viel Funk eingestellt hat
 	}
 	for _, s := range schiffe {
 		if !c.istEigenes(s) && c.spracheJetzt() == "de" && reArbeitet.MatchString(textFeld(s, "doing")) && neu("tut"+fmt.Sprint(s["id"])) {

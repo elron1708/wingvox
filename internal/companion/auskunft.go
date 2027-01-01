@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -22,6 +23,12 @@ import (
 func (c *Controller) themaZu(thema string) string {
 	if reAuftragstaste.MatchString(c.frage) {
 		return "game"
+	}
+	if thema == "why" && (c.geschehen.text == "" || time.Since(c.geschehen.wann) >= geschehenGilt || len(c.buch.beimNamen(c.frage)) > 0) {
+		thema = "ships" // „Warum macht der Miner nichts?“ steht in seiner Lage
+	}
+	if thema != "ships" && thema != "own" && reWarumNichts.MatchString(c.frage) && (len(c.buch.beimNamen(c.frage)) > 0 || reFrachterort.MatchString(c.frage)) {
+		thema = "ships"
 	}
 	if thema == "screen" && c.fragtNachJobs() {
 		return "missions"
@@ -124,6 +131,11 @@ func (c *Controller) auskunft(ctx context.Context, tools []mcp.Tool, thema strin
 			return c.ausDemHandbuch(ctx, tools)
 		}
 		return c.faehigkeiten(tools)
+	case "prices":
+		if text := c.marktlage(ctx, tools); text != "" {
+			return text
+		}
+		return c.ausDemHandbuch(ctx, tools)
 	case "money":
 		c.frischeLage(ctx, tools)
 		if c.buch.geld <= 0 {
@@ -189,7 +201,7 @@ func (c *Controller) handelsnotiz() string {
 	if !reGeschaeft.MatchString(c.frage) && !rePreisfrage.MatchString(c.frage) {
 		return ""
 	}
-	return "\n" + c.t("Preise, Einnahmen und frühere Geschäfte der Schiffe zeigt das Spiel den Begleitern nicht. Die Zahlen oben sind Stückzahlen.")
+	return "\n" + c.t("Die Zahlen oben sind Stückzahlen, keine Einnahmen und keine Preise.")
 }
 
 // meintEigenes: „mein Schiff“ ist das, in dem der Spieler sitzt, ausser er nennt
@@ -428,6 +440,7 @@ func (c *Controller) missionslage(ctx context.Context, tools []mcp.Tool) string 
 		return ""
 	}
 	if len(doc.Missions.Active) > 0 && !reNeuerJob.MatchString(c.frage) {
+		c.frischeLage(ctx, tools) // wie weit das Ziel jetzt weg ist
 		var zeilen []string
 		for _, a := range doc.Missions.Active[:min(5, len(doc.Missions.Active))] {
 			zeilen = append(zeilen, c.laufenderAuftrag(a))
@@ -496,6 +509,12 @@ func (c *Controller) laufenderAuftrag(a map[string]any) string {
 	}
 	if wo, ok := a["where"].(map[string]any); ok && textFeld(wo, "name") != "" {
 		text += c.t(". Ziel: %s, Sektor %s", textFeld(wo, "name"), textFeld(wo, "sector_name"))
+		if km, ok := c.kmZumSpieler(wo); ok {
+			text += ", " + c.t("gerade %s km entfernt", c.kmText(km))
+		}
+		if e := strings.TrimSuffix(c.eskorteDabei(textFeld(a, "objective")), "."); e != "" {
+			text += ". " + c.t("Das Ziel ist das Schiff selbst und fliegt weiter.") + e
+		}
 	}
 	if l := textFeld(a, "reward"); l != "" {
 		text += c.t(". Lohn: %s", l)

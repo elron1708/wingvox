@@ -30,6 +30,16 @@ type missionsbuch struct {
 	bemerkt []string                  // was Wingvox an der letzten Szene geaendert hat
 	gefragt bool                      // schon einmal nach dem fehlenden Ort gefragt
 	takt    missionstakt              // siehe missionstakt.go
+	ziel    geschichtsziel            // siehe wegweiser.go
+
+	anrufAb      time.Time        // vorher nimmt das Spiel keinen ungefragten Anruf an
+	brief        time.Time        // letzte Nachricht einer Figur, siehe briefpause.go
+	anlass       bool             // seitdem ist etwas geschehen, das eine neue verdient
+	sprecher     string           // wer zuletzt fuer den Storyteller sprach
+	zugesagt     bool             // der Spieler hat Ja gesagt, der Auftrag braucht nur eine Korrektur
+	nachtrag     string           // geht mit dem naechsten Ereignis ans Modell
+	angebot      *auftragsangebot // wartet auf das Ja des Spielers, siehe angebot.go
+	hilfeGefragt bool             // die Figur hatte Schiffe versprochen, aber keine geschickt
 }
 
 type spielauftrag struct{ id, titel, schiff string }
@@ -42,6 +52,7 @@ var (
 	reOrtName    = regexp.MustCompile(`(?i)^(sector|sektor|station)\s*:\s*(\D.*)$`)
 	reErkunden   = regexp.MustCompile(`(?i)untersuch|erkund|scann|\bscan\b|überprüf|prüfe?\b|beobacht|auskundschaft|sieh dich|schau dich|investigat|explor|inspect|survey|observe|look around|check out`)
 	reKampfwort  = regexp.MustCompile(`(?i)zerstör|vernicht|jag[et]?\b|bekämpf|besieg|abschieß|abwehr|verhinder|destroy|kill|hunt|defeat|fight|repel`)
+	reGespraech  = regexp.MustCompile(`(?i)sprich|spreche|rede\b|reden\b|frag|verhand[el]|antwort|entscheid|überzeug|überrede|funk|talk|speak|ask\b|negotiat|answer|decid|choose|persuade|call`)
 	reWortteil   = regexp.MustCompile(`[\p{L}]{4,}`)
 	aktionsworte = []string{"note", "thread", "person", "tag", "scene", "recap", "plan", "call", "message", "news", "mission", "mission_step", "spawn", "order", "rift"}
 )
@@ -119,6 +130,8 @@ func (b *missionsbuch) merkeMissionen(raw string) {
 	b.lerneOrte(doc, "")
 	for _, el := range alsListe(doc["events"]) {
 		ev, _ := el.(map[string]any)
+		b.merkeZielstand(ev)
+		b.merkeAnlass(ev)
 		titel, typ := textFeld(ev, "title"), textFeld(ev, "event")
 		if ev["mission"] == nil || titel == "" {
 			continue
@@ -207,6 +220,9 @@ func (c *Controller) siehNach(ctx context.Context, tools []mcp.Tool) {
 // auch wenn der Spieler gerade einen Auftrag vom Missionsbrett fliegt.
 func (c *Controller) missionsLage(ereignis string) string {
 	b, text := &c.erz.missionen, ""
+	if b.nachtrag != "" {
+		text, b.nachtrag = "\n"+c.t("Hinweis von Wingvox: %s", b.nachtrag), ""
+	}
 	if len(b.laufend) > 0 {
 		var titel []string
 		for _, a := range b.laufend {
@@ -373,15 +389,20 @@ func (c *Controller) richteMission(ctx context.Context, tools []mcp.Tool, a map[
 	}
 	neu := make([]any, 0, len(schritte)+1)
 	amOrt := false
+	var letzter any // dort spielt auch ein Schritt ohne eigenen Ort
 	for _, s := range schritte {
 		for _, k := range []string{"goto", "dock"} {
 			if s[k] != nil {
 				s[k], amOrt = b.ort(s[k]), true
+				letzter = alsPlatz(k, s[k])
 			}
 		}
 		if d, ok := s["destroy"].(map[string]any); ok {
 			b.ort(d)
 			amOrt = amOrt || d["sector"] != nil || d["station"] != nil
+			if d["sector"] != nil {
+				letzter = map[string]any{"sector": d["sector"]}
+			}
 		}
 		aufgabe, istText := s["task"].(string)
 		if !istText || s["goto"] != nil || s["dock"] != nil || s["destroy"] != nil {
@@ -418,12 +439,16 @@ func (c *Controller) richteMission(ctx context.Context, tools []mcp.Tool, a map[
 		}
 		if ziel != nil {
 			neu = append(neu, map[string]any{"goto": ziel, "text": aufgabe})
-			amOrt = true
+			amOrt, letzter = true, ziel
 			b.bemerkt = append(b.bemerkt, c.t("„%s“ hat jetzt einen Schritt goto vor dem task, damit der Spieler einen Wegpunkt sieht.", titel))
 		}
-		if amOrt && reErkunden.MatchString(aufgabe) && !reKampfwort.MatchString(aufgabe) {
+		if letzter != nil {
+			s["at"] = letzter // sonst hat die Autoroute hier kein Ziel
+		}
+		if amOrt && !reKampfwort.MatchString(aufgabe) && (reErkunden.MatchString(aufgabe) || !reGespraech.MatchString(aufgabe)) {
 			// Eine Untersuchung endete nie: Der Spieler war da, und nichts geschah.
 			delete(s, "task")
+			delete(s, "at")
 			s["wait"] = float64(erkundungsDauer)
 			if textFeld(s, "text") == "" {
 				s["text"] = aufgabe
@@ -474,6 +499,7 @@ func (b *missionsbuch) inhalt(titel string) map[string]bool {
 func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map[string]any) (problem string) {
 	b := &c.erz.missionen
 	b.bemerkt = nil
+	richteAuswahl(args["actions"])
 	liste, _ := args["actions"].([]any)
 	gut := make([]any, 0, len(liste))
 	for _, el := range liste {
@@ -491,6 +517,18 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 				}
 			}
 		}
+		if time.Now().Before(b.anrufAb) {
+			a = c.alsNachricht(a)
+		}
+		if slices.Contains(wegworte, strings.ToLower(textFeld(a, "do"))) {
+			weg, ok := b.alsWegweiser(a)
+			if !ok {
+				b.bemerkt = append(b.bemerkt, c.t("goto gibt es nur als Schritt eines Auftrags. Den Weg zeigst du mit guide und einem Ort, zum Beispiel {\"do\":\"guide\",\"place\":{\"station\":411}}."))
+				continue
+			}
+			c.protokoll("info", c.t("Der Storyteller zeigt dir den Weg: %s", ortsText(weg["place"].(map[string]any))))
+			a = weg
+		}
 		for _, k := range []string{"sector", "station"} {
 			if a[k] != nil {
 				a[k] = b.nummer(k, a[k])
@@ -503,10 +541,20 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 				a[k] = b.ort(m)
 			}
 		}
+		if wer := c.spieltBegleiter(a); wer != "" {
+			b.bemerkt = append(b.bemerkt, c.t("%s ist ein Begleiter des Spielers und spricht selbst. Nimm eine andere Figur.", wer))
+			continue
+		}
 		switch strings.ToLower(textFeld(a, "do")) {
 		case "call", "message":
 			c.anredeRichten(a)
+			c.richteBrief(a)
+			if !b.briefErlaubt(a, time.Now()) {
+				b.bemerkt = append(b.bemerkt, c.t("Diese Nachricht ging nicht hinaus: Der Spieler bekam gerade erst eine, und seitdem ist nichts Neues geschehen. Lass stattdessen etwas geschehen, zum Beispiel mit spawn, guide oder mission, oder warte mit wait."))
+				continue
+			}
 		case "mission":
+			richteWerte(a)
 			if neueMission(a) && slices.ContainsFunc(gut, func(el any) bool { m, _ := el.(map[string]any); return m != nil && neueMission(m) }) {
 				b.bemerkt = append(b.bemerkt, c.t("„%s“ wurde nicht angelegt: Es läuft immer nur ein Auftrag von dir.", textFeld(a, "title")))
 				continue
@@ -518,9 +566,20 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 			if !behalten {
 				continue
 			}
+		case "scene":
+			c.ohneAuftraege(a)
 		}
 		gut = append(gut, a)
 	}
+	gut = c.haelteWegwort(c.alsAngebot(gut, time.Now()))
+	if versprichtSchiffe(gut) {
+		if !b.hilfeGefragt {
+			b.hilfeGefragt = true
+			return c.t("Eine Figur verspricht Schiffe als Hilfe, aber es kommt keines. Schick dieselbe Szene noch einmal und hol die Schiffe im selben act mit spawn in den Sektor des Spielers oder schick vorhandene mit order. Oder lass das Versprechen weg.")
+		}
+		gut = ohneHilfsversprechen(gut)
+	}
+	b.hilfeGefragt = false
 	if len(liste) > 0 {
 		args["actions"] = gut
 	}
@@ -546,6 +605,11 @@ func (c *Controller) anredeRichten(a map[string]any) {
 }
 
 func (c *Controller) missionsHinweis(ergebnis string) (text string) {
+	if m := reAnrufpause.FindStringSubmatch(ergebnis); m != nil {
+		sek, _ := strconv.Atoi(m[1])
+		c.erz.missionen.anrufAb = time.Now().Add(time.Duration(sek) * time.Second)
+		text += "\n" + c.t("Hinweis von Wingvox: Der Anruf kam nicht an. Schick denselben Text jetzt als message statt call.")
+	}
 	for _, z := range c.erz.missionen.bemerkt {
 		text += "\n" + c.t("Hinweis von Wingvox: %s", z)
 	}

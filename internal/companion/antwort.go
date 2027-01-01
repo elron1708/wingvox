@@ -34,11 +34,30 @@ func (c *Controller) fertigeAntwort(ctx context.Context, tools []mcp.Tool, thema
 	if zweiFragen(c.frage) != nil {
 		return ""
 	}
+	selbst := ""
+	if thema == "missions" && !reNeuerJob.MatchString(c.frage) {
+		selbst = c.auftragsAntwort(ctx, tools)
+	}
+	if selbst == "" {
+		selbst = c.warumStehtEs(ctx, tools)
+	}
 	switch {
+	case selbst != "":
+		return selbst
+	case thema == "why":
+		return c.geschehen.text
+	case thema == "shipyard" && !reKannMan.MatchString(c.frage):
+		if text := c.bauAuskunft(ctx, tools); text != "" {
+			return text
+		}
+		return c.t("Dazu bekomme ich gerade nichts vom Spiel, darum rate ich lieber nicht.")
 	case thema == "missions" && reRestzeit.MatchString(c.frage) && !reNeuerJob.MatchString(c.frage):
 		return c.restzeiten(ctx, tools)
-	case (thema != "game" || reHatGehandelt.MatchString(c.frage)) && reGeschaeft.MatchString(c.frage) && !reKannMan.MatchString(c.frage):
-		text := c.t("Einnahmen und frühere Geschäfte zeigt mir das Spiel leider nicht. Du findest sie auf der Seite Imperium im Reiter Finanzen.")
+	case thema == "profit" && !reKannMan.MatchString(c.frage), (thema != "game" || reHatGehandelt.MatchString(c.frage)) && reGeschaeft.MatchString(c.frage) && !reKannMan.MatchString(c.frage):
+		text := c.gewinnAuskunft(ctx, tools)
+		if text == "" {
+			text = c.t("Dazu bekomme ich gerade keine Zahlen vom Spiel. Du findest sie auf der Seite Imperium im Reiter Finanzen.")
+		}
 		c.frischeLage(ctx, tools)
 		if c.fremderBericht() == "" && len(c.ziele()) == 1 {
 			text += " " + c.t("Ich sehe nur, was gerade läuft: %s", c.berichtUeber(c.ziele()))

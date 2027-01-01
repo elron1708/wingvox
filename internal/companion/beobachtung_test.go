@@ -20,10 +20,15 @@ func TestBeobachtungNenntNurTatsachen(t *testing.T) {
 	if got := c.beobachtung(ev, jetzt); !strings.HasPrefix(got, "Autohändler 1 hat gerade nichts zu tun") {
 		t.Error(got)
 	}
-	for _, soll := range []string{"Für „Patrouille in Braiasha“ hast du noch 16 Minuten.", "Autohändler 2 bringt 84 Waffenkomponenten nach Meridian Bloom Werkzeugwerk.", ""} {
+	for _, soll := range []string{"Für „Patrouille in Braiasha“ hast du noch 16 Minuten.", "", "Autohändler 2 bringt 84 Waffenkomponenten nach Meridian Bloom Werkzeugwerk.", ""} {
+		c.spielerWill = strings.HasPrefix(soll, "Autohändler") || c.spielerWill // einzelne Frachten meldet er nur bei viel Funk
 		if got := c.beobachtung(ev, jetzt); got != soll {
 			t.Errorf("%q statt %q", got, soll)
 		}
+	}
+	c.buch.lerne(`{"led_ships":[{"id":1,"name":"DU Magpie 1","doing":"Frachtraum voll - an einer Station verkaufen, die es ankauft"}]}`)
+	if got := c.beobachtung(ev, jetzt); !strings.HasPrefix(got, "DU Magpie 1 ist voll") {
+		t.Error(got)
 	}
 	if _, ok := nurAlltag(`{"events":[{"event":"mission_completed"}]}`); ok {
 		t.Error("Missionserfolg ist kein Alltag")

@@ -18,6 +18,7 @@ func regieRegeln(sprache string) string {
 		return "- Ship names in the briefing's sample lines (such as Wayfarer) are only examples. Which ship the player flies is told by Wingvox with each event; characters address them by that ship or by name.\n" +
 			"- Every mission needs a place the game can check: begin it with goto ({\"goto\":{\"sector\":53}} or {\"goto\":{\"station\":411}}), then dock, destroy or wait. Only these give the player a waypoint and the autopilot. Name places by number, never as text such as \"sector 53\".\n" +
 			"- For a fight use destroy with faction, class, count and sector: then the game itself puts the enemies there and counts them. Add no spawn for them. Without class or sector no enemies appear.\n" +
+			"- goto is only a step of a mission, never an action. To show the player the way, use guide: {\"do\":\"guide\",\"place\":{\"station\":411}}. Say a waypoint is set only if guide is in the same act.\n" +
 			"- A task is only text. It has no waypoint and never ends by itself: use it only when you end it yourself with mission_step. Give no mission the player already has.\n" +
 			"- Ship classes have fixed names: look them up with see (what: hulls, id of the faction) before you use class.\n" +
 			"- time of a mission is in seconds and includes the flight there. Another sector needs at least 1200, or leave time out.\n"
@@ -25,6 +26,7 @@ func regieRegeln(sprache string) string {
 	return "- Schiffsnamen in den Beispielsätzen der Anleitung (etwa Wayfarer) sind nur Beispiele. Welches Schiff der Spieler fliegt, sagt dir Wingvox bei jedem Ereignis; die Figuren sprechen ihn mit diesem Schiff oder mit seinem Namen an.\n" +
 		"- Jeder Auftrag braucht einen Ort, den das Spiel prüfen kann: Beginne ihn mit goto ({\"goto\":{\"sector\":53}} oder {\"goto\":{\"station\":411}}), danach dock, destroy oder wait. Nur diese Schritte geben dem Spieler Wegpunkt und Autopilot. Nenne Orte mit ihrer Nummer, nie als Text wie \"sector 53\".\n" +
 		"- Für einen Kampf nimm destroy mit faction, class, count und sector: Dann stellt das Spiel die Gegner selbst dorthin und zählt sie. Rufe dafür kein spawn auf. Ohne class oder sector erscheint niemand.\n" +
+		"- goto ist nur ein Schritt eines Auftrags, nie eine Aktion. Den Weg zeigst du dem Spieler mit guide: {\"do\":\"guide\",\"place\":{\"station\":411}}. Sag nur dann, ein Wegpunkt sei gesetzt, wenn guide im selben act steht.\n" +
 		"- Ein task ist nur Text. Er hat keinen Wegpunkt und endet nie von selbst: Nimm ihn nur, wenn du ihn selbst mit mission_step beendest. Gib keinen Auftrag, den der Spieler schon hat.\n" +
 		"- Schiffsklassen haben feste Namen: Sieh mit see nach (what: hulls, id der Fraktion), bevor du class benutzt.\n" +
 		"- time eines Auftrags zählt in Sekunden, der Hinflug gehört dazu. Ein anderer Sektor braucht mindestens 1200, oder lass time weg.\n"
@@ -38,6 +40,9 @@ func (crew *Crew) schiffDesSpielers(s map[string]any) {
 	}
 	crew.mu.Lock()
 	crew.spieler = [2]string{fmt.Sprint(s["name"]), textFeld(s, "class")}
+	if s["sector"] != nil {
+		crew.wo = strings.TrimSpace(textFeld(s, "sector_name") + " (" + fmt.Sprint(s["sector"]) + ")")
+	}
 	crew.mu.Unlock()
 }
 
@@ -48,7 +53,7 @@ func (c *Controller) wessenSchiffe() string {
 		return ""
 	}
 	c.crew.mu.Lock()
-	schiff := c.crew.spieler
+	schiff, wo := c.crew.spieler, c.crew.wo
 	c.crew.mu.Unlock()
 	if schiff[0] == "" {
 		return ""
@@ -58,6 +63,9 @@ func (c *Controller) wessenSchiffe() string {
 		name += " (" + schiff[1] + ")"
 	}
 	text := "\n" + c.t("Von Wingvox: Der Spieler sitzt gerade im Schiff %s.", name)
+	if wo != "" {
+		text += " " + c.t("Es ist jetzt im Sektor %s. Wer dort nicht ist, kann es dort nicht sehen.", wo)
+	}
 	for _, k := range c.andere() {
 		var namen []string
 		for _, s := range k.schiffe {

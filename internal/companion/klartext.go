@@ -158,6 +158,11 @@ func (c *Controller) fuehreKlartextAus(ctx context.Context, tools []mcp.Tool, er
 			texte = append(texte, c.t("Läuft schon.")+" "+strings.Join(laeuft, " "))
 			continue
 		}
+		voll, rest := c.leertVolle(ctx, tools, gruppe{b, "", rest})
+		if texte = append(texte, voll...); len(rest) == 0 && len(voll) > 0 {
+			texte = append(texte, laeuft...)
+			continue
+		}
 		schiffe = rest
 		gut, absagen, ok := c.gibBefehle(ctx, tools, ereignis, b, "", schiffe, i > 0)
 		if !ok {
@@ -289,7 +294,7 @@ func (c *Controller) gibBefehle(ctx context.Context, tools []mcp.Tool, ereignis,
 				}
 			}
 			absage := c.t("%v kann das gerade nicht.", s["name"])
-			if grund := strings.TrimSpace(c.spielFehler); grund != "" {
+			if grund := c.lesbarerGrund(strings.TrimSpace(c.spielFehler)); grund != "" {
 				absage = c.t("%v kann das gerade nicht: %s", s["name"], KuerzeText(grund, 160))
 			}
 			absagen = append(absagen, absage)
@@ -308,7 +313,7 @@ func (c *Controller) schonDabei(g gruppe) (laeuft []string, rest []map[string]an
 	}
 	for _, s := range g.schiffe {
 		arbeit, tut := arbeitAus(textFeld(s, "order")), textFeld(s, "doing")
-		if arbeit == "" || tut == "" || reArbeitslos.MatchString(tut) || g.befehl != anDieArbeit && g.befehl != arbeit {
+		if arbeit == "" || tut == "" || reArbeitslos.MatchString(tut) || reFrachtVoll.MatchString(tut) || g.befehl != anDieArbeit && g.befehl != arbeit {
 			rest = append(rest, s)
 			continue
 		}
@@ -657,6 +662,11 @@ func (b *bordbuch) gewohnteArbeit(s map[string]any) string {
 	}
 	if a := arbeitAus(fmt.Sprint(s["name"])); a != "" {
 		return a
+	}
+	for _, art := range schiffsgruppen {
+		if art.schiff.MatchString(textFeld(s, "name")) {
+			return art.befehl // „Miner 1“
+		}
 	}
 	return "continue"
 }

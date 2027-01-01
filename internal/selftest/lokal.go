@@ -190,10 +190,10 @@ func runLokal(basis string, ok func(string)) error {
 		return fmt.Errorf("Empfehlung unbekannt falsch: %+v", e)
 	}
 	std := lokal.StandardModell()
-	if std.ID != "qwen3:4b-instruct-2507-q4_K_M" {
+	if std.ID != "wingvox-nemotron-bolt:e2b" {
 		return fmt.Errorf("Standardmodell falsch: %s", std.ID)
 	}
-	ok("Empfehlungs-Regeln: ab 8 GB und unbekannt Grafikkarte, darunter Prozessor; Standard Qwen3 4B")
+	ok("Empfehlungs-Regeln: ab 8 GB und unbekannt Grafikkarte, darunter Prozessor; Standard Nemotron E2B")
 
 	// --- Einrichtung: Groesse, Pull, Config, Verbindungstest ---
 	cfgDir := filepath.Join(basis, "cfg-lokal")
@@ -229,7 +229,7 @@ func runLokal(basis string, ok func(string)) error {
 	if pulls != 1 {
 		return fmt.Errorf("Pull-Anzahl bei Einrichtung: %d", pulls)
 	}
-	if !strings.Contains(groesseText, "ungefähr") || !strings.Contains(groesseText, "2,5 GB") {
+	if !strings.Contains(groesseText, "ungefähr") || !strings.Contains(groesseText, "3,4 GB") {
 		return fmt.Errorf("Groessenangabe vor Download fehlt: %q", groesseText)
 	}
 	if len(phasen) == 0 || phasen[0] != "groesse" || phasen[len(phasen)-1] != "fertig" {
@@ -266,7 +266,7 @@ func runLokal(basis string, ok func(string)) error {
 	ok("Spiel-Erkennung blockiert Download und Modell-Wechsel ('erst nach dem Spielen')")
 
 	// --- Anfrage-Werte, JSON-Schema-Zwang, leise/ausgewogen, Entladen ---
-	c, err := provider.NewOllamaClient(fakeURL, std.ID, true, nil), error(nil)
+	c, err := provider.NewOllamaClient(fakeURL, "qwen3:4b-instruct-2507-q4_K_M", true, nil), error(nil)
 	if err != nil {
 		return err
 	}
@@ -309,7 +309,7 @@ func runLokal(basis string, ok func(string)) error {
 		return fmt.Errorf("Entladen mit keep_alive 0 fehlgeschlagen: %v", letztesEntladen)
 	}
 	letzterChat = nil
-	cLeise, err := provider.NewOllamaClient(fakeURL, std.ID, false, nil), error(nil)
+	cLeise, err := provider.NewOllamaClient(fakeURL, "qwen3:4b-instruct-2507-q4_K_M", false, nil), error(nil)
 	if err != nil {
 		return err
 	}

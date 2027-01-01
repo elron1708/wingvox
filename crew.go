@@ -9,6 +9,9 @@ import (
 
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
+	"galaxyspar/internal/startuplog"
+	"galaxyspar/internal/texte"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -86,7 +89,21 @@ type crewGroup struct {
 	once    sync.Once
 	cancel  context.CancelFunc
 
-	mu          sync.Mutex
+	// Fuer neue und entlassene Begleiter, siehe crew_abgleich.go.
+	baue       verbinder
+	crew       *companion.Crew
+	geaendert  func(dazu, weg []string)
+	danach     func() // raeumt nach dem Stoppen auf
+	abbau      sync.WaitGroup
+	verglichen bool            // nur im Abgleich
+	abgewaehlt bool            // nur im Abgleich
+	fehlte     map[string]bool // nur im Abgleich
+	sitzFrei   map[string]int  // nur im Abgleich: so oft war der Platz frei, obwohl er laeuft
+
+	mu          sync.Mutex // schuetzt pilots, clients und alles hier darunter
+	leer        bool
+	spr         string // Sprache der Oberflaeche
+	wechsel     uint64
 	gestartet   bool
 	gestartetOk bool
 	gestoppt    bool
@@ -94,7 +111,7 @@ type crewGroup struct {
 
 // SetzeSparen gilt sofort fuer die ganze verbundene Crew.
 func (g *crewGroup) SetzeSparen(an bool) {
-	for _, p := range g.pilots {
+	for _, p := range g.alle() {
 		p.SetzeSparen(an)
 	}
 }
@@ -117,7 +134,7 @@ func (g *crewGroup) Start(ctx context.Context) error {
 	g.gestartet = true
 	g.mu.Unlock()
 
-	for _, p := range g.pilots {
+	for _, p := range g.alle() {
 		if err := p.Start(runCtx); err != nil {
 			g.Stop()
 			return err
@@ -126,22 +143,30 @@ func (g *crewGroup) Start(ctx context.Context) error {
 		g.gestartetOk = true
 		g.mu.Unlock()
 	}
+	if g.baue != nil {
+		g.fehlte = map[string]bool{}
+		startuplog.SafeGo("Crew-Abgleich", func() { g.halteAktuell(runCtx) })
+	}
 	return nil
 }
 
 func (g *crewGroup) Stop() {
 	g.once.Do(func() {
+		if g.danach != nil {
+			defer g.danach()
+		}
 		g.mu.Lock()
 		g.gestoppt = true
 		cancel := g.cancel
 		gestartetOk := g.gestartetOk
+		pilots, clients := slices.Clone(g.pilots), slices.Clone(g.clients)
 		g.mu.Unlock()
 		if cancel != nil {
 			cancel()
 		}
 		var wg sync.WaitGroup
-		fertig := make([]chan struct{}, len(g.pilots))
-		for i, p := range g.pilots {
+		fertig := make([]chan struct{}, len(pilots))
+		for i, p := range pilots {
 			fertig[i] = make(chan struct{})
 			wg.Add(1)
 			go func() {
@@ -150,7 +175,7 @@ func (g *crewGroup) Stop() {
 				p.Stop()
 			}()
 		}
-		for i, cl := range g.clients {
+		for i, cl := range clients {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -166,6 +191,7 @@ func (g *crewGroup) Stop() {
 			}()
 		}
 		wg.Wait()
+		g.abbau.Wait()
 		if gestartetOk {
 			if m, ok := g.model.(interface{ Entlade(context.Context) error }); ok {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -176,15 +202,20 @@ func (g *crewGroup) Stop() {
 	})
 }
 func (g *crewGroup) Revision() uint64 {
-	var rev uint64
-	for _, p := range g.pilots {
+	g.mu.Lock()
+	rev := g.wechsel
+	g.mu.Unlock()
+	for _, p := range g.alle() {
 		rev += p.Revision()
 	}
 	return rev
 }
 
 func (g *crewGroup) SetzeSprache(s string) {
-	for _, p := range g.pilots {
+	g.mu.Lock()
+	g.spr = s
+	g.mu.Unlock()
+	for _, p := range g.alle() {
 		p.SetzeSprache(s)
 	}
 }
@@ -201,7 +232,7 @@ type PilotStatus struct {
 
 // Entlassene nennt, wen der Spieler waehrend der Sitzung im Spiel entlassen hat.
 func (g *crewGroup) Entlassene() (namen []string) {
-	for _, p := range g.pilots {
+	for _, p := range g.alle() {
 		if s := p.Snapshot(); s.Entlassen {
 			namen = append(namen, s.BegleiterName)
 		}
@@ -212,7 +243,7 @@ func (g *crewGroup) Entlassene() (namen []string) {
 // StatusListe liefert den Zustand jedes Begleiters in der konfigurierten Reihenfolge.
 func (g *crewGroup) StatusListe() []PilotStatus {
 	out := make([]PilotStatus, 0, len(g.pilots))
-	for _, p := range g.pilots {
+	for _, p := range g.alle() {
 		s := p.Snapshot()
 		if s.Entlassen {
 			continue
@@ -229,13 +260,22 @@ func (g *crewGroup) StatusListe() []PilotStatus {
 	return out
 }
 
+// laeuftEiner: Dann holt der Abgleich die anderen nach dem Laden von selbst zurueck.
+func (g *crewGroup) laeuftEiner(pilots []*companion.Controller) bool {
+	return slices.ContainsFunc(pilots, func(p *companion.Controller) bool { return p.Snapshot().Laeuft })
+}
+
 func (g *crewGroup) Snapshot() companion.Snapshot {
 	var out companion.Snapshot
 	var logs []companion.LogEntry
 	var version uint64
-	active, token, gespart, still, crew := 0, 0, 0, 0, len(g.pilots)
+	pilots := g.alle()
+	g.mu.Lock()
+	leer := g.leer && !g.gestoppt
+	g.mu.Unlock()
+	active, token, gespart, still, crew := 0, 0, 0, 0, len(pilots)
 	var failed companion.Snapshot
-	for i, p := range g.pilots {
+	for i, p := range pilots {
 		s := p.Snapshot()
 		if i == 0 || s.Laeuft && (!out.Laeuft || s.Status == companion.StatusArbeitet) {
 			out = s
@@ -246,7 +286,7 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 		if s.Entlassen {
 			crew--
 		}
-		if s.Fehler != "" {
+		if s.Fehler != "" && !(len(pilots) > 1 && g.laeuftEiner(pilots) && p.WartetAufSpielstand()) {
 			failed = s
 		}
 		version += s.LogVersion
@@ -262,13 +302,18 @@ func (g *crewGroup) Snapshot() companion.Snapshot {
 	out.Protokoll = logs
 	out.LogVersion = version
 	out.SitzungToken, out.GespartToken, out.Geschwiegen = token, gespart, still
-	if len(g.pilots) > 1 {
+	if len(pilots) > 1 {
 		out.StatusText = fmt.Sprintf("%d/%d  ·  %s  ·  %s", active, crew, out.BegleiterName, out.StatusText)
 	}
 	if failed.Fehler != "" {
 		out.Fehler = failed.BegleiterName + ": " + failed.Fehler
 		out.WasTun = failed.WasTun
 		out.Technik = failed.Technik
+	}
+	if leer && active == 0 {
+		out.Laeuft, out.Status = true, companion.StatusWartet
+		out.StatusText = texte.T(g.sprache(), "Im Spiel ist gerade kein Begleiter dabei. Lade einen ein, dann fliegt er sofort mit.")
+		out.Fehler, out.WasTun, out.Technik = "", "", ""
 	}
 	return out
 }
@@ -413,4 +458,10 @@ func ParsePilotsAntwort(raw string) ([]string, bool) {
 	}
 	sammle(doc)
 	return namen, hatStory
+}
+
+func (g *crewGroup) sprache() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.spr
 }

@@ -164,3 +164,46 @@ func TestDetectCLIFallback(t *testing.T) {
 		t.Errorf("Args = %q want %q", r.Args, want)
 	}
 }
+
+// So liegt die Erweiterung seit Spiel 1.1.3 auf der Platte.
+func TestErweiterungVonSpiel113(t *testing.T) {
+	spiel := t.TempDir()
+	tief := filepath.Join(spiel, "GalaxyUnwritten", "Content", "Data", "AiPilot")
+	if err := os.MkdirAll(tief, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	zf, err := os.Create(filepath.Join(tief, "Galaxy Unwritten AI pilot.mcpb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(zf)
+	for name, inhalt := range map[string]string{
+		"manifest.json":     `{"name":"galaxy-unwritten-pilot","server":{"type":"node","entry_point":"server/index.js","mcp_config":{"command":"node","args":["${__dirname}/server/index.js"]}}}`,
+		"server/index.js":   "",
+		"server/tools.json": `{"tools":[]}`,
+	} {
+		w, _ := zw.Create(name)
+		_, _ = w.Write([]byte(inhalt))
+	}
+	_ = zw.Close()
+	_ = zf.Close()
+	_ = os.WriteFile(filepath.Join(spiel, "gu_modder.exe"), []byte("x"), 0o755)
+
+	t.Setenv("PATH", t.TempDir()) // kein Node.js auf dem PC
+	aus := t.TempDir()
+	l, err := Detect(spiel, aus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selbst, _ := os.Executable()
+	ordner := filepath.Join(aus, "Galaxy_Unwritten_AI_pilot", "server")
+	if l.Kind != KindMCPB || l.Command != selbst || !reflect.DeepEqual(l.Args, []string{"--spiel-anschluss", ordner}) {
+		t.Fatalf("unerwartet: %+v", l)
+	}
+
+	_ = os.RemoveAll(filepath.Join(spiel, "GalaxyUnwritten"))
+	l, err = Detect(spiel, aus)
+	if err != nil || l.Kind != KindCLI || !reflect.DeepEqual(l.Args, []string{"mcp", "pilot"}) {
+		t.Fatalf("gu_modder.exe: %+v, %v", l, err)
+	}
+}

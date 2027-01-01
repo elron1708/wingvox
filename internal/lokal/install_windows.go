@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,22 +31,6 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 	}
 	melde("ollama_download", 0, "Schritt 1/3 – Ollama (headless) wird heruntergeladen …")
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ollamaWindowsZipURL, nil)
-	if err != nil {
-		return fehlerfFormat("Ollama-Download konnte nicht vorbereitet werden: %v", err)
-	}
-	client := &http.Client{Timeout: 20 * time.Minute}
-	resp, err := client.Do(req)
-	if err != nil {
-		return fehlerf("Ollama konnte nicht heruntergeladen werden: "+err.Error(),
-			"Prüfe deine Internetverbindung oder installiere Ollama manuell von https://ollama.com/download.")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fehlerf(fmt.Sprintf("Ollama-Download lieferte HTTP %d.", resp.StatusCode),
-			"Versuche es später erneut oder installiere Ollama von https://ollama.com/download.")
-	}
-
 	zielDir := eigenesProgramm()
 	if zielDir == "" {
 		la := strings.TrimSpace(os.Getenv("LOCALAPPDATA"))
@@ -69,33 +52,18 @@ func InstalliereOllamaFallsNoetig(ctx context.Context, fortschritt func(Fortschr
 		_ = os.Remove(tmpPfad)
 	}()
 
-	total := resp.ContentLength
-	var geladen int64
-	buf := make([]byte, 64*1024)
 	var letzteMeldung time.Time
-	for {
-		n, rerr := resp.Body.Read(buf)
-		if n > 0 {
-			if _, werr := tmp.Write(buf[:n]); werr != nil {
-				return fehlerfFormat("Ollama-Download konnte nicht geschrieben werden: %v", werr)
-			}
-			geladen += int64(n)
-			if total > 0 && (time.Since(letzteMeldung) >= 250*time.Millisecond || rerr == io.EOF) {
-				pct := float64(geladen) / float64(total) * 100
-				if pct > 100 {
-					pct = 100
-				}
-				melde("ollama_download", pct, fmt.Sprintf("Schritt 1/3 – Ollama (headless) wird heruntergeladen: %.0f %% (%s / %s)", pct, formatBytesDE(geladen), formatBytesDE(total)))
-				letzteMeldung = time.Now()
-			}
+	geladen, err := ladeDatei(ctx, ollamaWindowsZipURL, tmp, func(geladen, gesamt int64) {
+		if gesamt <= 0 || geladen < gesamt && time.Since(letzteMeldung) < 250*time.Millisecond {
+			return
 		}
-		if rerr == io.EOF {
-			break
-		}
-		if rerr != nil {
-			return fehlerf("Ollama-Download unterbrochen: "+rerr.Error(),
-				"Prüfe deine Internetverbindung und versuche es erneut.")
-		}
+		letzteMeldung = time.Now()
+		pct := float64(geladen) / float64(gesamt) * 100
+		melde("ollama_download", pct, fmt.Sprintf("Schritt 1/3 – Ollama (headless) wird heruntergeladen: %.0f %% (%s / %s)", pct, formatBytesDE(geladen), formatBytesDE(gesamt)))
+	})
+	if err != nil {
+		return fehlerf("Ollama konnte nicht heruntergeladen werden: "+err.Error(),
+			"Prüfe deine Internetverbindung oder installiere Ollama manuell von https://ollama.com/download.")
 	}
 	if err := tmp.Close(); err != nil {
 		return fehlerfFormat("Ollama-ZIP-Datei konnte nicht geschlossen werden: %v", err)

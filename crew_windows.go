@@ -6,6 +6,9 @@ import (
 	"galaxyspar/internal/companion"
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/game"
+	"galaxyspar/internal/lokal"
+	"galaxyspar/internal/mcp"
+	"galaxyspar/internal/startuplog"
 
 	"galaxyspar/internal/provider"
 	"slices"
@@ -25,7 +28,7 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 	if err != nil {
 		return nil, err
 	}
-	g := &crewGroup{model: m}
+	g := &crewGroup{model: m, spr: cfg.Sprache}
 	var haushalt *companion.Haushalt
 	if cfg.Anbieter != "ollama" {
 		stand, lerr := config.Load(a.cfgPath)
@@ -52,10 +55,14 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 				stand = ec
 			}
 			erzCfg, erzModell, funker = ec, sharedModel{ChatModel: em}, shared
+			if ec.BasisURL == lokal.ErzaehlerBasisURL+"/v1" {
+				g.danach = a.erzInst.Stop // gibt den Speicher gleich wieder frei
+			}
 			erzHaushalt = companion.NeuerHaushalt(freieAnfragen(ec, stand, time.Now()), time.Now())
 		}
 	}
-	for _, n := range names {
+	g.crew = crew
+	g.baue = func(ctx context.Context, n string, namen []string) (*companion.Controller, *mcp.Client, error) {
 		pc, pm, ph := cfg, shared, haushalt
 		if companion.IstStorytellerName(n) {
 			pc, pm, ph = erzCfg, erzModell, erzHaushalt
@@ -63,23 +70,50 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 		pc.BegleiterName = n
 		cl, _, err := a.verbindePilot(ctx, launch, n)
 		if err != nil {
-			g.Stop()
-			return nil, fmt.Errorf("%s: %w", n, err)
+			return nil, nil, fmt.Errorf("%s: %w", n, err)
 		}
-		g.clients = append(g.clients, cl)
 		p, err := companion.New(pc, cl, pm)
 		if err != nil {
-			g.Stop()
-			return nil, err
+			weich(cl.Close())
+			return nil, nil, err
 		}
 		p.SetzeKonfigurationspfad(a.cfgPath)
-		p.SetzeKollegen(names)
+		p.SetzeKollegen(namen)
 		p.SetzeCrew(crew)
 		p.SetzeHaushalt(ph)
 		if funker != nil && companion.IstStorytellerName(n) {
 			p.SetzeFunker(funker)
 		}
+		return p, cl, nil
+	}
+	g.geaendert = func(dazu, weg []string) { a.ui(func() { a.crewGeaendert(dazu, weg) }) }
+	for _, n := range names {
+		p, cl, err := g.baue(ctx, n, names)
+		if err != nil {
+			g.Stop()
+			return nil, err
+		}
 		g.pilots = append(g.pilots, p)
+		g.clients = append(g.clients, cl)
 	}
 	return g, nil
+}
+
+// crewGeaendert traegt ein, wer im Spiel dazukam oder ging.
+func (a *app) crewGeaendert(dazu, weg []string) {
+	geaendert := false
+	for _, n := range dazu {
+		geaendert = a.cfg.MitBegleiter(n) || geaendert
+		a.protokolliere(a.t("%s wurde im Spiel eingeladen und fliegt mit."), n)
+	}
+	for _, n := range weg {
+		geaendert = a.cfg.OhneBegleiter(n) || geaendert
+		a.protokolliere(a.t("%s wurde im Spiel entlassen und ist nicht mehr in der Crew."), n)
+	}
+	if !geaendert {
+		return
+	}
+	if err := a.sichere(); err != nil {
+		startuplog.Errorf("GUI: geaenderte Crew nicht gespeichert: %v", err)
+	}
 }

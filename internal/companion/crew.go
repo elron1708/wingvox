@@ -18,12 +18,14 @@ import (
 // Schiffe fuehrt und wer einen offenen Funkspruch beantwortet. Das Spiel schickt
 // einen Satz ohne Namen an alle; ohne Absprache antworteten auch alle.
 type Crew struct {
+	haengt   map[string]haenger // siehe haengend.go
 	mu       sync.Mutex
 	leute    map[string]kollege
 	urteile  map[string]urteil
 	erzaehlt map[string]erzaehlung
 	partner  gespraech
 	spieler  [2]string // Name und Klasse des Schiffs, in dem der Spieler sitzt
+	wo       string    // Sektor des Spielers, mit Nummer
 }
 
 type kollege struct {
@@ -57,6 +59,13 @@ func NeueCrew() *Crew {
 }
 
 func (c *Controller) SetzeCrew(crew *Crew) { c.crew = crew }
+
+// Geht nimmt einen Entlassenen aus dem gemeinsamen Gedaechtnis der Crew.
+func (c *Crew) Geht(name string) {
+	c.mu.Lock()
+	delete(c.leute, name)
+	c.mu.Unlock()
+}
 
 const (
 	urteilGilt    = 5 * time.Minute
@@ -92,7 +101,7 @@ func (c *Controller) verlasseCrew() {
 // verbindet, den kennt es nur aus der Lage des Spiels.
 func (c *Controller) andere() (out []kollege) {
 	da := map[string]bool{strings.ToLower(c.cfg.BegleiterName): true}
-	for _, n := range c.kollegen {
+	for _, n := range c.kollegenNamen() {
 		da[strings.ToLower(n)] = true
 	}
 	if c.crew != nil {

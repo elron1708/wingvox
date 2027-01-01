@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"galaxyspar/internal/mcp"
@@ -47,36 +46,10 @@ func (h halt) naeher(a halt) bool {
 func (c *Controller) reparaturAuskunft(ctx context.Context, tools []mcp.Tool) string {
 	alle := c.stationen(ctx, tools)
 	naechste := func(re *regexp.Regexp) string {
-		var gut []halt
-		for _, h := range alle {
-			if re.MatchString(h.name) {
-				gut = append(gut, h)
-			}
+		if h, ok := naechsterHalt(alle, re); ok {
+			return c.haltText(h)
 		}
-		if len(gut) == 0 {
-			return ""
-		}
-		h := slices.MinFunc(gut, func(a, b halt) int {
-			if a.naeher(b) {
-				return -1
-			}
-			if b.naeher(a) {
-				return 1
-			}
-			return 0
-		})
-		name, _, _ := strings.Cut(h.name, "|")
-		switch {
-		case h.hier && h.km > 0:
-			return c.t("%s, hier im Sektor, %d km entfernt", name, int(h.km+0.5))
-		case h.hier:
-			return c.t("%s, hier im Sektor", name)
-		case h.spruenge > 0 && h.sektor != "":
-			return c.t("%s im Sektor %s, Sprünge: %d", name, h.sektor, int(h.spruenge))
-		case h.sektor != "":
-			return c.t("%s im Sektor %s", name, h.sektor)
-		}
-		return name
+		return ""
 	}
 	var text string
 	if posten := naechste(reAussenposten); posten != "" {
@@ -91,6 +64,31 @@ func (c *Controller) reparaturAuskunft(ctx context.Context, tools []mcp.Tool) st
 		text += " " + c.t("Beschädigte Module repariert eine Werft oder ein Ausrüstungsdock.")
 	}
 	return text
+}
+
+// naechsterHalt sucht die naechste Station, deren Name passt. nil nimmt jede.
+func naechsterHalt(alle []halt, re *regexp.Regexp) (bester halt, ok bool) {
+	for _, h := range alle {
+		if (re == nil || re.MatchString(h.name)) && (!ok || h.naeher(bester)) {
+			bester, ok = h, true
+		}
+	}
+	return bester, ok
+}
+
+func (c *Controller) haltText(h halt) string {
+	name, _, _ := strings.Cut(h.name, "|")
+	switch {
+	case h.hier && h.km > 0:
+		return c.t("%s, hier im Sektor, %d km entfernt", name, int(h.km+0.5))
+	case h.hier:
+		return c.t("%s, hier im Sektor", name)
+	case h.spruenge > 0 && h.sektor != "":
+		return c.t("%s im Sektor %s, Sprünge: %d", name, h.sektor, int(h.spruenge))
+	case h.sektor != "":
+		return c.t("%s im Sektor %s", name, h.sektor)
+	}
+	return name
 }
 
 // stationen sammelt, was state beim Spieler und map in den Nachbarsektoren zeigt.

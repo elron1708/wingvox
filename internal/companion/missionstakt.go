@@ -92,6 +92,9 @@ func (c *Controller) zuViel(titel string, jetzt time.Time) string {
 	if len(t.offen) > 0 {
 		return c.t("„%s“ wurde nicht angelegt: Der Spieler hat noch deinen Auftrag „%s“. Es läuft immer nur einer. Erzähle dort weiter und gib den nächsten erst, wenn er fertig ist.", titel, t.offen[0])
 	}
+	if b := &c.erz.missionen; b.angebotOffen(jetzt) {
+		return c.t("„%s“ wurde nicht angelegt: Der Spieler überlegt noch, ob er „%s“ annimmt. Warte auf seine Antwort.", titel, textFeld(b.angebot.auftrag, "title"))
+	}
 	if rest := t.wartet(jetzt); rest > 0 {
 		return c.t("„%s“ wurde nicht angelegt: Der Spieler bekam gerade erst einen Auftrag. Der nächste geht in %d Minuten. Erzähle bis dahin ohne neuen Auftrag weiter.", titel, int(rest/time.Minute)+1)
 	}

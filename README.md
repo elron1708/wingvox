@@ -10,9 +10,9 @@ Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein klei
 >
 > **Note:** Wingvox is a hobby project in development and may still contain bugs. No guarantee of completeness, accuracy or error-free operation.
 
-> **Wichtig seit Spiel-Update 1.1.2b:** Die GU-Modder-Werkzeuge sind aus der normalen Spielversion entfernt. Bis das angekündigte Gratis-DLC erscheint (laut Ankündigung in 1–2 Wochen, abhängig von der Steam-Prüfung), gibt es KI-Begleiter und Storyteller nur im Steam-Zweig „modder“. So wechselst du: Steam-Bibliothek → Rechtsklick auf Galaxy Unwritten → Eigenschaften → Spielversionen & Betas → **modder**. Stand 30.12.2026, mit Wingvox noch nicht getestet.
+> **Spiel-Version 1.1.3:** KI-Begleiter und Storyteller gehören laut den [Patchnotes](https://steamdb.info/patchnotes/27793903/) wieder zum normalen Spiel. Wer nur dafür in den Steam-Zweig „modder“ gewechselt ist, kann in die Standardversion zurück. Dafür brauchst du Wingvox ab 1.5.29. Stand 1.1.2027, die Verbindung haben wir in einer Spielrunde bestätigt.
 >
-> **Important since game update 1.1.2b:** the GU Modder tools have been removed from the regular game version. Until the announced free DLC is released (1–2 weeks according to the announcement, depending on Steam's review), AI companions and the storyteller are only available in the Steam branch “modder”. How to switch: Steam library → right-click Galaxy Unwritten → Properties → Game Versions & Betas → **modder**. As of 30 December 2026, not yet tested with Wingvox.
+> **Game version 1.1.3:** according to the [patch notes](https://steamdb.info/patchnotes/27793903/), AI companions and the storyteller are part of the regular game again. If you only switched to the Steam branch “modder” for them, you can go back to the default version. You need Wingvox 1.5.29 or later for this. As of 1 January 2027, we confirmed the connection in one play session.
 
 > **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox empfiehlt keine. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
 >
@@ -36,7 +36,7 @@ Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen �
 
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; nur der Storyteller braucht zusätzlich einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; nur der Storyteller braucht zusätzlich ein großes Modell, auf einem starken PC oder über einen API-Zugang) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
 2. **Spiel:** **„Spiel starten“** klicken (oder wie gewohnt über Steam starten) und den Spielstand laden.
 3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
 4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.
@@ -48,6 +48,52 @@ Jeder Begleiter hat einen eigenen Verlauf und eine eigene MCP-Verbindung. Alle t
 Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI für das aktuelle Benutzerkonto. Auf einem anderen PC den Schlüssel neu einrichten. Bei aktivierter Bildschirmfreigabe können alle Begleiter Spielbilder an den gewählten Anbieter senden. Dafür ist ein bildfähiges Modell nötig.
 
 **English** — Invite up to eight companions in the game. Enter the first name in Setup and the remaining names in Crew. Leave unused slots blank. Start and Stop control the whole group. Sessions share one model and the daily limit OpenRouter reports for your account when using free models (50 chat attempts if unknown). Screenshot sharing applies to the whole crew.
+
+## Neu in v1.5.29
+
+**Deutsch**
+
+- **Läuft wieder mit Spiel 1.1.3:** Die KI-Erweiterung liegt seit diesem Update an einer anderen Stelle im Spielordner, bisherige Versionen von Wingvox finden sie dort nicht. Node.js, das die Erweiterung sonst braucht, musst du nicht installieren: Fehlt es, übernimmt Wingvox die Verbindung selbst.
+- **Crew kommt und geht von selbst:** Lädst du im Spiel jemanden ein, fliegt er nach wenigen Sekunden mit. Entlassene gehen sofort.
+- **Begleiter fragen nach, statt zu raten:** Ist ein Satz unklar, fragt die KI auf dem eigenen PC kurz nach und merkt sich deine Antwort.
+- **Antworten aus den Spieldaten:** Gewinn je Schiff, Schiffe im Bau und die nächste Station für Raketen, soweit das Spiel die Daten liefert.
+- **Dauerbefehl bei Angriff:** „Wenn ihr angegriffen werdet, immer fliehen“ gilt, bis du es änderst oder Wingvox neu startest.
+- **Storyteller hält Versprechen:** Versprochene Ziele trägt Wingvox auf dem Bildschirm ein. Kündigt eine Figur Schiffe an, müssen sie auch kommen, sonst entfällt die Ankündigung.
+- **Aufträge des Storytellers nur mit deinem Ja:** Die Figur, von der ein Auftrag kommt, bietet ihn dir erst an. Er beginnt, wenn du „Annehmen“ wählst.
+- **Aufträge mit Ziel:** Jeder Schritt eines neuen Storyteller-Auftrags bekommt einen Ort für die Autoroute. Hängt ein Auftrag an einem Schritt ohne Ort, schließt Wingvox den Schritt nach etwa zwei Minuten ab.
+- **Weniger Funk ohne Inhalt:** Figuren schreiben nicht mehr mehrmals hintereinander dasselbe, und Begleiter auf dem eigenen PC melden nicht mehr jede einzelne Fracht.
+- **Händler und Miner fliehen früher:** Meldet das Spiel bewaffnete Feinde, schickt die KI auf dem eigenen PC unbewaffnete Schiffe sofort in Sicherheit und sagt dir, wer dort ist.
+- **Nach dem Laden wieder verbunden:** Lädst du einen Spielstand, verbinden sich alle Begleiter von selbst neu.
+- **Storyteller auf dem eigenen PC, ohne Schlüssel:** Auf der Seite „KI“ als eigene Auswahl für sehr große Grafikkarten. Der Download ist etwa 19 GB groß. Auf einer echten Grafikkarte noch nicht getestet.
+- **Download von Ollama bricht nicht mehr nach 20 Minuten ab:** Reißt die Verbindung, geht es an derselben Stelle weiter.
+- **Freie Sätze besser verstanden:** Das betrifft die KI auf dem eigenen PC, vor allem Befehle an alle Schiffe und Befehle ohne genaue Worte.
+- **Neues kleines KI-Modell für Karten ab 8 GB:** Für Grafikkarten mit 8 bis unter 16 GB und für PCs ohne passende Karte lädt Wingvox jetzt Nemotron 3.5 Bolt klein statt Qwen3 4B. In unseren Tests war es schneller, brauchte weniger Speicher und verstand frei gesprochene Befehle etwa gleich gut.
+- **Befehle werden mit festen Sätzen bestätigt:** Das gilt für das neue kleine Modell, damit es dabei nichts verwechselt. Fragen und Plaudern beantwortet weiter die KI.
+- **Du nutzt schon Qwen3 4B?** Es bleibt eingestellt. Willst du wechseln, lade das neue Modell auf der Seite „KI“.
+
+Getestet ohne Grafikkarte und ohne Spiel (Stand 1.1.2027). Der Download ist etwa 3,4 GB groß. Das Modell stammt von NVIDIA (Lizenz OpenMDW-1.1) und kommt in der verkleinerten Fassung von mradermacher über Hugging Face.
+
+**English**
+
+- **Works with game 1.1.3 again:** since that update the AI extension sits in a different place in the game folder, where earlier versions of Wingvox do not find it. You do not need to install Node.js, which the extension otherwise requires: if it is missing, Wingvox makes the connection itself.
+- **Crew joins and leaves by itself:** invite someone in the game and they fly along after a few seconds. Dismissed companions leave at once.
+- **Companions ask instead of guessing:** if a sentence is unclear, the AI on your own PC asks briefly and remembers your answer.
+- **Answers from the game data:** profit per ship, ships being built and the nearest station for missiles, as far as the game provides the data.
+- **Standing order under attack:** “If you are attacked, always flee” holds until you change it or restart Wingvox.
+- **The storyteller keeps promises:** Wingvox marks promised destinations on the screen. If a character announces ships, they have to come, otherwise the announcement is dropped.
+- **Storyteller missions only with your yes:** the character a mission comes from offers it to you first. It begins when you choose “Accept”.
+- **Missions with a destination:** every step of a new storyteller mission gets a place for the auto route. If a mission is stuck on a step without a place, Wingvox completes that step after about two minutes.
+- **Less empty radio:** characters no longer write the same thing several times in a row, and companions on your own PC no longer report every single cargo run.
+- **Traders and miners flee earlier:** when the game reports armed enemies, the AI on your own PC sends unarmed ships to safety at once and tells you who is there.
+- **Connected again after loading:** when you load a savegame, all companions reconnect by themselves.
+- **Storyteller on your own PC, without a key:** a separate choice on the “AI” page for very large graphics cards. The download is about 19 GB. Not yet tested on a real graphics card.
+- **The Ollama download no longer stops after 20 minutes:** if the connection drops, it continues where it left off.
+- **Free speech understood better:** this concerns the AI on your own PC, above all orders to all ships and loosely worded orders.
+- **New small AI model for cards from 8 GB:** for graphics cards with 8 to under 16 GB and PCs without a suitable card, Wingvox now downloads Nemotron 3.5 Bolt small instead of Qwen3 4B. In our tests it was faster, needed less memory and understood freely spoken orders about equally well.
+- **Orders are confirmed with fixed sentences:** this applies to the new small model, so that it does not mix anything up. Questions and small talk are still answered by the AI.
+- **Already using Qwen3 4B?** It stays selected. If you want to switch, download the new model on the “AI” page.
+
+Tested without a graphics card and without the game (as of 1 January 2027). The download is about 3.4 GB. The model comes from NVIDIA (OpenMDW-1.1 licence) and is loaded in the reduced version by mradermacher from Hugging Face.
 
 ## Neu in v1.5.28
 
@@ -283,7 +329,7 @@ Lizenzen der verwendeten Fremdkomponenten und Modelle stehen in [THIRD-PARTY-NOT
 
 ## English (short overview)
 
-Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs locally with Ollama. Only the storyteller always needs a service on the internet: conversations with the characters then go there, even with local AI. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. AI can be wrong: answers, tips and orders of the crew may be incorrect. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
+Wingvox is a free, unofficial hobby companion for **Galaxy Unwritten** on Windows. It connects to the game's built-in local MCP server and to the AI provider you choose with **your own API key**, or runs locally with Ollama. The storyteller needs a service on the internet, unless you run it on your own PC with a very large graphics card. With a service, conversations with the characters go there, even with local AI for the crew. The crew may look at the game screen by default; you can switch this off under AI, “All services and details”. There is no telemetry and the author receives no data. An AI service on the internet receives your conversations, game data and screen contents when the crew looks ([privacy notice](internal/webui/seite/DATENSCHUTZ-EN.txt)). You use Wingvox at your own risk. AI can be wrong: answers, tips and orders of the crew may be incorrect. The author is liable only for intent and beyond that only where the law makes it mandatory; the contract with the AI provider is yours. Many services are only allowed from the age of 18; your key stays local in `config.json`. All product, company and brand names mentioned belong to their respective owners and are used for description only.
 
 - **Interface language:** choose Deutsch or English under Settings; it switches immediately.
 - **Updates:** Wingvox checks once at startup for a newer GitHub release. With automatic updates enabled (default), it downloads `Wingvox.exe` and `pruefsumme.txt`, verifies the SHA-256 checksum, swaps the running exe via `Wingvox.exe.alt` and restarts itself; failures roll back and are shown in plain text. The switch is in the settings. If disabled, a visible notice with a download button remains. Offline means no message and no delay.

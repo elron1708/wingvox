@@ -203,13 +203,20 @@ func nurErzaehler(daten json.RawMessage) bool {
 
 // erzaehlerDienst: Dienste, ueber die der Storyteller laufen kann.
 func erzaehlerDienst(id string) bool {
-	return provider.Waehlbar(id) && id != "ollama"
+	return id == config.ErzaehlerPC || provider.Waehlbar(id) && id != "ollama"
 }
 
 // fuerErzaehler liefert die Einstellungen des Storytellers neben einer lokalen
-// Crew. Er laeuft dann immer ueber einen Dienst im Internet, denn eine Geschichte
-// schreibt nur ein grosses Modell. ok ist falsch, solange der Zugang fehlt.
+// Crew. Eine Geschichte schreibt nur ein grosses Modell: ueber einen Dienst im
+// Internet oder mit einem eigenen grossen Modell auf dem PC. ok ist falsch,
+// solange der Zugang fehlt.
 func fuerErzaehler(c config.Config) (config.Config, bool) {
+	if c.Anbieter == "ollama" && c.ErzaehlerAnbieter == config.ErzaehlerPC {
+		// Das zweite Ollama spricht dieselbe Schnittstelle wie ein Dienst.
+		c.Anbieter, c.Modell, c.Schluessel, c.FallbackLokal = "custom", lokal.ErzaehlerModellID, "", false
+		c.BasisURL = lokal.ErzaehlerBasisURL + "/v1"
+		return c, true
+	}
 	key, eigen := schluesselFuer(c, c.ErzaehlerAnbieter), c.ErzaehlerAnbieter == "custom"
 	if c.Anbieter != "ollama" || !erzaehlerDienst(c.ErzaehlerAnbieter) || !eigen && key == "" || eigen && (c.BasisURL == "" || c.ErzaehlerModell == "") {
 		return c, false

@@ -90,12 +90,15 @@ func (c *Controller) mitAuswahl(ctx context.Context, tools []mcp.Tool, wort, was
 // das Spiel ihn ablehnt.
 func (c *Controller) gibSpielBefehl(ctx context.Context, tools []mcp.Tool, args map[string]any) string {
 	roh, _ := json.Marshal(args)
+	if id := nummer(args["ship"]); !c.eigenerZug && c.geflohen[id] != (time.Time{}) && time.Since(c.geflohen[id]) < rueckzugPause {
+		c.bleibt[id] = time.Now() // er schickt es trotz der Feinde los, dann gilt sein Wort
+	}
 	c.spielFehler, c.festerBefehl = "", true
 	defer func() { c.festerBefehl = false }()
 	if !c.befehlGescheitert(c.fuehreToolAus(ctx, provider.ToolCall{ID: "auto-order", Name: "order", Arguments: string(roh)}, tools, nil)) {
 		return ""
 	}
-	if grund := strings.TrimSpace(c.spielFehler); grund != "" {
+	if grund := c.lesbarerGrund(strings.TrimSpace(c.spielFehler)); grund != "" {
 		return KuerzeText(grund, 200)
 	}
 	return c.t("Das Spiel hat das gerade abgelehnt.")
@@ -226,7 +229,7 @@ func (c *Controller) marktlage(ctx context.Context, tools []mcp.Tool) string {
 	if _, fehler := mcpFehlerAusText(res.Text()); fehler {
 		return ""
 	}
-	kauft := reWillKaufen.MatchString(c.frage) && !reVerkaufsfrage.MatchString(c.frage)
+	kauft := reWillKaufen.MatchString(c.frage) && !reVerkaufsfrage.MatchString(c.frage) && !reErloes.MatchString(c.frage)
 	liste := c.preisliste(res.Text(), kauft)
 	if liste == "" {
 		return ""
@@ -238,6 +241,7 @@ func (c *Controller) marktlage(ctx context.Context, tools []mcp.Tool) string {
 }
 
 var (
+	reErloes     = regexp.MustCompile(`(?i)\bfür\b.*\b(?:am meisten|mehr|geld|credits)\b|\bam meisten (?:für|geld)\b|\bmost for\b`)
 	reWillKaufen = regexp.MustCompile(`(?i)kauf|günstig|billig|\bbuy\b|cheap|(?:be|her)komm|wo krieg`)
 	reAnkauf     = regexp.MustCompile(`(?i)bought|buyer|buys|demand|sell_to`) // hier nimmt die Station die Ware ab
 	reVerkauf    = regexp.MustCompile(`(?i)sold|seller|sells|offer|suppl|buy_from`)

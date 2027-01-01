@@ -22,7 +22,10 @@ const (
 )
 
 // missionsSpiel lehnt Orte ab wie das echte Spiel.
-type missionsSpiel struct{ regieSpiel }
+type missionsSpiel struct {
+	regieSpiel
+	angeboten string
+}
 
 func (s *missionsSpiel) CallTool(ctx context.Context, name string, args map[string]any) (*mcp.ToolResult, error) {
 	if name == "see" && args["what"] == "map" {
@@ -31,13 +34,46 @@ func (s *missionsSpiel) CallTool(ctx context.Context, name string, args map[stri
 	if b, _ := json.Marshal(args); name == "act" && strings.Contains(string(b), `"sector 49"`) {
 		return textErgebnis(`{"ok":false,"error":"step 1: no sector called sector 49"}`), nil
 	}
+	if name == "act" && s.nimmtAn(args) {
+		return textErgebnis(`{"ok":true,"results":[{"ok":true,"message":9},{"ok":true,"message":9},{"ok":true,"message":9}]}`), nil
+	}
+	if b, _ := json.Marshal(args); name == "act" && s.angeboten != "" && strings.Contains(string(b), `"do":"mission"`) && !strings.Contains(string(b), "Späher") {
+		auftrag, _ := json.Marshal(args["actions"].([]any)[0])
+		s.akte[len(s.akte)-1] = strings.Replace(s.akte[len(s.akte)-1], s.angeboten, string(auftrag), 1)
+		s.angeboten = ""
+		return textErgebnis(`{"ok":true,"results":[{"do":"mission","ok":true}]}`), nil
+	}
+	if name == "act" {
+		s.angeboten = ""
+	}
 	return s.regieSpiel.CallTool(ctx, name, args)
+}
+
+// nimmtAn: Der Spieler sagt zu jedem Angebot sofort Ja. In akte steht danach der
+// Auftrag an der Stelle der Frage.
+func (s *missionsSpiel) nimmtAn(args map[string]any) bool {
+	liste, _ := args["actions"].([]any)
+	for _, el := range liste {
+		a, _ := el.(map[string]any)
+		frage, _ := json.Marshal(a)
+		if !strings.Contains(string(frage), `"choices":["Annehmen","Ablehnen"]`) {
+			continue
+		}
+		alles, _ := json.Marshal(args)
+		s.akte = append(s.akte, string(alles))
+		s.angeboten = string(frage)
+		s.mu.Lock()
+		s.ereignisse = append([]string{`{"ok":true,"events":[{"event":"answered","message":"9","choice":1,"answer":"Annehmen"}]}`}, s.ereignisse...)
+		s.mu.Unlock()
+		return true
+	}
+	return false
 }
 
 func spieleMissionen(t *testing.T, sparen bool, ereignisse []string, akte ...string) (*missionsSpiel, []provider.Request, *Controller) {
 	t.Helper()
 	t.Setenv("GALAXY_SPAR_CONFIG", t.TempDir()+"/config.json")
-	s := &missionsSpiel{regieSpiel{vollesSpiel: vollesSpiel{ereignisse: ereignisse, fertig: make(chan struct{})}}}
+	s := &missionsSpiel{regieSpiel: regieSpiel{vollesSpiel: vollesSpiel{ereignisse: ereignisse, fertig: make(chan struct{})}}}
 	m := &merkModell{}
 	for _, a := range akte {
 		name := "act"
@@ -101,11 +137,13 @@ func TestDoppelterAuftragGehtNichtHinaus(t *testing.T) {
 
 func TestOrteInDerFormDesSpiels(t *testing.T) {
 	s, _, _ := spieleMissionen(t, false, []string{inZeneven},
-		`{"actions":[{"do":"mission","title":"a","steps":[{"goto":"sector 49"},{"goto":"sector:134"},{"dock":"station 147"},{"goto":{"sector":"Zeneven"}},{"goto":"Zeneven"},{"goto":"sector:Merialis"}]},{"do":"call","person":"x","text":"Wayfarer, hier Zeneven."}]}`)
+		`{"actions":[{"do":"mission","title":"a","steps":[{"goto":"sector 49"},{"goto":"sector:134"},{"dock":"station 147"},{"goto":{"sector":"Zeneven"}},{"goto":"Zeneven"},{"goto":"sector:Merialis"}]}]}`)
 	if len(s.akte) != 1 {
 		t.Fatalf("%q", s.akte)
 	}
-	nennt(t, s.akte[0], `{"goto":{"sector":49}}`, `{"goto":{"sector":134}}`, `{"dock":{"station":147}}`, `{"goto":{"sector":53}},{"goto":{"sector":53}}`, `sector:Merialis`, "Tempest 1, hier Zeneven.")
+	nennt(t, s.akte[0], `{"goto":{"sector":49}}`, `{"goto":{"sector":134}}`, `{"dock":{"station":147}}`, `{"goto":{"sector":53}},{"goto":{"sector":53}}`, `sector:Merialis`)
+	s, _, _ = spieleMissionen(t, false, []string{inZeneven}, `{"actions":[{"do":"call","person":"x","text":"Wayfarer, hier Zeneven."}]}`)
+	nennt(t, s.akte[0], "Tempest 1, hier Zeneven.")
 }
 
 func TestStorytellerErfaehrtWasGalt(t *testing.T) {
