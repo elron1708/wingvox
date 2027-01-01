@@ -56,6 +56,7 @@ func TestStorytellerErfaehrtDenGrund(t *testing.T) {
 }
 
 type liestAbsage struct {
+	drehbuch
 	dran   bool
 	absage string
 }
