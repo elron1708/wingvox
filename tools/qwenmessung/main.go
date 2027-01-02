@@ -28,14 +28,13 @@ var adresse = "http://127.0.0.1:11437"
 
 const (
 	platzGB    = 27.0
-	berichtTxt = "qwen4-messung.txt"
+	berichtTxt = "qwen4-messung-2.txt"
 )
 
 type variante struct {
 	name string
 	prog string
 	args []string
-	env  []string
 }
 
 type bericht struct{ datei io.Writer }
@@ -103,17 +102,16 @@ func lauf(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	cacheGB := 6.0
-	if ramBekannt {
-		cacheGB = min(10, max(2, frei-4))
-	}
-	liste := varianten(ordner, programm, cacheGB)
+	liste := varianten(programm)
 	var karteMB float64
 	if _, err := fmt.Sscan(lokal.NvidiaSmi("memory.free"), &karteMB); err == nil && ramBekannt {
 		plan := lokal.PlaneQwen4(karteMB/1024, frei)
-		b.zeile("Automatik bei %.1f GB freier Karte: %+v", karteMB/1024, plan)
-		if plan.Geht {
-			liste = append([]variante{automatik(ordner, plan)}, liste...)
+		b.zeile("Plan bei %.1f GB freier Karte: %+v", karteMB/1024, plan)
+		if plan.Geht && plan.AufKarte > 0 {
+			v := liste[len(liste)-1]
+			v.name = fmt.Sprintf("alles zusammen, dazu Experten von %d Schichten auf der Karte", plan.AufKarte)
+			v.args = append(plan.Schalter(), v.args[3:]...)
+			liste = append(liste, v)
 		}
 	}
 	for _, v := range liste {
@@ -153,10 +151,7 @@ func hole(ctx context.Context, ordner string) error {
 			return err
 		}
 	}
-	if runtime.GOOS != "windows" {
-		return nil
-	}
-	return lokal.HoleNjae(ctx, ordner, anzeige("njae"))
+	return nil
 }
 
 func anzeige(was string) func(int64, int64) {
@@ -174,34 +169,18 @@ func anzeige(was string) func(int64, int64) {
 }
 
 // automatik ist die Verteilung, die Wingvox selbst waehlen wuerde.
-func automatik(ordner string, p lokal.Qwen4Plan) variante {
-	v := varianten(ordner, "", max(p.CacheGB, 1))[0]
-	v.name, v.args = fmt.Sprintf("Automatik: Experten von %d Schichten auf der Karte, %.1f GB im Arbeitsspeicher", p.AufKarte, p.CacheGB), p.Schalter()
-	if !p.VonSSD {
-		v.env = nil // alles passt, dann rechnet llama.cpp allein
-	}
-	return v
-}
-
-func varianten(ordner, ollama string, cacheGB float64) []variante {
-	njae := lokal.NjaeOrdner(ordner)
-	datei, programm := lokal.NjaeDatei, "llama-server.exe"
-	if runtime.GOOS != "windows" {
-		datei, programm = "libggml-moe-cache.so", "llama-server"
-	}
-	programm = filepath.Join(njae, "llama", programm)
-	plugin := []string{
-		"GGML_BACKEND_PATH=" + filepath.Join(njae, datei),
-		"NJAE_GGUF=" + filepath.Join(ordner, lokal.Qwen4Dateien[0].Name),
-		fmt.Sprintf("NJAE_SIZE_GIB=%.1f", cacheGB),
-		"NJAE_PROFILE=" + filepath.Join(ordner, "spiel.profil"),
-		"NJAE_STATS=1",
-	}
+// varianten baut auf dem sparsamen Weg auf, der neben dem Spiel lief, ohne dass
+// es ruckelte, und schaltet je eine Beschleunigung dazu.
+func varianten(ollama string) []variante {
+	sparsam := []string{"-ngl", "99", "--cpu-moe"}
+	mit := func(mehr ...string) []string { return append(sparsam[:len(sparsam):len(sparsam)], mehr...) }
+	kurz := []string{"--reasoning-effort", "low"}
+	gross := append(kurz[:2:2], "-b", "2048", "-ub", "2048")
 	return []variante{
-		{fmt.Sprintf("njae, %.1f GB im Arbeitsspeicher", cacheGB), programm, []string{"--cpu-moe"}, plugin},
-		{"Ollama allein, alle Experten im Arbeitsspeicher", ollama, []string{"--cpu-moe"}, nil},
-		{"Ollama allein, Experten nach freiem Speicher verteilt", ollama, []string{"--moe-cache-fit"}, nil},
-		{"njae, dazu die häufigsten Experten auf der Karte (Versuch)", programm, []string{"--cpu-moe"}, append(plugin[:len(plugin):len(plugin)], "NJAE_HYBRID=auto")},
+		{"wie bisher", ollama, sparsam},
+		{"denkt kürzer nach", ollama, mit(kurz...)},
+		{"denkt kürzer nach, liest in größeren Stücken", ollama, mit(gross...)},
+		{"alles zusammen, dazu sagt es das nächste Wort voraus", ollama, mit(append(gross, "--spec-type", "draft-mtp", "--spec-draft-n-max", "1")...)},
 	}
 }
 
@@ -220,7 +199,7 @@ func miss(ctx context.Context, b bericht, ordner string, v variante) error {
 	cmd := exec.Command(v.prog, args...)
 	winproc.Hide(cmd)
 	cmd.Dir = filepath.Dir(v.prog)
-	cmd.Env = append(os.Environ(), v.env...)
+	cmd.Env = os.Environ()
 	if runtime.GOOS != "windows" {
 		cmd.Env = append(cmd.Env, "LD_LIBRARY_PATH="+cmd.Dir)
 	}
