@@ -503,7 +503,7 @@ var (
 // gefechtsLaunen: Eine Aufzaehlung wie „Trotz, Fluch oder Handel“ liest ein
 // kleines Modell woertlich vor. Deshalb bekommt es immer genau eine Absicht.
 var gefechtsLaunen = []string{
-	"Sie flucht über den Treffer und kündigt %s an, zurückzuschießen.",
+	"Sie ärgert sich lautstark über den Treffer, ohne vulgäre Wörter, und kündigt %s an, zurückzuschießen.",
 	"Sie fordert %s auf, sofort abzudrehen.",
 	"Sie verspottet %s, weil der Schuss kaum gekratzt hat.",
 	"Sie ist fassungslos, dass %s wirklich schießt.",
