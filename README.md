@@ -53,6 +53,8 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **Deutsch**
 
+- **Großes Modell für die Crew, auch neben dem Spiel (Qwen4 35B):** Unter **KI** → „Für Fortgeschrittene“ kannst du es laden, der Download ist etwa 24 GB groß. Es entscheidet selbst wie eine große KI im Internet, statt von Wingvox geführt zu werden. Wingvox misst beim Verbinden, was das Spiel an Speicher übrig lässt, und stellt es danach ein. Ist zu wenig Platz, übernimmt für diese Runde Nemotron. Neben dem Spiel ist das noch kaum erprobt.
+- **Neue Befehle nach einem Spiel-Update:** Bringt ein Update neue Befehle für die Crew, zeigt Wingvox sie dir beim Verbinden.
 - **Empfehlung beim ersten Start:** Wingvox sieht sich deine Grafikkarte an, empfiehlt dir die KI auf diesem PC oder einen Dienst im Internet und sagt, warum. Ändern kannst du es jederzeit unter **KI**. Der Hinweis auf ein größeres Modell beim Start ist weg.
 - **CEO deiner Fraktion:** Führt ein Begleiter deine Fraktion, versteht er mit der KI auf deinem PC jetzt auch Aufträge wie Bauen, Schiffe bestellen oder Frieden schließen. Bei allem, was viel kostet oder Folgen hat, fragt er vorher nach. Mit einer echten Fraktion ist das noch ungetestet.
 - **Dein Helfer:** Erklärt er dir etwas, zeigt er dir die passende Seite oder Station im Spiel. Auf „Wo ist die nächste Werft?“ nennt er sie dir mit Entfernung.
@@ -74,6 +76,8 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English**
 
+- **A large model for the crew, even alongside the game (Qwen4 35B):** You can download it under **AI** → “For advanced users”, it is about 24 GB. It decides for itself like a large online AI instead of being guided by Wingvox. When connecting, Wingvox measures how much memory the game leaves and adjusts the model to that. If there is not enough room, Nemotron takes over for that session. This has hardly been tested alongside the game yet.
+- **New orders after a game update:** If an update brings new orders for the crew, Wingvox shows them to you when connecting.
 - **A recommendation on first start:** Wingvox looks at your graphics card, recommends the AI on this PC or a service on the internet and tells you why. You can change it at any time under **AI**. The note about a larger model at startup is gone.
 - **CEO of your faction:** If a companion leads your faction, it now also understands orders such as building, ordering ships or making peace with the AI on your PC. It asks first before anything costly or far-reaching. This is still untested with a real faction.
 - **Your helper:** When it explains something, it shows you the matching page or station in the game. Ask “where is the nearest shipyard?” and it names one and how far it is.
