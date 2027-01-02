@@ -237,7 +237,7 @@ var Runden = []Runde{
 	}, Schritte: []Schritt{
 		satz("nur Rat", "meinst du, wir packen den Dorn da?", redet()),
 		satz("angreifen", "gut, Falke, hol ihn dir", macht(map[int]string{11: "attack"})),
-		satz("abbrechen", "nee lass, komm zurück zu mir", macht(map[int]string{11: "follow|protect"})),
+		satz("abbrechen", "nee lass, komm zurück zu mir", macht(map[int]string{11: "follow|protect|fly_to"})),
 	}},
 	{Name: "Spielupdate", Vorher: func(w *Welt) {
 		w.Update = true
