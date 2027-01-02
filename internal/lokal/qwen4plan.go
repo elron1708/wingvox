@@ -14,6 +14,9 @@ const (
 	// Was frei bleiben muss, damit Spiel, Windows und Aufnahme Luft haben.
 	luftKarte = 0.8
 	luftRAM   = 2.5
+	// Experten kommen nur auf die Karte, wenn danach so viel frei bleibt: Mit
+	// 15,5 von 16,3 GB belegt ruckelte das Spiel beim Sektorwechsel.
+	luftExperten = 3.0
 )
 
 // Spitzen neben der KI, gemessen auf einem PC mit 16-GB-Karte und 32 GB
@@ -38,10 +41,10 @@ type Qwen4Plan struct {
 // PlaneQwen4 verteilt das Modell nach dem freien Speicher in GiB, gemessen bei
 // geladenem Spielstand und ohne laufende KI.
 func PlaneQwen4(karteFrei, ramFrei float64) Qwen4Plan {
-	fuerExperten := karteFrei - luftKarte - qwen4Fest
-	if fuerExperten < 0 {
+	if karteFrei < qwen4Fest+luftKarte {
 		return Qwen4Plan{KarteFehlt: true}
 	}
+	fuerExperten := max(0, karteFrei-qwen4Fest-luftExperten)
 	p := Qwen4Plan{AufKarte: min(qwen4Schichten, int(fuerExperten/qwen4Schicht))}
 	rest := float64(qwen4Schichten-p.AufKarte) * qwen4Schicht
 	platz := ramFrei - luftRAM - qwen4Prozess

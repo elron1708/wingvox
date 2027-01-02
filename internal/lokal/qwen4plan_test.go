@@ -12,6 +12,9 @@ func TestQwen4PlanLaesstPlatz(t *testing.T) {
 			if p.KarteBedarf > karte-luftKarte+1e-9 || p.RAMBedarf > ram-luftRAM+1e-9 {
 				t.Errorf("%v/%v: %+v braucht zu viel", karte, ram, p)
 			}
+			if p.AufKarte > 0 && p.KarteBedarf > karte-luftExperten+1e-9 {
+				t.Errorf("%v/%v: %+v laesst dem Spiel zu wenig Karte", karte, ram, p)
+			}
 			if aufKarte := float64(p.AufKarte) * qwen4Schicht; !p.VonSSD && aufKarte+p.CacheGB < 9.5-1e-9 {
 				t.Errorf("%v/%v: es fehlen Experten: %+v", karte, ram, p)
 			}
@@ -29,7 +32,7 @@ func TestQwen4NachKarteUndArbeitsspeicher(t *testing.T) {
 			}
 		}
 	}
-	if p := SchaetzeQwen4(24, 32); p.AufKarte != 40 || p.VonSSD {
-		t.Errorf("auf 24 GB soll alles auf die Karte: %+v", p)
+	if p := SchaetzeQwen4(24, 32); p.AufKarte < 30 || p.VonSSD {
+		t.Errorf("auf 24 GB soll fast alles auf die Karte: %+v", p)
 	}
 }
