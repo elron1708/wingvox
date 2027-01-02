@@ -451,7 +451,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		roh.Orders = nil
 	}
-	if len(roh.Orders) == 0 && (c.klingtNachBefehl(roh.Art) || roh.Art == artPlausch && !istFrage(c.frage) && !nurVerbot(c.frage) && !reIchTue.MatchString(c.frage) && reSinnSoll.MatchString(roh.Sinn)) {
+	if len(roh.Orders) == 0 && (c.klingtNachBefehl(roh.Art) || roh.Art == artPlausch && !istFrage(c.frage) && !nurVerbot(c.frage) && !ichTue(c.frage) && reSinnSoll.MatchString(roh.Sinn)) {
 		// Kleine Modelle geben den Satz richtig wieder und lassen den Befehl weg.
 		if roh.Orders = c.fasseNach(ctx, arten, liste1, text); len(roh.Orders) > 0 {
 			roh.Art = artBefehl
@@ -517,7 +517,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		return &deutung{sinn: d.sinn, art: artFrage, thema: thema}
 	}
-	if d.art == artBefehl && reIchTue.MatchString(c.frage) && !reAuchIhr.MatchString(c.frage) && !reUndIhr.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+	if d.art == artBefehl && ichTue(c.frage) && !reAuchIhr.MatchString(c.frage) && !reUndIhr.MatchString(c.frage) && (!reIchTue.MatchString(c.frage) || len(c.buch.beimNamen(c.frage)) == 0) {
 		// „Ich fliege mal zur Station“: Er erzaehlt, was er selbst tut.
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}
 	}
@@ -685,7 +685,7 @@ func (c *Controller) klingtNachBefehl(art string) bool {
 	case artBefehl:
 		return true
 	case artPlausch:
-		return reAufforderung.MatchString(c.frage) || reUndIhr.MatchString(c.frage) || reBefehlswort.MatchString(c.frage) && !reIchTue.MatchString(c.frage)
+		return reAufforderung.MatchString(c.frage) || reUndIhr.MatchString(c.frage) || reBefehlswort.MatchString(c.frage) && !ichTue(c.frage)
 	}
 	return false
 }
@@ -852,7 +852,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return c.sprich(ctx, tools, text), true
 		}
 	}
-	if !hatSay || !hatOrder || c.mehrereFunksprueche(ereignis) || reBedingung.MatchString(c.frage) && !istFrage(c.frage) {
+	if !hatSay || !hatOrder || c.mehrereFunksprueche(ereignis) || reBedingung.MatchString(c.frage) && !istFrage(c.frage) && !ichTue(c.frage) {
 		return "", false
 	}
 	if text := c.ceoBestaetigt(ctx, tools, time.Now()); text != "" {
@@ -1252,6 +1252,21 @@ var (
 )
 
 const plauschFrage = "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist. Nenne etwas Bestimmtes, biete nicht nur Hilfe an."
+
+// reWennIch: „Wenn ich mal reich bin, kauf ich mir …“ sagt, was er selbst vorhat.
+var (
+	reWennIch    = regexp.MustCompile(`(?i)^\W*(?:(?:wenn|sobald|falls|irgendwann) ich\b[^,.;]*,|irgendwann) *(?:dann |da )?(\pL+) ich\b|^\W*(?:if|when|once) i\b.*[, ]i(?:'ll| will) (\pL+)`)
+	reWunschVerb = regexp.MustCompile(`(?i)^(?:brauch|will|möcht|hätt|wünsch|erwart|need|want|expect)`)
+)
+
+// ichTue: Der Spieler erzaehlt, was er selbst tut oder vorhat.
+func ichTue(frage string) bool {
+	if reIchTue.MatchString(frage) {
+		return true
+	}
+	m := reWennIch.FindStringSubmatch(frage)
+	return m != nil && !reWunschVerb.MatchString(m[1]+m[2])
+}
 
 // plauschAbsicht gibt auch beim Plaudern genau eine Absicht vor, siehe
 // antwortAbsicht. Sonst sagt ein kleines Modell zu allem „Alles klar“.
