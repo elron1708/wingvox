@@ -8,3 +8,4 @@ import "os"
 func FreierRAM() (float64, bool)         { return 0, false }
 func FreierPlatz(string) (float64, bool) { return 0, false }
 func mitsterben(*os.Process)             {}
+func spielVorrang(*os.Process) string    { return "" }

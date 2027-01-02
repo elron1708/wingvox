@@ -3,6 +3,7 @@
 package lokal
 
 import (
+	"fmt"
 	"os"
 	"unsafe"
 
@@ -31,6 +32,27 @@ func FreierPlatz(ordner string) (float64, bool) {
 	var frei uint64
 	err = windows.GetDiskFreeSpaceEx(p, &frei, nil, nil)
 	return float64(frei) / 1e9, err == nil
+}
+
+// spielVorrang bittet Windows, das Spiel auf der Grafikkarte zuerst zu bedienen.
+// Erst aufrufen, wenn das Programm die Karte schon benutzt. Ob der Treiber sich bei
+// CUDA daran haelt, ist nicht zugesichert; zurueck kommt, was Windows jetzt meldet.
+func spielVorrang(p *os.Process) string {
+	h, err := windows.OpenProcess(windows.PROCESS_SET_INFORMATION|windows.PROCESS_QUERY_INFORMATION, false, uint32(p.Pid))
+	if err != nil {
+		return err.Error()
+	}
+	defer windows.CloseHandle(h)
+	gdi := windows.NewLazySystemDLL("gdi32.dll")
+	setze, lies := gdi.NewProc("D3DKMTSetProcessSchedulingPriorityClass"), gdi.NewProc("D3DKMTGetProcessSchedulingPriorityClass")
+	if setze.Find() != nil || lies.Find() != nil {
+		return "von diesem Windows nicht angeboten"
+	}
+	const niedriger = 1 // 0 wartet, bis die Karte sonst nichts tut, 2 ist normal
+	r, _, _ := setze.Call(uintptr(h), niedriger)
+	stufe := uint32(99)
+	r2, _, _ := lies.Call(uintptr(h), uintptr(unsafe.Pointer(&stufe)))
+	return fmt.Sprintf("Stufe %d (gesetzt %#x, gelesen %#x)", stufe, uint32(r), uint32(r2))
 }
 
 var gruppe windows.Handle

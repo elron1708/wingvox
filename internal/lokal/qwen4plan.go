@@ -145,7 +145,7 @@ func (p Qwen4Plan) Schalter() []string {
 	if p.Klein {
 		stueck = "512"
 	}
-	out := append([]string{"-t", fmt.Sprint(kerne), "-tb", fmt.Sprint(kerne), "-b", "2048", "-ub", stueck}, Qwen4Schalter...)
+	out := append([]string{"-t", fmt.Sprint(kerne), "-tb", fmt.Sprint(kerne), "--prio", "-1", "-b", "2048", "-ub", stueck}, Qwen4Schalter...)
 	out[slices.Index(out, "--reasoning-budget")+1] = p.denken()
 	switch {
 	case p.Halb:

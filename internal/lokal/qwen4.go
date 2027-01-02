@@ -169,6 +169,7 @@ func (s *Qwen4Server) Start(ctx context.Context, p Qwen4Plan) error {
 		case <-time.After(300 * time.Millisecond):
 		}
 		if bereit(ctx) {
+			startuplog.Log("Qwen4: Vorrang fuer das Spiel auf der Karte: %s", spielVorrang(cmd.Process))
 			return nil
 		}
 	}
