@@ -136,6 +136,17 @@ type GeladenesModell struct {
 	Benutzt bool   `json:"benutzt"`
 }
 
+// Ladefrage zaehlt auf, was geladen wuerde. Ohne Bestaetigung geschieht nichts.
+type Ladefrage struct {
+	Laden []Ladeteil `json:"laden"`
+}
+
+type Ladeteil struct {
+	Was     string `json:"was"`
+	Quelle  string `json:"quelle"`
+	Groesse string `json:"groesse"`
+}
+
 // Neuerung ist eine Version mit dem, was sie besser macht.
 type Neuerung struct {
 	Version string          `json:"version"`

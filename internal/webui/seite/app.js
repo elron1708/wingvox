@@ -296,7 +296,21 @@ function lokalStand() {
 async function lokalNehmen() {
   const { da, modell } = lokalStand();
   melde(null);
-  if (await speichere({ anbieter: "ollama", fallbackLokal: true }) && !da) aktion("lokal", { modell: modell.id });
+  const nimm = () => speichere({ anbieter: "ollama", fallbackLokal: true });
+  return da ? nimm() : ladeLokal(modell.id, nimm);
+}
+// Nichts wird geladen, bevor der Spieler gesehen hat, was es ist und woher es kommt.
+async function ladeLokal(modell, vorher = () => true) {
+  const d = $("hilfe"), r = await aktion("lokal", { modell });
+  if (!r?.laden || d.open) return;
+  const laden = async () => { d.close(); if (await vorher()) aktion("lokal", { modell, bestaetigt: true }); };
+  if (!r.laden.length) return laden();
+  d.replaceChildren(el("h2", { id: "hilfeTitel" }, L("Jetzt herunterladen?", "Download now?")),
+    el("p", {}, L("Wingvox lädt aus dem Internet:", "Wingvox downloads from the internet:")),
+    el("ul", { class: "erste" }, ...r.laden.map(t => el("li", {}, el("strong", {}, t.was), el("p", {}, L(`von ${t.quelle}, etwa ${t.groesse}`, `from ${t.quelle}, about ${t.groesse}`))))),
+    el("div", { class: "reihe" }, el("button", { class: "haupt", onclick: laden }, L("Herunterladen", "Download")), el("button", { class: "neben", onclick: () => d.close() }, L("Abbrechen", "Cancel"))));
+  d.showModal();
+  d.querySelector(".neben").focus();
 }
 const spielStarten = async ev => { const k = ev.currentTarget; k.disabled = true; melde(null); await aktion("spielStarten"); setTimeout(() => { k.disabled = false; }, 15000); };
 const spielKnopf = () => el("button", { class: "haupt", onclick: spielStarten }, L("Spiel starten", "Start game"));
@@ -560,7 +574,7 @@ function erzaehlerTeil() {
     el("p", {}, e.erzaehlerPCRat)), el("div", { class: "tat" },
     S.lokalLaeuft ? el("div", {}, balken(), el("p", {}, S.lokalText)) : pc && e.erzaehlerPCPassend ? el("strong", { class: "aktiv" }, L("In Benutzung", "In use"))
       : e.erzaehlerPC ? el("button", { class: "haupt", disabled: zu, onclick: () => speichere({ erzaehlerAnbieter: "pc", erzaehlerModell: e.erzaehlerPCModell }) }, L("Benutzen", "Use"))
-        : el("button", { class: e.erzaehlerPCPasst ? "haupt" : "neben", disabled: zu, onclick: () => { melde(null); aktion("lokal", { modell: e.erzaehlerPCModell }); } }, pc ? L("Passendes Modell laden", "Download matching model") : L("Herunterladen", "Download"))));
+        : el("button", { class: e.erzaehlerPCPasst ? "haupt" : "neben", disabled: zu, onclick: () => { melde(null); ladeLokal(e.erzaehlerPCModell); } }, pc ? L("Passendes Modell laden", "Download matching model") : L("Herunterladen", "Download"))));
   // Zurueck zur KI der Crew, ohne zweites Modell und ohne Dienst.
   const crewWeg = el("div", { class: "weg" + (bereit ? "" : " benutzt") }, el("div", {}, el("h3", {}, L("Mit der KI deiner Crew", "With your crew’s AI")),
     el("p", {}, L("Einfache Aufträge und kurze Geschichten. Kein Konto, kein weiterer Download, und alles bleibt auf deinem PC.", "Simple missions and short stories. No account, no further download, and everything stays on your PC."))), el("div", { class: "tat" },
@@ -738,7 +752,7 @@ function kiSeite() {
         zeile(L("Gedächtnis im Gespräch", "Memory in the talk"), el("select", { disabled: zu, onchange: ev => speichere({ kontext: +ev.target.value }) }, ...[[0, L("Automatisch", "Automatic")], [16384, "16K"], [32768, "32K"], [65536, "64K"]].map(([v, t]) => el("option", { value: v, selected: v === e.kontext }, t))), L("Kontextgröße der lokalen KI. Mehr heißt: Sie erinnert sich an mehr Sätze, braucht aber mehr Grafikspeicher. Ruckelt das Spiel, stell es zurück auf Automatisch.", "Context size of the local AI. More means it remembers more sentences but needs more graphics memory. If the game stutters, set it back to automatic.")));
       if (d.modelle.some(x => x.installiert)) teile.push(zeile(L("Vergleichen", "Compare"), el("button", { class: "neben", style: "justify-self:start", disabled: zu, onclick: modelleVergleichen }, L("Bestes Modell finden", "Find the best model")), L("Testet die geladenen Modelle mit nachgestellten Funkaufgaben. Starte vorher das Spiel, dann siehst du auch das Tempo daneben.", "Tests the downloaded models with simulated radio tasks. Start the game first to see the speed next to it.")));
       if (S.lokalLaeuft) teile.push(balken(), el("p", {}, S.lokalText));
-      else if (!m.eigen) teile.push(zeile(L("Einrichten", "Set up"), el("div", { class: "reihe" }, el("button", { class: "haupt", disabled: zu, onclick: () => aktion("lokal", { modell: m.id }) }, m.installiert ? L("Prüfen und reparieren", "Check and repair") : L("Herunterladen und einrichten", "Download and set up"))), m.installiert ? null : L("Lädt Ollama und das Modell. Beende vorher das Spiel.", "Downloads Ollama and the model. Close the game first.")));
+      else if (!m.eigen) teile.push(zeile(L("Einrichten", "Set up"), el("div", { class: "reihe" }, el("button", { class: "haupt", disabled: zu, onclick: () => ladeLokal(m.id) }, m.installiert ? L("Prüfen und reparieren", "Check and repair") : L("Herunterladen und einrichten", "Download and set up"))), m.installiert ? null : L("Lädt Ollama und das Modell. Beende vorher das Spiel.", "Downloads Ollama and the model. Close the game first.")));
     } else if (e.anbieter === "custom") teile.push(eigeneZeile(e.modell));
     else if (e.anbieter === "chatgpt") {
       teile.push(zeile(L("ChatGPT-Abo", "ChatGPT plan"), e.schluesselGesetzt ? chatgptKonto(zu) : el("button", { class: "haupt", disabled: zu, onclick: () => chatgptHinweise(false) }, L("Weiter mit ChatGPT", "Continue with ChatGPT")), e.schluesselGesetzt ? L("Deine Crew nutzt dein ChatGPT-Abo.", "Using ChatGPT plan.") : d.anleitung));

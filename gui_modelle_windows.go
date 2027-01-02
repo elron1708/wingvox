@@ -7,6 +7,7 @@ import (
 	"galaxyspar/internal/config"
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/startuplog"
+	"galaxyspar/internal/webui"
 )
 
 // geladeneModelle nennt die Modelle im Wingvox-Ordner mit Groesse und Aufgabe.
@@ -56,4 +57,16 @@ func (w *webFenster) loescheModell(id string) (any, error) {
 		text = a.t("Modell aus dem Wingvox-Ordner gelöscht. Eine Kopie liegt noch im gemeinsamen Ordner von Ollama. Die lässt Wingvox liegen, weil auch andere Programme sie benutzen können.")
 	}
 	return text, nil
+}
+
+// ladefrage nennt, was fuer dieses Modell aus dem Internet kaeme.
+func (w *webFenster) ladefrage(m lokal.Modell) (any, error) {
+	_, err := lokal.FindeOllamaProgramm()
+	ollamaDa, da := err == nil, lokal.ModelleAufPlatte()
+	f := webui.Ladefrage{Laden: []webui.Ladeteil{}}
+	return &f, w.imFenster(func() {
+		for _, d := range lokal.Downloads(m, lokal.EmpfehlungFuer(w.a.grakaDaten()).Modell, da, ollamaDa) {
+			f.Laden = append(f.Laden, webui.Ladeteil{Was: w.a.t(d.Was), Quelle: d.Quelle, Groesse: gigabyte(int64(d.GB*1e9), w.a.aktuSprache()) + " GB"})
+		}
+	})
 }

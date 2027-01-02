@@ -514,6 +514,10 @@ func (i *Instanz) Hole(ctx context.Context, m Modell, fortschritt func(Fortschri
 	if m.Quelle == "" {
 		return fehlerf("Das Modell "+m.Anzeige+" bietet Wingvox nicht mehr an.", "Wähle unter KI ein anderes Modell.")
 	}
+	// Dan am 2.1.2027: Modelle kommen nur von Hugging Face, von nirgendwo anders.
+	if !strings.HasPrefix(m.Quelle, "huggingface.co/") {
+		return fehlerf("Wingvox lädt Modelle nur von Hugging Face.", "Wähle unter KI ein anderes Modell.")
+	}
 	// Hugging Face weist bei Andrang kurz ab (HTTP 429). Fertige Teile bleiben
 	// liegen, ein neuer Versuch macht dort weiter.
 	ctx = gueltigerKontext(ctx)

@@ -331,6 +331,8 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		Dienst string `json:"dienst"`
 		Erz    bool   `json:"erzaehler"` // der Zugang ist fuer den Storyteller
 		Offen  bool   `json:"offen"`     // eine Eingabe ist angefangen
+
+		Bestaetigt bool `json:"bestaetigt"` // der Spieler hat dem Download zugestimmt
 	}
 	_ = json.Unmarshal(daten, &ein)
 	einfach := func(f func()) (any, error) { return true, w.imFenster(f) }
@@ -424,6 +426,9 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		m, ok := lokal.ModellNachID(ein.Modell)
 		if !ok {
 			return nil, errors.New(a.t("Dieses Modell kennt Wingvox nicht."))
+		}
+		if !ein.Bestaetigt { // erst sagen, was woher kommt
+			return w.ladefrage(m)
 		}
 		return einfach(func() {
 			a.webFehler = ""

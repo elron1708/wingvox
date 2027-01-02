@@ -92,6 +92,9 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 	case "probefunk":
 		d.s.Protokoll = append(d.s.Protokoll, webui.Zeile{Zeit: "20:20:00", Art: "probe", Pilot: "Nova", Text: "Nova hier. Ich fliege die Magpie und halte dir den Rücken frei."})
 	case "lokal":
+		if !strings.Contains(string(daten), `"bestaetigt":true`) {
+			return webui.Ladefrage{Laden: []webui.Ladeteil{{Was: "Ollama", Quelle: "ollama.com", Groesse: "1,7 GB"}, {Was: "Qwen4 35B", Quelle: "huggingface.co", Groesse: "23,9 GB"}}}, nil
+		}
 		d.s.LokalLaeuft, d.s.LokalProzent, d.s.LokalText = true, 42, "Qwen3 4B wird geladen: 1,0 von 2,5 GB"
 	default:
 		return nil, fmt.Errorf("In der Vorschau passiert bei %q nichts.", name)
