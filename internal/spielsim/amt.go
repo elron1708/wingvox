@@ -38,7 +38,7 @@ func (w *Welt) fraktion() any {
 		return nil
 	}
 	return map[string]any{"name": "Nordbund", "treasury": 640000, "reserve": 100000, "sectors": []any{map[string]any{"id": 5, "name": w.Sektoren[5]}},
-		"goals": []any{map[string]any{"id": 3, "what": "produce ice"}}, "damaged_ships": []any{},
+		"goals": []any{map[string]any{"id": 3, "what": "produce ice"}}, "damaged_ships": []any{map[string]any{"id": 71, "name": "Streife 1", "hull": 48}},
 		"relations": []any{map[string]any{"id": 8, "faction": "Rote Klaue", "state": "war"}, map[string]any{"id": 9, "faction": "Freie Händler", "state": "friendly"}}}
 }
 
