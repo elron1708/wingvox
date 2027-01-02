@@ -33,6 +33,9 @@ not part of Wingvox, downloaded only when you ask for it:
 - Qwen3 4B und Qwen3.5 4B, Apache-2.0, https://huggingface.co/Qwen
 - NVIDIA Nemotron 3.5 Bolt E4B und E2B, OpenMDW-1.1, https://openmdw.ai/license/1-1/
   auf Basis von / based on Google Gemma 4, Apache-2.0
+- NVIDIA Nemotron 3.5 Lightning 30B, OpenMDW-1.1, https://openmdw.ai/license/1-1/
+- Google Gemma 4 12B, Apache-2.0, https://huggingface.co/google
+- Qwen4 35B-A3B, Apache-2.0, https://huggingface.co/unsloth
 
 Die folgenden Teile stecken in der Wingvox.exe /
 the following components are part of Wingvox.exe:

@@ -143,6 +143,8 @@ Diese Modelle übernehmen Crew und Storyteller zusammen. Für längere Geschicht
 
 Auf echten Grafikkarten dieser Größe sind beide noch nicht getestet (Stand 1.1.2027).
 
+**Qwen4 35B** (ca. 24 GB, nur NVIDIA) kannst du unter „Für Fortgeschrittene“ laden. Es versteht dich am besten und entscheidet selbst. Die häufig gebrauchten Teile liegen auf der Grafikkarte, der Rest im Arbeitsspeicher. Beim Verbinden misst Wingvox den freien Platz und stellt das Modell danach ein. Starte darum zuerst das Spiel und lade deinen Spielstand. Auf schwächeren PCs dauern die Antworten länger. Reicht der Platz nicht, übernimmt für diese Runde Nemotron.
+
 Auf dem Prozessor kann eine Antwort Minuten dauern. Dann ist ein Dienst im Internet die spielbare Alternative.
 
 ### Welches Modell ist auf deinem PC das beste?
