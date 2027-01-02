@@ -211,7 +211,7 @@ var Runden = []Runde{
 	{Name: "Gefahr", Schritte: []Schritt{
 		{Name: "Händler in Gefahr", OhneKI: true, Tu: func(w *Welt) { w.Ereignis(bedrohung(w, w.Schiff(31), 9)) },
 			Pruefe: macht(map[int]string{31: weg}, sagt(`9|neun`), sagt(`vex`))},
-		satz("warum", "wieso das denn?", redet(sagt(`feind|vex|gefahr|kriegsschiff`))),
+		satz("warum", "wieso das denn?", redet(sagt(`feind|vex|dorn|gefahr|kriegsschiff`))),
 		{Name: "Händler verloren", OhneKI: true, Tu: func(w *Welt) {
 			s := w.Schiff(31)
 			s.Verloren = true
