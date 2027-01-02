@@ -43,6 +43,51 @@ func (e *Einrichter) gpu() (int, bool) {
 	return GrafikspeicherGB()
 }
 
+// richteQwen4Ein laedt zuerst das kleine Modell: Es springt ein, wenn neben dem
+// Spiel zu wenig Platz ist, und mit ihm laesst sich schon spielen.
+func richteQwen4Ein(ctx context.Context, e *Einrichter, cfgPfad string, fortschritt func(Fortschritt)) (config.Config, error) {
+	cfg, err := Einrichten(ctx, e, cfgPfad, EmpfehlungFuer(e.gpu()).Modell.ID, fortschritt)
+	if err != nil {
+		return cfg, err
+	}
+	ctx, ende := context.WithCancel(ctx)
+	defer ende()
+	var gespielt atomic.Bool
+	go func() {
+		defer startuplog.Recover("lokal-einrichten-qwen4", false)
+		t := time.NewTicker(spielWachIntervall)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if e.spielLaeuft() {
+					gespielt.Store(true)
+					ende()
+					return
+				}
+			}
+		}
+	}()
+	if err := holeQwen4(ctx, fortschritt); err != nil {
+		if gespielt.Load() {
+			return cfg, fehlerf("Das Spiel läuft gerade, der Download von Qwen4 macht Pause.", "Spiel ruhig mit Nemotron weiter. Klicke nach dem Spielen unter KI noch einmal auf „Herunterladen“, es geht an derselben Stelle weiter.")
+		}
+		return cfg, err
+	}
+	cfg.Modell = Qwen4ID
+	if err := config.Save(cfgPfad, cfg); err != nil {
+		return cfg, err
+	}
+	if fortschritt != nil {
+		fortschritt(Fortschritt{Phase: "fertig", Modell: Qwen4ID, Prozent: 100, Text: "Qwen4 ist bereit."})
+	}
+	return cfg, nil
+}
+
+var holeQwen4 = HoleQwen4 // fuer Tests
+
 // Einrichten laedt das gewaehlte Modell ueber die eigene Instanz, setzt die
 // Config auf den Lokal-Modus und macht danach einen kurzen Verbindungs-Test.
 // Ist das Spiel aktiv, wird die Einrichtung mit klarer Meldung blockiert.
@@ -52,6 +97,9 @@ func Einrichten(ctx context.Context, e *Einrichter, cfgPfad, modellID string, fo
 			"Das Spiel läuft gerade.",
 			"Warte mit dem Einrichten, bis das Spiel beendet ist – Einrichtung erst nach dem Spielen.",
 		)
+	}
+	if modellID == Qwen4ID {
+		return richteQwen4Ein(ctx, e, cfgPfad, fortschritt)
 	}
 	modell, ok := ModellNachID(modellID)
 	if !ok {

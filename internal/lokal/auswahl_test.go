@@ -24,8 +24,8 @@ func TestUeberholteModelleNurWennInstalliert(t *testing.T) {
 }
 
 func TestAuswahlBleibtUebersichtlich(t *testing.T) {
-	if n := len(Auswahl(func(string) bool { return false })); n != 4 {
-		t.Errorf("%d Modelle zur Auswahl, erwartet 4", n)
+	if n := len(Auswahl(func(string) bool { return false })); n != 5 {
+		t.Errorf("%d Modelle zur Auswahl, erwartet 5", n)
 	}
 }
 

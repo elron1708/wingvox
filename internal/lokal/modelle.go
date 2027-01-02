@@ -101,6 +101,18 @@ var Katalog = []Modell{
 		Beschreibung: "Ein Modell für Crew und Storyteller auf Grafikkarten mit 24 GB.",
 	},
 	{
+		// Laeuft ohne Ollama-Ablage, siehe qwen4.go. Spielt frei mit der Einladung
+		// des Spiels, statt gefuehrt zu werden.
+		ID:           Qwen4ID,
+		Anzeige:      "Qwen4 35B (ab 16 GB Grafikspeicher und 32 GB Arbeitsspeicher)",
+		Groesse:      "35B",
+		GroesseGB:    23.9,
+		GroesseText:  "ca. 24 GB (ungefähr)",
+		Rolle:        "frei",
+		Lizenz:       "Apache-2.0",
+		Beschreibung: "Versteht dich am besten und entscheidet selbst wie eine große KI im Internet. Nur mit einer Grafikkarte von NVIDIA. Ist neben dem Spiel zu wenig Platz, übernimmt automatisch Nemotron.",
+	},
+	{
 		ID:           "qwen3.5:4b-q4_K_M",
 		Quelle:       "huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF:Q4_K_M",
 		Vorlage:      "qwen3.5",

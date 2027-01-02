@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package lokal
 
 import (
 	"os"
@@ -9,20 +9,21 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var kernel32 = windows.NewLazySystemDLL("kernel32.dll")
+var kernelDLL = windows.NewLazySystemDLL("kernel32.dll")
 
-// freierRAM liest MEMORYSTATUSEX.
-func freierRAM() (float64, bool) {
+// FreierRAM sagt, wie viel Arbeitsspeicher frei ist, in GiB.
+func FreierRAM() (float64, bool) {
 	var l struct {
 		laenge, prozent uint32
 		werte           [7]uint64
 	}
 	l.laenge = uint32(unsafe.Sizeof(l))
-	r, _, _ := kernel32.NewProc("GlobalMemoryStatusEx").Call(uintptr(unsafe.Pointer(&l)))
+	r, _, _ := kernelDLL.NewProc("GlobalMemoryStatusEx").Call(uintptr(unsafe.Pointer(&l)))
 	return float64(l.werte[1]) / (1 << 30), r != 0
 }
 
-func freierPlatz(ordner string) (float64, bool) {
+// FreierPlatz sagt, wie viel auf dem Laufwerk frei ist, in GB.
+func FreierPlatz(ordner string) (float64, bool) {
 	p, err := windows.UTF16PtrFromString(ordner)
 	if err != nil {
 		return 0, false

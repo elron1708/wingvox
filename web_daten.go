@@ -398,6 +398,31 @@ func lokalesModell(cfg config.Config) string {
 	return lokal.StandardModell().ID
 }
 
+// istQwen4: Die Crew soll mit dem grossen Qwen4 auf diesem PC denken.
+func istQwen4(c config.Config) bool {
+	return c.Anbieter == "ollama" && strings.TrimSpace(c.Modell) == lokal.Qwen4ID
+}
+
+// qwen4Runde: Die Crew spielt frei wie mit einer KI im Internet, nur auf dem PC.
+func qwen4Runde(c config.Config) config.Config {
+	c.Anbieter, c.BasisURL, c.Modell, c.Schluessel = "custom", lokal.Qwen4Basis, lokal.Qwen4ID, ""
+	c.LokalFrei, c.FallbackLokal, c.SparModus = true, false, false
+	return c
+}
+
+// qwen4Erzaehler: Der Storyteller wird auch mit Qwen4 gefuehrt. Sein eigenes
+// Modell auf dem PC passt nicht daneben, ein Dienst im Internet schon.
+func qwen4Erzaehler(c config.Config) config.Config {
+	if c.BasisURL != lokal.Qwen4Basis {
+		return c
+	}
+	c.Anbieter, c.LokalFrei = "ollama", false
+	if c.ErzaehlerAnbieter == config.ErzaehlerPC {
+		c.ErzaehlerAnbieter = ""
+	}
+	return c
+}
+
 // webModelle beschreibt die geladenen Modelle fuer das Fenster zum Loeschen.
 func webModelle(c config.Config, liste []lokal.Geladen) []webui.GeladenesModell {
 	out := []webui.GeladenesModell{}
@@ -410,8 +435,6 @@ func webModelle(c config.Config, liste []lokal.Geladen) []webui.GeladenesModell 
 			Benutzt: c.Anbieter == "ollama" && g.ID == lokalesModell(c) || g.ID == erzaehler}
 		if k, ok := lokal.ModellNachID(g.ID); ok {
 			m.Name = texte.T(c.Sprache, k.Anzeige)
-		} else if g.ID == lokal.Qwen4ID {
-			m.Name = texte.T(c.Sprache, "Qwen4 35B (Messprogramm)")
 		}
 		out = append(out, m)
 	}

@@ -143,6 +143,9 @@ func (a *app) beobachteGraka(ctrl *crewGroup) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		anteil, geladen := a.lokalInst.GrakaAnteil(ctx)
 		cancel()
+		if a.qwen4.Laeuft() {
+			anteil, geladen = 100, true
+		}
 		if !lage.Voll() || !geladen || anteil == 0 {
 			voll = 0
 			continue
@@ -240,6 +243,9 @@ func (w *webFenster) pruefeDienst(ctx context.Context, cfg config.Config, story 
 
 func (w *webFenster) pruefeLokal(ctx context.Context, cfg config.Config) (b webui.KiPruefung, err error) {
 	a, id := w.a, lokalesModell(cfg)
+	if istQwen4(cfg) {
+		return w.pruefeQwen4(ctx, cfg), nil
+	}
 	lage, gemessen := a.speicherlage()
 	if !gemessen || !lokal.SpielLaeuft() {
 		lage = lokal.Speicherlage{}

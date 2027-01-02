@@ -16,6 +16,9 @@ func ModelleAufPlatte() []string {
 			namen = append(namen, m)
 		}
 	}
+	if Qwen4Da() {
+		namen = append(namen, Qwen4ID)
+	}
 	return namen
 }
 

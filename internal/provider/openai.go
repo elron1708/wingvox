@@ -217,6 +217,7 @@ type oaAnfrage struct {
 	ReasoningEffort     string         `json:"reasoning_effort,omitempty"`
 	Thinking            *oaThinking    `json:"thinking,omitempty"`
 	ChatTemplateKwargs  map[string]any `json:"chat_template_kwargs,omitempty"`
+	ResponseFormat      *oaForm        `json:"response_format,omitempty"`
 	Stream              bool           `json:"stream"`
 }
 
@@ -406,7 +407,9 @@ func openAIAnfrage(ctx context.Context, hc *http.Client, url string, headers map
 	if presetID == "mistral" {
 		body.Messages = fuerMistral(body.Messages)
 	}
-	if _, abgelehnt := zusatzAbgelehnt.Load(merker); !abgelehnt && !req.Denken && !req.DenkKurz {
+	if presetID == qwen4Dienst {
+		body.fuerQwen4(req)
+	} else if _, abgelehnt := zusatzAbgelehnt.Load(merker); !abgelehnt && !req.Denken && !req.DenkKurz {
 		body.ohneDenken(presetID, modell)
 	}
 

@@ -40,6 +40,8 @@ func denkPlatz(presetID string, tokens int) int {
 	switch presetID {
 	case "groq", "cerebras":
 		return max(tokens, 3000)
+	case qwen4Dienst:
+		return 3000 // mehr liesse der Kontext nicht uebrig
 	}
 	return max(tokens, denkMaxTokens)
 }

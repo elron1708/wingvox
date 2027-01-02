@@ -28,6 +28,7 @@ func main() {
 	lokal := flag.Bool("lokal", false, "Storyteller so führen wie mit lokaler KI")
 	anweisung := flag.String("anweisung", "", "Datei mit der Anleitung des Spiels für den Storyteller")
 	lagen := flag.String("lagen", "", "Datei mit Lagen aus einem Mitschnitt für -storyteller -lokal")
+	qwen4 := flag.Bool("qwen4", false, "mit -storyteller -lokal: -url zeigt auf llama-server mit Qwen4 statt auf Ollama")
 	frei := flag.String("frei", "", "Datei mit der Einladung des Spiels: Crew frei spielen lassen wie eine grosse KI, -url zeigt dann auf einen OpenAI-Dienst")
 	laut := flag.Bool("v", false, "jede Antwort der KI zeigen")
 	flag.Parse()
@@ -49,7 +50,9 @@ func main() {
 	if *regie {
 		b := spielsim.Regiebesetzung{Name: *modell, Lokal: *lokal}
 		var err error
-		if *lokal {
+		if *qwen4 {
+			b.Modell = provider.NewQwen4Client(*url+"/v1", "qwen4")
+		} else if *lokal {
 			b.Modell = provider.NewOllamaClient(*url, *modell, false, nil)
 		} else if b.Modell, err = provider.New(provider.Settings{Preset: "custom", BaseURL: *url + "/v1", Model: *modell}); err != nil {
 			ende(err)
@@ -127,11 +130,7 @@ func freieRunde(r spielsim.Runde, datei, url, modell, ordner string, laut bool, 
 	if err = json.Unmarshal(roh, e); err != nil {
 		return err
 	}
-	m, err := provider.New(provider.Settings{Preset: "custom", BaseURL: url + "/v1", Model: modell})
-	if err != nil {
-		return err
-	}
-	m = ruhig{m}
+	var m provider.ChatModel = provider.NewQwen4Client(url+"/v1", modell)
 	if laut {
 		m = mitleser{m}
 	}
@@ -148,14 +147,6 @@ func schluss(modell string, gut, alle int, sek float64) {
 	if gut < alle {
 		os.Exit(3)
 	}
-}
-
-// ruhig laesst die KI kaum wuerfeln: Ein Befehl soll jedes Mal gleich ausfallen.
-type ruhig struct{ provider.ChatModel }
-
-func (m ruhig) Chat(ctx context.Context, r provider.Request) (*provider.Response, error) {
-	r.Temperature = 0.1
-	return m.ChatModel.Chat(ctx, r)
 }
 
 // mitleser schreibt mit, was die KI antwortet.

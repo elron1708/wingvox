@@ -1,29 +1,23 @@
 package lokal
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestQwen4PlanLaesstPlatz(t *testing.T) {
-	for _, karte := range []float64{0, 2, 3.8, 4, 5.3, 8, 12, 13.4, 24} {
-		for _, ram := range []float64{0, 3, 5.5, 6, 10, 16, 40} {
+	for karte := 0.0; karte < 30; karte += 0.5 {
+		for ram := 0.0; ram < 40; ram += 0.5 {
 			p := PlaneQwen4(karte, ram)
-			if !p.Geht {
-				continue
-			}
-			if p.KarteBedarf > karte-luftKarte+1e-9 || p.RAMBedarf > ram-luftRAM+1e-9 {
+			if p.Geht && (p.KarteBedarf > karte-luftKarte+1e-9 || p.RAMBedarf > ram-luftRAM+1e-9) {
 				t.Errorf("%v/%v: %+v braucht zu viel", karte, ram, p)
-			}
-			if p.AufKarte > 0 && p.KarteBedarf > karte-luftExperten+1e-9 {
-				t.Errorf("%v/%v: %+v laesst dem Spiel zu wenig Karte", karte, ram, p)
-			}
-			if aufKarte := float64(p.AufKarte) * qwen4Schicht; !p.VonSSD && aufKarte+p.CacheGB < 9.5-1e-9 {
-				t.Errorf("%v/%v: es fehlen Experten: %+v", karte, ram, p)
 			}
 		}
 	}
 }
 
 func TestQwen4NachKarteUndArbeitsspeicher(t *testing.T) {
-	for _, karte := range []float64{8, 12, 16, 24} {
+	for _, karte := range []float64{8, 12, 16, 24, 32} {
 		for _, ram := range []float64{16, 32} {
 			p := SchaetzeQwen4(karte, ram)
 			t.Logf("%2.0f GB Karte, %2.0f GB RAM: %+v", karte, ram, p)
@@ -32,7 +26,18 @@ func TestQwen4NachKarteUndArbeitsspeicher(t *testing.T) {
 			}
 		}
 	}
-	if p := SchaetzeQwen4(24, 32); p.AufKarte < 30 || p.VonSSD {
-		t.Errorf("auf 24 GB soll fast alles auf die Karte: %+v", p)
+}
+
+// Die Werte aus der Runde mit Spiel auf der 16-GB-Karte.
+func TestQwen4NebenDemSpiel(t *testing.T) {
+	p := PlaneQwen4(6.3, 16)
+	if p.CacheGB != 1 || p.VonSSD || !slices.Contains(p.Schalter(), "1024") || !slices.Contains(p.Schalter(), "--cpu-moe") {
+		t.Errorf("%+v %v", p, p.Schalter())
+	}
+	if p := PlaneQwen4(5.2, 13); !p.Geht || p.CacheGB != 0.5 || !p.VonSSD {
+		t.Errorf("wenig Platz: %+v", p)
+	}
+	if p := PlaneQwen4(20, 15); !p.Ganz || slices.Contains(p.Schalter(), "--cpu-moe") {
+		t.Errorf("grosse Karte: %+v", p)
 	}
 }

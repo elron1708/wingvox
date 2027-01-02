@@ -87,7 +87,7 @@ func lauf(ctx context.Context) error {
 	b.zeile("Messung %s, %d Prozessorkerne", time.Now().Format("02.01.2006 15:04"), runtime.NumCPU())
 	b.zeile("Spiel läuft: %v", lokal.SpielLaeuft())
 	b.zeile("Grafikkarte (Name, MB gesamt, MB belegt): %s", lokal.NvidiaSmi("name,memory.total,memory.used"))
-	frei, ramBekannt := freierRAM()
+	frei, ramBekannt := lokal.FreierRAM()
 	b.zeile("Arbeitsspeicher frei: %.1f GB", frei)
 
 	karte := ""
@@ -103,11 +103,8 @@ func lauf(ctx context.Context) error {
 	if _, err := fmt.Sscan(lokal.NvidiaSmi("memory.free"), &karteMB); err == nil && ramBekannt {
 		plan := lokal.PlaneQwen4(karteMB/1024, frei)
 		b.zeile("Plan bei %.1f GB freier Karte: %+v", karteMB/1024, plan)
-		if plan.Geht && plan.AufKarte > 0 {
-			v := liste[len(liste)-1]
-			v.name = fmt.Sprintf("alles zusammen, dazu Experten von %d Schichten auf der Karte", plan.AufKarte)
-			v.args = append(plan.Schalter(), v.args[3:]...)
-			liste = append(liste, v)
+		if plan.Geht {
+			liste = append(liste, variante{"so würde Wingvox es einstellen", programm, plan.Schalter()})
 		}
 	}
 	for _, v := range liste {
@@ -138,7 +135,7 @@ func hole(ctx context.Context, ordner string) error {
 		if err := os.MkdirAll(ordner, 0o755); err != nil {
 			return err
 		}
-		if frei, ok := freierPlatz(ordner); ok && frei < float64(fehlt)/1e9+platzGB-24 {
+		if frei, ok := lokal.FreierPlatz(ordner); ok && frei < float64(fehlt)/1e9+platzGB-24 {
 			return fmt.Errorf("zu wenig Platz auf dem Laufwerk: %.0f GB frei", frei)
 		}
 	}
@@ -164,20 +161,12 @@ func anzeige(was string) func(int64, int64) {
 	}
 }
 
-// automatik ist die Verteilung, die Wingvox selbst waehlen wuerde.
-// varianten baut auf dem sparsamen Weg auf, der neben dem Spiel lief, ohne dass
-// es ruckelte, und schaltet je eine Beschleunigung dazu.
-func varianten(ollama string) []variante {
-	sparsam := []string{"-ngl", "99", "--cpu-moe"}
-	mit := func(mehr ...string) []string { return append(sparsam[:len(sparsam):len(sparsam)], mehr...) }
-	kurz := lokal.Qwen4Denken
-	gross := append(kurz[:len(kurz):len(kurz)], "-b", "2048", "-ub", "2048")
-	return []variante{
-		{"wie bisher", ollama, sparsam},
-		{"denkt kürzer nach und merkt sich Zwischenstände", ollama, mit(kurz...)},
-		{"dazu liest es in größeren Stücken", ollama, mit(gross...)},
-		{"alles zusammen, dazu sagt es das nächste Wort voraus", ollama, mit(append(gross, "--spec-type", "draft-mtp", "--spec-draft-n-max", "1")...)},
+// varianten: sparsam, dazu haeufige Experten auf der Karte.
+func varianten(ollama string) (out []variante) {
+	for _, gb := range []float64{0, 0.5, 1.5} {
+		out = append(out, variante{fmt.Sprintf("häufige Experten auf der Karte: %.1f GB", gb), ollama, lokal.Qwen4Plan{CacheGB: gb}.Schalter()})
 	}
+	return out
 }
 
 func miss(ctx context.Context, b bericht, ordner string, v variante) error {
@@ -190,8 +179,7 @@ func miss(ctx context.Context, b bericht, ordner string, v variante) error {
 	defer log.Close()
 	fmt.Fprintln(log, "\n=====", time.Now().Format(time.DateTime), v.name)
 
-	args := append([]string{"-m", filepath.Join(ordner, lokal.Qwen4Dateien[0].Name), "--host", "127.0.0.1", "--port", "11437",
-		"-c", "32768", "-np", "1", "--jinja", "--reasoning-budget", "400", "-cram", "1024"}, v.args...)
+	args := append([]string{"-m", filepath.Join(ordner, lokal.Qwen4Dateien[0].Name), "--host", "127.0.0.1", "--port", "11437"}, v.args...)
 	cmd := exec.Command(v.prog, args...)
 	winproc.Hide(cmd)
 	cmd.Dir = filepath.Dir(v.prog)
@@ -204,7 +192,6 @@ func miss(ctx context.Context, b bericht, ordner string, v variante) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	mitsterben(cmd.Process)
 	vorbei := make(chan error, 1)
 	go func() { vorbei <- cmd.Wait() }()
 	beendet := false
@@ -258,7 +245,7 @@ func befrage(ctx context.Context, b bericht) error {
 		b.zeile("Frage %d: %.1f s | gelesen %d Token mit %.0f/s | geschrieben %d Token mit %.1f/s", i+1, a.dauer.Seconds(), a.T.PromptN, a.T.PromptPS, a.T.PredN, a.T.PredPS)
 		b.zeile("   %s", strings.Join(strings.Fields(a.text), " "))
 	}
-	frei, _ := freierRAM()
+	frei, _ := lokal.FreierRAM()
 	b.zeile("Karte (MB gesamt, MB belegt): %s | Arbeitsspeicher frei: %.1f GB", lokal.NvidiaSmi("memory.total,memory.used"), frei)
 	return nil
 }
