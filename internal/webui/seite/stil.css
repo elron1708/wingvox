@@ -79,6 +79,9 @@ main>section{height:100%}
 .ampel .gut i{color:var(--gut)}
 .ampel .warnt i,.ampel .warnt span{color:var(--ring)}
 .gefuehrt .ampel,.gefuehrt .taten{display:none}
+.empfehlung{display:grid;gap:8px;max-width:62ch;margin:0 0 6px;padding:16px 18px;background:var(--tief);border:1px solid var(--ring);border-radius:12px}
+.empfehlung h3{margin:0;font-size:20px;color:var(--ring)}
+.start3>div .empfehlung p{font-size:17px;max-width:none}
 .tipp{margin:0 0 14px;padding:14px 16px;background:var(--tief);border:1px solid var(--kante);border-radius:12px}
 .tipp p{color:var(--leise);margin:6px 0 10px}
 .gefuehrt .tipp:not(.graka){display:none}

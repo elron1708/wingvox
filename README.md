@@ -14,9 +14,9 @@ Wingvox ist ein kostenloses, inoffizielles Hobby-Programm für Windows: ein klei
 >
 > **Game version 1.1.3:** according to the [patch notes](https://steamdb.info/patchnotes/27793903/), AI companions and the storyteller are part of the regular game again. If you only switched to the Steam branch “modder” for them, you can go back to the default version. You need Wingvox 1.5.29 or later for this. As of 1 January 2027, we confirmed the connection in one play session.
 
-> **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox empfiehlt keine. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
+> **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox sagt dir nur, ob deine Grafikkarte für die KI auf deinem PC reicht, und empfiehlt keinen bestimmten Dienst. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
 >
-> **Who is Wingvox for?** For players who can set up an AI service themselves. You decide which AI you use, Wingvox does not recommend any. The list only contains services where we found no rule against private use in a game (as of December 2026, no guarantee). You can enter anything else yourself at your own risk.
+> **Who is Wingvox for?** For players who can set up an AI service themselves. You decide which AI you use, Wingvox only tells you whether your graphics card is enough for the AI on your PC, and recommends no particular service. The list only contains services where we found no rule against private use in a game (as of December 2026, no guarantee). You can enter anything else yourself at your own risk.
 
 > **Kostenlose KI-Dienste sind stark eingeschränkt:** Sie erlauben meist nur wenige Anfragen am Tag oder pro Stunde. Je nach Dienst ist nach kurzer Spielzeit Schluss, bis das Limit neu startet. Wer länger spielen will, braucht Guthaben beim Dienst oder die KI auf dem eigenen PC. Die Limits legt der Anbieter fest und kann sie jederzeit ändern.
 >
@@ -36,7 +36,7 @@ Dafür ein ehrliches Sorry von mir. Wingvox lässt sich aber weiterhin nutzen �
 
 Die KI wählst und richtest du selbst ein. Wingvox zeigt dir dabei immer nur einen Schritt:
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; der Storyteller vergibt damit einfache Aufträge, für lange Geschichten gibst du ihm ein größeres Modell) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters).
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig; der Storyteller vergibt damit einfache Aufträge, für lange Geschichten gibst du ihm ein größeres Modell) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters). Wingvox empfiehlt dir passend zu deiner Grafikkarte einen der beiden Wege und sagt, warum.
 2. **Spiel:** **„Spiel starten“** klicken (oder wie gewohnt über Steam starten) und den Spielstand laden.
 3. **Begleiter:** Im Spiel unter **AI companions** bis zu acht Begleiter (und auf Wunsch den Storyteller) einladen – Wingvox findet die Namen selbst („Im Spiel suchen“).
 4. **Losfliegen:** Knopf klicken oder 45 Sekunden warten. Danach verbindet sich Wingvox von selbst, sobald das Spiel läuft.
@@ -53,6 +53,13 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **Deutsch**
 
+- **Empfehlung beim ersten Start:** Wingvox sieht sich deine Grafikkarte an, empfiehlt dir die KI auf diesem PC oder einen Dienst im Internet und sagt, warum. Ändern kannst du es jederzeit unter **KI**. Der Hinweis auf ein größeres Modell beim Start ist weg.
+- **CEO deiner Fraktion:** Führt ein Begleiter deine Fraktion, versteht er mit der KI auf deinem PC jetzt auch Aufträge wie Bauen, Schiffe bestellen oder Frieden schließen. Bei allem, was viel kostet oder Folgen hat, fragt er vorher nach. Mit einer echten Fraktion ist das noch ungetestet.
+- **Dein Helfer:** Erklärt er dir etwas, zeigt er dir die passende Seite oder Station im Spiel.
+- **Mehr Aufträge kommen an:** Angebote am Missionsbrett blockieren die Aufträge des Storytellers nicht mehr, und gekämpft wird gegen den, um den es im Auftrag geht.
+- **Klingt mehr nach Mensch:** Mit der KI auf deinem PC erzählen Begleiter Neuigkeiten in eigenen Worten statt immer im selben Satz. Den Missionsnamen sagen sie nicht mehr bei jedem Schritt, und was eine Figur dir gerade erzählt hat, wiederholen sie nicht.
+- **Kurze Nachfragen:** „Status“ oder „und Händler 2?“ werden als Frage verstanden.
+- **Transporter fliehen:** Wird ein unbewaffnetes Transportschiff wie eine Kurierdrohne beschossen, bringt der Begleiter es in Sicherheit.
 - **BRAIN kümmert sich selbst:** Schaltest du im Spiel BRAIN ein, handelt der Begleiter mit der KI auf deinem PC jetzt ungefragt. Volle Schiffe verkaufen und arbeiten danach weiter. Händler und Miner ohne Arbeit legen wieder los.
 - **BRAIN im Kampf:** Sind Feinde bei dir, greifen geführte Kampfschiffe in deinem Sektor ein, nicht erst nach dem ersten Treffer. Bei großer Übermacht ziehen sie sich früher zurück. Was du ihnen gerade befohlen hast, geht vor.
 - **Nachladen und reparieren:** Hat ein geführtes Schiff keine Raketen mehr oder ist es stark beschädigt, schickt er es los, sobald bei dir Ruhe ist. Immer nur eines. Das kostet Credits, höchstens so viel, wie du im Spiel unter „Was sie ausgeben dürfen“ erlaubst.
@@ -66,6 +73,13 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 
 **English**
 
+- **A recommendation on first start:** Wingvox looks at your graphics card, recommends the AI on this PC or a service on the internet and tells you why. You can change it at any time under **AI**. The note about a larger model at startup is gone.
+- **CEO of your faction:** If a companion leads your faction, it now also understands orders such as building, ordering ships or making peace with the AI on your PC. It asks first before anything costly or far-reaching. This is still untested with a real faction.
+- **Your helper:** When it explains something, it shows you the matching page or station in the game.
+- **More jobs arrive:** Offers on mission boards no longer block the storyteller's jobs, and you fight the enemy the job is about.
+- **Sounds more human:** With the AI on your PC, companions tell you news in their own words instead of the same sentence every time. They no longer repeat the mission name at every step or what a character has just told you.
+- **Short follow-ups:** “Status” or “and trader 2?” are understood as questions.
+- **Transports flee:** If an unarmed transport such as a courier drone comes under fire, the companion takes it to safety.
 - **BRAIN takes care of things:** With BRAIN switched on in the game, a companion using the AI on your PC now acts without being asked. Full ships sell and then go back to work. Idle traders and miners start again.
 - **BRAIN in combat:** When enemies are near you, the combat ships it leads in your sector step in, not only after the first hit. Heavily outnumbered, they pull back earlier. What you have just ordered comes first.
 - **Rearming and repairs:** If a ship it leads is out of missiles or badly damaged, it is sent off once things are quiet around you. Only one at a time. This costs credits, never more than you allow in the game for what they may spend.

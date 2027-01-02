@@ -175,7 +175,7 @@ func (c *Controller) befehlsarten(tools []mcp.Tool) []befehlsart {
 		gehabt[b.wort] = true
 	}
 	for _, a := range c.angebot {
-		if !gehabt[a.wort] {
+		if !gehabt[a.wort] && !istCeoBefehl(a.wort) {
 			if a.wort == c.lahmlegen {
 				a.sinn = c.lahmSinn()
 			}
@@ -462,8 +462,9 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		// davor lesen sie den Satz noch einmal.
 		roh.Orders = c.ohneFalschesHalten(roh.Orders, c.fasseNach(ctx, arten, liste1, ohneDavor))
 		if len(roh.Orders) == 0 {
+			war := roh.Art
 			roh.Art = artPlausch
-			if istFrage(c.frage) || c.kurzVorher("missions") {
+			if war == artFrage || istFrage(c.frage) || c.kurzVorher("missions") {
 				roh.Art = artFrage
 			}
 		}
@@ -854,6 +855,10 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	if !hatSay || !hatOrder || c.mehrereFunksprueche(ereignis) || reBedingung.MatchString(c.frage) && !istFrage(c.frage) {
 		return "", false
 	}
+	if text := c.ceoBestaetigt(ctx, tools, time.Now()); text != "" {
+		c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+		return c.sprich(ctx, tools, text), true
+	}
 	if text, gemeint := c.vergissGelerntes(); gemeint {
 		return c.sprich(ctx, tools, text), true
 	}
@@ -895,6 +900,16 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return c.sprich(ctx, tools, c.berichtUeber(c.gefuehrteListe())), true
 		}
 	}
+	if text := c.ceoAuftrag(ctx, tools, time.Now()); text != "" {
+		c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+		return c.sprich(ctx, tools, text), true
+	}
+	if c.buch.ceo && reFraktionsfrage.MatchString(c.frage) && istFrage(c.frage) {
+		if text, _ := c.ausDemLagebild(ctx, tools, true); text != "" {
+			c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+			return c.sprich(ctx, tools, text), true
+		}
+	}
 	for _, auskunft := range []func() string{
 		func() string { return c.stationsAuskunft(ctx, tools, time.Now()) },
 		func() string { return c.letzteAntwort(ctx, tools, time.Now()) },
@@ -917,7 +932,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	} {
 		if text := auskunft(); text != "" {
 			c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "game"}
-			return c.sprich(ctx, tools, text), true
+			text = c.sprich(ctx, tools, text)
+			c.zeigeWeg(ctx, tools, text)
+			return text, true
 		}
 	}
 	c.frage = ohneKorrekturwort(ganz)
@@ -1011,6 +1028,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 				if _, genannt := c.feind(ctx, tools, ereignis, a.was); genannt {
 					d.auftraege[i].befehl = "attack" // „schnapp dir den Reaver“ ist kein Ausflug
 				}
+			}
+		}
+		for _, a := range d.auftraege {
+			if a.befehl == "buy" && reMunition.MatchString(a.was) {
+				return c.sprich(ctx, tools, c.t("Raketen sind im Spiel keine Ware, darum kann kein Schiff sie holen. Jedes Schiff lädt sie selbst an einer Station nach.")+" "+c.raketenAuskunft(ctx, tools)), true
 			}
 		}
 		if text := c.klaereSchutz(ctx, tools, d); text != "" {
@@ -1130,7 +1152,7 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		if c.fuerLagebild(d.thema) {
 			if text, belegt := c.ausDemLagebild(ctx, tools, false); text != "" {
 				tatsachen = belegt
-				return c.sprich(ctx, tools, text), true
+				return c.sprich(ctx, tools, c.ganzeGruppe(text)), true
 			}
 		}
 		fakten := c.auskunftZuAllem(ctx, tools, d.thema)
@@ -1175,7 +1197,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			}
 		}
 		tatsachen = belegt
-		return c.sprich(ctx, tools, text), true
+		text = c.sprich(ctx, tools, text)
+		if t := c.themaZu(d.thema); t == "game" || t == "screen" {
+			c.zeigeWeg(ctx, tools, text)
+		}
+		return text, true
 	}
 	if plauschAbsicht(c.frage) == plauschFrage && len(c.gefuehrteListe()) > 0 {
 		// Auch beim Plaudern erfindet er sonst, was im Spiel los ist.

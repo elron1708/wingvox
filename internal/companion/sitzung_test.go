@@ -32,7 +32,7 @@ func TestAbUndZuSagtWichtiges(t *testing.T) {
 	}
 	for _, f := range []struct{ ereignis, soll string }{
 		{`{"events":[{"event":"situation","changed":["hostile ships near the player: two or three (was: none)"]}]}`, "Achtung, zwei oder drei feindliche"},
-		{schritt("Transporter eskortieren: 0:00 / 6:38 (innerhalb von 8 km bleiben)"), "Nächster Schritt für „Transporter schützen“: Transporter eskortieren."},
+		{schritt("Transporter eskortieren: 0:00 / 6:38 (innerhalb von 8 km bleiben)"), "Als Nächstes: Transporter eskortieren."},
 		{`{"events":[{"event":"situation","changed":["the player's hull is: badly damaged (was: damaged)"],"player":{"hull":31}}]}`, "Deine Hülle ist schwer beschädigt, nur noch 31 Prozent."},
 	} {
 		if got := melde(f.ereignis, 100*time.Second); !strings.HasPrefix(got, f.soll) {

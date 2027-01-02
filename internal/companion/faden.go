@@ -254,3 +254,29 @@ func (r *gefuehrteRegie) abgenutzt(rede, tatsachen string) string {
 	}
 	return ""
 }
+
+// schonErzaehlt: Derselbe Anlass, nur an einem anderen Ort, ist keine neue Geschichte.
+func (r *gefuehrteRegie) schonErzaehlt(anlass, tatsachen string) bool {
+	bekannt := strings.ToLower(tatsachen)
+	kern := func(s string) (out []string) {
+		for _, w := range reRedeWort.FindAllString(strings.ToLower(s), -1) {
+			if len([]rune(w)) >= 6 && !strings.Contains(bekannt, w) && !slices.Contains(out, w) {
+				out = append(out, w)
+			}
+		}
+		return out
+	}
+	neu := kern(anlass)
+	for _, alt := range r.benutzt[max(0, len(r.benutzt)-6):] {
+		gleich := 0
+		for _, w := range kern(alt) {
+			if slices.Contains(neu, w) {
+				gleich++
+			}
+		}
+		if gleich >= 3 && 2*gleich >= len(neu) {
+			return true
+		}
+	}
+	return false
+}

@@ -34,11 +34,23 @@ func (e Ergebnis) String() string {
 	return s
 }
 
-// Spiele laesst einen Begleiter mit diesem Modell eine Runde spielen.
+// Spiele laesst einen Begleiter mit diesem Modell eine Runde spielen, gefuehrt
+// wie jede lokale KI.
 func Spiele(ctx context.Context, r Runde, modell provider.ChatModel, name, ordner string, zeigen func(Ergebnis)) error {
+	return spiele(ctx, r, modell, name, ordner, nil, zeigen)
+}
+
+// SpieleFrei gibt der KI Einladung und Werkzeuge ungefiltert, wie einer grossen
+// KI im Internet: Sie entscheidet selbst, was sie nachsieht und befiehlt.
+func SpieleFrei(ctx context.Context, r Runde, modell provider.ChatModel, name, ordner string, e *Einladung, zeigen func(Ergebnis)) error {
+	return spiele(ctx, r, modell, name, ordner, e, zeigen)
+}
+
+func spiele(ctx context.Context, r Runde, modell provider.ChatModel, name, ordner string, frei *Einladung, zeigen func(Ergebnis)) error {
 	ctx, ende := context.WithCancel(ctx)
 	defer ende()
 	w := Neu()
+	w.Einladung = frei
 	if r.Vorher != nil {
 		r.Vorher(w)
 	}
@@ -46,7 +58,10 @@ func Spiele(ctx context.Context, r Runde, modell provider.ChatModel, name, ordne
 	w.ruhig = func() { wartet <- struct{}{} }
 	cfg := config.Default()
 	cfg.Anbieter, cfg.Modell, cfg.BegleiterName = "ollama", name, "Kim"
-	cfg.StorytellerAktiv, cfg.BildschirmAnsehen = false, false
+	if frei != nil {
+		cfg.Anbieter, cfg.LokalFrei = "custom", true
+	}
+	cfg.StorytellerAktiv, cfg.BildschirmAnsehen = false, w.Helfer
 	c, err := companion.New(cfg, w, modell)
 	if err != nil {
 		return err
@@ -56,13 +71,17 @@ func Spiele(ctx context.Context, r Runde, modell provider.ChatModel, name, ordne
 		return err
 	}
 	defer c.Stop()
+	geduld := 5 * time.Minute
+	if frei != nil { // die ganze Einladung auf dem Prozessor zu lesen dauert
+		geduld = 20 * time.Minute
+	}
 	ruhe := func() error {
 		select {
 		case <-wartet:
 			return nil
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(5 * time.Minute):
+		case <-time.After(geduld):
 			return fmt.Errorf("%s: der Begleiter kam nicht zurück", r.Name)
 		}
 	}
@@ -85,6 +104,7 @@ func Spiele(ctx context.Context, r Runde, modell provider.ChatModel, name, ordne
 		for _, ruf := range e.Rufe {
 			switch {
 			case !ruf.OK:
+			case ruf.Name == "show":
 			case ruf.Name == "say":
 				l.Gesagt = strings.TrimSpace(l.Gesagt + " " + fmt.Sprint(ruf.Args["text"]))
 			case ruf.Args["after"] != true || l.Befehl[ganz(ruf.Args["ship"])] == "": // der erste Befehl zaehlt, was danach kommt nur ohne ihn

@@ -21,22 +21,24 @@ import (
 // selbst, und das Modell schreibt nur, wie die Figur davon erzaehlt.
 
 type gefuehrteRegie struct {
-	anfang   string   // die Lage beim Verbinden, siehe momentAus
-	benutzt  []string // Nachrichten, aus denen schon ein Auftrag wurde
-	ziele    []string // die letzten Ziele, damit es nicht zweimal dorthin geht
-	runde    int
-	letzte   string // erkundung, bote oder jagd: die Art des letzten Auftrags
-	dank     int
-	wuerfel  *int   // damit nicht jede Sitzung mit denselben Worten beginnt
-	geber    string // wer den laufenden Auftrag gab
-	worum    string // was zu tun ist, in einem Satz
-	hilfeAb  time.Time
-	hilfeNr  int
-	hilfeDa  bool // die zugesagten Schiffe sind im Spiel
-	maschine map[string]string
-	faden    *faden
-	imFaden  bool     // der laufende Auftrag gehoert zur Geschichte
-	reden    []string // die letzten Funksprueche zu Auftraegen
+	anfang  string   // die Lage beim Verbinden, siehe momentAus
+	benutzt []string // Nachrichten, aus denen schon ein Auftrag wurde
+	ziele   []string // die letzten Ziele, damit es nicht zweimal dorthin geht
+	runde   int
+	letzte  string // erkundung, bote oder jagd: die Art des letzten Auftrags
+	// der letzte angenommene Auftrag war ein Kampf. Ein abgelaufenes Angebot zaehlt nicht.
+	gekaempft bool
+	dank      int
+	wuerfel   *int   // damit nicht jede Sitzung mit denselben Worten beginnt
+	geber     string // wer den laufenden Auftrag gab
+	worum     string // was zu tun ist, in einem Satz
+	hilfeAb   time.Time
+	hilfeNr   int
+	hilfeDa   bool // die zugesagten Schiffe sind im Spiel
+	maschine  map[string]string
+	faden     *faden
+	imFaden   bool     // der laufende Auftrag gehoert zur Geschichte
+	reden     []string // die letzten Funksprueche zu Auftraegen
 }
 
 // laune waehlt reihum aus n, der Anfang ist jede Sitzung ein anderer.
@@ -223,7 +225,7 @@ func (c *Controller) bietePlanAn(ctx context.Context, tools []mcp.Tool, f *figur
 	r.ziele = r.ziele[max(0, len(r.ziele)-3):]
 	r.benutzt = append(append(r.benutzt, plan.quelle...), plan.anlass)
 	r.runde++
-	r.letzte = plan.art
+	r.letzte, r.gekaempft = plan.art, false
 	return true
 }
 

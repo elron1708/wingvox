@@ -71,8 +71,7 @@ type Einstellungen struct {
 	Verbunden          []string `json:"verbunden"` // Dienste mit hinterlegtem Schluessel
 	ErzaehlerAnbieter  string   `json:"erzaehlerAnbieter"`
 	ErzaehlerModell    string   `json:"erzaehlerModell"`
-	ErzaehlerBereit    bool     `json:"erzaehlerBereit"` // hat neben der lokalen Crew einen eigenen Dienst
-	ErzaehlerTippZu    bool     `json:"erzaehlerTippZu"`
+	ErzaehlerBereit    bool     `json:"erzaehlerBereit"`   // hat neben der lokalen Crew einen eigenen Dienst
 	ErzaehlerPC        bool     `json:"erzaehlerPC"`       // das grosse Modell liegt auf dem PC
 	ErzaehlerPCModell  string   `json:"erzaehlerPCModell"` // das Modell, das zur Grafikkarte passt
 	ErzaehlerPCGB      int      `json:"erzaehlerPCGB"`
@@ -143,46 +142,47 @@ type NeuerungPunkt struct {
 
 // Stand ist der komplette Zustand fuer die Seite.
 type Stand struct {
-	Version       string        `json:"version"`
-	Status        string        `json:"status"`
-	StatusText    string        `json:"statusText"`
-	Fehler        string        `json:"fehler,omitempty"`
-	Laeuft        bool          `json:"laeuft"`
-	Startet       bool          `json:"startet"`
-	Stoppt        bool          `json:"stoppt"`
-	WartetSpiel   bool          `json:"wartetSpiel"`
-	Piloten       []Pilot       `json:"piloten"`
-	Protokoll     []Zeile       `json:"protokoll"`
-	AktivesModell string        `json:"aktivesModell"`
-	ErzHeute      int           `json:"erzHeute"`  // Anfragen des Storytellers heute
-	ErzGrenze     int           `json:"erzGrenze"` // sein Tageslimit, 0 = keines
-	WarteErz      bool          `json:"warteErz"`  // die laufende Anmeldung gilt dem Storyteller
-	Token         int           `json:"token"`
-	Gespart       int           `json:"gespart"`
-	Geschwiegen   int           `json:"geschwiegen"`
-	Heute         int           `json:"heute"`
-	Grenze        int           `json:"grenze"`
-	Einstellungen Einstellungen `json:"einstellungen"`
-	Anbieter      []Anbieter    `json:"anbieter"`
-	Empfehlung    string        `json:"empfehlung"`
-	PCGeprueft    bool          `json:"pcGeprueft"`
-	PasstLokal    bool          `json:"passtLokal"` // die lokale KI passt auf die Grafikkarte
-	LokalLaeuft   bool          `json:"lokalLaeuft"`
-	LokalProzent  int           `json:"lokalProzent"`
-	LokalText     string        `json:"lokalText,omitempty"`
-	TestLaeuft    bool          `json:"testLaeuft"`
-	TestText      string        `json:"testText,omitempty"`
-	Graka         *GrakaWarnung `json:"graka,omitempty"`  // Grafikspeicher zu voll fuer die lokale KI
-	Spiel         string        `json:"spiel"`            // aus, offen (laeuft), bereit (Spielstand antwortet)
-	Gleich        int           `json:"gleich,omitempty"` // Sekunden bis zum Verbinden von selbst
-	KiTest        string        `json:"kiTest,omitempty"` // Fortschritt des Modellvergleichs
-	Update        string        `json:"update,omitempty"`
-	Mitschnitt    bool          `json:"mitschnitt,omitempty"` // Testversion schreibt mit
-	Testname      string        `json:"testname,omitempty"`   // zum Beispiel test7
-	Warte         string        `json:"warte,omitempty"`      // Dienst, auf dessen Anmeldung gewartet wird
-	Erfolg        string        `json:"erfolg,omitempty"`     // gute Nachricht nach der Einrichtung
-	Beendet       bool          `json:"beendet,omitempty"`
-	Neu           bool          `json:"neu,omitempty"` // nach einem Update, bis die Neuerungen gelesen sind
+	Version        string        `json:"version"`
+	Status         string        `json:"status"`
+	StatusText     string        `json:"statusText"`
+	Fehler         string        `json:"fehler,omitempty"`
+	Laeuft         bool          `json:"laeuft"`
+	Startet        bool          `json:"startet"`
+	Stoppt         bool          `json:"stoppt"`
+	WartetSpiel    bool          `json:"wartetSpiel"`
+	Piloten        []Pilot       `json:"piloten"`
+	Protokoll      []Zeile       `json:"protokoll"`
+	AktivesModell  string        `json:"aktivesModell"`
+	ErzHeute       int           `json:"erzHeute"`  // Anfragen des Storytellers heute
+	ErzGrenze      int           `json:"erzGrenze"` // sein Tageslimit, 0 = keines
+	WarteErz       bool          `json:"warteErz"`  // die laufende Anmeldung gilt dem Storyteller
+	Token          int           `json:"token"`
+	Gespart        int           `json:"gespart"`
+	Geschwiegen    int           `json:"geschwiegen"`
+	Heute          int           `json:"heute"`
+	Grenze         int           `json:"grenze"`
+	Einstellungen  Einstellungen `json:"einstellungen"`
+	Anbieter       []Anbieter    `json:"anbieter"`
+	Empfehlung     string        `json:"empfehlung"`
+	PCGeprueft     bool          `json:"pcGeprueft"`
+	PasstLokal     bool          `json:"passtLokal"` // die lokale KI passt auf die Grafikkarte
+	GrakaUnbekannt bool          `json:"grakaUnbekannt"`
+	LokalLaeuft    bool          `json:"lokalLaeuft"`
+	LokalProzent   int           `json:"lokalProzent"`
+	LokalText      string        `json:"lokalText,omitempty"`
+	TestLaeuft     bool          `json:"testLaeuft"`
+	TestText       string        `json:"testText,omitempty"`
+	Graka          *GrakaWarnung `json:"graka,omitempty"`  // Grafikspeicher zu voll fuer die lokale KI
+	Spiel          string        `json:"spiel"`            // aus, offen (laeuft), bereit (Spielstand antwortet)
+	Gleich         int           `json:"gleich,omitempty"` // Sekunden bis zum Verbinden von selbst
+	KiTest         string        `json:"kiTest,omitempty"` // Fortschritt des Modellvergleichs
+	Update         string        `json:"update,omitempty"`
+	Mitschnitt     bool          `json:"mitschnitt,omitempty"` // Testversion schreibt mit
+	Testname       string        `json:"testname,omitempty"`   // zum Beispiel test7
+	Warte          string        `json:"warte,omitempty"`      // Dienst, auf dessen Anmeldung gewartet wird
+	Erfolg         string        `json:"erfolg,omitempty"`     // gute Nachricht nach der Einrichtung
+	Beendet        bool          `json:"beendet,omitempty"`
+	Neu            bool          `json:"neu,omitempty"` // nach einem Update, bis die Neuerungen gelesen sind
 }
 
 // Backend verbindet die Seite mit dem Programm.

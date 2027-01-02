@@ -70,7 +70,13 @@ func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u
 			orte = append(orte, s)
 		}
 	}
-	for _, s := range u.gegend {
+	// Nach jedem Neustart stuende sonst wieder derselbe naechste Sektor vorn.
+	gegend := slices.Clone(u.gegend)
+	if n := min(len(gegend), entwurfOrte); n > 1 {
+		d := r.laune(r.runde, n)
+		gegend = append(append(slices.Clone(gegend[d:n]), gegend[:d]...), gegend[n:]...)
+	}
+	for _, s := range gegend {
 		if len(orte) < entwurfOrte && !hier(s) && !slices.Contains(orte, s) && (weiter || !slices.Contains(r.ziele, s.name)) {
 			orte = append(orte, s)
 		}
@@ -125,7 +131,7 @@ func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u
 	// Dan am 2.1.2027: „der Storyteller schickt mich einfach hin und her“. Gibt es
 	// Gegner, gehoert ein Kampf dazu. Ruhig darf es nur gleich nach einem Kampf sein,
 	// und dann mit einer Station statt zwanzig Sekunden Warten.
-	kampf := len(gegner) > 0 && r.letzte != "jagd"
+	kampf := len(gegner) > 0 && !r.gekaempft
 	switch {
 	case kampf:
 		wahl = tun
@@ -206,6 +212,9 @@ func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u
 			var p *auftragsplan
 			if p, problem = c.baue(ctx, tools, f, e, orte, halte, gegner, tatsachen); problem == "" && versuch == 0 && reVage.MatchString(e.Anlass) {
 				problem = c.t("Der Anlass ist zu vage. Sag, wer was getan hat.")
+			}
+			if problem == "" && versuch == 0 && !weiter && r.schonErzaehlt(p.anlass, tatsachen) {
+				problem = c.t("Dasselbe ist schon beim letzten Auftrag geschehen. Denk dir einen ganz anderen Anlass aus.")
 			}
 			if problem == "" && kampf && p.feind.id == "" {
 				problem = c.t("Da gibt es nichts zu tun außer fliegen. Ein Schritt muss vertreiben sein.")
@@ -386,6 +395,14 @@ func (c *Controller) baue(ctx context.Context, tools []mcp.Tool, f *figur, e ent
 	// Anlass hier, Aufgabe dort: Das versteht kein Spieler.
 	if nennt := func(o sektor) bool { return strings.Contains(strings.ToLower(anlass), strings.ToLower(o.name)) }; !nennt(p.ziel) && (p.station == "" || !strings.Contains(strings.ToLower(anlass), strings.ToLower(p.station))) && slices.ContainsFunc(orte, nennt) {
 		return nil, c.t("Der Anlass spielt woanders, der Auftrag führt nach %s. Erzähle, was in %s geschehen ist.", p.ziel.name, p.ziel.name)
+	}
+	// „Rhakhar stoert den Funk“, und dann schiesst man auf die Rift Brood.
+	if p.feind.id != "" && !nenntMacht(anlass, p.feind) {
+		for _, m := range gegner {
+			if m.id != p.feind.id && nenntMacht(anlass, m) {
+				return nil, c.t("Im Anlass geht es um %s, gekämpft wird aber gegen %s. Nimm denselben Gegner.", m.name, p.feind.name)
+			}
+		}
 	}
 	if w := strings.TrimSpace(e.Wozu); len([]rune(w)) >= 10 && len([]rune(w)) <= 200 && !reHonorar.MatchString(w) && !reNichtDa.MatchString(w) && !reZahlwort.MatchString(w) && c.fremderOrt(w, tatsachen) == "" {
 		p.wozu = w

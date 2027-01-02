@@ -110,12 +110,13 @@ func main() {
 	aus := flag.Bool("aus", false, "eingerichtet, das Spiel ist aus")
 	flag.Parse()
 	emp := lokal.EmpfehlungFuer(*gb, *gb > 0)
-	d := &demo{s: webui.Stand{Version: "Vorschau", Status: "getrennt", StatusText: "Drücke „Crew verbinden“, wenn dein Spielstand geladen ist.", PCGeprueft: true, PasstLokal: lokal.GrakaReicht(*gb, *gb > 0), Empfehlung: emp.Text(func(s string) string { return s })}}
+	d := &demo{s: webui.Stand{Version: "Vorschau", Status: "getrennt", StatusText: "Drücke „Crew verbinden“, wenn dein Spielstand geladen ist.", PCGeprueft: true, PasstLokal: lokal.GrakaReicht(*gb, *gb > 0), GrakaUnbekannt: *gb == 0, Empfehlung: emp.Text(func(s string) string { return s })}}
+	d.s.Einstellungen.ErzaehlerPCPasst = *gb >= 22
 	for _, p := range provider.Presets() {
 		a := webui.Anbieter{ID: p.ID, Name: p.Name, Kostenlos: p.Kostenlos, Kosten: p.KostenSatz, Anleitung: p.KontoHinweis, HatLink: p.KontoLink != ""}
 		if p.ID == "ollama" {
-			for i, m := range lokal.Auswahl(func(string) bool { return false }) {
-				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Groesse: strings.TrimSuffix(m.GroesseText, " (ungefähr)"), Hinweis: m.Beschreibung, Empfohlen: i == 0, Installiert: i == 0 && !*leer})
+			for _, m := range lokal.Auswahl(func(string) bool { return false }) {
+				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Groesse: strings.TrimSuffix(m.GroesseText, " (ungefähr)"), Hinweis: m.Beschreibung, Empfohlen: m.ID == emp.Modell.ID, Installiert: m.ID == emp.Modell.ID && !*leer})
 			}
 		}
 		if p.ID == "ollama" && !*leer {

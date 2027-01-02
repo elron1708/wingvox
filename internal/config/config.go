@@ -37,6 +37,7 @@ type Config struct {
 	BasisURL                string            `json:"basisUrl,omitempty"` // nur fuer "custom" (freier OpenAI-kompatibler Endpunkt)
 	Weitere                 [7]string         `json:"weitere"`
 	BegleiterName           string            `json:"begleiterName"`             // Name des Begleiters, wie im Spiel angelegt
+	LokalFrei               bool              `json:"lokal_frei,omitempty"`      // grosse lokale KI: spielt frei mit der Einladung des Spiels, ohne Fuehrung
 	BildschirmAnsehen       bool              `json:"bildschirmAnsehen"`         // look-Schalter, Standard AN
 	WarteSekunden           int               `json:"warteSekunden"`             // Fallback-Wartezeit fuer wait seconds=...
 	AnfragenDatum           string            `json:"anfragenDatum,omitempty"`   // Tag (JJJJ-MM-TT) des OpenRouter-Zaehlers
@@ -64,7 +65,6 @@ type Config struct {
 	StorytellerAktiv        bool              `json:"storytellerAktiv,omitempty"`  // Erzähler (Storyteller) ebenfalls mit KI verbinden
 	ErzaehlerAnbieter       string            `json:"erzaehlerAnbieter,omitempty"` // Dienst fuer den Storyteller, wenn die Crew lokal denkt
 	ErzaehlerModell         string            `json:"erzaehlerModell,omitempty"`   // leer = automatisch
-	ErzaehlerTippZu         bool              `json:"erzaehlerTippZu,omitempty"`   // Hinweis auf den fehlenden Zugang weggeklickt
 	OnboardingAbgeschlossen bool              `json:"onboardingAbgeschlossen"`
 	OnboardingSchritt       int               `json:"onboardingSchritt"`
 	SpracheGewaehlt         bool              `json:"spracheGewaehlt"`
@@ -240,7 +240,7 @@ func (c *Config) ohneEntfernte() {
 			c.Schluessel = cmp.Or(c.SchluesselAblage["openrouter"], c.SchluesselAblage["openrouter-guthaben"])
 		}
 		if c.ErzaehlerAnbieter == id {
-			c.ErzaehlerAnbieter, c.ErzaehlerModell, c.ErzaehlerTippZu = "", "", false
+			c.ErzaehlerAnbieter, c.ErzaehlerModell = "", ""
 		}
 		// Ohne Schluessel war der Dienst nie eingerichtet (Gemini war bis v1.5.6 nur Voreinstellung).
 		if schluessel != "" && !slices.Contains(c.Entfernt, id) {

@@ -700,6 +700,9 @@ func (c *Controller) taetigkeit(s map[string]any) string {
 	case reArbeitslos.MatchString(tut):
 		return c.t("hat gerade nichts zu tun")
 	case c.spracheJetzt() == "en":
+		if o := textFeld(s, "order"); o != "" && !strings.Contains(tut, o) {
+			return ": " + tut + ", order: " + o
+		}
 		return ": " + tut
 	}
 	if m := reKauftDort.FindStringSubmatch(tut); m != nil {
@@ -708,8 +711,13 @@ func (c *Controller) taetigkeit(s map[string]any) string {
 	switch {
 	case reTutEtwas.MatchString(tut):
 		return klein(tut)
+	case tut == "Unterwegs" && textFeld(s, "order") != "": // „Was ist ihr Auftrag?“
+		return "ist unterwegs, Befehl: " + textFeld(s, "order")
 	case reAngelegt.MatchString(tut):
 		return "ist " + klein(tut)
+	}
+	if o := textFeld(s, "order"); o != "" {
+		return "hat den Befehl: " + o + " (" + tut + ")"
 	}
 	return "meldet: " + tut
 }

@@ -206,9 +206,7 @@ func (a *app) starteLokalEinrichtung(modell lokal.Modell) {
 			neu.LokalEingerichtet = true
 			// Den Storyteller darf man waehrend des Ladens einrichten.
 			neu.SchluesselAblage = a.cfg.SchluesselAblage
-			if modell.FuerGeschichte() {
-				neu.ErzaehlerTippZu = false
-			} else {
+			if !modell.FuerGeschichte() {
 				neu.ErzaehlerAnbieter, neu.ErzaehlerModell = a.cfg.ErzaehlerAnbieter, a.cfg.ErzaehlerModell
 			}
 			a.cfg = neu

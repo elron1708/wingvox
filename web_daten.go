@@ -42,7 +42,6 @@ type webPatch struct {
 	ErzaehlerAnbieter   *string `json:"erzaehlerAnbieter"`
 	ErzaehlerModell     *string `json:"erzaehlerModell"`
 	ErzaehlerSchluessel *string `json:"erzaehlerSchluessel"`
-	ErzaehlerTippZu     *bool   `json:"erzaehlerTippZu"`
 	EntferntGelesen     bool    `json:"entferntGelesen"`
 }
 
@@ -143,7 +142,6 @@ func wendePatchAn(c config.Config, daten json.RawMessage, laeuft bool, emp lokal
 		}
 		c.SchluesselAblage = ablage
 	}
-	setzeWenn(&c.ErzaehlerTippZu, p.ErzaehlerTippZu)
 	if p.EntferntGelesen {
 		c.Entfernt = nil
 	}
@@ -331,7 +329,7 @@ func webEinstellungen(c config.Config) webui.Einstellungen {
 	}
 	_, erzaehler := fuerErzaehler(c)
 	return webui.Einstellungen{
-		ErzaehlerAnbieter: c.ErzaehlerAnbieter, ErzaehlerModell: c.ErzaehlerModell, ErzaehlerBereit: erzaehler, ErzaehlerTippZu: c.ErzaehlerTippZu, Entfernt: entfernt,
+		ErzaehlerAnbieter: c.ErzaehlerAnbieter, ErzaehlerModell: c.ErzaehlerModell, ErzaehlerBereit: erzaehler, Entfernt: entfernt,
 		Schriftstufe: c.Schriftstufe, StimmeTippZu: c.StimmeTippZu, Verbunden: verbunden,
 		Anbieter: c.Anbieter, SchluesselGesetzt: schluesselFuer(c, c.Anbieter) != "", ChatGPTNeu: provider.ChatGPTNeu(), ChatGPTLimit: provider.ChatGPTLimit() && (c.Anbieter == provider.ChatGPT || erzaehler && c.ErzaehlerAnbieter == provider.ChatGPT), Modell: c.Modell, BasisURL: c.BasisURL,
 		Crew: append([]string{c.BegleiterName}, c.Weitere[:]...), Storyteller: c.StorytellerAktiv,

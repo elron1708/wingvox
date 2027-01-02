@@ -38,9 +38,13 @@ type geschehnis struct {
 
 var reHandelsfahrt = regexp.MustCompile(`(?i)^\s*(?:handel|trade)\s*[·:]`)
 
+// Die Klasse heisst in jeder Sprache gleich. Eine „CourierDrone“, die nur folgt,
+// galt sonst als Kampfschiff und wurde beim Beschuss nicht weggebracht.
+var reTransporter = regexp.MustCompile(`(?i)courier|freight|hauler|transport`)
+
 // arbeitsschiff: Es handelt, graebt oder birgt und ist kein Kampfschiff.
 func (c *Controller) arbeitsschiff(s map[string]any) bool {
-	return c.unbewaffnet[fmt.Sprint(s["id"])] || arbeitAus(textFeld(s, "order")) != "" ||
+	return c.unbewaffnet[fmt.Sprint(s["id"])] || reTransporter.MatchString(textFeld(s, "class")) || arbeitAus(textFeld(s, "order")) != "" ||
 		reHandelsfahrt.MatchString(textFeld(s, "order")) || c.buch.gewohnteArbeit(s) != "continue"
 }
 

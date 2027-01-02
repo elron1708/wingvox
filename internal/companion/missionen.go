@@ -177,6 +177,8 @@ func (b *missionsbuch) nimmAuf(ev map[string]any, id, titel string) {
 	b.laufend = append(b.laufend, spielauftrag{id, titel, textFeld(wer, "title")})
 }
 
+var reVorbei = regexp.MustCompile(`(?i)complet|fail|given up|over|expired|cancel`)
+
 // liesAuftraege liest die Antwort auf see missions: Auftraege, die schon vor
 // dem Verbinden liefen.
 func (b *missionsbuch) liesAuftraege(v any) {
@@ -186,6 +188,9 @@ func (b *missionsbuch) liesAuftraege(v any) {
 			b.liesAuftraege(el)
 		}
 	case map[string]any:
+		if ist := textFeld(x, "is"); x["board"] != nil || reVorbei.MatchString(ist) {
+			return // haengt nur am Brett, oder ist laengst vorbei
+		}
 		id := x["mission"]
 		if id == nil {
 			id = x["id"]
@@ -201,7 +206,7 @@ func (b *missionsbuch) liesAuftraege(v any) {
 		}
 		for k, el := range x {
 			switch k {
-			case "over", "ended", "done", "failed", "offers", "yours", "story":
+			case "over", "ended", "done", "failed", "offers", "offered_on_boards", "yours", "story":
 			default:
 				b.liesAuftraege(el)
 			}

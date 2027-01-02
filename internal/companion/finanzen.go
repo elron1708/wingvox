@@ -275,6 +275,12 @@ func (c *Controller) stationsAuskunft(ctx context.Context, tools []mcp.Tool, jet
 	if was == "reparatur" {
 		return c.reparaturAuskunft(ctx, tools)
 	}
+	return c.raketenAuskunft(ctx, tools)
+}
+
+var reMunition = regexp.MustCompile(`(?i)raket|torped|munition|missile|\bammo`)
+
+func (c *Controller) raketenAuskunft(ctx context.Context, tools []mcp.Tool) string {
 	// Wer schon an einer Station steht und fragt, hat dort keine bekommen. Ein Werk
 	// oder Außenposten fuehrt nicht immer welche (Dans Runde vom 2.1.2027), und das
 	// Spiel verraet nicht, wer welche hat. Darum zuerst, wo Schiffe ausgeruestet werden.

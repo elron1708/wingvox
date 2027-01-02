@@ -2,14 +2,14 @@ Wingvox – Step by step
 
 **Quick start**
 
-1. **AI:** choose between “AI on this PC” (no account needed, see section 4) and “Service on the internet” (needs your own account, with the limits of the provider). Wingvox shows what your graphics card can handle, and the limit and rules of each service.
+1. **AI:** choose between “AI on this PC” (no account needed, see section 4) and “Service on the internet” (needs your own account, with the limits of the provider). Wingvox recommends one of the two to match your graphics card and tells you why. You can change it at any time under “AI”. It also shows what your graphics card can handle, and the limit and rules of each service.
 2. **Game:** click “Start game” or start Galaxy Unwritten through Steam as usual, then load your save. Wingvox notices by itself.
 3. **Companions:** invite one or more in the game under “AI companions”. Wingvox finds the names.
 4. **Take off:** click the button or wait 45 seconds. From then on Wingvox connects by itself whenever the game runs.
 
 If something does not work, click “Something not working?”.
 
-Who is Wingvox for? For players who can set up an AI service themselves. You decide which AI you use, Wingvox does not recommend any. The list only contains services where we found no rule against private use in a game (as of December 2026, no guarantee). You can enter anything else yourself at your own risk.
+Who is Wingvox for? For players who can set up an AI service themselves. You decide which AI you use, Wingvox only tells you whether your graphics card is enough for the AI on your PC, and recommends no particular service. The list only contains services where we found no rule against private use in a game (as of December 2026, no guarantee). You can enter anything else yourself at your own risk.
 
 Important: Wingvox is an unofficial hobby project and is not affiliated with the game developer or the AI providers. You use your own key and your own account at your own risk. All product, company and brand names mentioned belong to their respective owners and are used for description only.
 

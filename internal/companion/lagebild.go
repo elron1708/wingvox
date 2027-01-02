@@ -194,6 +194,9 @@ func (c *Controller) gesamtlage(ctx context.Context, tools []mcp.Tool) string {
 		}
 		z = append(z, text+".")
 	}
+	if f := c.fraktionsText(1500); f != "" {
+		z = append(z, c.t("Die Fraktion des Spielers, die du als CEO führst: %s", f))
+	}
 	return "- " + strings.Join(z, "\n- ")
 }
 

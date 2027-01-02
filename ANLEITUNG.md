@@ -14,11 +14,11 @@ Wingvox hilft dir beim Spielen: Du kannst Fragen zum Spiel stellen, dir Stellen 
 
 > **Wichtig:** Wingvox ist ein inoffizielles Hobby-Projekt und hängt nicht mit dem Spiel-Entwickler oder den KI-Anbietern zusammen. Du nutzt deinen eigenen Schlüssel und dein eigenes Konto auf eigene Verantwortung. Alle genannten Produkt-, Firmen- und Markennamen gehören ihren jeweiligen Inhabern und dienen nur der Beschreibung.
 
-> **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox empfiehlt keine. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
+> **Für wen ist Wingvox?** Für Spieler, die einen KI-Dienst selbst einrichten können. Welche KI du nimmst, entscheidest du. Wingvox sagt dir nur, ob deine Grafikkarte für die KI auf deinem PC reicht, und empfiehlt keinen bestimmten Dienst. In der Auswahl stehen nur Dienste, bei denen wir keine Regel gegen private Nutzung im Spiel gefunden haben (Stand Dezember 2026, ohne Gewähr). Alles andere kannst du auf eigene Gefahr selbst eintragen.
 
 ### Der geführte Start – Schritt für Schritt
 
-1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig, siehe Abschnitt 4) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters). Wingvox zeigt dazu, was deine Grafikkarte schafft, und bei jedem Dienst Limit und Regeln.
+1. **KI:** Du wählst zwischen **„KI auf diesem PC“** (kein Konto nötig, siehe Abschnitt 4) und **„Dienst im Internet“** (eigenes Konto nötig, mit den Limits des Anbieters). Wingvox empfiehlt dir passend zu deiner Grafikkarte einen der beiden Wege und sagt, warum. Ändern kannst du das jederzeit unter **KI**. Bei jedem Dienst stehen Limit und Regeln.
 2. **Spiel:** Klicke auf **„Spiel starten“** oder starte Galaxy Unwritten wie gewohnt über Steam. Lade dann deinen Spielstand. Wingvox merkt das selbst.
 3. **Begleiter:** Lade im Spiel unter **„AI companions“** einen oder mehrere Begleiter ein. Wingvox findet die Namen selbst.
 4. **Losfliegen:** Klicke auf **„Losfliegen“** oder warte 45 Sekunden. Beim nächsten Mal verbindet sich Wingvox von selbst, sobald das Spiel läuft. Abschalten kannst du das unter **Einstellungen**.

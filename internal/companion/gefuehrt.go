@@ -34,6 +34,8 @@ func (c *Controller) istLokal() bool {
 // ---------- Bordbuch: das Gedaechtnis ausserhalb des Verlaufs ----------
 
 type bordbuch struct {
+	ceo      bool                      // fuehrt die Fraktion des Spielers
+	fraktion map[string]any            // was das Spiel ueber sie meldet
 	arbeit   map[string]string         // je Schiff die letzte selbststaendige Arbeit
 	schiffe  map[string]map[string]any // Kennung -> wichtige Felder
 	befehle  []string                  // zuletzt gegebene Befehle
@@ -78,6 +80,7 @@ func (b *bordbuch) suche(v any) {
 				b.schiffWeg(m["ship"])
 			}
 		}
+		b.fraktionMerken(x)
 		if liste, ok := x["places"].([]any); ok {
 			b.gegendMerken(liste)
 		}

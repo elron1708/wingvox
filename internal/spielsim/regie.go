@@ -475,8 +475,10 @@ func (r *Regie) lege(a0 map[string]any) (map[string]any, error) {
 		return nil, errors.New("time: 60 .. 86400 seconds")
 	}
 	gefragt := false
-	for _, a := range r.Akte { // hat der Spieler zu genau diesem Auftrag Ja gesagt?
-		gefragt = gefragt || a.Tat["ja"] == true && strings.Contains(wort(a.Tat, "text"), wort(a0, "title"))
+	for _, a := range r.Akte { // jedes Ja gilt fuer einen Auftrag
+		if a.Tat["ja"] == true {
+			gefragt, a.Tat["ja"] = true, "eingelöst"
+		}
 	}
 	r.nummern++
 	r.Auftrag = &Regieauftrag{ID: r.nummern, Titel: wort(a, "title"), Schritte: gut, Gefragt: gefragt, Seit: time.Now()}
