@@ -101,7 +101,16 @@ func lauf(ctx context.Context) error {
 	if ramBekannt {
 		cacheGB = min(10, max(2, frei-4))
 	}
-	for _, v := range varianten(ordner, programm, cacheGB) {
+	liste := varianten(ordner, programm, cacheGB)
+	var karteMB float64
+	if _, err := fmt.Sscan(lokal.NvidiaSmi("memory.free"), &karteMB); err == nil && ramBekannt {
+		plan := lokal.PlaneQwen4(karteMB/1024, frei)
+		b.zeile("Automatik bei %.1f GB freier Karte: %+v", karteMB/1024, plan)
+		if plan.Geht {
+			liste = append([]variante{automatik(ordner, plan)}, liste...)
+		}
+	}
+	for _, v := range liste {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -156,6 +165,16 @@ func anzeige(was string) func(int64, int64) {
 			fmt.Println("\nPrüfe die Datei …")
 		}
 	}
+}
+
+// automatik ist die Verteilung, die Wingvox selbst waehlen wuerde.
+func automatik(ordner string, p lokal.Qwen4Plan) variante {
+	v := varianten(ordner, "", max(p.CacheGB, 1))[0]
+	v.name, v.args = fmt.Sprintf("Automatik: Experten von %d Schichten auf der Karte, %.1f GB im Arbeitsspeicher", p.AufKarte, p.CacheGB), p.Schalter()
+	if !p.VonSSD {
+		v.env = nil // alles passt, dann rechnet llama.cpp allein
+	}
+	return v
 }
 
 func varianten(ordner, ollama string, cacheGB float64) []variante {
