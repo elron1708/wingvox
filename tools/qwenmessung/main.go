@@ -174,9 +174,7 @@ func anzeige(was string) func(int64, int64) {
 func varianten(ollama string) []variante {
 	sparsam := []string{"-ngl", "99", "--cpu-moe"}
 	mit := func(mehr ...string) []string { return append(sparsam[:len(sparsam):len(sparsam)], mehr...) }
-	// Zwischenstände: Ohne sie liest das Modell alles neu, sobald das Gespräch
-	// irgendwo anders weitergeht als beim letzten Mal.
-	kurz := []string{"--reasoning-effort", "low", "-cms", "512", "-ctxcp", "24"}
+	kurz := lokal.Qwen4Denken
 	gross := append(kurz[:len(kurz):len(kurz)], "-b", "2048", "-ub", "2048")
 	return []variante{
 		{"wie bisher", ollama, sparsam},

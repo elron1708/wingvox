@@ -62,6 +62,11 @@ func SchaetzeQwen4(karteGB, ramGB float64) Qwen4Plan {
 	return PlaneQwen4(karteGB-spitzeKarte, ramGB-spitzeRAM)
 }
 
+// Qwen4Denken laesst das Modell kurz statt lang nachdenken (halb so viel Text,
+// im nachgestellten Spiel nicht schlechter) und legt Zwischenstaende an: Ohne sie
+// liest es alles neu, sobald das Gespraech anders weitergeht als zuvor.
+var Qwen4Denken = []string{"--reasoning-effort", "low", "-cms", "512", "-ctxcp", "24"}
+
 // Schalter sind die passenden Angaben fuer llama-server.
 func (p Qwen4Plan) Schalter() []string {
 	return []string{"-ngl", "99", "--n-cpu-moe", fmt.Sprint(qwen4Schichten - p.AufKarte)}
