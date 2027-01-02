@@ -36,7 +36,7 @@ func (c *Qwen4Client) Chat(ctx context.Context, req Request) (*Response, error) 
 // vor lauter Nachdenken keine Antwort uebrig.
 func (b *oaAnfrage) fuerQwen4(req Request) {
 	if !req.Denken {
-		b.ChatTemplateKwargs = map[string]any{"enable_thinking": false}
+		b.ChatTemplateKwargs = map[string]any{"enable_thinking": false, "reasoning_effort": "off"} // sonst beisst es sich mit dem Startwert
 	}
 	if len(req.Format) > 0 {
 		b.ResponseFormat = &oaForm{Type: "json_schema"}
