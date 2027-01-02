@@ -1646,7 +1646,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
 			}
 			text := strings.TrimSpace(antwort.Text)
-			if c.cfg.LokalFrei && !istStory && !gefunkt && c.funkeText(ctx, zumBefehl, text, mcpTools, &image) {
+			if c.cfg.LokalFrei && !istStory && (!gefunkt || nurVertroestet) && c.funkeText(ctx, zumBefehl, text, mcpTools, &image) {
 				return history, nil
 			}
 			if c.cfg.LokalFrei && !istStory && (!gefunkt || nurVertroestet) && !erinnert && c.aktuelleAnfrageChat {

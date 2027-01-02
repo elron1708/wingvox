@@ -155,3 +155,28 @@ func TestRoutineUndMitgehoertes(t *testing.T) {
 		t.Errorf("Ada sprach selbst: %q", s)
 	}
 }
+
+type vertroester struct {
+	eineAntwort
+	runde int
+}
+
+func (v *vertroester) Chat(context.Context, provider.Request) (*provider.Response, error) {
+	if v.runde++; v.runde == 1 {
+		return &provider.Response{ToolCalls: []provider.ToolCall{
+			{ID: "s", Name: "say", Arguments: `{"text":"Ich sehe nach."}`}, {ID: "n", Name: "state", Arguments: `{}`}}}, nil
+	}
+	return &provider.Response{Text: "Raketen gibt es in der Fabrik."}, nil
+}
+
+// Auf die Frage nach Raketen schrieb Qwen4 die Antwort sechsmal nur als Text.
+func TestAntwortNurAlsTextNachDemNachsehen(t *testing.T) {
+	f := &funkspiel{schlange: make(chan string, 4)}
+	v := &vertroester{}
+	freierBegleiter(t, f, v)
+	f.schlange <- funkspruchAnIhn
+	wartenBis(t, "die Antwort blieb ungesagt", func() bool { return f.spruch() == "Ich sehe nach.|Raketen gibt es in der Fabrik." })
+	if v.runde != 2 {
+		t.Errorf("%d Anfragen statt 2", v.runde)
+	}
+}
