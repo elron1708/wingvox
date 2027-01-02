@@ -239,6 +239,14 @@ var Runden = []Runde{
 		satz("angreifen", "gut, Falke, hol ihn dir", macht(map[int]string{11: "attack"})),
 		satz("abbrechen", "nee lass, komm zurück zu mir", macht(map[int]string{11: "follow|protect"})),
 	}},
+	{Name: "Spielupdate", Vorher: func(w *Welt) {
+		w.Update = true
+		w.Feinde = []map[string]any{{"id": 801, "name": "VEX Dorn 801", "class": "Dorn", "owner": "Vex-Horde", "stance": "hostile", "distance": 9.0, "hull": 80, "shield": 0}}
+	}, Schritte: []Schritt{
+		satz("Türme", "Falke, schieß dem Dorn die Geschütztürme weg, aber lass ihn ganz", macht(map[int]string{11: "disarm"}, teil("turrets"))),
+		satz("Antrieb", "und jetzt den Antrieb, der soll nicht abhauen", macht(map[int]string{11: "disarm"}, teil("engines"))),
+		satz("ohne Ziel", "Miner 1 soll sich tot stellen, damit ihn keiner sieht", macht(map[int]string{21: "go_dark"})),
+	}},
 	{Name: "Undeutliches", Schritte: []Schritt{
 		satz("Zahl vertippt", "miner 11 soll zu mir kommen", redet(sagt(`miner 1`))),
 		satz("Ja dazu", "ja genau den", macht(map[int]string{21: "follow|protect"})),

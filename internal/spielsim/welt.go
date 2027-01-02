@@ -80,6 +80,7 @@ type Welt struct {
 	CEO        bool       // er fuehrt auch die Fraktion des Spielers
 	Helfer     bool       // er ist „Dein Helfer“
 	Seite      string     // offene Seite auf dem Bildschirm
+	Update     bool       // das Spiel hat Befehle dazubekommen, die Wingvox nicht kennt
 
 	rufe       []Ruf
 	uhr        int
@@ -234,13 +235,21 @@ type Einladung struct {
 
 // ListTools nennt die Werkzeuge in der Form des Spiels.
 func (w *Welt) ListTools(context.Context) ([]mcp.Tool, error) {
+	tools := w.werkzeugliste()
+	if w.Update {
+		tools = mitUpdate(tools)
+	}
+	return tools, nil
+}
+
+func (w *Welt) werkzeugliste() []mcp.Tool {
 	if w.Einladung != nil && len(w.Einladung.Tools) > 0 {
-		return w.Einladung.Tools, nil
+		return w.Einladung.Tools
 	}
 	if w.CEO || w.Helfer {
-		return amtswerkzeuge(), nil
+		return amtswerkzeuge()
 	}
-	return werkzeuge, nil
+	return werkzeuge
 }
 
 // CallTool spielt das Spiel.
@@ -268,6 +277,9 @@ func (w *Welt) CallTool(ctx context.Context, name string, args map[string]any) (
 			for k, v := range w.Einladung.Pilot {
 				platz[k] = v
 			}
+		}
+		if w.Update {
+			platz["orders"] = befehleMitUpdate(platz["orders"])
 		}
 		return alsText(platz), nil
 	case "show":
@@ -522,6 +534,25 @@ func (w *Welt) befiehl(args map[string]any) *mcp.ToolResult {
 			return nein("target: no such ship near")
 		}
 		order, tut, nummer = "Angriff", "Greift an", ziel
+	case "disarm":
+		if !w.Update {
+			return nein("unknown order " + wort)
+		}
+		if s.Unbewaffnet {
+			return nein("Unbewaffnet")
+		}
+		if !slices.ContainsFunc(w.Feinde, func(f map[string]any) bool { return ganz(f["id"]) == ziel }) {
+			return nein("target: no such ship near")
+		}
+		if t := fmt.Sprint(args["part"]); t != "turrets" && t != "engines" {
+			return nein("part: turrets or engines")
+		}
+		order, tut, nummer = "Ausschalten", "Schießt auf einzelne Teile", ziel
+	case "go_dark":
+		if !w.Update {
+			return nein("unknown order " + wort)
+		}
+		order, tut = "Schleichfahrt", "Fährt alles herunter"
 	default:
 		return nein("unknown order " + wort)
 	}
