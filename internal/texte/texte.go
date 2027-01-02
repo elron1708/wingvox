@@ -341,6 +341,7 @@ var englisch = map[string]string{
 	"Das Auftragsangebot kam als Nachricht: „%s“.": "The mission offer arrived as a message: “%s”.",
 	"Der Spieler hat „%s“ angenommen, aber das Spiel lehnte den Auftrag so ab: %s Schick ihn jetzt verbessert mit mission, ohne noch einmal zu fragen.": "The player accepted “%s”, but the game rejected the mission like this: %s Send it again now, corrected, with mission, without asking again.",
 	"Den Auftrag „%s“ hast du abgebrochen.":               "You called off the mission “%s”.",
+	"Am nächsten ist %s.":                                 "The nearest one is %s.",
 	"Versuch es hier: %s.":                                "Try here: %s.",
 	"Ob es dort Raketen gibt, zeigt mir das Spiel nicht.": "The game does not show me whether they have missiles there.",
 	"zuerst %s": "first %s",

@@ -65,7 +65,7 @@ var befehlsSinn = []struct{ wort, de, en string }{
 	{"rearm", "Raketen und Munition nachladen", "reload missiles and ammunition"},
 	{"collect", "Container und Schrott einsammeln, die draußen im All treiben", "collect containers and scrap floating in space"},
 	{"buy", "Ware einkaufen", "buy goods"},
-	{"sell", "verkaufen, was das Schiff geladen hat, es zu Geld machen", "sell what the ship has on board, turn it into money"},
+	{"sell", "die Ladung verkaufen, loswerden, an den Mann bringen, zu Geld machen", "sell the cargo, get rid of it, turn it into money"},
 	{"take_mission", "einen Auftrag annehmen", "accept a mission"},
 	{"do_mission", "einen Auftrag des Spielers übernehmen, nur wenn er von einem Auftrag spricht", "take over a mission of the player, only if they speak of a mission"},
 	{"fit_module", "aufrüsten: ein Modul einbauen oder tauschen", "upgrade: fit or swap a module"},
@@ -1147,7 +1147,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		c.gelesen = nil
 		if text := c.fertigeAntwort(ctx, tools, c.themaZu(d.thema)); text != "" {
 			tatsachen = text
-			return c.sprich(ctx, tools, c.inSeinerArt(ctx, text)), true
+			text = c.sprich(ctx, tools, c.inSeinerArt(ctx, text))
+			if reStationGesucht.MatchString(c.frage) {
+				c.zeigeWeg(ctx, tools, text)
+			}
+			return text, true
 		}
 		if c.fuerLagebild(d.thema) {
 			if text, belegt := c.ausDemLagebild(ctx, tools, false); text != "" {

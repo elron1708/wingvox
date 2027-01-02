@@ -33,7 +33,7 @@ var (
 )
 
 func (c *Controller) fragtNachGewinn() bool {
-	return reGewinnfrage.MatchString(c.frage) && !reSteigern.MatchString(c.frage) && !reNichtGewinn.MatchString(c.frage) && !reKannMan.MatchString(c.frage)
+	return reGewinnfrage.MatchString(c.frage) && !reSteigern.MatchString(c.frage) && !reNichtGewinn.MatchString(c.frage) && !reWoKlicken.MatchString(c.frage) && !reKannMan.MatchString(c.frage)
 }
 
 func (c *Controller) fragtNachSchiffsbau() bool {

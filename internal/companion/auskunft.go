@@ -21,7 +21,7 @@ import (
 // danach nur noch in Worte. Leer heisst: Dafuer braucht es die Werkzeuge.
 // themaZu berichtigt, wo das Modell ein Thema leicht verwechselt.
 func (c *Controller) themaZu(thema string) string {
-	if reAuftragstaste.MatchString(c.frage) {
+	if reAuftragstaste.MatchString(c.frage) || reWoKlicken.MatchString(c.frage) {
 		return "game"
 	}
 	if thema == "why" && (c.geschehen.text == "" || time.Since(c.geschehen.wann) >= geschehenGilt || len(c.buch.beimNamen(c.frage)) > 0) {
@@ -59,6 +59,10 @@ func (c *Controller) themaZu(thema string) string {
 
 // reAuftragstaste: „Da steht Auftrag C dran“. C ist die Taste zum Anfunken.
 var reAuftragstaste = regexp.MustCompile(`(?i)\b(?:auftrag|job|mission)[ :„"(\[]+c\b`)
+
+// reWoKlicken: „Wo muss ich klicken, um meine Einnahmen zu sehen?“ fragt nach dem
+// Weg durchs Menue, nicht nach den Zahlen.
+var reWoKlicken = regexp.MustCompile(`(?i)\b(?:wo|wohin|worauf|was|wie|where|what|how)\b.*\b(?:muss|soll|kann|do|should|must|can) (?:ich|man|i|you)\b.*\b(?:klick\w*|drück\w*|tippen|click|press)\b|\b(?:in|auf) welche\w* (?:menü|seite|reiter)\b|\b(?:which|what) (?:menu|page|tab)\b`)
 
 // reZweiFragen: „Wo kann ich reparieren, und was kostet ein Schiff?“ Zu jeder Haelfte
 // gehoert eine andere Handbuchseite, zusammen findet das Modell keine davon.
