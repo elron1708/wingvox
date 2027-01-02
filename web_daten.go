@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -42,7 +43,6 @@ type webPatch struct {
 	ErzaehlerAnbieter   *string `json:"erzaehlerAnbieter"`
 	ErzaehlerModell     *string `json:"erzaehlerModell"`
 	ErzaehlerSchluessel *string `json:"erzaehlerSchluessel"`
-	ErzaehlerTippZu     *bool   `json:"erzaehlerTippZu"`
 	EntferntGelesen     bool    `json:"entferntGelesen"`
 }
 
@@ -143,7 +143,6 @@ func wendePatchAn(c config.Config, daten json.RawMessage, laeuft bool, emp lokal
 		}
 		c.SchluesselAblage = ablage
 	}
-	setzeWenn(&c.ErzaehlerTippZu, p.ErzaehlerTippZu)
 	if p.EntferntGelesen {
 		c.Entfernt = nil
 	}
@@ -331,7 +330,7 @@ func webEinstellungen(c config.Config) webui.Einstellungen {
 	}
 	_, erzaehler := fuerErzaehler(c)
 	return webui.Einstellungen{
-		ErzaehlerAnbieter: c.ErzaehlerAnbieter, ErzaehlerModell: c.ErzaehlerModell, ErzaehlerBereit: erzaehler, ErzaehlerTippZu: c.ErzaehlerTippZu, Entfernt: entfernt,
+		ErzaehlerAnbieter: c.ErzaehlerAnbieter, ErzaehlerModell: c.ErzaehlerModell, ErzaehlerBereit: erzaehler, Entfernt: entfernt,
 		Schriftstufe: c.Schriftstufe, StimmeTippZu: c.StimmeTippZu, Verbunden: verbunden,
 		Anbieter: c.Anbieter, SchluesselGesetzt: schluesselFuer(c, c.Anbieter) != "", ChatGPTNeu: provider.ChatGPTNeu(), ChatGPTLimit: provider.ChatGPTLimit() && (c.Anbieter == provider.ChatGPT || erzaehler && c.ErzaehlerAnbieter == provider.ChatGPT), Modell: c.Modell, BasisURL: c.BasisURL,
 		Crew: append([]string{c.BegleiterName}, c.Weitere[:]...), Storyteller: c.StorytellerAktiv,
@@ -397,4 +396,55 @@ func lokalesModell(cfg config.Config) string {
 		return m
 	}
 	return lokal.StandardModell().ID
+}
+
+// istQwen4: Die Crew soll mit dem grossen Qwen4 auf diesem PC denken.
+func istQwen4(c config.Config) bool {
+	return c.Anbieter == "ollama" && strings.TrimSpace(c.Modell) == lokal.Qwen4ID
+}
+
+// qwen4Runde: Die Crew spielt frei wie mit einer KI im Internet, nur auf dem PC.
+func qwen4Runde(c config.Config) config.Config {
+	c.Anbieter, c.BasisURL, c.Modell, c.Schluessel = "custom", lokal.Qwen4Basis, lokal.Qwen4ID, ""
+	c.LokalFrei, c.FallbackLokal, c.SparModus = true, false, false
+	return c
+}
+
+// qwen4Erzaehler: Der Storyteller wird auch mit Qwen4 gefuehrt. Sein eigenes
+// Modell auf dem PC passt nicht daneben, ein Dienst im Internet schon.
+func qwen4Erzaehler(c config.Config) config.Config {
+	if c.BasisURL != lokal.Qwen4Basis {
+		return c
+	}
+	c.Anbieter, c.LokalFrei = "ollama", false
+	if c.ErzaehlerAnbieter == config.ErzaehlerPC {
+		c.ErzaehlerAnbieter = ""
+	}
+	return c
+}
+
+// webModelle beschreibt die geladenen Modelle fuer das Fenster zum Loeschen.
+func webModelle(c config.Config, liste []lokal.Geladen) []webui.GeladenesModell {
+	out := []webui.GeladenesModell{}
+	erzaehler := ""
+	if c.Anbieter == "ollama" && c.ErzaehlerAnbieter == config.ErzaehlerPC {
+		erzaehler = lokal.ErzaehlerModell(c.ErzaehlerModell)
+	}
+	for _, g := range liste {
+		m := webui.GeladenesModell{ID: g.ID, Name: g.ID, Groesse: gigabyte(g.Bytes, c.Sprache) + " GB",
+			Benutzt: c.Anbieter == "ollama" && g.ID == lokalesModell(c) || g.ID == erzaehler}
+		if k, ok := lokal.ModellNachID(g.ID); ok {
+			m.Name = texte.T(c.Sprache, k.Anzeige)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func gigabyte(n int64, sprache string) string {
+	s := fmt.Sprintf("%.1f", float64(n)/1e9)
+	if texte.Normalisiere(sprache) != "en" {
+		s = strings.Replace(s, ".", ",", 1)
+	}
+	return s
 }

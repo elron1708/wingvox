@@ -29,8 +29,16 @@ func (h httpStatus) Error() string { return fmt.Sprintf("HTTP %d", int(h)) }
 // ladeDatei schreibt die Datei unter url nach ziel und meldet den Fortschritt.
 // gesamt ist -1, wenn der Server die Groesse nicht nennt.
 func ladeDatei(ctx context.Context, url string, ziel *os.File, melde func(geladen, gesamt int64)) (int64, error) {
-	var geladen int64
-	gesamt, kennung := int64(-1), ""
+	return ladeAb(ctx, url, ziel, 0, "", melde)
+}
+
+// ungeprueft setzt einen Download ohne If-Range fort. Nur fuer Dateien, deren
+// Pruefsumme danach verglichen wird.
+const ungeprueft = "*"
+
+// ladeAb macht dort weiter, wo ein frueherer Download stehen blieb.
+func ladeAb(ctx context.Context, url string, ziel *os.File, geladen int64, kennung string, melde func(geladen, gesamt int64)) (int64, error) {
+	gesamt := int64(-1)
 	for leer := 0; ; {
 		vorher := geladen
 		err := ladeStueck(ctx, url, ziel, &geladen, &gesamt, &kennung, melde)
@@ -70,7 +78,9 @@ func ladeStueck(ctx context.Context, url string, ziel *os.File, geladen, gesamt 
 	}
 	if *geladen > 0 && *kennung != "" {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", *geladen))
-		req.Header.Set("If-Range", *kennung)
+		if *kennung != ungeprueft {
+			req.Header.Set("If-Range", *kennung)
+		}
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -79,6 +89,9 @@ func ladeStueck(ctx context.Context, url string, ziel *os.File, geladen, gesamt 
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusPartialContent && strings.HasPrefix(resp.Header.Get("Content-Range"), "bytes "+strconv.FormatInt(*geladen, 10)+"-"):
+		if *gesamt < 0 && resp.ContentLength > 0 {
+			*gesamt = *geladen + resp.ContentLength
+		}
 	case resp.StatusCode == http.StatusOK:
 		// Der Server faengt von vorn an, also auch die Datei.
 		*geladen, *gesamt, *kennung = 0, resp.ContentLength, resp.Header.Get("ETag")

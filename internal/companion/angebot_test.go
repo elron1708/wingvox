@@ -94,7 +94,7 @@ func TestFigurBietetAuftragAn(t *testing.T) {
 	}
 	liste := args["actions"].([]any)
 	frage := liste[0].(map[string]any)
-	if len(liste) != 1 || frage["person"] != "mira" || !strings.Contains(fmt.Sprint(frage["text"]), "überfällig. Auftrag „Der verlorene Frachter“. Interesse?") {
+	if len(liste) != 1 || frage["person"] != "mira" || !strings.Contains(fmt.Sprint(frage["text"]), "überfällig. ") || strings.Contains(fmt.Sprint(frage["text"]), "verlorene") {
 		t.Fatalf("%v", liste)
 	}
 	if !c.bringeAngebot(ctx, act, args, `{"ok":false,"error":"the player wants calls out of the blue only so often"}`) {

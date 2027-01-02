@@ -19,6 +19,7 @@ var (
 	reFragtOrt     = regexp.MustCompile(`(?i)\bwo(?:hin)?\b|\bwelche\w*\b|\bnenn\w*\b|\bsag\w*\b|\bzeig\w*\b|\bkenn\w*\b|\bgibt es\b|\bkann ich\b|\bwhere\b|\bwhich\b|\bname\b|\btell\b|\bshow\b|\bcan i\b|\bis there\b`)
 	reAussenposten = regexp.MustCompile(`(?i)außenposten|outpost`)
 	reWerftname    = regexp.MustCompile(`(?i)werft|ausrüstungsdock|shipyard|\byard\b|outfitting`)
+	reHandelsort   = regexp.MustCompile(`(?i)handelsstation|trad(?:e|ing) station`)
 	reDeineSchiffe = regexp.MustCompile(`(?i)\bdeine?[rnms]?\b|\beure?[rnms]?\b|\byour\b`)
 )
 
@@ -26,11 +27,35 @@ func (c *Controller) fragtNachReparatur() bool {
 	return reWoReparieren.MatchString(c.frage) && reFragtOrt.MatchString(c.frage) && !reDeineSchiffe.MatchString(c.frage)
 }
 
+// reStationGesucht: „Wo ist die nächste Werft?“ nennt nur die Art der Station. Fuer „Werft“
+// fand das Modell sonst die Handbuchseite, wie man dort ein Schiff verkauft.
+var reStationGesucht = regexp.MustCompile(`(?i)^(?:\S+ ){0,2}(?:wo|where)(?: (?:ist|liegt|finde ich|gibt es|gibt'?s|is|can i find))? (?:hier |denn |denn hier )?(?:die|der|das|den|eine?n?|ne|the|a)? ?(?:nächste\w*|nächstgelegene\w*|nearest|closest|next)? ?(werft|shipyard|yard|ausrüstungsdock|outfitting dock|außenposten|outpost|handelsstation|trading station|station)\b(?: (?:hier|denn|in der nähe|nearby|here))*\W*$`)
+
+// stationsort nennt die naechste Station der gefragten Art.
+func (c *Controller) stationsort(ctx context.Context, tools []mcp.Tool) string {
+	m := reStationGesucht.FindStringSubmatch(strings.TrimSpace(c.frage))
+	if m == nil {
+		return ""
+	}
+	var art *regexp.Regexp
+	for _, re := range []*regexp.Regexp{reWerftname, reAussenposten, reHandelsort} {
+		if re.MatchString(m[1]) {
+			art = re
+			break
+		}
+	}
+	if h, ok := naechsterHalt(c.stationen(ctx, tools), art); ok {
+		return c.t("Am nächsten ist %s.", c.haltText(h))
+	}
+	return ""
+}
+
 type halt struct {
 	name, sektor string
 	km           float64
 	spruenge     float64
 	hier         bool
+	id           string
 }
 
 func (h halt) naeher(a halt) bool {
@@ -117,6 +142,7 @@ func (c *Controller) stationen(ctx context.Context, tools []mcp.Tool) (out []hal
 			gehabt[fmt.Sprint(s["id"])+name] = true
 			h := vorlage
 			h.name = name + "|" + textFeld(s, "kind", "type")
+			h.id = nummer(s["id"])
 			h.km, _ = s["distance"].(float64)
 			out = append(out, h)
 		}

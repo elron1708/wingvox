@@ -26,6 +26,9 @@ func (c *Controller) zweifelt() bool {
 
 // nurGefragt macht aus einem vermeintlichen Befehl wieder eine Frage.
 func (c *Controller) nurGefragt(d *deutung) *deutung {
+	if c.fragtWeiter(d) {
+		return &deutung{sinn: d.sinn, art: artFrage, thema: "ships"}
+	}
 	status := reStatusfrage.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) > 0
 	if d.art == artBefehl && (status || c.zweifelt()) || status && d.art != artBefehl && (d.thema == "game" || d.thema == "other" || d.art == artPlausch) {
 		return &deutung{sinn: d.sinn, art: artFrage, thema: "ships"}

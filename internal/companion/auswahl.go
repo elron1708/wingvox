@@ -23,6 +23,16 @@ import (
 var brauchtAuswahl = map[string]bool{"fit_module": true, "take_mission": true, "do_mission": true, "sell": true}
 
 // mitAuswahl gibt so einen Befehl weiter. ok ist false, wenn dafuer etwas fehlt.
+func kannDanach(tools []mcp.Tool) bool {
+	tool, da := FindeTool(tools, "order")
+	if !da {
+		return false
+	}
+	schema, _ := leseSchema(tool)
+	_, hat := schema.Properties["after"]
+	return hat
+}
+
 func (c *Controller) mitAuswahl(ctx context.Context, tools []mcp.Tool, wort, was string, schiffe []map[string]any) (gut, absagen []string, ok bool) {
 	if len(schiffe) == 0 {
 		return nil, nil, false
@@ -53,6 +63,10 @@ func (c *Controller) mitAuswahl(ctx context.Context, tools []mcp.Tool, wort, was
 			verkauft, grund := c.verkaufeLadung(ctx, tools, s, c.frage+" "+was)
 			switch {
 			case verkauft != "":
+				// Ein Bergbauschiff graebt danach weiter, sonst steht es leer herum.
+				if arbeit := arbeitAus(textFeld(s, "order")); arbeit != "" && kannDanach(tools) && c.gibSpielBefehl(ctx, tools, map[string]any{"order": arbeit, "ship": s["id"], "after": true}) == "" {
+					verkauft += ", " + c.t("danach geht die Arbeit weiter")
+				}
 				gut = append(gut, fmt.Sprintf("%v (%s)", s["name"], verkauft))
 			case grund != "":
 				absagen = append(absagen, fmt.Sprintf("%v: %s", s["name"], grund))
@@ -92,6 +106,12 @@ func (c *Controller) gibSpielBefehl(ctx context.Context, tools []mcp.Tool, args 
 	roh, _ := json.Marshal(args)
 	if id := nummer(args["ship"]); !c.eigenerZug && c.geflohen[id] != (time.Time{}) && time.Since(c.geflohen[id]) < rueckzugPause {
 		c.bleibt[id] = time.Now() // er schickt es trotz der Feinde los, dann gilt sein Wort
+	}
+	if !c.eigenerZug {
+		if c.spielerWort == nil {
+			c.spielerWort = map[string]time.Time{}
+		}
+		c.spielerWort[nummer(args["ship"])] = time.Now()
 	}
 	c.spielFehler, c.festerBefehl = "", true
 	defer func() { c.festerBefehl = false }()

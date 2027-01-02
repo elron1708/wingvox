@@ -105,6 +105,23 @@ func berichtLokal(c config.Config, e kitest.Bericht, lage lokal.Speicherlage, ke
 	return b.KiPruefung
 }
 
+// berichtQwen4 prueft, ob das grosse Modell auf dem PC laeuft und gehorcht.
+func berichtQwen4(c config.Config, probe kitest.Probe, err error) webui.KiPruefung {
+	b := neuerBericht(c)
+	if err != nil {
+		b.Titel = b.t("Qwen4 läuft auf diesem PC gerade nicht")
+		b.zeile(false, "%s", err.Error())
+		b.zeile(false, "Spielen kannst du trotzdem: Dann übernimmt automatisch Nemotron.")
+		return b.KiPruefung
+	}
+	b.zeile(true, "Die KI auf deinem PC antwortet. Benutztes Modell: %s", "Qwen4 35B")
+	befehlZeile(b, probe.Befehl)
+	tempoZeile(b, probe.Sekunden)
+	b.titelNachErgebnis(probe.Befehl)
+	b.Zeilen = append(b.Zeilen, webui.Befund{Gut: true, Text: b.t("Läuft auf deinem PC, ohne Konto und ohne Abo. Es fallen Stromkosten an.")})
+	return b.KiPruefung
+}
+
 // mitErzaehler haengt an die Pruefung der lokalen Crew die des Storytellers an.
 func mitErzaehler(crew, story webui.KiPruefung, sprache string) webui.KiPruefung {
 	if !story.Gut {

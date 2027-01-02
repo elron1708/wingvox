@@ -137,6 +137,7 @@ func (d *drehbuch) Chat(_ context.Context, a provider.Request) (*provider.Respon
 
 // Regiebesetzung: wer den Storyteller spielt. Ohne Modell gilt das Drehbuch.
 type Regiebesetzung struct {
+	Still     bool // der Spieler steht am Dock und nichts geschieht
 	Modell    provider.ChatModel
 	Name      string
 	Lokal     bool // gefuehrter Storyteller mit lokaler KI statt Cloud
@@ -161,7 +162,7 @@ func SpieleRegie(ctx context.Context, runde Regierunde, b Regiebesetzung, zeigen
 	}
 	buch := &drehbuch{zeilen: make(chan string, 16)}
 	modell := b.Modell
-	r.Frei = modell != nil
+	r.Frei, r.Still = modell != nil, b.Still
 	if modell == nil {
 		modell = buch
 	}

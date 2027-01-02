@@ -32,8 +32,11 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 	if cfg.Anbieter == "ollama" && cfg.BasisURL == lokal.ErzaehlerBasisURL {
 		g.danach = a.erzInst.Stop // ein Modell fuer alle, gibt den Speicher gleich wieder frei
 	}
+	if cfg.BasisURL == lokal.Qwen4Basis {
+		g.danach = a.qwen4.Stop
+	}
 	var haushalt *companion.Haushalt
-	if cfg.Anbieter != "ollama" {
+	if cfg.Anbieter != "ollama" && cfg.BasisURL != lokal.Qwen4Basis {
 		stand, lerr := config.Load(a.cfgPath)
 		if lerr != nil {
 			stand = cfg
@@ -42,10 +45,10 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 	}
 	crew := companion.NeueCrew()
 	shared := sharedModel{m, make(chan struct{}, 1)}
-	erzCfg, erzModell := cfg, shared
+	erzCfg, erzModell := qwen4Erzaehler(cfg), shared
 	var funker provider.ChatModel
 	erzHaushalt := haushalt
-	if ec, ok := fuerErzaehler(cfg); ok && slices.ContainsFunc(names, companion.IstStorytellerName) {
+	if ec, ok := fuerErzaehler(erzCfg); ok && slices.ContainsFunc(names, companion.IstStorytellerName) {
 		em, err := a.modellBauen(ctx, ec)
 		if err != nil {
 			// Die Crew fliegt trotzdem los, Auftraege am Funk kann auch die lokale KI.

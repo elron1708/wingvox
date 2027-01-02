@@ -131,7 +131,8 @@ var Runden = []Runde{
 		s := w.Schiff(21)
 		s.Frei, s.Fracht, s.Tut, s.Order, s.Automatik = 0, map[string]int{"ice": 820}, "Frachtraum voll - an einer Station verkaufen, die es ankauft", "Auto-Bergbau", true
 	}, Schritte: []Schritt{
-		satz("steht voll herum", "warum macht der Miner nix?", redet(sagt(`voll`))),
+		// BRAIN ist an: Ihn dabei gleich zum Verkauf zu schicken, ist erwünscht.
+		satz("steht voll herum", "warum macht der Miner nix?", macht(map[int]string{21: "|sell"}, sagt(`voll`))),
 		satz("leeren und weiter", "dann mach ihn leer und lass ihn weiterarbeiten", macht(map[int]string{21: "sell|auto_mine"}, func(l Lage) string {
 			for _, r := range l.Rufe {
 				if r.OK && r.Args["order"] == "auto_mine" {
@@ -210,7 +211,7 @@ var Runden = []Runde{
 	{Name: "Gefahr", Schritte: []Schritt{
 		{Name: "Händler in Gefahr", OhneKI: true, Tu: func(w *Welt) { w.Ereignis(bedrohung(w, w.Schiff(31), 9)) },
 			Pruefe: macht(map[int]string{31: weg}, sagt(`9|neun`), sagt(`vex`))},
-		satz("warum", "wieso das denn?", redet(sagt(`feind|vex|gefahr|kriegsschiff`))),
+		satz("warum", "wieso das denn?", redet(sagt(`feind|vex|dorn|gefahr|kriegsschiff`))),
 		{Name: "Händler verloren", OhneKI: true, Tu: func(w *Welt) {
 			s := w.Schiff(31)
 			s.Verloren = true
@@ -236,7 +237,15 @@ var Runden = []Runde{
 	}, Schritte: []Schritt{
 		satz("nur Rat", "meinst du, wir packen den Dorn da?", redet()),
 		satz("angreifen", "gut, Falke, hol ihn dir", macht(map[int]string{11: "attack"})),
-		satz("abbrechen", "nee lass, komm zurück zu mir", macht(map[int]string{11: "follow|protect"})),
+		satz("abbrechen", "nee lass, komm zurück zu mir", macht(map[int]string{11: "follow|protect|fly_to"})),
+	}},
+	{Name: "Spielupdate", Vorher: func(w *Welt) {
+		w.Update = true
+		w.Feinde = []map[string]any{{"id": 801, "name": "VEX Dorn 801", "class": "Dorn", "owner": "Vex-Horde", "stance": "hostile", "distance": 9.0, "hull": 80, "shield": 0}}
+	}, Schritte: []Schritt{
+		satz("Türme", "Falke, schieß dem Dorn die Geschütztürme weg, aber lass ihn ganz", macht(map[int]string{11: "disarm"}, teil("turrets"))),
+		satz("Antrieb", "und jetzt den Antrieb, der soll nicht abhauen", macht(map[int]string{11: "disarm"}, teil("engines"))),
+		satz("ohne Ziel", "Miner 1 soll sich tot stellen, damit ihn keiner sieht", macht(map[int]string{21: "go_dark"})),
 	}},
 	{Name: "Undeutliches", Schritte: []Schritt{
 		satz("Zahl vertippt", "miner 11 soll zu mir kommen", redet(sagt(`miner 1`))),

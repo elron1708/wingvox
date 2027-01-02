@@ -76,7 +76,7 @@ func (c *Controller) ohneAuskunft(text string) bool {
 	return reStehtNicht.MatchString(text) || reWeissNicht.MatchString(text)
 }
 
-var reWeissNicht = regexp.MustCompile(`(?i)nichts (?:sicheres|passendes)|\bweiß (?:ich )?(?:\p{L}+ ){0,2}nicht\b|finde ich (?:im handbuch|dazu)? ?nicht|\bdon't know\b|\bnothing (?:certain|suitable|reliable)\b`)
+var reWeissNicht = regexp.MustCompile(`(?i)nichts (?:sicheres|passendes)|\bweiß (?:ich )?(?:\p{L}+ ){0,2}nicht\b|\b(?:finde|sehe|see)\b[^.!?]{0,50}\b(?:nicht|nichts|kein\w*|no|nothing)\b|\b(?:can\'t|cannot|couldn\'t) find\b|\bdon't know\b|\bnothing (?:certain|suitable|reliable)\b`)
 
 // gesamtlage zaehlt auf, was das Spiel gerade meldet, in ganzen Saetzen.
 func (c *Controller) gesamtlage(ctx context.Context, tools []mcp.Tool) string {
@@ -193,6 +193,9 @@ func (c *Controller) gesamtlage(ctx context.Context, tools []mcp.Tool) string {
 			text += ", " + c.t("keine Feinde in Sicht")
 		}
 		z = append(z, text+".")
+	}
+	if f := c.fraktionsText(1500); f != "" {
+		z = append(z, c.t("Die Fraktion des Spielers, die du als CEO führst: %s", f))
 	}
 	return "- " + strings.Join(z, "\n- ")
 }

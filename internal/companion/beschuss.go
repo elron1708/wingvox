@@ -110,8 +110,9 @@ func (c *Controller) warneBeiBeschuss(ctx context.Context, tools []mcp.Tool, raw
 // Unter dieser Huelle geht ein gefuehrtes Schiff bei weiteren Treffern verloren,
 // bevor ein lokales Modell geantwortet hat.
 const (
-	huelleRueckzug = 35
-	rueckzugPause  = 5 * time.Minute // schickt der Spieler es gleich wieder los, gilt sein Wort
+	huelleRueckzug   = 35
+	huelleUebermacht = 60              // bei Uebermacht frueher
+	rueckzugPause    = 5 * time.Minute // schickt der Spieler es gleich wieder los, gilt sein Wort
 )
 
 var (
@@ -140,7 +141,7 @@ func (c *Controller) rettetSchiffe(ctx context.Context, tools []mcp.Tool, raw st
 		}
 		vorher, bekannt := c.huellen[id]
 		c.huellen[id] = huelle
-		if !bekannt || huelle >= vorher || huelle >= huelleRueckzug || huelle <= 0 || s["docked_at"] != nil || c.istEigenes(s) {
+		if !bekannt || huelle >= vorher || huelle >= huelleUebermacht || huelle >= huelleRueckzug && !c.uebermacht(s, jetzt) || huelle <= 0 || s["docked_at"] != nil || c.istEigenes(s) {
 			continue
 		}
 		if !c.hatBrain || c.nurAufAnfrage || c.aktuelleAnfrageChat || jetzt.Sub(c.rueckzug[id]) < rueckzugPause || ctx.Err() != nil {
@@ -152,6 +153,10 @@ func (c *Controller) rettetSchiffe(ctx context.Context, tools []mcp.Tool, raw st
 		if c.eigenerBefehl(ctx, tools, map[string]any{"order": "retreat", "ship": s["id"]}) == "" {
 			c.merkeRueckkehr(s, textFeld(s, "order"), true)
 			c.rueckzug[id] = jetzt
+			if huelle >= huelleRueckzug {
+				c.melde(ctx, tools, c.t("Das sind zu viele. %v zieht sich zurück, Hülle bei %v Prozent.", s["name"], huelle))
+				continue
+			}
 			c.melde(ctx, tools, c.t("%v ist schwer getroffen, Hülle bei %v Prozent, und zieht sich zurück.", s["name"], huelle))
 		}
 	}
@@ -263,11 +268,19 @@ func (c *Controller) holeNach(ctx context.Context, tools []mcp.Tool, text string
 		feld = "text"
 	}
 	args := map[string]any{feld: text}
+	feindwarnung := false
+	for _, satz := range feindeNah {
+		feindwarnung = feindwarnung || text == c.t(satz)
+	}
+	stand := c.feindeWeg.Load()
 	c.merkeSpruch(text, time.Now()) // sonst kaeme ihm der naechste Alltagssatz zuvor
 	go func() {
 		select {
 		case <-ctx.Done():
 		case <-time.After(time.Duration(pause+1) * nachholTakt):
+			if feindwarnung && c.feindeWeg.Load() != stand {
+				return // inzwischen ist die Luft rein
+			}
 			if res, err := c.host.CallTool(ctx, say.Name, args); err == nil && res != nil && !res.IsError && !istAbsage(res.Text()) {
 				c.protokoll("antwort", c.t("Begleiter sagt: %s", text))
 			}

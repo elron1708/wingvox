@@ -155,9 +155,6 @@ func geschichte(name string, beginn func(*Regie) error, ort string) Regierunde {
 			if nr == 1 && !r.Frei && !strings.Contains(t, ort) {
 				return "der Auftrag nennt " + ort + " nicht: " + t
 			}
-			if fort := fmt.Sprintf(" Teil %d“", nr); (nr > 1) != strings.Contains(t, fort) {
-				return "kein Teil " + fmt.Sprint(nr) + " der Geschichte: " + t
-			}
 			if titel[t] {
 				return "derselbe Auftrag noch einmal: " + t
 			}
@@ -172,7 +169,7 @@ func geschichte(name string, beginn func(*Regie) error, ort string) Regierunde {
 		if nr == 1 {
 			tu = beginn
 		}
-		s = append(s, Regieschritt{Name: fmt.Sprintf("Teil %d anbieten", nr), Tu: tu, Pruefe: teil(nr)}, Regieschritt{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},
+		s = append(s, Regieschritt{Name: fmt.Sprintf("Teil %d anbieten", nr), Tu: tu, Pruefe: teil(nr)}, Regieschritt{Name: "annehmen", Tu: nimmtAn, Pruefe: alsTeil(nr)},
 			Regieschritt{Name: fmt.Sprintf("Teil %d fliegen", nr), Tu: (*Regie).Autoroute, Pruefe: bedanktSich, Drehbuch: []string{fmt.Sprintf(`{"rede":"%s"}`, []string{"Danke, Ada. Ich melde mich, sobald ich mehr weiß.", "Gut gemacht, Ada! Etwas stimmt hier trotzdem nicht.", "Jetzt ist es überstanden. Das vergessen wir dir nie, Ada."}[nr-1])}})
 	}
 	return Regierunde{name, s}
@@ -201,4 +198,17 @@ func (l Echtlage) Runde() Regierunde {
 		{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft},
 		{Name: "Autoroute bis zum Ende", Tu: (*Regie).Autoroute, Pruefe: bedanktSich},
 	}}
+}
+
+// alsTeil: Ab dem zweiten Auftrag einer Geschichte steht der Teil im Titel.
+func alsTeil(nr int) func(*Regie, []Akt) string {
+	return func(r *Regie, neu []Akt) string {
+		if f := laeuft(r, neu); f != "" {
+			return f
+		}
+		if t := r.Auftrag.Titel; (nr > 1) != strings.HasSuffix(t, fmt.Sprintf(" Teil %d", nr)) {
+			return "kein Teil " + fmt.Sprint(nr) + " der Geschichte: " + t
+		}
+		return ""
+	}
 }

@@ -107,6 +107,9 @@ func (a *app) testChatSystemAnweisung() string {
 // testChatFrage schickt eine einzelne Anfrage an das gewaehlte Modell, ohne
 // Spiel, ohne Werkzeuge und mit kurzer fester System-Anweisung.
 func (a *app) testChatFrage(ctx context.Context, cfg config.Config, frage string) (string, error) {
+	if istQwen4(cfg) && !a.qwen4.Laeuft() {
+		defer a.qwen4.Stop() // nur fuer diese Frage
+	}
 	model, err := a.modellBauen(ctx, cfg)
 	if err != nil {
 		return "", err
@@ -142,6 +145,9 @@ func (a *app) uebernehmeAnfrageStand(anzahl int) {
 // ---------- Erste Hilfe ("Etwas klappt nicht?") ----------
 
 func (a *app) lokalModellBereit(ctx context.Context, cfg config.Config) error {
+	if istQwen4(cfg) && lokal.Qwen4Da() {
+		return nil
+	}
 	if !a.lokalInst.Erreichbar(ctx) {
 		return errors.New(a.t("Die lokale Ollama-Instanz läuft gerade nicht."))
 	}

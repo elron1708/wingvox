@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const ollamaWindowsZipURL = "https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip"
+const ollamaWindowsZipURL = "https://ollama.com/download/ollama-windows-amd64.zip" // leitet zur Ablage von Ollama bei GitHub weiter
 
 // InstalliereOllamaFallsNoetig prueft, ob Ollama installiert ist, und laedt
 // und entpackt es unter Windows bei Bedarf vollautomatisch (headless ZIP, ohne GUI-Fenster).

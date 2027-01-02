@@ -109,10 +109,10 @@ func TestEmpfehlung(t *testing.T) {
 		}
 	}
 	for _, m := range Katalog {
-		if m.Groesse == "14B" || !m.FuerGeschichte() && !strings.Contains(strings.ToLower(m.ID+m.Quelle), "q4_k_m") {
+		if m.Groesse == "14B" || !m.FuerGeschichte() && m.ID != Qwen4ID && !strings.Contains(strings.ToLower(m.ID+m.Quelle), "q4_k_m") {
 			t.Errorf("Katalog enthaelt unerlaubtes Modell: %+v", m)
 		}
-		if !m.Veraltet && !strings.HasPrefix(m.Quelle, "huggingface.co/") {
+		if !m.Veraltet && m.ID != Qwen4ID && !strings.HasPrefix(m.Quelle, "huggingface.co/") {
 			t.Errorf("%s kommt nicht von Hugging Face: %q", m.ID, m.Quelle)
 		}
 	}

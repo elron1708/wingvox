@@ -28,8 +28,11 @@ func main() {
 	lokal := flag.Bool("lokal", false, "Storyteller so führen wie mit lokaler KI")
 	anweisung := flag.String("anweisung", "", "Datei mit der Anleitung des Spiels für den Storyteller")
 	lagen := flag.String("lagen", "", "Datei mit Lagen aus einem Mitschnitt für -storyteller -lokal")
+	qwen4 := flag.Bool("qwen4", false, "mit -storyteller -lokal: -url zeigt auf llama-server mit Qwen4 statt auf Ollama")
+	frei := flag.String("frei", "", "Datei mit der Einladung des Spiels: Crew frei spielen lassen wie eine grosse KI, -url zeigt dann auf einen OpenAI-Dienst")
 	laut := flag.Bool("v", false, "jede Antwort der KI zeigen")
 	flag.Parse()
+	companion.OhneTempo = true // hier rechnet meist nur der Prozessor
 	if *modell == "" {
 		flag.Usage()
 		os.Exit(2)
@@ -45,10 +48,11 @@ func main() {
 		fmt.Println(e)
 	}
 	if *regie {
-		companion.OhneTempo = true
 		b := spielsim.Regiebesetzung{Name: *modell, Lokal: *lokal}
 		var err error
-		if *lokal {
+		if *qwen4 {
+			b.Modell = provider.NewQwen4Client(*url+"/v1", "qwen4")
+		} else if *lokal {
 			b.Modell = provider.NewOllamaClient(*url, *modell, false, nil)
 		} else if b.Modell, err = provider.New(provider.Settings{Preset: "custom", BaseURL: *url + "/v1", Model: *modell}); err != nil {
 			ende(err)
@@ -103,7 +107,10 @@ func main() {
 			continue
 		}
 		ordner, err := os.MkdirTemp("", "spieltest")
-		if err == nil {
+		if err == nil && *frei != "" {
+			err = freieRunde(r, *frei, *url, *modell, ordner, *laut, zaehle)
+			_ = os.RemoveAll(ordner)
+		} else if err == nil {
 			err = spielsim.Spiele(context.Background(), r, provider.NewOllamaClient(*url, *modell, false, nil), *modell, ordner, zaehle)
 			_ = os.RemoveAll(ordner)
 		}
@@ -112,6 +119,22 @@ func main() {
 		}
 	}
 	schluss(*modell, gut, alle, sek)
+}
+
+func freieRunde(r spielsim.Runde, datei, url, modell, ordner string, laut bool, zaehle func(spielsim.Ergebnis)) error {
+	roh, err := os.ReadFile(datei)
+	if err != nil {
+		return err
+	}
+	e := &spielsim.Einladung{}
+	if err = json.Unmarshal(roh, e); err != nil {
+		return err
+	}
+	var m provider.ChatModel = provider.NewQwen4Client(url+"/v1", modell)
+	if laut {
+		m = mitleser{m}
+	}
+	return spielsim.SpieleFrei(context.Background(), r, m, modell, ordner, e, zaehle)
 }
 
 func ende(err error) {

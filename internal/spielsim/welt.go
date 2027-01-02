@@ -76,6 +76,11 @@ type Welt struct {
 	Geld       int
 	Feinde     []map[string]any
 	Auftraege  []map[string]any
+	Einladung  *Einladung // Wortlaut des echten Spiels, sonst die kurze Fassung
+	CEO        bool       // er fuehrt auch die Fraktion des Spielers
+	Helfer     bool       // er ist „Dein Helfer“
+	Seite      string     // offene Seite auf dem Bildschirm
+	Update     bool       // das Spiel hat Befehle dazubekommen, die Wingvox nicht kennt
 
 	rufe       []Ruf
 	uhr        int
@@ -170,7 +175,7 @@ func (w *Welt) stand() map[string]any {
 	}
 	return map[string]any{"fleets": []any{}, "led_ships": w.flotte(), "missions": kurz, "places": orte, "player_ship": w.spieler(),
 		"player": map[string]any{"credits": w.Geld, "name": "the player", "you_may_spend": w.Geld / 2}, "time": float64(w.uhr),
-		"you_lead": map[string]any{"ships": len(w.Schiffe), "whole_company": true, "faction_as_ceo": false}, "your_name": "Kim", "your_role": "companion"}
+		"you_lead": map[string]any{"ships": len(w.Schiffe), "whole_company": true, "faction_as_ceo": w.CEO}, "your_name": "Kim", "your_role": "companion", "faction": w.fraktion()}
 }
 
 func alsText(v any) *mcp.ToolResult {
@@ -220,8 +225,32 @@ func (w *Welt) nimmRufe() []Ruf {
 	return r
 }
 
+// Einladung ist, was das echte Spiel einer KI beim Verbinden mitgibt: die
+// Werkzeuge und die Anleitung aus take_pilot. Kommt aus einem eigenen
+// Mitschnitt und gehoert nicht ins Repo.
+type Einladung struct {
+	Tools []mcp.Tool     `json:"tools"`
+	Pilot map[string]any `json:"pilot"`
+}
+
 // ListTools nennt die Werkzeuge in der Form des Spiels.
-func (w *Welt) ListTools(context.Context) ([]mcp.Tool, error) { return werkzeuge, nil }
+func (w *Welt) ListTools(context.Context) ([]mcp.Tool, error) {
+	tools := w.werkzeugliste()
+	if w.Update {
+		tools = mitUpdate(tools)
+	}
+	return tools, nil
+}
+
+func (w *Welt) werkzeugliste() []mcp.Tool {
+	if w.Einladung != nil && len(w.Einladung.Tools) > 0 {
+		return w.Einladung.Tools
+	}
+	if w.CEO || w.Helfer {
+		return amtswerkzeuge()
+	}
+	return werkzeuge
+}
 
 // CallTool spielt das Spiel.
 func (w *Welt) CallTool(ctx context.Context, name string, args map[string]any) (*mcp.ToolResult, error) {
@@ -242,9 +271,23 @@ func (w *Welt) CallTool(ctx context.Context, name string, args map[string]any) (
 	case "pilots":
 		return alsText(map[string]any{"ok": true, "galaxy": "single player", "pilots": []any{map[string]any{"name": "Kim", "seat": 1, "free_to_take": true, "status": "waits for an AI"}}}), nil
 	case "take_pilot":
-		return alsText(map[string]any{"ok": true, "pilot": "Kim", "brain": true, "personality": "ruhig, hilfsbereit", "how_to_talk": "One or two short sentences.",
-			"players_language": "German", "chat_so_far": []any{}, "orders": befehle, "state": w.stand(), "led_ships": w.flotte(), "player_ship": w.spieler()}), nil
-	case "release_pilot", "show":
+		platz := map[string]any{"ok": true, "how_to_help": w.hilfsregel(), "pilot": "Kim", "brain": true, "personality": "ruhig, hilfsbereit", "how_to_talk": "One or two short sentences.",
+			"players_language": "German", "chat_so_far": []any{}, "orders": befehle, "state": w.stand(), "led_ships": w.flotte(), "player_ship": w.spieler()}
+		if w.Einladung != nil {
+			for k, v := range w.Einladung.Pilot {
+				platz[k] = v
+			}
+		}
+		if w.Update {
+			platz["orders"] = befehleMitUpdate(platz["orders"])
+		}
+		return alsText(platz), nil
+	case "show":
+		w.rufe = append(w.rufe, Ruf{Name: "show", Args: args, OK: true})
+		return alsText(map[string]any{"ok": true}), nil
+	case "look":
+		return w.blick(), nil
+	case "release_pilot":
 		return alsText(map[string]any{"ok": true}), nil
 	case "state":
 		return alsText(map[string]any{"ok": true, "chat_so_far": []any{}, "events": []any{}, "log": []any{}, "state": w.stand(), "time": w.uhr}), nil
@@ -257,7 +300,7 @@ func (w *Welt) CallTool(ctx context.Context, name string, args map[string]any) (
 	case "options":
 		return w.optionen(args), nil
 	case "handbook":
-		return alsText(map[string]any{"ok": true, "pages": []any{}}), nil
+		return w.handbuch(args), nil
 	case "say":
 		return w.sage(args), nil
 	case "order":
@@ -349,6 +392,9 @@ func (w *Welt) optionen(args map[string]any) *mcp.ToolResult {
 	case "ship_orders":
 		return alsText(map[string]any{"ok": true, "ship_orders": []any{map[string]any{"ship_class": "Magpie", "station": 203, "station_name": "Lundre Werft", "minutes_left": 12}}})
 	}
+	if w.CEO {
+		return w.ceoOptionen(args)
+	}
 	return alsText(map[string]any{"ok": true})
 }
 
@@ -388,6 +434,9 @@ func (w *Welt) station(id int) *Station {
 
 // befiehl fuehrt einen Befehl aus oder lehnt ihn mit den Worten des Spiels ab.
 func (w *Welt) befiehl(args map[string]any) *mcp.ToolResult {
+	if r := w.ceoBefehl(args); r != nil {
+		return r
+	}
 	id := ganz(args["ship"])
 	s := w.Schiff(id)
 	if s == nil {
@@ -485,6 +534,25 @@ func (w *Welt) befiehl(args map[string]any) *mcp.ToolResult {
 			return nein("target: no such ship near")
 		}
 		order, tut, nummer = "Angriff", "Greift an", ziel
+	case "disarm":
+		if !w.Update {
+			return nein("unknown order " + wort)
+		}
+		if s.Unbewaffnet {
+			return nein("Unbewaffnet")
+		}
+		if !slices.ContainsFunc(w.Feinde, func(f map[string]any) bool { return ganz(f["id"]) == ziel }) {
+			return nein("target: no such ship near")
+		}
+		if t := fmt.Sprint(args["part"]); t != "turrets" && t != "engines" {
+			return nein("part: turrets or engines")
+		}
+		order, tut, nummer = "Ausschalten", "Schießt auf einzelne Teile", ziel
+	case "go_dark":
+		if !w.Update {
+			return nein("unknown order " + wort)
+		}
+		order, tut = "Schleichfahrt", "Fährt alles herunter"
 	default:
 		return nein("unknown order " + wort)
 	}

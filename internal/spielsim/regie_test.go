@@ -57,6 +57,23 @@ func TestGefuehrterStorytellerAufDerCrewKI(t *testing.T) {
 	}
 }
 
+// In Dans Runde vom 2.1.2027 stand er am Dock, das Spiel schickte viereinhalb
+// Minuten kein Ereignis, und so lange kam auch kein Auftrag.
+func TestErsterAuftragOhneEreignis(t *testing.T) {
+	t.Setenv("GALAXY_SPAR_CONFIG", t.TempDir()+"/config.json")
+	ordner := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		runde := Regierunde{"Am Dock", []Regieschritt{{Name: "annehmen", Tu: nimmtAn, Pruefe: laeuft}, {Name: "fliegen", Tu: (*Regie).Autoroute, Pruefe: bedanktSich}}}
+		if err := SpieleRegie(context.Background(), runde, Regiebesetzung{Name: "x", Lokal: true, Still: true, Ordner: ordner, Uhr: time.Sleep}, func(e Ergebnis) {
+			if e.Fehler != "" {
+				t.Error(e)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
 // Lehnt das Spiel alles ab, muss die KI den Grund lesen. Sonst schickt sie
 // dasselbe immer wieder.
 func TestStorytellerErfaehrtDenGrund(t *testing.T) {

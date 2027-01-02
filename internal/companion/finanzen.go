@@ -33,7 +33,7 @@ var (
 )
 
 func (c *Controller) fragtNachGewinn() bool {
-	return reGewinnfrage.MatchString(c.frage) && !reSteigern.MatchString(c.frage) && !reNichtGewinn.MatchString(c.frage) && !reKannMan.MatchString(c.frage)
+	return reGewinnfrage.MatchString(c.frage) && !reSteigern.MatchString(c.frage) && !reNichtGewinn.MatchString(c.frage) && !reWoKlicken.MatchString(c.frage) && !reKannMan.MatchString(c.frage)
 }
 
 func (c *Controller) fragtNachSchiffsbau() bool {
@@ -229,7 +229,12 @@ func (c *Controller) fehlendes(v any) string {
 				teile = append(teile, m)
 			case map[string]any:
 				if n := textFeld(m, "name", "ware"); n != "" {
-					if zahl := m["amount"]; zahl != nil {
+					n = c.wareName(n)
+					zahl := m["amount"]
+					if zahl == nil {
+						zahl = m["lacks"]
+					}
+					if zahl != nil {
 						n = fmt.Sprint(zahl) + " " + n
 					}
 					teile = append(teile, n)
@@ -270,8 +275,33 @@ func (c *Controller) stationsAuskunft(ctx context.Context, tools []mcp.Tool, jet
 	if was == "reparatur" {
 		return c.reparaturAuskunft(ctx, tools)
 	}
-	if h, ok := naechsterHalt(c.stationen(ctx, tools), nil); ok {
-		return c.t("Die nächste Station ist %s.", c.haltText(h)) + " " + c.t("Dock dort an und klicke auf der Seite Schiff auf Aufmunitionieren.")
+	return c.raketenAuskunft(ctx, tools)
+}
+
+var reMunition = regexp.MustCompile(`(?i)raket|torped|munition|missile|\bammo`)
+
+func (c *Controller) raketenAuskunft(ctx context.Context, tools []mcp.Tool) string {
+	// Wer schon an einer Station steht und fragt, hat dort keine bekommen. Ein Werk
+	// oder Außenposten fuehrt nicht immer welche (Dans Runde vom 2.1.2027), und das
+	// Spiel verraet nicht, wer welche hat. Darum zuerst, wo Schiffe ausgeruestet werden.
+	dock := nummer(c.buch.spieler["docked_at"])
+	if dock != "" && !slices.Contains(c.ohneRaketen, dock) {
+		c.ohneRaketen = append(c.ohneRaketen, dock)
+	}
+	alle := slices.DeleteFunc(c.stationen(ctx, tools), func(h halt) bool { return slices.Contains(c.ohneRaketen, h.id) })
+	var h halt
+	ok := false
+	for _, art := range []*regexp.Regexp{reWerftname, reHandelsort, nil} {
+		if h, ok = naechsterHalt(alle, art); ok {
+			break
+		}
+	}
+	if ok {
+		text := c.t("Versuch es hier: %s.", c.haltText(h)) + " " + c.t("Dock dort an und klicke auf der Seite Schiff auf Aufmunitionieren.")
+		if dock != "" {
+			text += " " + c.t("Ob es dort Raketen gibt, zeigt mir das Spiel nicht.")
+		}
+		return text
 	}
 	return c.t("Dock an einer Station an und klicke auf der Seite Schiff auf Aufmunitionieren.") + " " + c.t("Welche gerade am nächsten ist, zeigt mir das Spiel nicht.")
 }

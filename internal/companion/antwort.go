@@ -41,6 +41,9 @@ func (c *Controller) fertigeAntwort(ctx context.Context, tools []mcp.Tool, thema
 	if selbst == "" {
 		selbst = c.warumStehtEs(ctx, tools)
 	}
+	if selbst == "" {
+		selbst = c.stationsort(ctx, tools)
+	}
 	switch {
 	case selbst != "":
 		return selbst

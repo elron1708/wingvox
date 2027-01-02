@@ -21,11 +21,13 @@ const (
 	fluchtDauer   = 2 * time.Minute  // so lange bleibt ein geflohenes Schiff weg
 	bedrohtGilt   = 2 * time.Minute  // so lange gilt die Warnung als Grund fuer einen Verlust
 	geschehenGilt = 3 * time.Minute
+	wortGilt      = time.Minute // „Never undo what the player ordered you a moment ago“
 )
 
 type bedrohung struct {
 	satz string
 	wann time.Time
+	zahl int // bewaffnete Feinde im Umkreis
 }
 
 // geschehnis: worauf sich ein „Warum?“ bezieht.
@@ -36,10 +38,83 @@ type geschehnis struct {
 
 var reHandelsfahrt = regexp.MustCompile(`(?i)^\s*(?:handel|trade)\s*[·:]`)
 
+// Die Klasse heisst in jeder Sprache gleich. Eine „CourierDrone“, die nur folgt,
+// galt sonst als Kampfschiff und wurde beim Beschuss nicht weggebracht.
+var reTransporter = regexp.MustCompile(`(?i)courier|freight|hauler|transport`)
+
 // arbeitsschiff: Es handelt, graebt oder birgt und ist kein Kampfschiff.
 func (c *Controller) arbeitsschiff(s map[string]any) bool {
-	return c.unbewaffnet[fmt.Sprint(s["id"])] || arbeitAus(textFeld(s, "order")) != "" ||
+	return c.unbewaffnet[fmt.Sprint(s["id"])] || reTransporter.MatchString(textFeld(s, "class")) || arbeitAus(textFeld(s, "order")) != "" ||
 		reHandelsfahrt.MatchString(textFeld(s, "order")) || c.buch.gewohnteArbeit(s) != "continue"
+}
+
+func feldZahl(v any) float64 {
+	n, _ := v.(float64)
+	return n
+}
+
+// kampfschiffeBei zaehlt die gefuehrten Kampfschiffe in diesem Sektor.
+func (c *Controller) kampfschiffeBei(sektor any) (out []map[string]any) {
+	for _, s := range nachKennung(c.buch.mitKennung()) {
+		if s["sector"] == sektor && sektor != nil && s["docked_at"] == nil && !c.istEigenes(s) && !c.arbeitsschiff(s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// uebermacht: Mindestens doppelt so viele Feinde wie der Spieler und die eigenen
+// Kampfschiffe zusammen. Dann lohnt es nicht, bis zum Letzten zu kaempfen.
+func (c *Controller) uebermacht(s map[string]any, jetzt time.Time) bool {
+	b := c.bedroht[nummer(s["id"])]
+	if b.zahl == 0 || jetzt.Sub(b.wann) > bedrohtGilt {
+		return false
+	}
+	wir := len(c.kampfschiffeBei(s["sector"]))
+	if c.buch.spieler != nil && c.buch.spieler["sector"] == s["sector"] {
+		wir++
+	}
+	return b.zahl >= 2*max(wir, 1)
+}
+
+// stehtBei: Mit BRAIN greifen die Kampfschiffe ein, sobald Feinde beim Spieler sind,
+// nicht erst, wenn er getroffen wird. Was er eben selbst befohlen hat, gilt weiter.
+func (c *Controller) stehtBei(ctx context.Context, tools []mcp.Tool, jetzt time.Time) {
+	if c.buch.feinde == 0 {
+		for id := range c.beistand {
+			delete(c.beistand, id)
+		}
+		return
+	}
+	if _, da := FindeTool(tools, "order"); !da || !c.hatBrain || c.nurAufAnfrage || c.buch.spieler == nil || c.buch.spieler["id"] == nil || c.buch.spieler["docked_at"] != nil {
+		return
+	}
+	var namen []string
+	for _, s := range c.kampfschiffeBei(c.buch.spieler["sector"]) {
+		id, stand := nummer(s["id"]), textFeld(s, "order")
+		if c.beistand[id] || ctx.Err() != nil || jetzt.Sub(c.spielerWort[id]) < wortGilt || c.fliegtAuftrag(id) ||
+			reSchutzText.MatchString(stand) || reImKampf.MatchString(stand) || reSchonWeg.MatchString(stand) || reInPflege.MatchString(stand) {
+			continue
+		}
+		if c.beistand == nil {
+			c.beistand = map[string]bool{}
+		}
+		c.beistand[id] = true
+		if grund := c.eigenerBefehl(ctx, tools, map[string]any{"order": "protect", "ship": s["id"], "target": c.buch.spieler["id"]}); grund != "" {
+			if reUnbewaffnet.MatchString(c.spielFehler) {
+				if c.unbewaffnet == nil {
+					c.unbewaffnet = map[string]bool{}
+				}
+				c.unbewaffnet[fmt.Sprint(s["id"])] = true
+			}
+			continue
+		}
+		c.merkeRueckkehr(s, stand, false)
+		namen = append(namen, fmt.Sprint(s["name"]))
+	}
+	if len(namen) > 0 {
+		c.melde(ctx, tools, c.t("Feinde bei dir. Ich greife ein: %s.", strings.Join(namen, ", ")))
+	}
 }
 
 func (c *Controller) bedrohungsText(ev map[string]any) string {
@@ -90,7 +165,7 @@ func (c *Controller) reagiertAufBedrohung(ctx context.Context, tools []mcp.Tool,
 		if c.bedroht == nil {
 			c.bedroht, c.geflohen, c.bleibt = map[string]bedrohung{}, map[string]time.Time{}, map[string]time.Time{}
 		}
-		c.bedroht[id] = bedrohung{text, jetzt}
+		c.bedroht[id] = bedrohung{text, jetzt, int(feldZahl(ev["armed_enemies_within_40_km"]))}
 		if r := c.rueckkehrer[id]; r != nil && r.abzug {
 			r.fruehestens = jetzt.Add(fluchtDauer)
 		}
@@ -235,6 +310,9 @@ func (c *Controller) loeseNummer(jetzt time.Time) (nein bool) {
 }
 
 // ---------- Voller Frachtraum ----------
+
+// So nennt das Spiel einen Kauf oder Verkauf, den es gerade abwickelt.
+var reVerkaufLaeuft = regexp.MustCompile(`(?i)^(?:handel|trade)\s*·`)
 
 var reFrachtVoll = regexp.MustCompile(`(?i)(?:fracht|lade)raum (?:ist )?voll|(?:cargo )?hold (?:is )?full|cargo (?:is )?full`)
 

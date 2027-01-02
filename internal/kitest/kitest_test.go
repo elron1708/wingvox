@@ -2,11 +2,14 @@ package kitest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"galaxyspar/internal/config"
+	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
 )
 
@@ -118,5 +121,30 @@ func TestZuLangsamesModellWirdAbgebrochen(t *testing.T) {
 	b := lauf(t, musterschueler{kaputt: true})
 	if b.Abbruch == "" || Besser(b, Bericht{Ergebnisse: []Ergebnis{{Richtig: true, Sekunden: 2}}}) {
 		t.Fatalf("Abbruch fehlt:\n%s", b.Zeilen())
+	}
+}
+
+func TestNeueBefehleNachSpielupdate(t *testing.T) {
+	pfad := filepath.Join(t.TempDir(), "config.json")
+	liste := func(worte string) []mcp.Tool {
+		return []mcp.Tool{{Name: "order", InputSchema: json.RawMessage(`{"properties":{"order":{"enum":[` + worte + `]}}}`)}}
+	}
+	if neu := NeueBefehle(pfad, liste(`"hold"`)); neu != nil {
+		t.Errorf("beim ersten Mal ist nichts neu: %v", neu)
+	}
+	if err := Merke(pfad, liste(`"hold","dock"`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := Merke(pfad, []mcp.Tool{{Name: "act"}}); err != nil {
+		t.Fatal(err)
+	}
+	if neu := NeueBefehle(pfad, liste(`"hold","shoot_turrets"`)); len(neu) != 1 || neu[0] != "shoot turrets" {
+		t.Errorf("neu: %v", neu)
+	}
+	if neu := NeueBefehle(pfad, liste(`"dock"`)); neu != nil {
+		t.Errorf("weggefallen ist nicht neu: %v", neu)
+	}
+	if neu := NeueBefehle(pfad, nil); neu != nil {
+		t.Errorf("Storyteller hat keine Befehle: %v", neu)
 	}
 }

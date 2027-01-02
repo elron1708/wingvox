@@ -274,12 +274,51 @@ func Befehlsdatei(configPfad string) string {
 
 // Merke legt die echte Werkzeugliste des Spiels ab. Sie enthaelt nur die
 // Beschreibung der Befehle, nichts aus dem Spielstand.
+// Die Liste des Storytellers hat keine Befehle und ersetzt deshalb nichts.
 func Merke(configPfad string, tools []mcp.Tool) error {
+	if len(worte(tools)) == 0 {
+		return nil
+	}
 	b, err := json.MarshalIndent(tools, "", "  ")
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(Befehlsdatei(configPfad), b, 0o600)
+}
+
+// NeueBefehle nennt, was ein Update des Spiels seit der abgelegten Liste
+// gebracht hat. Ohne alte Liste ist nichts neu.
+func NeueBefehle(configPfad string, tools []mcp.Tool) (neu []string) {
+	alt, echt := Befehle(configPfad)
+	if !echt {
+		return nil
+	}
+	kennt := worte(alt)
+	for w := range worte(tools) {
+		if !kennt[w] {
+			neu = append(neu, strings.ReplaceAll(w, "_", " "))
+		}
+	}
+	slices.Sort(neu)
+	return neu
+}
+
+// worte sind die Befehle aus dem Werkzeug order; andere Werkzeuge zaehlen nicht.
+func worte(tools []mcp.Tool) map[string]bool {
+	m := map[string]bool{}
+	t, _ := companion.FindeTool(tools, "order")
+	var s struct {
+		Properties struct {
+			Order struct {
+				Enum []string `json:"enum"`
+			} `json:"order"`
+		} `json:"properties"`
+	}
+	_ = json.Unmarshal(t.InputSchema, &s)
+	for _, w := range s.Properties.Order.Enum {
+		m[w] = true
+	}
+	return m
 }
 
 // Befehle liefert die echte Werkzeugliste, sonst den Ersatz.

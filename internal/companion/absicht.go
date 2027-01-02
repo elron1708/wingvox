@@ -342,15 +342,15 @@ func (c *Controller) fluchtregel() string {
 		return ""
 	}
 	if reUnterlass.MatchString(c.frage) {
-		c.flieht = false
+		c.flieht, c.haeltAus = false, true
 		return c.t("Verstanden. Unter Beschuss bleiben die Schiffe ab jetzt bei ihrer Aufgabe.")
 	}
-	c.flieht = true
+	c.flieht, c.haeltAus = true, false
 	return c.t("Verstanden. Wird ein Schiff beschossen, das ich führe, bringt es sich ab jetzt sofort in Sicherheit und macht danach weiter. Das gilt, bis du es änderst oder Wingvox neu startest.")
 }
 
 func (c *Controller) fliehtVorBeschuss(ctx context.Context, tools []mcp.Tool, raw string, jetzt time.Time) {
-	if !c.flieht || c.aktuelleAnfrageChat {
+	if c.nurAufAnfrage && !c.flieht || c.aktuelleAnfrageChat {
 		return
 	}
 	var doc struct {
@@ -369,6 +369,9 @@ func (c *Controller) fliehtVorBeschuss(ctx context.Context, tools []mcp.Tool, ra
 			continue
 		}
 		s := c.gefuehrteListe()[i]
+		if !c.flieht && (c.haeltAus || !c.arbeitsschiff(s) || c.istEigenes(s)) {
+			continue // ein Kampfschiff haelt das aus, bis seine Huelle leidet
+		}
 		if s["docked_at"] != nil || reSchonWeg.MatchString(textFeld(s, "order")) {
 			continue
 		}

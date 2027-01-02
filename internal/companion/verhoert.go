@@ -138,6 +138,8 @@ func (c *Controller) nurZugestimmt(d *deutung) bool {
 const (
 	crewFeinde = "feinde"
 	crewFrage  = "frage"
+
+	crewAngenommen = "angenommen "
 )
 
 // kurzVorher: Hat irgendein Begleiter das in dieser Zeit schon gesagt?

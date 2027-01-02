@@ -28,6 +28,7 @@ type Regie struct {
 	Begleiter   []string
 	Huelle      int
 	Klassen     []string       // Schiffsklassen
+	Still       bool           // beim Verbinden fehlt ein Auftrag, danach schweigt das Spiel
 	Frei        bool           // eine echte KI waehlt selbst, welcher Auftrag kommt
 	Sieh        map[string]any // echte Antworten auf see, zum Beispiel "map" oder "hulls Rhakhar"
 	Nachrichten []string       // Logbuch der Galaxie, das Neueste zuerst
@@ -180,7 +181,11 @@ func (r *Regie) CallTool(ctx context.Context, name string, args map[string]any) 
 	case "pilots":
 		return alsText(map[string]any{"ok": true, "pilots": []any{map[string]any{"pilot": "Storyteller", "free": true}}}), nil
 	case "take_pilot":
-		a := map[string]any{"ok": true, "pilot": "Storyteller", "moment": r.moment(), "companions_here": r.Begleiter, "book": map[string]any{"players_name": "Ada", "language": "German (de): think in it, do not translate"},
+		lage := r.moment()
+		if !r.Still { // sonst beginnt jede Runde mit einem Auftrag vor dem ersten Ereignis
+			delete(lage, "their_mission")
+		}
+		a := map[string]any{"ok": true, "pilot": "Storyteller", "moment": lage, "companions_here": r.Begleiter, "book": map[string]any{"players_name": "Ada", "language": "German (de): think in it, do not translate"},
 			"how_to_tell": "You are the hidden storyteller of this galaxy. Every word is somebody's.",
 			"actions":     []any{map[string]any{"do": "call", "needs": "person, text [, choices, seconds]"}, map[string]any{"do": "message", "needs": "person (or from), text"}, map[string]any{"do": "mission", "needs": "title, text, steps [, person, reward, time, difficulty]"}, map[string]any{"do": "mission_step", "needs": "mission"}, map[string]any{"do": "guide", "needs": "place"}, map[string]any{"do": "spawn", "needs": "faction, class, near | sector [, count, order, to]"}, map[string]any{"do": "note", "needs": "key, text"}}}
 		for k, v := range r.Anweisung {
@@ -470,8 +475,10 @@ func (r *Regie) lege(a0 map[string]any) (map[string]any, error) {
 		return nil, errors.New("time: 60 .. 86400 seconds")
 	}
 	gefragt := false
-	for _, a := range r.Akte { // hat der Spieler zu genau diesem Auftrag Ja gesagt?
-		gefragt = gefragt || a.Tat["ja"] == true && strings.Contains(wort(a.Tat, "text"), wort(a0, "title"))
+	for _, a := range r.Akte { // jedes Ja gilt fuer einen Auftrag
+		if a.Tat["ja"] == true {
+			gefragt, a.Tat["ja"] = true, "eingelöst"
+		}
 	}
 	r.nummern++
 	r.Auftrag = &Regieauftrag{ID: r.nummern, Titel: wort(a, "title"), Schritte: gut, Gefragt: gefragt, Seit: time.Now()}

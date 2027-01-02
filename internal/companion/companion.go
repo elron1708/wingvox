@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"galaxyspar/internal/config"
@@ -137,9 +138,15 @@ type Controller struct {
 	lahmlegen           string             // Wort des Spiels fuer „lahmlegen“, falls es das anbietet
 	huellen             map[string]float64 // je gefuehrtem Schiff die Huelle aus der letzten Meldung
 	rueckzug            map[string]time.Time
-	wolkePlan           string // letzter Plan des Storytellers, falls er aus dem Verlauf faellt
-	hatBrain            bool   // handelt im Spiel von allein
+	wolkePlan           string               // letzter Plan des Storytellers, falls er aus dem Verlauf faellt
+	ohneRaketen         []string             // Stationen, an denen der Spieler keine bekam
+	beistand            map[string]bool      // schon zum Spieler geschickt, solange Feinde da sind
+	spielerWort         map[string]time.Time // wann der Spieler dem Schiff zuletzt etwas befahl
+	feindeWeg           atomic.Int64         // steigt, wenn die Feinde beim Spieler weg sind
+	hatBrain            bool                 // handelt im Spiel von allein
 	istAssistent        bool
+	ceoPlan             *ceoPlan // wartet auf das Ja des Spielers, siehe fraktion.go
+	ceoGepflegt         time.Time
 	crew                *Crew
 	vorgabe             *deutung // vom Kollegen schon verstanden
 	lese                *lesehilfe
@@ -153,6 +160,7 @@ type Controller struct {
 	thema               string // worum es in der letzten Frage ging
 	themaWann           time.Time
 	flieht              bool // Dauerbefehl: unter Beschuss in Sicherheit
+	haeltAus            bool // der Spieler will keine Flucht bei Beschuss, auch nicht fuer Transporter
 	nurHilfe            bool // nur antworten, wenn es eine Frage zum Spiel ist
 	spruchNr            string
 	abgegeben           bool // der Helfer antwortet
@@ -717,6 +725,11 @@ func (c *Controller) schleife(ctx context.Context) error {
 		if ctx.Err() != nil || c.getrennt {
 			return nil
 		}
+		if raw := c.erz.regie.anfang; raw != "" {
+			c.erz.regie.anfang = ""
+			c.erz.missionen.merkeMissionen(raw)
+			c.fuehreRegie(ctx, tools, raw, time.Now())
+		}
 		c.setzeStatus(StatusWartet, c.t("Wartet auf das nächste Ereignis."))
 		ereignis, err := c.warten(ctx, waitTool)
 		if err != nil {
@@ -787,6 +800,9 @@ func (c *Controller) schleife(ctx context.Context) error {
 			c.rettetSchiffe(ctx, tools, ereignis, jetzt)
 			c.fliehtVorBeschuss(ctx, tools, ereignis, jetzt)
 			c.merkeVerluste(ereignis, jetzt)
+			if !c.aktuelleAnfrageChat {
+				c.stehtBei(ctx, tools, jetzt)
+			}
 			if !c.aktuelleAnfrageChat && c.reagiertAufBedrohung(ctx, tools, ereignis, jetzt) {
 				continue
 			}
@@ -1190,6 +1206,9 @@ func (c *Controller) uebernehme(ctx context.Context, tools []mcp.Tool) error {
 		if IstStorytellerName(name) {
 			c.erz.lerne(res.Text())
 			c.merkeRegie(res.Text())
+			if c.gefuehrterErzaehler() {
+				c.erz.regie.anfang = momentAus(res.Text())
+			}
 		}
 		maxBriefing := 2800
 		if c.kompakt() {
@@ -1377,6 +1396,9 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		}
 		if voll {
 			systemPrompt, modellTools = volleRegeln(c.spracheJetzt(), istStory), c.volleTools
+			if c.cfg.LokalFrei && !istStory {
+				systemPrompt += freieRegeln(c.spracheJetzt())
+			}
 		}
 		if istStory && !istLokal {
 			systemPrompt = strings.TrimRight(systemPrompt, "\n") + "\n" + regieRegeln(c.spracheJetzt())
@@ -1414,6 +1436,8 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			maxRunden = volleRunden
 		}
 	}
+	leereSuchen := 0                // am Stueck, sonst sucht eine frei spielende lokale KI endlos weiter
+	gefunkt, zumBefehl := false, "" // schon gesprochen; was er zum letzten gelungenen Befehl schrieb
 	for runde := 0; runde < maxRunden; runde++ {
 		if ctx.Err() != nil {
 			return history, nil
@@ -1567,6 +1591,9 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				ersetzeNachschlagenNotizen(history, nachschlagenStichwort)
 			}
 			text := strings.TrimSpace(antwort.Text)
+			if c.cfg.LokalFrei && !istStory && !gefunkt && c.funkeText(ctx, zumBefehl, text, mcpTools, &image) {
+				return history, nil
+			}
 			if istStory {
 				if text != "" && runde == 0 {
 					c.protokoll("info", c.t("Storyteller hat nur Text geschrieben – fordere Werkzeug-Aufruf (act) an."))
@@ -1610,6 +1637,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		nurSay := true
 		// Befehl und Bestaetigung in einer Antwort: fertig, keine weitere Anfrage.
 		hatSay, sonstiges, gescheitert := false, false, false
+		gesagt := ""
 		nurAct := istStory && len(antwort.ToolCalls) > 0
 		assistent := len(history) - 1
 		wartet, actGescheitert := false, false
@@ -1622,7 +1650,10 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			tName := strings.TrimSpace(tc.Name)
 			if !istLokal && (strings.EqualFold(tName, "wait") || istStory && leererAkt(tc)) {
 				hinweis := "Wingvox wartet. Das nächste Ereignis kommt als neue Nachricht."
-				if wartet = !gescheitert && !actGescheitert; !wartet {
+				if wartet = !gescheitert && !actGescheitert; wartet && c.cfg.LokalFrei && !istStory && !gefunkt {
+					gefunkt = c.funkeText(ctx, zumBefehl, antwort.Text, mcpTools, &image)
+				}
+				if !wartet {
 					// Die Absage soll das Modell noch sehen, bevor die Runde endet.
 					hinweis = "Noch nicht gewartet: Der Befehl davor ging nicht. Lies die Antwort des Spiels und löse es anders oder sag dem Spieler ehrlich, warum es nicht geht. Danach wait."
 				}
@@ -1631,7 +1662,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			}
 			if !strings.EqualFold(tName, "say") {
 				nurSay = false
-			} else if gefuehrt && gescheitert {
+			} else if (gefuehrt || c.cfg.LokalFrei) && gescheitert {
 				// Die Bestaetigung waere falsch, der Befehl davor kam nicht an.
 				history = append(history, provider.Message{Role: "tool", ToolCallID: tc.ID, Name: tc.Name,
 					Content: c.t("Noch nicht gesprochen: Der Befehl davor ging nicht. Versuche es noch einmal oder sag ehrlich, warum es nicht geht.")})
@@ -1668,18 +1699,31 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			}
 			switch strings.ToLower(tName) {
 			case "say":
-				hatSay = true
+				hatSay, gefunkt = true, true
+				gesagt = sayRohtext(tc.Arguments)
 			case "order":
 				if c.uebergangen {
 					c.uebergangen = false // ausgenommenes Schiff, der Rest zaehlt
 				} else if c.befehlGescheitert(ergebnis) {
 					sonstiges, gescheitert = true, true
+				} else if t := strings.TrimSpace(antwort.Text); t != "" {
+					zumBefehl = t
 				}
 			default:
 				sonstiges = true
 			}
 			if strings.EqualFold(tName, "nachschlagen") {
 				nachschlagenStichwort[tc.ID] = stichwortAusArgumenten(argumentAlsMap(tc.Arguments))
+			}
+			if c.cfg.LokalFrei && !istStory {
+				if leereSuche(tName, ergebnis) {
+					leereSuchen++
+				} else {
+					leereSuchen = 0
+				}
+				if leereSuchen >= sucheHinweisAb {
+					ergebnis += "\n" + c.t("Das Handbuch hat dazu nichts. Such nicht weiter, antworte jetzt mit dem, was du weißt, und sag ehrlich, was du nicht weißt.")
+				}
 			}
 			history = append(history, provider.Message{
 				Role:       "tool",
@@ -1690,6 +1734,16 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			if ctx.Err() != nil || c.getrennt {
 				return history, nil
 			}
+		}
+		if leereSuchen >= sucheSchlussAb {
+			c.protokoll("info", c.t("Der Begleiter sucht im Handbuch im Kreis und hört auf."))
+			if _, da := FindeTool(mcpTools, "say"); da && c.aktuelleAnfrageChat && !gefunkt {
+				c.sprich(ctx, mcpTools, c.t("Dazu finde ich nichts. Das weiß ich leider nicht."))
+			}
+			return history[:assistent], nil
+		}
+		if c.cfg.LokalFrei && !istStory && hatSay && !gescheitert && c.freiFertig(gesagt) {
+			return history, nil
 		}
 		if voll && !wartet {
 			continue // das Modell sagt selbst, wann es fertig ist

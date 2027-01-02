@@ -30,6 +30,9 @@ func (m sharedModel) Chat(ctx context.Context, r provider.Request) (*provider.Re
 	if k, ok := m.ChatModel.(*kettenModell); ok && k.LokalAktiv() {
 		lokal = true
 	}
+	if _, qwen := m.ChatModel.(*provider.Qwen4Client); qwen {
+		lokal = true
+	}
 	if lokal && m.gate != nil {
 		if ctx == nil {
 			ctx = context.Background()

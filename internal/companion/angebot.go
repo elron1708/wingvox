@@ -117,15 +117,22 @@ func (c *Controller) alsAngebot(gut []any, jetzt time.Time) []any {
 	} else {
 		frage["do"], frage["from"] = "message", c.t("Auftragsangebot")
 	}
-	text := KuerzeText(worte, 260)
+	text := ganzeSaetze(worte, 320)
 	credits := 0.0
 	if r, _ := a["reward"].(map[string]any); r != nil {
 		credits, _ = zahl(r["credits"])
 	}
 	if credits > 0 {
-		text += " " + c.t("Auftrag „%s“, Belohnung %d Credits. Interesse?", KuerzeText(titel, 80), int(credits))
+		text += " " + c.t(angebotMitLohn[c.erz.regie.laune(c.erz.regie.runde, len(angebotMitLohn))], int(credits))
 	} else {
-		text += " " + c.t("Auftrag „%s“. Interesse?", KuerzeText(titel, 80))
+		text += " " + c.t(angebotOhneLohn[c.erz.regie.laune(c.erz.regie.runde, len(angebotOhneLohn))])
+	}
+	if strings.HasSuffix(strings.TrimSpace(worte), "?") { // gefragt hat sie schon selbst
+		if i := strings.LastIndex(strings.TrimSpace(text), ". "); credits > 0 && i > 0 {
+			text = text[:i+1]
+		} else if credits <= 0 {
+			text = worte
+		}
 	}
 	frage["text"], frage["open"] = strings.TrimSpace(text), true
 	frage["choices"], frage["seconds"] = []any{c.t("Annehmen"), c.t("Ablehnen")}, float64(angebotSekunden)
@@ -236,6 +243,10 @@ func (c *Controller) beantworteAngebot(ctx context.Context, tools []mcp.Tool, ra
 		b.takt.merkeAngelegt(args, res.Text())
 		b.merkeZiel(args, res.Text())
 		b.nachtrag = strings.TrimSpace(c.regieHinweis(args, res.Text()))
+		if c.crew != nil {
+			c.crew.merke(crewAngenommen+titel, c.cfg.BegleiterName, jetzt)
+		}
+		c.erz.regie.gekaempft = c.erz.regie.letzte == "jagd"
 		c.protokoll("info", c.t("Du hast den Auftrag „%s“ angenommen.", titel))
 		return len(doc.Events) == 1 // den Beginn meldet das Spiel gleich selbst
 	}
@@ -261,3 +272,15 @@ func (c *Controller) ohneAuftraege(szene map[string]any) {
 		szene[k] = gut
 	}
 }
+
+// Immer „Auftrag „…“, Belohnung … Interesse?“ klang nach Automat. Den Titel
+// zeigt das Spiel nach dem Annehmen.
+var (
+	angebotMitLohn = []string{
+		"Dafür gibt es %d Credits. Machst du das?",
+		"%d Credits sind für dich drin. Bist du dabei?",
+		"Das ist uns %d Credits wert. Kann ich auf dich zählen?",
+		"Ich kann dir %d Credits zahlen. Übernimmst du das?",
+	}
+	angebotOhneLohn = []string{"Machst du das?", "Bist du dabei?", "Kann ich auf dich zählen?", "Übernimmst du das?"}
+)

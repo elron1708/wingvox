@@ -92,7 +92,11 @@ func (a *app) lokalModellInstalliert(id string) bool {
 
 func (a *app) geladeneModelle() []string {
 	if a.lokalModelleGeprueft {
-		return a.installierteLokalModelle
+		liste := a.installierteLokalModelle
+		if lokal.Qwen4Da() {
+			liste = append(slices.Clone(liste), lokal.Qwen4ID)
+		}
+		return liste
 	}
 	return lokal.ModelleAufPlatte()
 }
@@ -201,19 +205,23 @@ func (a *app) starteLokalEinrichtung(modell lokal.Modell) {
 			a.busyLokal = false
 			if err != nil {
 				a.meldeFehler(a.fehlerMitSchritt(err, "Prüfe deine Internetverbindung, schließe das Spiel (falls es läuft) und klicke unter KI noch einmal auf „Herunterladen“."))
-				return
+				// Kommt Qwen4 nicht ganz an, ist Nemotron trotzdem schon bereit.
+				if modell.ID != lokal.Qwen4ID || neu.Anbieter != "ollama" || neu.Modell == "" {
+					return
+				}
 			}
 			neu.LokalEingerichtet = true
 			// Den Storyteller darf man waehrend des Ladens einrichten.
 			neu.SchluesselAblage = a.cfg.SchluesselAblage
-			if modell.FuerGeschichte() {
-				neu.ErzaehlerTippZu = false
-			} else {
+			if !modell.FuerGeschichte() {
 				neu.ErzaehlerAnbieter, neu.ErzaehlerModell = a.cfg.ErzaehlerAnbieter, a.cfg.ErzaehlerModell
 			}
 			a.cfg = neu
 			a.speichereStill()
 			a.pruefeInstallierteLokalModelle()
+			if err != nil {
+				return
+			}
 			a.protokolliere(a.t("Lokale KI ist eingerichtet: %s ist geladen und bereit."), modell.ID)
 			a.testText = a.t("Lokale KI ist eingerichtet.")
 		})
@@ -296,6 +304,17 @@ func (a *app) raeumeModelle() {
 const ollamaStumm = "Die lokale Ollama-Instanz antwortet gerade nicht. Was du jetzt tust: Klicke unter KI, „Für Fortgeschrittene“, auf „Prüfen und reparieren“ oder starte Wingvox neu."
 
 func (a *app) modellBauen(ctx context.Context, cfg config.Config) (provider.ChatModel, error) {
+	if cfg.BasisURL == lokal.Qwen4Basis {
+		return provider.NewQwen4Client(cfg.BasisURL, cfg.Modell), nil
+	}
+	if istQwen4(cfg) {
+		if !a.qwen4.Laeuft() {
+			if err := a.starteQwen4(ctx); err != nil {
+				return nil, err
+			}
+		}
+		return provider.NewQwen4Client(lokal.Qwen4Basis, lokal.Qwen4ID), nil
+	}
 	if cfg.Anbieter != "ollama" {
 		provider.AktualisiereModelle(ctx, nil, cfg.Anbieter, cfg.Schluessel)
 		if provider.ModellAbgeschaltet(cfg.Anbieter, cfg.Modell) {
@@ -422,6 +441,10 @@ func (a *app) zaehleOpenRouter(router *provider.OpenRouterClient) {
 }
 
 func (a *app) anbieterTesten(ctx context.Context, cfg config.Config) (string, error) {
+	if istQwen4(cfg) {
+		_, err := a.fragQwen4(ctx)
+		return "lokal, Qwen4 35B", err
+	}
 	if cfg.Anbieter == "ollama" {
 		inst := a.lokalInst
 		if err := inst.StarteMit(ctx, lokalesModell(cfg), a.meldeUmzug()); err != nil {
@@ -496,8 +519,18 @@ func (a *app) verbindePilot(ctx context.Context, launch game.Launch, begleiter s
 		weich(client.Close())
 		return nil, nil, errors.New(a.t("Die Werkzeugliste des Spiels konnte nicht gelesen werden. Was du jetzt tust: Prüfe den Spielordner und versuche es noch einmal."))
 	}
+	if neu := kitest.NeueBefehle(a.cfgPath, tools); len(neu) > 0 {
+		a.ui(func() { a.meldeSpielUpdate(neu) })
+	}
 	weich(kitest.Merke(a.cfgPath, tools)) // damit der KI-Test die echten Befehle kennt
 	return client, tools, nil
+}
+
+// meldeSpielUpdate sagt dem Spieler, was seine Crew seit dem Update des Spiels neu kann.
+func (a *app) meldeSpielUpdate(neu []string) {
+	a.spielNeu = a.t("Das Spiel hat ein Update bekommen. Neue Befehle für deine Crew: %s. Sag einfach in deinen Worten, was sie tun soll.", strings.Join(neu, ", "))
+	a.spielNeuBis = time.Now().Add(10 * time.Minute)
+	a.protokolliere("%s", a.spielNeu)
 }
 
 // ---------- Verbindung testen ----------
@@ -524,7 +557,7 @@ func (a *app) starteVerbindungstest() {
 	a.protokolliere(a.t("Verbindungstest gestartet. Prüfe Anbieter und Spiel."))
 	go func() {
 		defer startuplog.Recover("actions_windows-go-2", true)
-		anbieterCtx, anbieterAbbrechen := context.WithTimeout(context.Background(), 120*time.Second)
+		anbieterCtx, anbieterAbbrechen := context.WithTimeout(context.Background(), 5*time.Minute)
 		modell, anbieterErr := a.anbieterTesten(anbieterCtx, cfg)
 		anbieterAbbrechen()
 		spielCtx, spielAbbrechen := context.WithTimeout(context.Background(), 45*time.Second)
@@ -588,7 +621,11 @@ func (a *app) starteBegleiterMit(automatisch bool) {
 		return
 	}
 	cfg := a.cfg
-	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	geduld := 180 * time.Second
+	if istQwen4(cfg) {
+		geduld = 7 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), geduld)
 	a.starting = true
 	a.grakaWarnung = nil
 	a.mu.Lock()
@@ -603,6 +640,7 @@ func (a *app) starteBegleiterMit(automatisch bool) {
 	go func() {
 		defer startuplog.Recover("actions_windows-go-3", true)
 		defer cancel()
+		cfg = a.mitQwen4(ctx, cfg)
 		if cfg.Anbieter == "ollama" {
 			if lage, knapp := a.grakaKnapp(ctx, cfg, lokalesModell(cfg)); knapp {
 				a.startOhnePlatz(lage, lokalesModell(cfg))
@@ -715,6 +753,7 @@ func (a *app) zeigeGetrennt() {
 }
 
 func (a *app) startFehlgeschlagen(err error) {
+	a.qwen4.Stop()
 	msg := a.fehlerMitSchritt(err, "Prüfe Anbieter, Schlüssel und Spielordner und versuche es noch einmal.")
 	a.ui(func() {
 		if a.startBeendet() {
@@ -822,6 +861,7 @@ func (a *app) schliessen() {
 		if a.erzInst != nil {
 			a.erzInst.Stop()
 		}
+		a.qwen4.Stop()
 		if a.web != nil {
 			a.web.srv.Stop()
 		}
