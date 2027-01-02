@@ -460,6 +460,7 @@ var englisch = map[string]string{
 	"geheim, das weiß nur der Erzähler: %s":                                     "geheim, only the narrator knows: %s",
 	"Die Figur erzählte: %s":                                                    "The character said: %s",
 	"Der Anlass ist zu vage. Sag, wer was getan hat.":                           "The reason is too vague. Say who did what.",
+	"%s spricht selbst. Schreib den Anlass in der Ich-Form, ohne diesen Namen.": "%s is speaking. Write the reason in the first person, without this name.",
 	"Sie glaubt, dass mehr dahintersteckt.":                                     "They believe there is more behind it.",
 	"Sie will weiter die Ohren offen halten.":                                   "They want to keep their ears open.",
 	"Sie traut der Ruhe noch nicht.":                                            "They do not trust the calm yet.",

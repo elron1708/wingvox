@@ -3,6 +3,7 @@ package lokal
 import (
 	"fmt"
 	"runtime"
+	"slices"
 )
 
 // Bedarf von Qwen4 (Fassung UD-IQ2_XXS, 32K Kontext) in GiB, gemessen auf einer
@@ -10,6 +11,7 @@ import (
 const (
 	qwen4Karte    = 3.1  // alles ausser den Experten, samt Gespraech
 	qwen4Klein    = 2.75 // dasselbe mit kleinen Lesestuecken
+	qwen4Halb     = 1.75 // dasselbe, aber nur 20 Schichten auf der Karte
 	qwen4Ganz     = 13.0 // dazu alle Experten auf der Karte
 	qwen4RAM      = 12.1 // Experten im Arbeitsspeicher
 	qwen4RAMCache = 1.1  // kommt dazu, sobald die Karte haeufige Experten haelt
@@ -39,6 +41,7 @@ type Qwen4Plan struct {
 	KarteFehlt  bool    // zu wenig Platz auf der Karte, sonst fehlt Arbeitsspeicher
 	Ganz        bool    // alles auf der Karte
 	Klein       bool    // liest in kleinen Stuecken, das spart Platz auf der Karte
+	Halb        bool    // rechnet zur Haelfte auf dem Prozessor: 14 Token/s, Folgefragen um 11 s
 	CacheGB     float64 // Platz fuer haeufige Experten auf der Karte
 	VonSSD      bool    // nicht alle Experten passen in den Arbeitsspeicher, der Rest kommt von der SSD
 	KarteBedarf float64
@@ -50,7 +53,7 @@ type Qwen4Plan struct {
 func PlaneQwen4(karteFrei, ramFrei float64) Qwen4Plan {
 	platz := ramFrei - luftRAM
 	switch {
-	case karteFrei < qwen4Klein+0.25+luftKlein:
+	case karteFrei < qwen4Halb+luftKlein:
 		return Qwen4Plan{KarteFehlt: true}
 	case karteFrei >= qwen4Ganz+luftMehr && platz >= qwen4RAMOhne:
 		return Qwen4Plan{Geht: true, Ganz: true, KarteBedarf: qwen4Ganz, RAMBedarf: qwen4RAMOhne}
@@ -67,11 +70,16 @@ func PlaneQwen4(karteFrei, ramFrei float64) Qwen4Plan {
 		p.CacheGB = 1
 	case karteFrei >= qwen4Karte+0.5+luftKarte:
 		p.CacheGB = 0.5
+	case karteFrei < qwen4Klein+0.25+luftKlein:
+		p.Klein, p.Halb, p.KarteBedarf = true, true, qwen4Halb
 	default: // 57 Token/s, liest halb so schnell
 		p.Klein, p.KarteBedarf, p.CacheGB = true, qwen4Klein, 0.25
 	}
 	p.KarteBedarf += p.CacheGB
-	const braucht = qwen4RAM + qwen4RAMCache
+	braucht := qwen4RAM
+	if p.CacheGB > 0 {
+		braucht += qwen4RAMCache
+	}
 	p.RAMBedarf, p.VonSSD = min(platz, braucht), platz < braucht
 	return p
 }
@@ -101,6 +109,9 @@ func (p Qwen4Plan) Schalter() []string {
 		stueck = "512"
 	}
 	out := append([]string{"-t", fmt.Sprint(kerne), "-tb", fmt.Sprint(kerne), "-b", "2048", "-ub", stueck}, Qwen4Schalter...)
+	if p.Halb {
+		out[slices.Index(out, "-ngl")+1] = "20"
+	}
 	if !p.Ganz {
 		out = append(out, "--cpu-moe")
 	}

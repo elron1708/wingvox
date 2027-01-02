@@ -213,6 +213,9 @@ func (c *Controller) entwerfe(ctx context.Context, tools []mcp.Tool, f *figur, u
 			if p, problem = c.baue(ctx, tools, f, e, orte, halte, gegner, tatsachen); problem == "" && versuch == 0 && reVage.MatchString(e.Anlass) {
 				problem = c.t("Der Anlass ist zu vage. Sag, wer was getan hat.")
 			}
+			if problem == "" && versuch == 0 && f.name != "" && strings.Contains(p.anlass, f.name) {
+				problem = c.t("%s spricht selbst. Schreib den Anlass in der Ich-Form, ohne diesen Namen.", f.name)
+			}
 			if problem == "" && versuch == 0 && !weiter && r.schonErzaehlt(p.anlass, tatsachen) {
 				problem = c.t("Dasselbe ist schon beim letzten Auftrag geschehen. Denk dir einen ganz anderen Anlass aus.")
 			}
@@ -281,7 +284,7 @@ func (c *Controller) regieAnweisung(spieler string) string {
 	}
 	return "Du bist der Erzähler eines Weltraumspiels und erfindest Aufträge für den Piloten " + spieler + ". Die Figur gibt " + spieler + " den Auftrag.\n" +
 		"geheim: nur am Anfang, ein Satz, was wirklich dahintersteckt: welcher der genannten Gegner oder welche Person welchen Plan verfolgt. Die Figur weiß das noch nicht.\n" +
-		"anlass: ein bis zwei kurze Sätze, was gerade geschehen ist und warum es wichtig ist, aus Sicht der Figur. Sag genau, wer was getan hat, statt von Aktivität, Daten oder Lage zu reden. Es soll neugierig machen und zu den Schritten passen.\n" +
+		"anlass: ein bis zwei kurze Sätze, was gerade geschehen ist und warum es wichtig ist, aus dem Mund der Figur: „ich“ oder „wir“, nie ihr eigener Name. Sag genau, wer was getan hat, statt von Aktivität, Daten oder Lage zu reden. Es soll neugierig machen und zu den Schritten passen.\n" +
 		"schritte, in der Reihenfolge, in der " + spieler + " sie fliegt. Oft genügt einer, selten sind es mehr als zwei, und jeder muss zum Anlass passen. Nicht jeder Auftrag ist ein Kampf.\n" +
 		strings.Join(arten, "") +
 		"wozu: ein kurzer Satz, der mit „Damit“ beginnt und sagt, was sich ändert, sobald " + spieler + " genau diese Schritte geflogen ist, zum Beispiel wer dann gewarnt oder wieder sicher ist. Es ist noch nicht geschehen.\n" +
@@ -299,6 +302,10 @@ func (c *Controller) baue(ctx context.Context, tools []mcp.Tool, f *figur, e ent
 		}
 	}
 	anlass := strings.TrimSpace(reAnzahl.ReplaceAllString(e.Anlass, ""))
+	// Ein Satz zu viel faellt weg, das erspart eine zweite Anfrage.
+	if k := ganzeSaetze(anlass, 260); reSatzende.MatchString(k) && len([]rune(k)) >= 60 {
+		anlass = k
+	}
 	switch n := len([]rune(anlass)); {
 	case n < 20:
 		return nil, c.t("Der Anlass fehlt.")

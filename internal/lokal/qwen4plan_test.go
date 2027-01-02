@@ -40,6 +40,9 @@ func TestQwen4NebenDemSpiel(t *testing.T) {
 	if p := PlaneQwen4(4.2, 16); !p.Klein || p.CacheGB != 0.25 || !slices.Contains(p.Schalter(), "256") || !slices.Contains(p.Schalter(), "512") {
 		t.Errorf("kleine Karte: %+v %v", p, p.Schalter())
 	}
+	if p := PlaneQwen4(3, 16); !p.Halb || !slices.Contains(p.Schalter(), "20") || slices.Contains(p.Schalter(), "99") || slices.Contains(Qwen4Schalter, "20") {
+		t.Errorf("sehr kleine Karte: %+v %v", p, p.Schalter())
+	}
 	if p := PlaneQwen4(20, 15); !p.Ganz || slices.Contains(p.Schalter(), "--cpu-moe") {
 		t.Errorf("grosse Karte: %+v", p)
 	}
