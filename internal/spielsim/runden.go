@@ -131,7 +131,8 @@ var Runden = []Runde{
 		s := w.Schiff(21)
 		s.Frei, s.Fracht, s.Tut, s.Order, s.Automatik = 0, map[string]int{"ice": 820}, "Frachtraum voll - an einer Station verkaufen, die es ankauft", "Auto-Bergbau", true
 	}, Schritte: []Schritt{
-		satz("steht voll herum", "warum macht der Miner nix?", redet(sagt(`voll`))),
+		// BRAIN ist an: Ihn dabei gleich zum Verkauf zu schicken, ist erwünscht.
+		satz("steht voll herum", "warum macht der Miner nix?", macht(map[int]string{21: "|sell"}, sagt(`voll`))),
 		satz("leeren und weiter", "dann mach ihn leer und lass ihn weiterarbeiten", macht(map[int]string{21: "sell|auto_mine"}, func(l Lage) string {
 			for _, r := range l.Rufe {
 				if r.OK && r.Args["order"] == "auto_mine" {

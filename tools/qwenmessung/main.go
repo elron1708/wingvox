@@ -174,12 +174,14 @@ func anzeige(was string) func(int64, int64) {
 func varianten(ollama string) []variante {
 	sparsam := []string{"-ngl", "99", "--cpu-moe"}
 	mit := func(mehr ...string) []string { return append(sparsam[:len(sparsam):len(sparsam)], mehr...) }
-	kurz := []string{"--reasoning-effort", "low"}
-	gross := append(kurz[:2:2], "-b", "2048", "-ub", "2048")
+	// Zwischenstände: Ohne sie liest das Modell alles neu, sobald das Gespräch
+	// irgendwo anders weitergeht als beim letzten Mal.
+	kurz := []string{"--reasoning-effort", "low", "-cms", "512", "-ctxcp", "24"}
+	gross := append(kurz[:len(kurz):len(kurz)], "-b", "2048", "-ub", "2048")
 	return []variante{
 		{"wie bisher", ollama, sparsam},
-		{"denkt kürzer nach", ollama, mit(kurz...)},
-		{"denkt kürzer nach, liest in größeren Stücken", ollama, mit(gross...)},
+		{"denkt kürzer nach und merkt sich Zwischenstände", ollama, mit(kurz...)},
+		{"dazu liest es in größeren Stücken", ollama, mit(gross...)},
 		{"alles zusammen, dazu sagt es das nächste Wort voraus", ollama, mit(append(gross, "--spec-type", "draft-mtp", "--spec-draft-n-max", "1")...)},
 	}
 }
@@ -248,7 +250,11 @@ func befrage(ctx context.Context, b bericht) error {
 		"Welches Schiff hat den vollsten Frachtraum und wohin würdest du es schicken? Antworte wie am Funk in zwei Sätzen.",
 		"Und wer soll bei Gefahr zuerst weg? Antworte wieder kurz.",
 		"Meinst du, wir packen zwei Fregatten? Sag nur deine Einschätzung.",
+		"Welcher Miner steht gerade nur herum? Nenn mir einen.",
 	} {
+		if i == 3 { // gleicher Anfang, neues Gespräch: wie nach dem Kürzen im Spiel
+			verlauf = verlauf[:1:1]
+		}
 		verlauf = append(verlauf, map[string]string{"role": "user", "content": frage})
 		a, err := frageKI(ctx, verlauf)
 		if err != nil {
