@@ -117,6 +117,9 @@ func (w *webFenster) Stand() webui.Stand {
 			w.warte, w.anmeldung = "", nil
 		}
 		s.Warte, s.WarteErz, s.Erfolg = w.warte, w.warteErz, w.erfolg
+		if s.Erfolg == "" && time.Now().Before(w.a.spielNeuBis) {
+			s.Erfolg = w.a.spielNeu
+		}
 		s.Spiel, s.KiTest = w.spiel, w.kiTest
 		if !w.verbindeAm.IsZero() {
 			s.Gleich = max(int(time.Until(w.verbindeAm).Seconds())+1, 1)

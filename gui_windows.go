@@ -93,10 +93,12 @@ type app struct {
 	startAbbruch bool
 	lokalCancel  context.CancelFunc
 
-	guiLogs    []logZeile
-	letzteLogs []companion.LogEntry
-	aktSnap    companion.Snapshot
-	hatSnap    bool
+	guiLogs     []logZeile
+	spielNeu    string // neue Befehle nach einem Update des Spiels
+	spielNeuBis time.Time
+	letzteLogs  []companion.LogEntry
+	aktSnap     companion.Snapshot
+	hatSnap     bool
 
 	stopTicker  chan struct{}
 	allowClose  bool

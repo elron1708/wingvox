@@ -494,8 +494,18 @@ func (a *app) verbindePilot(ctx context.Context, launch game.Launch, begleiter s
 		weich(client.Close())
 		return nil, nil, errors.New(a.t("Die Werkzeugliste des Spiels konnte nicht gelesen werden. Was du jetzt tust: Prüfe den Spielordner und versuche es noch einmal."))
 	}
+	if neu := kitest.NeueBefehle(a.cfgPath, tools); len(neu) > 0 {
+		a.ui(func() { a.meldeSpielUpdate(neu) })
+	}
 	weich(kitest.Merke(a.cfgPath, tools)) // damit der KI-Test die echten Befehle kennt
 	return client, tools, nil
+}
+
+// meldeSpielUpdate sagt dem Spieler, was seine Crew seit dem Update des Spiels neu kann.
+func (a *app) meldeSpielUpdate(neu []string) {
+	a.spielNeu = a.t("Das Spiel hat ein Update bekommen. Neue Befehle für deine Crew: %s. Sag einfach in deinen Worten, was sie tun soll.", strings.Join(neu, ", "))
+	a.spielNeuBis = time.Now().Add(10 * time.Minute)
+	a.protokolliere("%s", a.spielNeu)
 }
 
 // ---------- Verbindung testen ----------
