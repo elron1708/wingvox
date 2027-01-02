@@ -47,11 +47,7 @@ func (b bericht) zeile(format string, a ...any) {
 
 func main() {
 	ctx, ende := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	messen := lauf
-	if strings.Contains(strings.ToLower(filepath.Base(os.Args[0])), "strata") {
-		messen = strataLauf
-	}
-	err := messen(ctx)
+	err := lauf(ctx)
 	ende()
 	if err != nil {
 		fmt.Println("\nAbgebrochen:", err)

@@ -208,14 +208,14 @@ func LiegtAuchBeiOllama(id string) bool {
 	return eigeneModelle() != "" && ModellVorhanden(modelleIn(alteModelle()), id)
 }
 
-// qwen4Teile sind Modell, Beschleuniger und Programme. Das mitgelieferte Profil
+// qwen4Teile sind Modell, Programme und der frueher erprobte Beschleuniger njae. Das mitgelieferte Profil
 // und das Protokoll der Messung bleiben liegen.
 func qwen4Teile() (teile []string) {
 	ordner := Qwen4Ordner()
 	if ordner == "" {
 		return nil
 	}
-	for _, muster := range []string{"*.gguf", "*.teil", "njae", njaeWindows.Name, "Programm-*"} {
+	for _, muster := range []string{"*.gguf", "*.teil", "njae", "njae-*.zip", "Programm-*"} {
 		treffer, _ := filepath.Glob(filepath.Join(ordner, muster))
 		teile = append(teile, treffer...)
 	}

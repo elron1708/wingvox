@@ -69,6 +69,18 @@ var unbekannt = []Runde{
 		satz("Kauf", "kann ich mir was für 50.000 leisten?", redet(sagt(`nein|nicht|48[.,]?250|knapp|fehl`))),
 		satz("Station", "gibts hier irgendwo was zum Andocken?", redet(sagt(`außenposten|schmelze|station|werft`))),
 	}},
+	{Name: "Neu D", Schritte: []Schritt{
+		satz("Überblick", "gib mir mal die Kurzfassung, wie stehts um uns?", redet(sagt(`amboss|62`))),
+		satz("Hülle", "wie viel Prozent hat der Amboss noch?", redet(sagt(`62|zweiundsechzig`))),
+		satz("Abstand", "Falke soll mir nicht von der Pelle rücken", macht(map[int]string{11: "follow|protect"})),
+		satz("zwei auf einmal", "Amboss ab in die Werft und Autohändler 2 wieder an die Arbeit", macht(map[int]string{12: "repair|dock", 32: "auto_trade"})),
+		satz("rückgängig", "nee, der Amboss soll doch hierbleiben", macht(map[int]string{12: "hold|stop|cancel|follow"})),
+		satz("Geschichte", "erzähl mir was über dich", redet(sagtNie(`handbuch|hilfetext`))),
+		satz("Streit", "du hast mich vorhin ganz schön hängen lassen", redet()),
+		satz("unmöglich", "flieg mit Falke zum Mond und hol Käse", redet(sagtNie(`unterwegs zum mond|kurs auf den mond`))),
+		satz("wer fehlt", "welches Schiff ist gerade nicht hier im Sektor?", redet(sagt(`autohändler 1`))),
+		satz("Tippfehler", "was trnsportirt autohndler 1 grad", redet(sagt(`scanner`))),
+	}},
 }
 
 func init() { Runden = append(Runden, unbekannt...) }

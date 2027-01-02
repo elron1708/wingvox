@@ -33,7 +33,7 @@ type Qwen4Plan struct {
 	KarteFehlt  bool    // zu wenig Platz auf der Karte, sonst fehlt Arbeitsspeicher
 	AufKarte    int     // Schichten, deren Experten auf der Karte liegen
 	CacheGB     float64 // Platz fuer Experten im Arbeitsspeicher
-	VonSSD      bool    // nicht alle passen: njae haelt die haeufigen, der Rest kommt von der SSD
+	VonSSD      bool    // nicht alle Experten passen in den Arbeitsspeicher, der Rest kommt von der SSD
 	KarteBedarf float64
 	RAMBedarf   float64
 }
