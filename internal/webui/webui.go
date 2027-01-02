@@ -128,6 +128,14 @@ type KiPruefung struct {
 	Zeilen []Befund `json:"zeilen"`
 }
 
+// GeladenesModell ist ein Modell im Wingvox-Ordner, das sich loeschen laesst.
+type GeladenesModell struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Groesse string `json:"groesse"`
+	Benutzt bool   `json:"benutzt"`
+}
+
 // Neuerung ist eine Version mit dem, was sie besser macht.
 type Neuerung struct {
 	Version string          `json:"version"`

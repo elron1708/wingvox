@@ -56,6 +56,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **Empfehlung beim ersten Start:** Wingvox sieht sich deine Grafikkarte an, empfiehlt dir die KI auf diesem PC oder einen Dienst im Internet und sagt, warum. Ändern kannst du es jederzeit unter **KI**. Der Hinweis auf ein größeres Modell beim Start ist weg.
 - **CEO deiner Fraktion:** Führt ein Begleiter deine Fraktion, versteht er mit der KI auf deinem PC jetzt auch Aufträge wie Bauen, Schiffe bestellen oder Frieden schließen. Bei allem, was viel kostet oder Folgen hat, fragt er vorher nach. Mit einer echten Fraktion ist das noch ungetestet.
 - **Dein Helfer:** Erklärt er dir etwas, zeigt er dir die passende Seite oder Station im Spiel. Auf „Wo ist die nächste Werft?“ nennt er sie dir mit Entfernung.
+- **Modelle löschen:** Unter Einstellungen → „Geladene KI-Modelle“ siehst du, wie viel Platz jedes Modell belegt, und kannst es löschen.
 - **Mehr Aufträge kommen an:** Angebote am Missionsbrett blockieren die Aufträge des Storytellers nicht mehr, und gekämpft wird gegen den, um den es im Auftrag geht.
 - **Klingt mehr nach Mensch:** Mit der KI auf deinem PC erzählen Begleiter Neuigkeiten in eigenen Worten statt immer im selben Satz. Den Missionsnamen sagen sie nicht mehr bei jedem Schritt, und was eine Figur dir gerade erzählt hat, wiederholen sie nicht.
 - **Kurze Nachfragen:** „Status“ oder „und Händler 2?“ werden als Frage verstanden.
@@ -76,6 +77,7 @@ Windows schützt gespeicherte API-Schlüssel beim nächsten Speichern mit DPAPI 
 - **A recommendation on first start:** Wingvox looks at your graphics card, recommends the AI on this PC or a service on the internet and tells you why. You can change it at any time under **AI**. The note about a larger model at startup is gone.
 - **CEO of your faction:** If a companion leads your faction, it now also understands orders such as building, ordering ships or making peace with the AI on your PC. It asks first before anything costly or far-reaching. This is still untested with a real faction.
 - **Your helper:** When it explains something, it shows you the matching page or station in the game. Ask “where is the nearest shipyard?” and it names one and how far it is.
+- **Delete models:** Under Settings → “Downloaded AI models” you see how much space each model takes and can delete it.
 - **More jobs arrive:** Offers on mission boards no longer block the storyteller's jobs, and you fight the enemy the job is about.
 - **Sounds more human:** With the AI on your PC, companions tell you news in their own words instead of the same sentence every time. They no longer repeat the mission name at every step or what a character has just told you.
 - **Short follow-ups:** “Status” or “and trader 2?” are understood as questions.

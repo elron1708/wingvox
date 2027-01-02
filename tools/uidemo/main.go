@@ -66,6 +66,10 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 			{Gut: true, Text: "Kostenlos, du brauchst kein Abo. Heute benutzt: 15 von etwa 50 Gratis-Anfragen."}}}, nil
 	case "kitest":
 		return "Qwen3 4B: 29 von 31 richtig (erfundenes Beispiel)", nil
+	case "modelleGeladen":
+		return []webui.GeladenesModell{{ID: "a", Name: "Nemotron 3.5 Bolt E4B", Groesse: "6,2 GB", Benutzt: true}, {ID: "mein-modell:12b", Name: "mein-modell:12b", Groesse: "7,9 GB"}}, nil
+	case "modellLoeschen":
+		return "Modell gelöscht, 7,9 GB sind frei.", nil
 	case "neuerungen":
 		return []webui.Neuerung{{Version: "1.5.32", Punkte: []webui.NeuerungPunkt{
 			{Titel: "Lokale KI erinnert sich", Text: "Erzählst du der Crew etwas, weiß sie es auch nach einem Neustart noch."},

@@ -204,6 +204,8 @@ func TestSinnregeln(t *testing.T) {
 		{"Autohändler 2 soll handeln", map[string]string{"32": "auto_trade"}, "32:auto_trade", false},
 		{"dann mach ihn leer und lass ihn weiterarbeiten", map[string]string{"21": "sell"}, "21:sell", true},
 		{"mach ihn leer und lass ihn weiterarbeiten", map[string]string{"11": "continue", "21": "sell", "32": "auto_trade"}, "21:sell", true},
+		{"dann mach ihn leer und lass ihn weiterarbeiten", map[string]string{"21": "auto_trade"}, "21:auto_mine", false},
+		{"der Miner soll ab jetzt handeln", map[string]string{"21": "auto_trade"}, "21:auto_trade", false},
 		{"gut, Falke, hol ihn dir", map[string]string{"11": "collect"}, "11:attack", false},
 		{"Falke, hol die Kiste da", map[string]string{"11": "collect"}, "11:collect", false},
 		{"nee lass, komm zurück zu mir", map[string]string{"11": "follow", "21": "follow", "32": "follow"}, "11:follow", false},

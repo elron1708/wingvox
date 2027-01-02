@@ -430,6 +430,26 @@ async function neuerungenZeigen() {
   d.showModal();
   d.querySelector(".haupt").focus();
 }
+// Geladene Modelle ansehen und loeschen. Der zweite Klick auf den Knopf loescht.
+async function modelleZeigen() {
+  const d = $("hilfe"), liste = await aktion("modelleGeladen");
+  if (!Array.isArray(liste) || d.open) return;
+  const loesche = (m, ev) => {
+    const k = ev.currentTarget;
+    if (!k.dataset.sicher) { k.dataset.sicher = "1"; k.textContent = L("Wirklich löschen?", "Really delete?"); return; }
+    d.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    k.textContent = L("Wird gelöscht …", "Deleting …");
+    aktion("modellLoeschen", { modell: m.id }).then(t => { d.close(); if (t) melde(t, true); });
+  };
+  d.replaceChildren(el("h2", { id: "hilfeTitel" }, L("Geladene KI-Modelle", "Downloaded AI models")),
+    el("p", {}, liste.length ? L("Diese Modelle liegen im Wingvox-Ordner. Gelöschte kannst du jederzeit neu laden.", "These models are in the Wingvox folder. You can download deleted ones again at any time.") : L("Im Wingvox-Ordner liegt kein Modell.", "There is no model in the Wingvox folder.")),
+    ...liste.map(m => el("div", { class: "tatzeile" }, el("button", { class: "neben", disabled: gesperrt(), onclick: ev => loesche(m, ev) }, L("Löschen", "Delete")),
+      el("span", {}, el("strong", {}, m.name), " · " + m.groesse + (m.benutzt ? L(" · wird gerade benutzt. Ohne dieses Modell musst du die KI neu einrichten.", " · currently in use. Without this model you have to set up the AI again.") : "")))),
+    liste.length && gesperrt() ? el("p", {}, L("Zum Löschen trennst du zuerst die Crew.", "Disconnect the crew first to delete.")) : "",
+    el("div", { class: "reihe" }, el("button", { class: "haupt", onclick: () => d.close() }, L("Schließen", "Close"))));
+  d.showModal();
+  d.querySelector(".haupt").focus();
+}
 async function textZeigen(titel, datei, ersatz) {
   const d = $("hilfe"), text = el("pre", { class: "ergebnis lizenzen", tabindex: "0" });
   d.replaceChildren(el("h2", { id: "hilfeTitel" }, titel), text, el("div", { class: "reihe" }, el("button", { class: "haupt", onclick: () => d.close() }, L("Schließen", "Close"))));
@@ -777,6 +797,7 @@ function optionenSeite() {
       [L("Was ist neu?", "What is new?"), neuerungenZeigen, L("Zeigt, was diese Version besser macht.", "Shows what this version does better.")],
       ...(S.mitschnitt ? [[L("Protokolldatei öffnen", "Open log file"), () => aktion("protokollDatei"), L("Nur in Testversionen.", "Only in test versions.")]] : []),
       [L("Fehlerbericht speichern", "Save error report"), () => bericht(), L("Speichert auf deinem PC, was Wingvox zuletzt getan hat. Namen werden ersetzt. Gut für Fehlermeldungen, verschickt wird nichts.", "Saves on your PC what Wingvox did last. Names are replaced. Good for bug reports, nothing is sent.")],
+      [L("Geladene KI-Modelle", "Downloaded AI models"), modelleZeigen, L("Zeigt, wie viel Platz sie belegen. Hier löschst du sie auch.", "Shows how much space they take. You can also delete them here.")],
       [L("Datenschutz ansehen", "Show privacy notice"), datenschutzZeigen, L("Welche Daten wohin gehen.", "Which data goes where.")],
       [L("Wingvox beenden", "Quit Wingvox"), () => aktion("beenden"), L("Trennt auch die Crew.", "Also disconnects the crew.")]
     ].map(tatzeile),

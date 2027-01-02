@@ -434,6 +434,10 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		return w.probefunk(ein.Frage)
 	case "hilfe":
 		return w.hilfe()
+	case "modelleGeladen":
+		return w.geladeneModelle()
+	case "modellLoeschen":
+		return w.loescheModell(ein.Modell)
 	case "kitest":
 		return w.vergleicheModelle()
 	case "mitschnitt":

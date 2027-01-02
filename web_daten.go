@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -395,4 +396,32 @@ func lokalesModell(cfg config.Config) string {
 		return m
 	}
 	return lokal.StandardModell().ID
+}
+
+// webModelle beschreibt die geladenen Modelle fuer das Fenster zum Loeschen.
+func webModelle(c config.Config, liste []lokal.Geladen) []webui.GeladenesModell {
+	out := []webui.GeladenesModell{}
+	erzaehler := ""
+	if c.Anbieter == "ollama" && c.ErzaehlerAnbieter == config.ErzaehlerPC {
+		erzaehler = lokal.ErzaehlerModell(c.ErzaehlerModell)
+	}
+	for _, g := range liste {
+		m := webui.GeladenesModell{ID: g.ID, Name: g.ID, Groesse: gigabyte(g.Bytes, c.Sprache) + " GB",
+			Benutzt: c.Anbieter == "ollama" && g.ID == lokalesModell(c) || g.ID == erzaehler}
+		if k, ok := lokal.ModellNachID(g.ID); ok {
+			m.Name = texte.T(c.Sprache, k.Anzeige)
+		} else if g.ID == lokal.Qwen4ID {
+			m.Name = texte.T(c.Sprache, "Qwen4 35B (Messprogramm)")
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func gigabyte(n int64, sprache string) string {
+	s := fmt.Sprintf("%.1f", float64(n)/1e9)
+	if texte.Normalisiere(sprache) != "en" {
+		s = strings.Replace(s, ".", ",", 1)
+	}
+	return s
 }
