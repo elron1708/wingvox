@@ -51,7 +51,7 @@ func TestQwen4NebenDemSpiel(t *testing.T) {
 }
 
 func TestQwen4MerktSichDieCrew(t *testing.T) {
-	if s := PlaneQwen4(9.7, 19.3, false).Schalter(); s[slices.Index(s, "-cram")+1] != "3072" {
+	if s := PlaneQwen4(9.7, 19.3, false).Schalter(); s[slices.Index(s, "-cram")+1] != "2048" {
 		t.Errorf("viel Arbeitsspeicher: %v", s)
 	}
 	if s := PlaneQwen4(8, 8, false).Schalter(); s[slices.Index(s, "-cram")+1] != "1024" || Qwen4Schalter[slices.Index(Qwen4Schalter, "-cram")+1] != "1024" {

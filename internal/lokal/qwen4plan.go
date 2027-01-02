@@ -107,12 +107,10 @@ func PlaneQwen4(karteFrei, ramFrei float64, vulkan bool) Qwen4Plan {
 		braucht += qwen4RAMCache
 	}
 	p.RAMBedarf, p.VonSSD = min(platz, braucht), platz < braucht
-	// Neben dem Spiel war ein Gespraech mit 24 Zwischenstaenden 480 bis 1.140 MB gross,
-	// in 1.024 MB passte kaum eines, und die Crew las fast jedes Mal alles neu.
-	switch {
-	case platz >= braucht+2:
-		p.MerkenMB, p.RAMBedarf = 3072, braucht+2
-	case platz >= braucht+1:
+	// Dans Runde vom 2.1.2027: Mit 24 Zwischenstaenden je Gespraech passte in 1.024 MB
+	// kaum eines, die Crew las fast jedes Mal alles neu. Mit 3 brauchten zwei Begleiter
+	// und der Storyteller bei denselben Anfragen hoechstens 1.912 MB.
+	if platz >= braucht+1 {
 		p.MerkenMB, p.RAMBedarf = 2048, braucht+1
 	}
 	return p
@@ -191,7 +189,7 @@ func SchaetzeQwen4(karteGB, ramGB float64) Qwen4Plan {
 // jedes Mal 6.000 Token neu. So hebt der Server beide auf.
 // Kleineres Gedaechtnisformat: 350 MB weniger auf der Karte, gleich schnell.
 var Qwen4Schalter = []string{"-c", "32768", "-np", "1", "-ngl", "99", "--jinja",
-	"--reasoning-effort", "low", "--reasoning-budget", "400", "-cram", "1024", "-cms", "512", "-ctxcp", "6", "-sps", "0.8",
+	"--reasoning-effort", "low", "--reasoning-budget", "400", "-cram", "1024", "-cms", "512", "-ctxcp", "3", "-sps", "0.8",
 	"-ctk", "q8_0", "-ctv", "q8_0"}
 
 // Schalter sind die passenden Angaben fuer llama-server.
