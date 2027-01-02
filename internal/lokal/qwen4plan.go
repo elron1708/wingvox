@@ -9,6 +9,7 @@ import (
 // RTX 5070 Ti mit 32 GB Arbeitsspeicher.
 const (
 	qwen4Karte    = 3.1  // alles ausser den Experten, samt Gespraech
+	qwen4Klein    = 2.75 // dasselbe mit kleinen Lesestuecken
 	qwen4Ganz     = 13.0 // dazu alle Experten auf der Karte
 	qwen4RAM      = 12.1 // Experten im Arbeitsspeicher
 	qwen4RAMCache = 1.1  // kommt dazu, sobald die Karte haeufige Experten haelt
@@ -18,6 +19,7 @@ const (
 	// Was frei bleiben muss, damit Spiel, Windows und Aufnahme Luft haben. Mit
 	// 0,8 GB freier Karte ruckelte das Spiel beim Sektorwechsel.
 	luftKarte = 1.5
+	luftKlein = 1.0 // auf kleinen Karten: lieber knapp als gar nicht
 	luftRAM   = 2.5
 	// Mehr Platz auf der Karte nimmt er sich nur, wenn danach so viel frei bleibt.
 	luftMehr = 3.0
@@ -36,6 +38,7 @@ type Qwen4Plan struct {
 	Geht        bool
 	KarteFehlt  bool    // zu wenig Platz auf der Karte, sonst fehlt Arbeitsspeicher
 	Ganz        bool    // alles auf der Karte
+	Klein       bool    // liest in kleinen Stuecken, das spart Platz auf der Karte
 	CacheGB     float64 // Platz fuer haeufige Experten auf der Karte
 	VonSSD      bool    // nicht alle Experten passen in den Arbeitsspeicher, der Rest kommt von der SSD
 	KarteBedarf float64
@@ -47,7 +50,7 @@ type Qwen4Plan struct {
 func PlaneQwen4(karteFrei, ramFrei float64) Qwen4Plan {
 	platz := ramFrei - luftRAM
 	switch {
-	case karteFrei < qwen4Karte+luftKarte:
+	case karteFrei < qwen4Klein+0.25+luftKlein:
 		return Qwen4Plan{KarteFehlt: true}
 	case karteFrei >= qwen4Ganz+luftMehr && platz >= qwen4RAMOhne:
 		return Qwen4Plan{Geht: true, Ganz: true, KarteBedarf: qwen4Ganz, RAMBedarf: qwen4RAMOhne}
@@ -64,12 +67,11 @@ func PlaneQwen4(karteFrei, ramFrei float64) Qwen4Plan {
 		p.CacheGB = 1
 	case karteFrei >= qwen4Karte+0.5+luftKarte:
 		p.CacheGB = 0.5
+	default: // 57 Token/s, liest halb so schnell
+		p.Klein, p.KarteBedarf, p.CacheGB = true, qwen4Klein, 0.25
 	}
 	p.KarteBedarf += p.CacheGB
-	braucht := qwen4RAM
-	if p.CacheGB > 0 {
-		braucht += qwen4RAMCache
-	}
+	const braucht = qwen4RAM + qwen4RAMCache
 	p.RAMBedarf, p.VonSSD = min(platz, braucht), platz < braucht
 	return p
 }
@@ -81,17 +83,24 @@ func SchaetzeQwen4(karteGB, ramGB float64) Qwen4Plan {
 
 // Qwen4Schalter gelten auf jedem PC. Kurz nachdenken: halb so viel Text, im
 // nachgestellten Spiel nicht schlechter. Zwischenstaende: Ohne sie liest es alles
-// neu, sobald das Gespraech anders weitergeht. Grosse Lesestuecke: doppelt so schnell.
+// neu, sobald das Gespraech anders weitergeht.
 // Kleineres Gedaechtnisformat: 350 MB weniger auf der Karte, gleich schnell.
 var Qwen4Schalter = []string{"-c", "32768", "-np", "1", "-ngl", "99", "--jinja",
 	"--reasoning-effort", "low", "--reasoning-budget", "400", "-cram", "1024", "-cms", "512", "-ctxcp", "24",
-	"-b", "2048", "-ub", "2048", "-ctk", "q8_0", "-ctv", "q8_0"}
+	"-ctk", "q8_0", "-ctv", "q8_0"}
 
 // Schalter sind die passenden Angaben fuer llama-server.
 func (p Qwen4Plan) Schalter() []string {
-	// Das Spiel braucht auch Kerne; mehr als sechs brachten hier kaum Tempo.
-	kerne := fmt.Sprint(max(2, min(6, runtime.NumCPU()/2)))
-	out := append([]string{"-t", kerne, "-tb", kerne}, Qwen4Schalter...)
+	// Mit den haeufigen Experten auf der Karte waren zwei Kerne so schnell wie sechs.
+	kerne := 2
+	if p.CacheGB == 0 && !p.Ganz {
+		kerne = max(2, min(6, runtime.NumCPU()/2))
+	}
+	stueck := "2048"
+	if p.Klein {
+		stueck = "512"
+	}
+	out := append([]string{"-t", fmt.Sprint(kerne), "-tb", fmt.Sprint(kerne), "-b", "2048", "-ub", stueck}, Qwen4Schalter...)
 	if !p.Ganz {
 		out = append(out, "--cpu-moe")
 	}

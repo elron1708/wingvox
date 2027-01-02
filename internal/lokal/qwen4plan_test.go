@@ -9,7 +9,7 @@ func TestQwen4PlanLaesstPlatz(t *testing.T) {
 	for karte := 0.0; karte < 30; karte += 0.5 {
 		for ram := 0.0; ram < 40; ram += 0.5 {
 			p := PlaneQwen4(karte, ram)
-			if p.Geht && (p.KarteBedarf > karte-luftKarte+1e-9 || p.RAMBedarf > ram-luftRAM+1e-9) {
+			if p.Geht && (p.KarteBedarf > karte-luftKlein+1e-9 || p.RAMBedarf > ram-luftRAM+1e-9) {
 				t.Errorf("%v/%v: %+v braucht zu viel", karte, ram, p)
 			}
 		}
@@ -36,6 +36,9 @@ func TestQwen4NebenDemSpiel(t *testing.T) {
 	}
 	if p := PlaneQwen4(5.2, 13); !p.Geht || p.CacheGB != 0.5 || !p.VonSSD {
 		t.Errorf("wenig Platz: %+v", p)
+	}
+	if p := PlaneQwen4(4.2, 16); !p.Klein || p.CacheGB != 0.25 || !slices.Contains(p.Schalter(), "256") || !slices.Contains(p.Schalter(), "512") {
+		t.Errorf("kleine Karte: %+v %v", p, p.Schalter())
 	}
 	if p := PlaneQwen4(20, 15); !p.Ganz || slices.Contains(p.Schalter(), "--cpu-moe") {
 		t.Errorf("grosse Karte: %+v", p)
