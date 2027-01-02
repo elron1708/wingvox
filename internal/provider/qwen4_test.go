@@ -29,7 +29,10 @@ func TestQwen4Anfrage(t *testing.T) {
 	if s := frage(Request{Denken: true}); strings.Contains(s, "enable_thinking") || !strings.Contains(s, `"temperature":0.1`) || !strings.Contains(s, `"max_tokens":3000`) {
 		t.Error("frei:", s)
 	}
-	if s := frage(Request{Format: json.RawMessage(`{"type":"object"}`), MaxTokens: 90}); !strings.Contains(s, `"enable_thinking":false,"reasoning_effort":"off"`) || !strings.Contains(s, `"schema":{"type":"object"}`) || !strings.Contains(s, `"max_tokens":90`) {
+	if s := frage(Request{Format: json.RawMessage(`{"type":"object"}`), MaxTokens: 90, Eindeutig: true}); !strings.Contains(s, `"enable_thinking":false,"reasoning_effort":"off"`) || !strings.Contains(s, `"schema":{"type":"object"}`) || !strings.Contains(s, `"max_tokens":90`) {
 		t.Error("gefuehrt:", s)
+	}
+	if s := frage(Request{Format: json.RawMessage(`{"type":"object"}`), MaxTokens: 90}); strings.Contains(s, "enable_thinking") || !strings.Contains(s, `"max_tokens":590`) {
+		t.Error("Figur:", s)
 	}
 }

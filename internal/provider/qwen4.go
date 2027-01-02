@@ -29,13 +29,19 @@ func (c *Qwen4Client) Chat(ctx context.Context, req Request) (*Response, error) 
 	if req.Temperature <= 0 || req.Eindeutig {
 		req.Temperature = 0.1
 	}
+	if !req.Denken && !req.Eindeutig && req.MaxTokens > 0 {
+		req.MaxTokens += qwen4Denkplatz
+	}
 	return c.openAIClient.Chat(ctx, req)
 }
 
-// fuerQwen4: Gefuehrte Aufgaben haben eine feste Form und wenig Platz, da bliebe
-// vor lauter Nachdenken keine Antwort uebrig.
+// qwen4Denkplatz kommt zu kurzen Antworten dazu: Gedacht wird hoechstens 400 Token.
+const qwen4Denkplatz = 500
+
+// fuerQwen4: Wo es nur eine richtige Antwort gibt, geht es ohne Nachdenken. Was
+// eine Figur sagt oder will, geriet ohne Nachdenken holprig oder passte nicht.
 func (b *oaAnfrage) fuerQwen4(req Request) {
-	if !req.Denken {
+	if req.Eindeutig {
 		b.ChatTemplateKwargs = map[string]any{"enable_thinking": false, "reasoning_effort": "off"} // sonst beisst es sich mit dem Startwert
 	}
 	if len(req.Format) > 0 {
