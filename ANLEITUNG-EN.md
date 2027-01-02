@@ -79,7 +79,7 @@ These models run crew and storyteller together. For longer stories there is a la
 • 24 GB: Gemma 4 12B (about 7 GB).
 • From about 32 GB: Nemotron 3.5 Lightning 30B (about 19 GB).
 
-Qwen4 35B (about 24 GB, NVIDIA only) can be downloaded under “For advanced users”. It understands you best and decides for itself. The parts it needs often stay on the graphics card, the rest in RAM. When connecting, Wingvox measures the free space and adjusts the model to it, so start the game and load your save first. On weaker PCs answers take longer. If there is not enough room, Nemotron takes over for that session.
+Qwen4 35B (about 24 GB, best with 32 GB of RAM or more) can be downloaded under “For advanced users”. It understands you best and decides for itself. The parts it needs often stay on the graphics card, the rest in RAM. When connecting, Wingvox measures the free space and adjusts the model to it, so start the game and load your save first. On weaker PCs answers take longer. On AMD cards it runs through Vulkan and is slower; this has not been checked on a real AMD card yet. If there is not enough RAM, Nemotron takes over for that session.
 Both have not been tested on real graphics cards of this size yet (as of 1 January 2027).
 Find the best model: under AI, “Advanced”, the button “Find the best model” gives every downloaded model the same 15 radio tasks, measures accuracy and speed on your PC and selects the best one.
 

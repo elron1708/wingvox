@@ -27,20 +27,22 @@ func (a *app) starteQwen4(ctx context.Context) error {
 	a.qwen4.Stop()
 	a.lokalInst.Stop()
 	a.erzInst.Stop()
-	karte, ram, ok := lokal.FreierSpeicher()
+	karte, ram, vulkan, ok := lokal.FreierSpeicher()
 	if !ok {
-		return errors.New(a.t("Qwen4 braucht eine Grafikkarte von NVIDIA."))
+		return errors.New(a.t("Neben dem Spiel ist zu wenig Arbeitsspeicher für Qwen4 frei."))
 	}
 	if !lokal.SpielLaeuft() {
 		karte, ram = karte-spielKarteGB, ram-spielRAMGB
 	}
-	p := lokal.PlaneQwen4(karte, ram)
+	p := lokal.PlaneQwen4(karte, ram, vulkan)
 	startuplog.Log("Qwen4: Karte %.1f GB, Arbeitsspeicher %.1f GB frei, Plan %+v", karte, ram, p)
-	switch {
-	case p.KarteFehlt:
-		return errors.New(a.t("Neben dem Spiel ist auf der Grafikkarte zu wenig Platz für Qwen4."))
-	case !p.Geht:
+	if !p.Geht {
 		return errors.New(a.t("Neben dem Spiel ist zu wenig Arbeitsspeicher für Qwen4 frei."))
+	}
+	if p.Langsam() {
+		a.ui(func() {
+			a.protokolliere("%s", a.t("Auf diesem PC ist gerade wenig Speicher frei. Qwen4 antwortet darum langsamer: Die erste Antwort kann Minuten dauern, weitere meist 10 bis 30 Sekunden."))
+		})
 	}
 	a.ui(func() { a.protokolliere("%s", a.t("Qwen4 wird geladen. Das dauert bis zu zwei Minuten …")) })
 	ctx, ende := context.WithTimeout(ctx, 4*time.Minute)

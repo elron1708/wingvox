@@ -101,7 +101,7 @@ func lauf(ctx context.Context) error {
 	liste := varianten(programm)
 	var karteMB float64
 	if _, err := fmt.Sscan(lokal.NvidiaSmi("memory.free"), &karteMB); err == nil && ramBekannt {
-		plan := lokal.PlaneQwen4(karteMB/1024, frei)
+		plan := lokal.PlaneQwen4(karteMB/1024, frei, false)
 		b.zeile("Plan bei %.1f GB freier Karte: %+v", karteMB/1024, plan)
 		if plan.Geht {
 			liste = append(liste, variante{"so würde Wingvox es einstellen", programm, plan.Schalter()})

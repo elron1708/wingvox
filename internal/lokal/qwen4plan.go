@@ -12,6 +12,8 @@ const (
 	qwen4Karte    = 3.1  // alles ausser den Experten, samt Gespraech
 	qwen4Klein    = 2.75 // dasselbe mit kleinen Lesestuecken
 	qwen4Halb     = 1.75 // dasselbe, aber nur 20 Schichten auf der Karte
+	qwen4Null     = 0.85 // die Karte hilft nur beim Lesen
+	qwen4Vulkan   = 3.5  // wie qwen4Karte, aber ueber Vulkan ohne haeufige Experten
 	qwen4Ganz     = 13.0 // dazu alle Experten auf der Karte
 	qwen4RAM      = 12.1 // Experten im Arbeitsspeicher
 	qwen4RAMCache = 1.1  // kommt dazu, sobald die Karte haeufige Experten haelt
@@ -38,10 +40,11 @@ const (
 // Qwen4Plan sagt, wie Qwen4 auf diesen PC verteilt wird.
 type Qwen4Plan struct {
 	Geht        bool
-	KarteFehlt  bool    // zu wenig Platz auf der Karte, sonst fehlt Arbeitsspeicher
+	Vulkan      bool    // Karten von AMD und Intel
 	Ganz        bool    // alles auf der Karte
 	Klein       bool    // liest in kleinen Stuecken, das spart Platz auf der Karte
 	Halb        bool    // rechnet zur Haelfte auf dem Prozessor: 14 Token/s, Folgefragen um 11 s
+	Prozessor   bool    // kein Platz auf der Karte: 9 Token/s, Folgefragen um 14 s, die erste Minuten
 	CacheGB     float64 // Platz fuer haeufige Experten auf der Karte
 	VonSSD      bool    // nicht alle Experten passen in den Arbeitsspeicher, der Rest kommt von der SSD
 	KarteBedarf float64
@@ -50,30 +53,39 @@ type Qwen4Plan struct {
 
 // PlaneQwen4 verteilt das Modell nach dem freien Speicher in GiB, gemessen bei
 // geladenem Spielstand und ohne laufende KI.
-func PlaneQwen4(karteFrei, ramFrei float64) Qwen4Plan {
+func PlaneQwen4(karteFrei, ramFrei float64, vulkan bool) Qwen4Plan {
 	platz := ramFrei - luftRAM
 	switch {
-	case karteFrei < qwen4Halb+luftKlein:
-		return Qwen4Plan{KarteFehlt: true}
 	case karteFrei >= qwen4Ganz+luftMehr && platz >= qwen4RAMOhne:
-		return Qwen4Plan{Geht: true, Ganz: true, KarteBedarf: qwen4Ganz, RAMBedarf: qwen4RAMOhne}
+		return Qwen4Plan{Geht: true, Vulkan: vulkan, Ganz: true, KarteBedarf: qwen4Ganz, RAMBedarf: qwen4RAMOhne}
 	case platz < qwen4RAMWenig:
 		return Qwen4Plan{}
 	}
-	p := Qwen4Plan{Geht: true, KarteBedarf: qwen4Karte}
+	p := Qwen4Plan{Geht: true, Vulkan: vulkan, KarteBedarf: qwen4Karte}
 	// Haeufige Experten auf der Karte: 0,5 GB verdoppeln das Tempo (68 statt 35
-	// Token/s), 1,5 GB bringen 87, 2 GB nur noch 92.
+	// Token/s), 1,5 GB bringen 87, 2 GB nur noch 92. Ueber Vulkan lohnen sich erst
+	// 1,5 GB (31 statt 24), 0,5 GB bremsen sogar (18).
 	switch {
-	case karteFrei >= qwen4Karte+1.5+luftMehr:
+	case vulkan && karteFrei >= qwen4Karte+1.5+luftKarte:
 		p.CacheGB = 1.5
-	case karteFrei >= qwen4Karte+1+luftKarte:
+	case vulkan && karteFrei >= qwen4Vulkan+luftKarte:
+		p.KarteBedarf = qwen4Vulkan
+	case vulkan && karteFrei >= qwen4Klein+luftKlein:
+		p.Klein, p.KarteBedarf = true, qwen4Klein
+	case !vulkan && karteFrei >= qwen4Karte+1.5+luftMehr:
+		p.CacheGB = 1.5
+	case !vulkan && karteFrei >= qwen4Karte+1+luftKarte:
 		p.CacheGB = 1
-	case karteFrei >= qwen4Karte+0.5+luftKarte:
+	case !vulkan && karteFrei >= qwen4Karte+0.5+luftKarte:
 		p.CacheGB = 0.5
-	case karteFrei < qwen4Klein+0.25+luftKlein:
-		p.Klein, p.Halb, p.KarteBedarf = true, true, qwen4Halb
-	default: // 57 Token/s, liest halb so schnell
+	case !vulkan && karteFrei >= qwen4Klein+0.25+luftKlein: // 57 Token/s, liest halb so schnell
 		p.Klein, p.KarteBedarf, p.CacheGB = true, qwen4Klein, 0.25
+	case karteFrei >= qwen4Halb+luftKlein:
+		p.Klein, p.Halb, p.KarteBedarf = true, true, qwen4Halb
+	case karteFrei >= qwen4Null+luftKlein:
+		p.Prozessor, p.KarteBedarf = true, qwen4Null
+	default:
+		p.Prozessor, p.KarteBedarf = true, 0
 	}
 	p.KarteBedarf += p.CacheGB
 	braucht := qwen4RAM
@@ -84,9 +96,23 @@ func PlaneQwen4(karteFrei, ramFrei float64) Qwen4Plan {
 	return p
 }
 
+// Langsam sagt, ob der Spieler auf Antworten merklich warten muss.
+func (p Qwen4Plan) Langsam() bool { return p.Geht && (p.Halb || p.Prozessor || p.VonSSD) }
+
+// Baustein ist der Teil von Ollama, der die Karte anspricht.
+func (p Qwen4Plan) Baustein() string {
+	switch {
+	case p.KarteBedarf == 0:
+		return ""
+	case p.Vulkan:
+		return "vulkan"
+	}
+	return "cuda_v13"
+}
+
 // SchaetzeQwen4 sagt vorher, ob Qwen4 neben dem Spiel Platz haben wird.
 func SchaetzeQwen4(karteGB, ramGB float64) Qwen4Plan {
-	return PlaneQwen4(karteGB-spitzeKarte, ramGB-spitzeRAM)
+	return PlaneQwen4(karteGB-spitzeKarte, ramGB-spitzeRAM, false)
 }
 
 // Qwen4Schalter gelten auf jedem PC. Kurz nachdenken: halb so viel Text, im
@@ -101,7 +127,7 @@ var Qwen4Schalter = []string{"-c", "32768", "-np", "1", "-ngl", "99", "--jinja",
 func (p Qwen4Plan) Schalter() []string {
 	// Mit den haeufigen Experten auf der Karte waren zwei Kerne so schnell wie sechs.
 	kerne := 2
-	if p.CacheGB == 0 && !p.Ganz {
+	if (p.CacheGB == 0 || p.Vulkan) && !p.Ganz {
 		kerne = max(2, min(6, runtime.NumCPU()/2))
 	}
 	stueck := "2048"
@@ -109,8 +135,14 @@ func (p Qwen4Plan) Schalter() []string {
 		stueck = "512"
 	}
 	out := append([]string{"-t", fmt.Sprint(kerne), "-tb", fmt.Sprint(kerne), "-b", "2048", "-ub", stueck}, Qwen4Schalter...)
-	if p.Halb {
+	switch {
+	case p.Halb:
 		out[slices.Index(out, "-ngl")+1] = "20"
+	case p.Prozessor:
+		out[slices.Index(out, "-ngl")+1] = "0"
+		if p.KarteBedarf == 0 {
+			out = append(out, "--device", "none")
+		}
 	}
 	if !p.Ganz {
 		out = append(out, "--cpu-moe")

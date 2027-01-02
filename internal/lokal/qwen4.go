@@ -90,12 +90,12 @@ func HoleQwen4(ctx context.Context, fortschritt func(Fortschritt)) error {
 	return nil
 }
 
-// FreierSpeicher misst, was Karte und Arbeitsspeicher gerade hergeben, in GiB.
-// Qwen4 selbst darf dabei nicht laufen.
-func FreierSpeicher() (karte, ram float64, ok bool) {
+// FreierSpeicher misst Grafikkarte und Arbeitsspeicher in GiB. vulkan gilt fuer
+// Karten, die nicht von NVIDIA sind. Ohne brauchbare Karte ist karte 0.
+func FreierSpeicher() (karte, ram float64, vulkan, ok bool) {
 	ram, ok = FreierRAM()
 	if !ok {
-		return 0, 0, false
+		return 0, 0, false, false
 	}
 	// Bei mehreren Karten zaehlt die mit dem meisten Platz.
 	for _, zeile := range strings.Split(NvidiaSmi("memory.free"), "\n") {
@@ -104,7 +104,17 @@ func FreierSpeicher() (karte, ram float64, ok bool) {
 			karte = max(karte, mib/1024)
 		}
 	}
-	return karte, ram, karte > 0
+	if karte > 0 {
+		return karte, ram, false, true
+	}
+	// Grafik im Prozessor hat hoechstens ein, zwei GB eigenen Speicher, der Rest
+	// waere Arbeitsspeicher: Das braechte nichts.
+	gesamt, bekannt := GrafikspeicherGB()
+	belegt, gemessen := GrafikBelegtGB()
+	if bekannt && gemessen && gesamt >= 4 {
+		return max(0, float64(gesamt)-belegt), ram, true, true
+	}
+	return 0, ram, false, true
 }
 
 // Qwen4Server ist das laufende Modell. Es endet mit Wingvox, auch nach einem Absturz.
@@ -120,7 +130,7 @@ func (s *Qwen4Server) Start(ctx context.Context, p Qwen4Plan) error {
 	defer s.mu.Unlock()
 	s.stoppe()
 	ordner := Qwen4Ordner()
-	programm, err := GrossesProgramm(ordner, "cuda_v13")
+	programm, err := GrossesProgramm(ordner, p.Baustein())
 	if err != nil {
 		return err
 	}
