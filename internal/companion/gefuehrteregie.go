@@ -645,6 +645,9 @@ func (c *Controller) frischeRede(ctx context.Context, zweck, frage, tatsachen st
 	return notfalls
 }
 
+// reSiezt: Mitten im Satz gross geschrieben, also nicht „sie“ oder ein Satzanfang.
+var reSiezt = regexp.MustCompile(`[\p{Ll},] (?:Sie|Ihnen|Ihr(?:e[nmrs]?)?)\b`)
+
 func (c *Controller) pruefeRede(f *figur, p *auftragsplan, tatsachen, rede string) string {
 	for _, o := range []string{p.ziel.name, p.station} {
 		if o != "" && regexp.MustCompile(`(?i)\b(?:hier|here) (?:auf|in|an|bei|im|at|on) (?:der |dem |the )?(?:station |sektor |sector )?`+regexp.QuoteMeta(o)).MatchString(rede) {
@@ -665,6 +668,8 @@ func (c *Controller) pruefeRede(f *figur, p *auftragsplan, tatsachen, rede strin
 		return c.t("Sprich nicht über Bezahlung.")
 	case reHilfeVersprochen.MatchString(rede):
 		return c.t("Die Figur kann keine Schiffe schicken.")
+	case strings.HasPrefix(strings.ToLower(c.spielerSprache()), "german") && reSiezt.MatchString(rede):
+		return "Die Figur sagt du, nicht Sie."
 	case anredeAnSichSelbst(rede, f):
 		return c.t("Die Figur spricht zum Spieler, nicht zu sich selbst.")
 	case f.hatGesagt(rede):
