@@ -3,6 +3,8 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"time"
 )
 
 const qwen4Dienst = "qwen4"
@@ -16,8 +18,11 @@ type Qwen4Client struct{ *openAIClient }
 
 // NewQwen4Client braucht die Adresse mit /v1.
 func NewQwen4Client(basis, modell string) *Qwen4Client {
-	return &Qwen4Client{&openAIClient{presetID: qwen4Dienst, anbieterName: "Qwen4", baseURL: basis, model: modell, maxTokensFeld: "max_tokens", hc: defaultHTTPClient()}}
+	return &Qwen4Client{&openAIClient{presetID: qwen4Dienst, anbieterName: "Qwen4", baseURL: basis, model: modell, maxTokensFeld: "max_tokens", hc: &http.Client{Timeout: qwen4Zeitlimit}}}
 }
+
+// Auf schwachen PCs dauert allein das erste Lesen der Einladung Minuten.
+const qwen4Zeitlimit = 10 * time.Minute
 
 // Models nennt auch, wie viel es sich merken kann.
 func (c *Qwen4Client) Models() []ModelInfo {
