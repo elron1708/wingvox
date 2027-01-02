@@ -6,7 +6,24 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
+
+// Auf dem Testrechner laeuft kein Spiel: Das Lesen darf trotzdem nicht abstuerzen.
+func TestBildNummerLesen(t *testing.T) {
+	puffer := new([512]uint64)
+	for _, q := range quellen() {
+		n, ok := bildNummer(puffer, windows.CurrentProcess(), q)
+		t.Logf("%+v: %d %v", q, n, ok)
+	}
+	stopp, b := make(chan struct{}), &bilder{}
+	time.AfterFunc(1500*time.Millisecond, func() { close(stopp) })
+	b.verfolge(stopp)
+	if z := b.hole(time.Now()); z != nil {
+		t.Errorf("ohne Spiel gemessen: %v", z)
+	}
+}
 
 func TestMisstDiesenPC(t *testing.T) {
 	m := neuerMesser()

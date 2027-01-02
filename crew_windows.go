@@ -11,6 +11,7 @@ import (
 	"galaxyspar/internal/startuplog"
 
 	"galaxyspar/internal/provider"
+	"galaxyspar/internal/reihe"
 	"slices"
 	"time"
 )
@@ -32,8 +33,11 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 	if cfg.Anbieter == "ollama" && cfg.BasisURL == lokal.ErzaehlerBasisURL {
 		g.danach = a.erzInst.Stop // ein Modell fuer alle, gibt den Speicher gleich wieder frei
 	}
+	if cfg.BasisURL == lokal.Qwen4Basis {
+		g.danach = a.qwen4.Stop
+	}
 	var haushalt *companion.Haushalt
-	if cfg.Anbieter != "ollama" {
+	if cfg.Anbieter != "ollama" && cfg.BasisURL != lokal.Qwen4Basis {
 		stand, lerr := config.Load(a.cfgPath)
 		if lerr != nil {
 			stand = cfg
@@ -41,11 +45,11 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 		haushalt = companion.NeuerHaushalt(freieAnfragen(cfg, stand, time.Now()), time.Now())
 	}
 	crew := companion.NeueCrew()
-	shared := sharedModel{m, make(chan struct{}, 1)}
-	erzCfg, erzModell := cfg, shared
-	var funker provider.ChatModel
+	shared := sharedModel{ChatModel: m, reihe: reihe.Neu()}
+	erzCfg, erzModell := qwen4Erzaehler(cfg), shared
+	var funker *sharedModel
 	erzHaushalt := haushalt
-	if ec, ok := fuerErzaehler(cfg); ok && slices.ContainsFunc(names, companion.IstStorytellerName) {
+	if ec, ok := fuerErzaehler(erzCfg); ok && slices.ContainsFunc(names, companion.IstStorytellerName) {
 		em, err := a.modellBauen(ctx, ec)
 		if err != nil {
 			// Die Crew fliegt trotzdem los, Auftraege am Funk kann auch die lokale KI.
@@ -57,7 +61,7 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 			if lerr != nil {
 				stand = ec
 			}
-			erzCfg, erzModell, funker = ec, sharedModel{ChatModel: em}, shared
+			erzCfg, erzModell, funker = ec, sharedModel{ChatModel: em}, &shared
 			if ec.BasisURL == lokal.ErzaehlerBasisURL+"/v1" {
 				g.danach = a.erzInst.Stop // gibt den Speicher gleich wieder frei
 			}
@@ -75,7 +79,7 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", n, err)
 		}
-		p, err := companion.New(pc, cl, pm)
+		p, err := companion.New(pc, cl, pm.fuer())
 		if err != nil {
 			weich(cl.Close())
 			return nil, nil, err
@@ -85,7 +89,7 @@ func (a *app) neueCrew(ctx context.Context, cfg config.Config, m provider.ChatMo
 		p.SetzeCrew(crew)
 		p.SetzeHaushalt(ph)
 		if funker != nil && companion.IstStorytellerName(n) {
-			p.SetzeFunker(funker)
+			p.SetzeFunker(funker.fuer())
 		}
 		return p, cl, nil
 	}

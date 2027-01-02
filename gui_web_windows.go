@@ -117,6 +117,9 @@ func (w *webFenster) Stand() webui.Stand {
 			w.warte, w.anmeldung = "", nil
 		}
 		s.Warte, s.WarteErz, s.Erfolg = w.warte, w.warteErz, w.erfolg
+		if s.Erfolg == "" && time.Now().Before(w.a.spielNeuBis) {
+			s.Erfolg = w.a.spielNeu
+		}
 		s.Spiel, s.KiTest = w.spiel, w.kiTest
 		if !w.verbindeAm.IsZero() {
 			s.Gleich = max(int(time.Until(w.verbindeAm).Seconds())+1, 1)
@@ -159,10 +162,10 @@ func (a *app) webStand() webui.Stand {
 		StatusText: a.t("Lade deinen Spielstand und verbinde dann die Crew."),
 		Laeuft:     a.istAktiv(), Startet: a.starting, Stoppt: a.stopping, WartetSpiel: a.warteAufSpiel,
 		Fehler: a.webFehler, Einstellungen: webEinstellungen(a.cfg),
-		Anbieter:    a.webAnbieterListe(emp),
-		Empfehlung:  emp.Text(func(s string) string { return texte.T(a.aktuSprache(), s) }),
-		PCGeprueft:  a.grakaIstFertig(),
-		PasstLokal:  lokal.GrakaReicht(gb, bekannt),
+		Anbieter:   a.webAnbieterListe(emp),
+		Empfehlung: emp.Text(func(s string) string { return texte.T(a.aktuSprache(), s) }),
+		PCGeprueft: a.grakaIstFertig(),
+		PasstLokal: lokal.GrakaReicht(gb, bekannt), GrakaUnbekannt: !bekannt,
 		LokalLaeuft: a.busyLokal, TestLaeuft: a.testLaeuft, TestText: a.testText,
 		AktivesModell: a.cfg.Modell, Mitschnitt: mitschnitt.Pfad() != "", Testname: testName(),
 		Neu: a.cfg.GeseheneVersion != a.version,
@@ -328,6 +331,8 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		Dienst string `json:"dienst"`
 		Erz    bool   `json:"erzaehler"` // der Zugang ist fuer den Storyteller
 		Offen  bool   `json:"offen"`     // eine Eingabe ist angefangen
+
+		Bestaetigt bool `json:"bestaetigt"` // der Spieler hat dem Download zugestimmt
 	}
 	_ = json.Unmarshal(daten, &ein)
 	einfach := func(f func()) (any, error) { return true, w.imFenster(f) }
@@ -422,6 +427,9 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		if !ok {
 			return nil, errors.New(a.t("Dieses Modell kennt Wingvox nicht."))
 		}
+		if !ein.Bestaetigt { // erst sagen, was woher kommt
+			return w.ladefrage(m)
+		}
 		return einfach(func() {
 			a.webFehler = ""
 			a.starteLokalEinrichtung(m)
@@ -434,6 +442,10 @@ func (w *webFenster) Aktion(name string, daten json.RawMessage) (any, error) {
 		return w.probefunk(ein.Frage)
 	case "hilfe":
 		return w.hilfe()
+	case "modelleGeladen":
+		return w.geladeneModelle()
+	case "modellLoeschen":
+		return w.loescheModell(ein.Modell)
 	case "kitest":
 		return w.vergleicheModelle()
 	case "mitschnitt":

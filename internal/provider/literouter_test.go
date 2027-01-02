@@ -41,8 +41,8 @@ func TestLiteRouterPasstInDieGrenzen(t *testing.T) {
 			t.Errorf("fehlt: %s", muss)
 		}
 	}
-	if strings.Contains(text, "ALTES") {
-		t.Error("der aelteste Teil haette weichen muessen")
+	if strings.Count(text, "x") > 5000 || !strings.Contains(text, "ALTES") {
+		t.Error("der aelteste Teil soll gekuerzt stehen bleiben")
 	}
 	if n := strings.Count(r.System+text, "Eine Zeile der Anleitung."); n != 1300 {
 		t.Errorf("Anleitung unvollstaendig: %d Zeilen", n)

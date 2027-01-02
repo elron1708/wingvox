@@ -34,11 +34,14 @@ func (c *Controller) istLokal() bool {
 // ---------- Bordbuch: das Gedaechtnis ausserhalb des Verlaufs ----------
 
 type bordbuch struct {
+	ceo      bool                      // fuehrt die Fraktion des Spielers
+	fraktion map[string]any            // was das Spiel ueber sie meldet
 	arbeit   map[string]string         // je Schiff die letzte selbststaendige Arbeit
 	schiffe  map[string]map[string]any // Kennung -> wichtige Felder
 	befehle  []string                  // zuletzt gegebene Befehle
 	notizen  []string                  // was sich die Crew merken soll
 	geld     float64
+	feinde   float64           // Feinde beim Spieler, zuletzt gemeldet
 	spieler  map[string]any    // Schiff, in dem der Spieler sitzt
 	budget   float64           // was der Begleiter ausgeben darf
 	waren    map[string]string // Schluessel -> Name in der Sprache des Spielers
@@ -77,6 +80,7 @@ func (b *bordbuch) suche(v any) {
 				b.schiffWeg(m["ship"])
 			}
 		}
+		b.fraktionMerken(x)
 		if liste, ok := x["places"].([]any); ok {
 			b.gegendMerken(liste)
 		}
@@ -102,6 +106,9 @@ var reAngedockt = regexp.MustCompile(`(?i)angedockt|docked`)
 func (b *bordbuch) merkeSpieler(m map[string]any) {
 	s := map[string]any{"id": m["id"], "name": m["name"], "sector": m["sector"], "sector_name": m["sector_name"], "docked_at": m["docked_at"], "hull": m["hull"],
 		"class": m["class"], "doing": m["doing"], "shield": m["shield"], "armor": m["armor"], "missiles": m["missiles"], "cargo": m["cargo"], "x": m["x"], "y": m["y"], "z": m["z"]}
+	if n, ok := m["hostile_ships_near"].(float64); ok {
+		b.feinde = n
+	}
 	if m["ship"] != nil { // Fassung aus „situation“
 		s["id"], s["name"] = m["ship"], m["ship_name"]
 	}
@@ -446,7 +453,7 @@ func (c *Controller) pruefeArgumente(tool mcp.Tool, args map[string]any) (proble
 
 // reZusage erkennt Saetze, mit denen ein Begleiter eine Handlung ankuendigt.
 var reZusage = regexp.MustCompile(`(?i)` + strings.Join([]string{
-	`\bich (?:\S+ )?(?:fliege|greife|eskortiere|begleite|folge|lade|verkaufe|kaufe|docke|repariere|schicke|sende|sammle|baue|hole|bringe|kehre|übernehme|verteidige|beschütze|nehme)\b`,
+	`\bich (?:\S+ )?(?:(?:flieg|greif|eskortier|begleit|folg|lad|verkauf|kauf|dock|reparier|schick|send|bau|hol|bring|kehr|übernehm|verteidig|beschütz|nehm)e?|sammle)\b`,
 	`\b(?:wird erledigt|wird gemacht|bin unterwegs|bin dran|mach(?:e)? ich|mache mich auf|kurs (?:liegt an|gesetzt|steht)|auf dem weg|zu befehl)\b`,
 	`\bi(?:'m|'ll| am| will) (?:\S+ )?(?:on it|on my way|fly|flying|attack|attacking|escort|escorting|follow|following|dock|docking|sell|selling|buy|buying|mine|mining|send|sending|head|heading|return|returning|repair|repairing|defend|defending)\b`,
 	`\b(?:course set|will do|on my way|right away|consider it done)\b`,
@@ -498,23 +505,36 @@ func (c *Controller) gefuehrteNachrichten(history []provider.Message) []provider
 	return out
 }
 
+// denkText kuendigt an, dass die erste Antwort einer lokalen KI laenger dauert.
+func (c *Controller) denkText() string {
+	if !c.geantwortet && (c.istLokal() || c.cfg.LokalFrei) {
+		return c.t("Denkt nach. Die erste Antwort kann länger dauern, danach geht es meist schneller.")
+	}
+	return c.t("Denkt über das Ereignis nach.")
+}
+
 // vorwaermen laesst das lokale Modell Regeln, Werkzeuge und Rolle schon beim
 // Verbinden einlesen, damit die erste Antwort nicht darauf warten muss.
 func (c *Controller) vorwaermen(ctx context.Context, tools []provider.ToolDef) {
 	v, ok := c.model.(interface {
 		Vorwaermen(context.Context, provider.Request) error
 	})
-	if !ok || !c.istLokal() || IstStorytellerName(c.cfg.BegleiterName) {
+	frei := c.cfg.LokalFrei && c.ungekuerzt()
+	if !ok || !c.istLokal() && !frei || IstStorytellerName(c.cfg.BegleiterName) {
 		return
 	}
-	c.setzeStatus(StatusVerbinde, c.t("Lokale KI liest sich ein. Das dauert beim ersten Mal etwas."))
-	start := time.Now()
-	err := v.Vorwaermen(ctx, provider.Request{
+	anfrage := provider.Request{
 		System:      SystemPromptKompakt(c.spracheJetzt(), ""),
 		Messages:    []provider.Message{c.rollenNachricht()},
 		Tools:       tools,
 		Temperature: provider.StandardTemperatur,
-	})
+	}
+	if frei { // Wort fuer Wort der Anfang der ersten echten Anfrage
+		anfrage = c.freierAnfang(nil)
+	}
+	c.setzeStatus(StatusVerbinde, c.t("Die KI auf deinem PC liest sich ein. Das dauert je nach PC Sekunden bis Minuten. Danach antwortet sie meist schneller."))
+	start := time.Now()
+	err := v.Vorwaermen(ctx, anfrage)
 	if err == nil {
 		c.protokoll("info", c.t("Lokale KI ist bereit (%d Sekunden eingelesen).", int(time.Since(start).Seconds())))
 	}

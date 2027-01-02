@@ -52,6 +52,8 @@ type prozessSpeicher struct {
 func Beginne() (ende func()) {
 	stopp := make(chan struct{})
 	var einmal sync.Once
+	b := &bilder{}
+	startuplog.SafeGo("Bilder", func() { b.verfolge(stopp) })
 	startuplog.SafeGo("Systemwerte", func() {
 		m := neuerMesser()
 		defer m.schliesse()
@@ -63,7 +65,11 @@ func Beginne() (ende func()) {
 			case <-stopp:
 				return
 			case <-t.C:
-				mitschnitt.Notiz("system", m.miss(nr%nvidiaTakt == 0))
+				z := m.miss(nr%nvidiaTakt == 0)
+				if f := b.hole(time.Now()); f != nil {
+					z["bilder"] = f
+				}
+				mitschnitt.Notiz("system", z)
 			}
 		}
 	})

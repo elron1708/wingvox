@@ -9,6 +9,7 @@ import (
 
 	"galaxyspar/internal/mcp"
 	"galaxyspar/internal/provider"
+	"galaxyspar/internal/reihe"
 	"galaxyspar/internal/startuplog"
 	"galaxyspar/internal/texte"
 	"slices"
@@ -20,7 +21,8 @@ import (
 
 type sharedModel struct {
 	provider.ChatModel
-	gate chan struct{}
+	reihe *reihe.Reihe // nil: jeder fragt, wann er will
+	wer   *reihe.Teilnehmer
 }
 
 func (m sharedModel) Chat(ctx context.Context, r provider.Request) (*provider.Response, error) {
@@ -30,18 +32,35 @@ func (m sharedModel) Chat(ctx context.Context, r provider.Request) (*provider.Re
 	if k, ok := m.ChatModel.(*kettenModell); ok && k.LokalAktiv() {
 		lokal = true
 	}
-	if lokal && m.gate != nil {
-		if ctx == nil {
-			ctx = context.Background()
-		}
-		select {
-		case m.gate <- struct{}{}:
-			defer func() { <-m.gate }()
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
+	if _, qwen := m.ChatModel.(*provider.Qwen4Client); qwen {
+		lokal = true
 	}
-	return m.ChatModel.Chat(ctx, r)
+	if !lokal || m.reihe == nil {
+		return m.ChatModel.Chat(ctx, r)
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var antwort *provider.Response
+	err := m.reihe.Mit(ctx, m.wer, func(ctx context.Context) (err error) {
+		antwort, err = m.ChatModel.Chat(ctx, r)
+		return err
+	})
+	return antwort, err
+}
+
+// fuer gibt einem Begleiter seinen eigenen Platz in der Reihe.
+func (m sharedModel) fuer() sharedModel {
+	m.wer = &reihe.Teilnehmer{}
+	return m
+}
+
+// SpielerSpricht laesst alle anderen warten, bis die Antwort fertig ist.
+func (m sharedModel) SpielerSpricht() func() {
+	if m.reihe == nil {
+		return func() {}
+	}
+	return m.reihe.SpielerSpricht(m.wer, reihe.Vorrang)
 }
 
 // LokalAktiv meldet, ob gerade das Modell auf dem eigenen PC antwortet.
@@ -59,17 +78,16 @@ func (m sharedModel) Vorwaermen(ctx context.Context, r provider.Request) error {
 	if k, ok := innen.(*kettenModell); ok {
 		innen = k.aktives()
 	}
-	o, ok := innen.(*provider.OllamaClient)
+	o, ok := innen.(interface {
+		Vorwaermen(context.Context, provider.Request) error
+	})
 	if !ok {
 		return errors.New("kein lokales Modell")
 	}
-	select {
-	case m.gate <- struct{}{}:
-		defer func() { <-m.gate }()
-	case <-ctx.Done():
-		return ctx.Err()
+	if m.reihe == nil {
+		return o.Vorwaermen(ctx, r)
 	}
-	return o.Vorwaermen(ctx, r)
+	return m.reihe.Mit(ctx, m.wer, func(ctx context.Context) error { return o.Vorwaermen(ctx, r) })
 }
 
 // VerwaltetQuota meldet nur dann true, wenn der eingewickelte Anbieter die

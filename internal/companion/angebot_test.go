@@ -94,7 +94,7 @@ func TestFigurBietetAuftragAn(t *testing.T) {
 	}
 	liste := args["actions"].([]any)
 	frage := liste[0].(map[string]any)
-	if len(liste) != 1 || frage["person"] != "mira" || !strings.Contains(fmt.Sprint(frage["text"]), "überfällig. Auftrag „Der verlorene Frachter“. Interesse?") {
+	if len(liste) != 1 || frage["person"] != "mira" || !strings.Contains(fmt.Sprint(frage["text"]), "überfällig. ") || strings.Contains(fmt.Sprint(frage["text"]), "verlorene") {
 		t.Fatalf("%v", liste)
 	}
 	if !c.bringeAngebot(ctx, act, args, `{"ok":false,"error":"the player wants calls out of the blue only so often"}`) {
@@ -124,5 +124,33 @@ func TestZusageGiltAuchNachKorrektur(t *testing.T) {
 	_ = c.richteRegie(ctx, tools, args)
 	if args["actions"].([]any)[0].(map[string]any)["do"] != "mission" {
 		t.Errorf("fragt noch einmal: %v", args)
+	}
+}
+
+// Dan, 2.1.2027: Dreimal schrieb die KI denselben Satz neu, weil das Spiel gerade
+// keinen Anruf annahm. Jetzt geht er ohne neue Anfrage als Nachricht hinaus.
+func TestAnrufWirdGleichZurNachricht(t *testing.T) {
+	c, gesendet := angebotsSpiel(t, `{"ok":true,"results":[{"do":"message","message":5,"ok":true}]}`)
+	ctx, act := context.Background(), mcp.Tool{Name: "act"}
+	args := map[string]any{"actions": []any{map[string]any{"do": "call", "person": "mira", "text": "Gut gemacht."}}}
+	absage := `{"ok":false,"results":[{"do":"call","ok":false,"error":"the player wants calls out of the blue only so often (calls): the next may come in 415 seconds"}]}`
+	if _, da := c.stattAnruf(ctx, act, args, absage); !da || len(*gesendet) != 1 || !strings.Contains((*gesendet)[0], "do:message") || !strings.Contains((*gesendet)[0], "Gut gemacht.") {
+		t.Errorf("%v", *gesendet)
+	}
+	if time.Until(c.erz.missionen.anrufAb) < 400*time.Second {
+		t.Error("die Pause ist nicht gemerkt")
+	}
+	if _, da := c.stattAnruf(ctx, act, args, `{"ok":false,"error":"there is nobody with the key"}`); da {
+		t.Error("auch bei einer anderen Absage gesendet")
+	}
+}
+
+func TestFortsetzungBringtNeues(t *testing.T) {
+	r := &gefuehrteRegie{faden: &faden{anlaesse: []string{"Jemand hat gestern zwei Ankerplanken abgemeldet, und niemand kennt die Unterschrift."}}}
+	if !r.wiederholt("Jemand hat zwei Ankerplanken abgemeldet, niemand kennt die Unterschrift.", "Tarsis") {
+		t.Error("die alte Erzählung gilt als neu")
+	}
+	if r.wiederholt("Die Unterschrift stammt von einem Händler, der heute Nacht geflohen ist.", "Tarsis") {
+		t.Error("eine echte Fortsetzung wurde verworfen")
 	}
 }

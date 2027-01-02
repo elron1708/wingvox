@@ -13,7 +13,7 @@ import (
 )
 
 // Regeln, die aus der Absicht den richtigen Befehl je Schiff machen. Gefunden im
-// nachgestellten Spiel (internal/spielsim).
+// nachgestellten Spiel.
 
 var (
 	reAnMehrere   = regexp.MustCompile(`(?i)\b(?:ihr|euch|alle|leute|jungs|mädels|männer|crew|team|seht|macht|holt|verdient|sorgt|geht|bringt|you (?:all|guys)|everyone|guys)\b`)
@@ -80,6 +80,15 @@ func (c *Controller) sinnregeln(d *deutung) {
 
 	// Verkaufen und danach weiterarbeiten: Zwei Befehle auf einmal wuerden den
 	// Verkauf abbrechen.
+	for i, a := range d.auftraege {
+		// „Lass ihn weiterarbeiten“ nennt keine Arbeit. Dann gilt die, die das Schiff
+		// sonst tut, und ein Miner wird nicht zum Haendler.
+		if (a.befehl == "auto_trade" || a.befehl == "auto_mine") && !reNenntArbeit.MatchString(c.frage) {
+			if gewohnt := c.buch.gewohnteArbeit(a.schiff); gewohnt != "continue" {
+				d.auftraege[i].befehl = gewohnt
+			}
+		}
+	}
 	verkauft := map[string]bool{}
 	for _, a := range d.auftraege {
 		if a.befehl == "sell" {
@@ -162,6 +171,8 @@ func (c *Controller) schickeDanachArbeiten(ctx context.Context, tools []mcp.Tool
 	}
 	return saetze
 }
+
+var reNenntArbeit = regexp.MustCompile(`(?i)handel|händler|\bwaren?\b|route|\btrad(?:e|es|ing)\b|\bhaul|bergbau|schürf|buddel|\bgrab|\babbau|\bbau\w* .*\bab\b|\b(?:eis|erze?|minen?|min(?:e|ing)|dig\w*|ore|ice)\b`)
 
 var (
 	reEnglisch      = regexp.MustCompile(`(?i)\b(?:the|there|it|its|is|has|have|no|not|which|you|your|this|that|cannot|can't|to)\b`)

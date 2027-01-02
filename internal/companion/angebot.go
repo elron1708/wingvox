@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -117,15 +118,22 @@ func (c *Controller) alsAngebot(gut []any, jetzt time.Time) []any {
 	} else {
 		frage["do"], frage["from"] = "message", c.t("Auftragsangebot")
 	}
-	text := KuerzeText(worte, 260)
+	text := ganzeSaetze(worte, 320)
 	credits := 0.0
 	if r, _ := a["reward"].(map[string]any); r != nil {
 		credits, _ = zahl(r["credits"])
 	}
 	if credits > 0 {
-		text += " " + c.t("Auftrag „%s“, Belohnung %d Credits. Interesse?", KuerzeText(titel, 80), int(credits))
+		text += " " + c.t(angebotMitLohn[c.erz.regie.laune(c.erz.regie.runde, len(angebotMitLohn))], int(credits))
 	} else {
-		text += " " + c.t("Auftrag „%s“. Interesse?", KuerzeText(titel, 80))
+		text += " " + c.t(angebotOhneLohn[c.erz.regie.laune(c.erz.regie.runde, len(angebotOhneLohn))])
+	}
+	if strings.HasSuffix(strings.TrimSpace(worte), "?") { // gefragt hat sie schon selbst
+		if i := strings.LastIndex(strings.TrimSpace(text), ". "); credits > 0 && i > 0 {
+			text = text[:i+1]
+		} else if credits <= 0 {
+			text = worte
+		}
 	}
 	frage["text"], frage["open"] = strings.TrimSpace(text), true
 	frage["choices"], frage["seconds"] = []any{c.t("Annehmen"), c.t("Ablehnen")}, float64(angebotSekunden)
@@ -163,12 +171,49 @@ func (b *missionsbuch) zugestellt(args map[string]any, ergebnis string) bool {
 	return false
 }
 
+// stattAnruf: Nimmt das Spiel gerade keinen Anruf an, geht derselbe Text gleich als
+// Nachricht hinaus. Der gefuehrte Storyteller schrieb sonst dreimal denselben Satz.
+func (c *Controller) stattAnruf(ctx context.Context, tool mcp.Tool, args map[string]any, ergebnis string) (string, bool) {
+	liste, _ := args["actions"].([]any)
+	if !c.istLokal() || len(liste) != 1 || !reAnrufpause.MatchString(ergebnis) {
+		return "", false
+	}
+	ruf, _ := liste[0].(map[string]any)
+	if textFeld(ruf, "do") != "call" {
+		return "", false
+	}
+	c.missionsHinweis(ergebnis) // merkt sich, ab wann wieder ein Anruf geht
+	neu := map[string]any{"actions": []any{c.alsNachricht(kopie(ruf))}}
+	res, err := c.host.CallTool(ctx, tool.Name, neu)
+	if err != nil || res == nil || res.IsError || istAbsage(res.Text()) {
+		return "", false
+	}
+	c.merkeSzene(neu, res.Text())
+	return res.Text(), true
+}
+
+const anrufGeduld = 30 // Sekunden
+
 // bringeAngebot sorgt dafuer, dass die Frage ankommt: Nimmt das Spiel keinen
 // Anruf an, kommt sie als Nachricht. true: Sie kam erst im zweiten Anlauf an.
 func (c *Controller) bringeAngebot(ctx context.Context, tool mcp.Tool, args map[string]any, ergebnis string) bool {
 	b := &c.erz.missionen
 	if b.angebot == nil || b.angebot.nachricht != "" || b.zugestellt(args, ergebnis) {
 		return false
+	}
+	// Ein Anruf faellt auf, eine Nachricht uebersieht man leicht: Darf er gleich
+	// durchkommen, wartet er so lange.
+	if m := reAnrufpause.FindStringSubmatch(ergebnis); m != nil {
+		if sek, _ := strconv.Atoi(m[1]); sek <= anrufGeduld {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-time.After(time.Duration(sek+1) * nachholTakt):
+			}
+			if res, err := c.host.CallTool(ctx, tool.Name, args); err == nil && res != nil && b.zugestellt(args, res.Text()) {
+				return true
+			}
+		}
 	}
 	brief := c.alsNachricht(kopie(b.angebot.frage))
 	ohne := kopie(brief)
@@ -236,6 +281,10 @@ func (c *Controller) beantworteAngebot(ctx context.Context, tools []mcp.Tool, ra
 		b.takt.merkeAngelegt(args, res.Text())
 		b.merkeZiel(args, res.Text())
 		b.nachtrag = strings.TrimSpace(c.regieHinweis(args, res.Text()))
+		if c.crew != nil {
+			c.crew.merke(crewAngenommen+titel, c.cfg.BegleiterName, jetzt)
+		}
+		c.erz.regie.gekaempft = c.erz.regie.letzte == "jagd"
 		c.protokoll("info", c.t("Du hast den Auftrag „%s“ angenommen.", titel))
 		return len(doc.Events) == 1 // den Beginn meldet das Spiel gleich selbst
 	}
@@ -261,3 +310,15 @@ func (c *Controller) ohneAuftraege(szene map[string]any) {
 		szene[k] = gut
 	}
 }
+
+// Immer „Auftrag „…“, Belohnung … Interesse?“ klang nach Automat. Den Titel
+// zeigt das Spiel nach dem Annehmen.
+var (
+	angebotMitLohn = []string{
+		"Dafür gibt es %d Credits. Machst du das?",
+		"%d Credits sind für dich drin. Bist du dabei?",
+		"Das ist uns %d Credits wert. Kann ich auf dich zählen?",
+		"Ich kann dir %d Credits zahlen. Übernimmst du das?",
+	}
+	angebotOhneLohn = []string{"Machst du das?", "Bist du dabei?", "Kann ich auf dich zählen?", "Übernimmst du das?"}
+)

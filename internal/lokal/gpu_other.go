@@ -6,3 +6,6 @@ package lokal
 func GrafikspeicherGB() (int, bool) {
 	return 0, false
 }
+
+// NvidiaSmi gibt es nur unter Windows.
+func NvidiaSmi(string) string { return "" }

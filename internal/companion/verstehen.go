@@ -211,6 +211,9 @@ func (c *Controller) ziele() []map[string]any {
 			return s // „Karl“ hat das Modell als „Karl der Käfer“ erkannt
 		}
 	}
+	if s := c.eben(time.Now()); len(s) > 0 && !reAngriff.MatchString(c.frage) {
+		return s
+	}
 	if c.besprochen == "" || !reFuerwort.MatchString(c.frage) || reAngriff.MatchString(c.frage) {
 		return nil
 	}

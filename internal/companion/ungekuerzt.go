@@ -19,6 +19,10 @@ import (
 // volleRunden schuetzt nur vor Endlosschleifen.
 const volleRunden = 40
 
+// So viele Runden sieht sich der Storyteller um, danach soll er handeln. Ein Nutzer
+// meldete zweimal 16 Runden nur mit see und keine einzige Szene.
+const umsehenRunden, umsehenSchluss = 4, 7
+
 // Gedaechtnis in Zeichen. Rund 3 Zeichen sind ein Token.
 const (
 	gedaechtnisZeichen = 120000
@@ -47,6 +51,11 @@ func (c *Controller) gedaechtnis() int {
 // die aeltere Haelfte auf einmal weg, denn jeder Schnitt kostet den Rabatt fuer
 // das schon Gelesene. Er beginnt immer mit einer Meldung und behaelt die laufende.
 func imGedaechtnis(history []provider.Message, grenze int) []provider.Message {
+	return kuerzeAb(history, grenze, grenze/2)
+}
+
+// kuerzeAb laesst von einem Verlauf ueber grenze rund rest Zeichen stehen.
+func kuerzeAb(history []provider.Message, grenze, rest int) []provider.Message {
 	laenge := 0
 	for _, m := range history {
 		laenge += alleZeichen(m)
@@ -57,7 +66,7 @@ func imGedaechtnis(history []provider.Message, grenze int) []provider.Message {
 	start, zeichen := len(history), 0
 	for i := len(history) - 1; i >= 0; i-- {
 		zeichen += alleZeichen(history[i])
-		if zeichen > grenze/2 && start < len(history) {
+		if zeichen > rest && start < len(history) {
 			break
 		}
 		if history[i].Role == "user" && history[i].Image == "" {

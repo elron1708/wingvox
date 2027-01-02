@@ -19,6 +19,9 @@ const literouter = "literouter"
 const (
 	lrAnweisung = 10500 // Zeichen im System-Teil
 	lrEingabe   = 42000 // Zeichen insgesamt
+	lrReserve   = 6000  // davon fuer gekuerzte aeltere Zeilen
+	lrKurz      = 240
+	lrMeldung   = 2500
 )
 
 var (
@@ -152,9 +155,19 @@ func fuerLiteRouter(req Request) Request {
 	}
 	system, rest := teileAnweisung(req.System, lrAnweisung)
 	platz := lrEingabe - len(system) - len(rest) - len(lrFortsetzung) - len(lrBisher) - len(lrJetzt)
+	// Was nicht ganz hineinpasst, bleibt gekuerzt stehen. Fiel es weg, vergass der
+	// Storyteller, dass er schon nachgesehen hatte, und sah 16 Runden lang immer
+	// wieder dasselbe nach (Meldung 26 auf GitHub).
 	var zeilen []string
+	gemeldet := false
 	for i := len(req.Messages) - 1; i >= 0; i-- {
-		z := alsZeile(req.Messages[i])
+		z, kurz := alsZeile(req.Messages[i]), lrKurz
+		if m := req.Messages[i]; m.Role == "user" && !gemeldet {
+			gemeldet, kurz = true, lrMeldung // darum geht es gerade
+		}
+		if len(zeilen) > 0 && platz-len(z) < lrReserve && len(z) > kurz {
+			z = strings.ToValidUTF8(z[:kurz], "") + " … (gekürzt, schon gelesen)"
+		}
 		if platz -= len(z) + 1; platz < 0 && len(zeilen) > 0 {
 			break
 		}

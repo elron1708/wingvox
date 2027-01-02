@@ -109,7 +109,7 @@ func TestStationFuerRaketenUndNachfrage(t *testing.T) {
 	karte := map[string]string{"map": `{"map":{"sectors":[{"id":1,"name":"Ostukar","jumps":0,"stations":[{"id":7,"name":"Ostukar Außenposten"}]},{"id":2,"name":"Varna","jumps":1,"stations":[{"id":8,"name":"Varna-Werft"}]}]}}`}
 	_, _, _, sag := flotteBei(t, karte)
 	for _, s := range []string{"wo kann ich in der nähe raketen kaufen", "ja welche station", "WELCHE?"} {
-		if got := sag(s); !strings.Contains(got, "Ostukar Außenposten, hier im Sektor") {
+		if got := sag(s); !strings.Contains(got, "Varna-Werft im Sektor Varna") {
 			t.Errorf("%s: %q", s, got)
 		}
 	}
@@ -204,6 +204,8 @@ func TestSinnregeln(t *testing.T) {
 		{"Autohändler 2 soll handeln", map[string]string{"32": "auto_trade"}, "32:auto_trade", false},
 		{"dann mach ihn leer und lass ihn weiterarbeiten", map[string]string{"21": "sell"}, "21:sell", true},
 		{"mach ihn leer und lass ihn weiterarbeiten", map[string]string{"11": "continue", "21": "sell", "32": "auto_trade"}, "21:sell", true},
+		{"dann mach ihn leer und lass ihn weiterarbeiten", map[string]string{"21": "auto_trade"}, "21:auto_mine", false},
+		{"der Miner soll ab jetzt handeln", map[string]string{"21": "auto_trade"}, "21:auto_trade", false},
 		{"gut, Falke, hol ihn dir", map[string]string{"11": "collect"}, "11:attack", false},
 		{"Falke, hol die Kiste da", map[string]string{"11": "collect"}, "11:collect", false},
 		{"nee lass, komm zurück zu mir", map[string]string{"11": "follow", "21": "follow", "32": "follow"}, "11:follow", false},

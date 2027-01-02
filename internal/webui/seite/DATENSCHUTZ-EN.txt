@@ -22,8 +22,9 @@ AI ON YOUR OWN PC
 Your conversations with the helper and companions stay on the PC. This does not apply to the storyteller (“Bring the storyteller”): if it is turned on and has access, your conversations with the characters of the game and game data go to the service you chose on the internet, even if your crew thinks on your PC. If you do not want that, turn it off under Crew. If you chose the large model on your PC for the storyteller, these conversations stay there too. Wingvox also needs the internet to download Ollama and the models. Exception: if you have set up another service on the internet besides the access for the storyteller, it can take over when the AI on your PC takes too long.
 
 WHAT ELSE WINGVOX CONNECTS TO
-- GitHub: at startup to look for a new version, and to download updates and Ollama. You can switch off the download of new versions under Settings with “Update automatically”.
-- Hugging Face: only when you download a model for your PC.
+- GitHub: at startup to look for a new version, and to download updates. Ollama is stored there too, and so is the extra program llama.cpp for Qwen4, which Wingvox only downloads after you confirm it. You can switch off the download of new versions under Settings with “Update automatically”.
+- Hugging Face: only when you download a model for your PC and confirm it.
+- ollama.com: only when you agree to download Ollama.
 Both see your IP address. They receive no conversations or game data.
 
 WHAT IS STORED ON YOUR PC

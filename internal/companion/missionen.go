@@ -177,6 +177,8 @@ func (b *missionsbuch) nimmAuf(ev map[string]any, id, titel string) {
 	b.laufend = append(b.laufend, spielauftrag{id, titel, textFeld(wer, "title")})
 }
 
+var reVorbei = regexp.MustCompile(`(?i)complet|fail|given up|over|expired|cancel`)
+
 // liesAuftraege liest die Antwort auf see missions: Auftraege, die schon vor
 // dem Verbinden liefen.
 func (b *missionsbuch) liesAuftraege(v any) {
@@ -186,6 +188,9 @@ func (b *missionsbuch) liesAuftraege(v any) {
 			b.liesAuftraege(el)
 		}
 	case map[string]any:
+		if ist := textFeld(x, "is"); x["board"] != nil || reVorbei.MatchString(ist) {
+			return // haengt nur am Brett, oder ist laengst vorbei
+		}
 		id := x["mission"]
 		if id == nil {
 			id = x["id"]
@@ -201,7 +206,7 @@ func (b *missionsbuch) liesAuftraege(v any) {
 		}
 		for k, el := range x {
 			switch k {
-			case "over", "ended", "done", "failed", "offers", "yours", "story":
+			case "over", "ended", "done", "failed", "offers", "offered_on_boards", "yours", "story":
 			default:
 				b.liesAuftraege(el)
 			}
@@ -235,10 +240,24 @@ func (c *Controller) siehNach(ctx context.Context, tools []mcp.Tool) {
 
 // missionsLage steht bei jedem Ereignis: Das Spiel sagt dem Storyteller „none“,
 // auch wenn der Spieler gerade einen Auftrag vom Missionsbrett fliegt.
+// Seit dem Spielupdate vom 31.12. steht vor jeder Szene der Plan der ganzen
+// Geschichte. Ohne ihn lehnte das Spiel alles ab, und Modelle ueber LiteRouter
+// sahen sich endlos um, statt ihn zu schreiben (Meldung 26 auf GitHub).
+func planFehlt(raw string) bool {
+	return strings.Contains(raw, "the plan comes first") || strings.Contains(raw, "write the plan (plan)")
+}
+
+func (c *Controller) planHinweis() string {
+	return c.t("Hinweis von Wingvox: Es fehlt der Plan der Geschichte. Schreib ihn jetzt als Erstes, mit act und einer einzigen Aktion: {\"do\":\"plan\", question, truth, cast [3 bis 5 Personen mit key, name, title, faction, female, age, nature, wants, hides, turns], chapters [3 bis 4 mit title, aim, turn, choice], endings}. Für Personen, die es schon gibt, nimm ihren key aus see faces. Alles andere kommt danach.")
+}
+
 func (c *Controller) missionsLage(ereignis string) string {
 	b, text := &c.erz.missionen, ""
+	if planFehlt(ereignis) {
+		text = "\n" + c.planHinweis()
+	}
 	if b.nachtrag != "" {
-		text, b.nachtrag = "\n"+c.t("Hinweis von Wingvox: %s", b.nachtrag), ""
+		text, b.nachtrag = text+"\n"+c.t("Hinweis von Wingvox: %s", b.nachtrag), ""
 	}
 	if len(b.laufend) > 0 {
 		var titel []string
@@ -541,6 +560,12 @@ func (c *Controller) richteRegie(ctx context.Context, tools []mcp.Tool, args map
 				}
 			}
 		}
+		if a["do"] == nil && a["goto"] != nil {
+			a["do"] = "goto" // {"goto":{"sector":8}} wie ein Schritt geschrieben
+		}
+		if wahl, ok := a["choices"].([]any); ok && len(wahl) > 4 {
+			a["choices"] = wahl[:4] // mehr lehnt das Spiel ab
+		}
 		entschachtele(a)
 		if time.Now().Before(b.anrufAb) {
 			a = c.alsNachricht(a)
@@ -660,6 +685,9 @@ func (c *Controller) anredeRichten(a map[string]any) {
 }
 
 func (c *Controller) missionsHinweis(ergebnis string) (text string) {
+	if planFehlt(ergebnis) {
+		text += "\n" + c.planHinweis()
+	}
 	if m := reAnrufpause.FindStringSubmatch(ergebnis); m != nil {
 		sek, _ := strconv.Atoi(m[1])
 		c.erz.missionen.anrufAb = time.Now().Add(time.Duration(sek) * time.Second)

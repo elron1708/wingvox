@@ -61,6 +61,7 @@ type neuigkeit struct {
 	text   string
 	gefahr bool
 	seit   time.Time
+	gesagt string // in eigenen Worten, damit ein verschobener Satz nicht neu entsteht
 }
 
 // neuigkeitGilt: So lange darf eine Neuigkeit auf eine Sprechpause warten.
@@ -125,10 +126,18 @@ func (c *Controller) aenderung(ev map[string]any, neu func(string) bool, jetzt t
 			if schritt == "" || !neu("schritt"+m[2]+reSchrittZahl.ReplaceAllString(schritt, "")) {
 				continue // nur die Entfernung oder der Zaehler hat sich geaendert
 			}
+			if !c.offen.gefahr {
+				c.offen = neuigkeit{} // „Hier liegt dein Ziel“ gilt dann nicht mehr
+			}
+			schritt = reSchrittNr.ReplaceAllString(schritt, "")
 			if m[1] != "" {
+				if c.crew != nil && c.crew.kurzVorher(crewAngenommen+m[3], neuigkeitGilt, jetzt) {
+					text = "" // das hat ihm die Figur gerade selbst erzaehlt
+					continue
+				}
 				text = c.t("Neuer Auftrag: „%s“. Als Nächstes: %s.", KuerzeText(m[3], titelLang), KuerzeText(schritt, titelLang)) + c.eskorteDabei(m[4]) + c.zeitDafuer(ev, m[2], jetzt)
 			} else {
-				text = c.t("Nächster Schritt für „%s“: %s.", KuerzeText(m[3], titelLang), KuerzeText(schritt, titelLang)) + c.eskorteDabei(m[4])
+				text = c.t("Als Nächstes: %s.", KuerzeText(schritt, titelLang)) + c.eskorteDabei(m[4])
 			}
 			continue
 		}
@@ -149,6 +158,10 @@ func (c *Controller) aenderung(ev map[string]any, neu func(string) bool, jetzt t
 				return c.t(feindeNah[jetztWert]), true
 			}
 			if jetztWert == "none" {
+				c.feindeWeg.Add(1)
+				if c.offen.gefahr {
+					c.offen = neuigkeit{}
+				}
 				text = c.t("Die Luft ist rein, keine Feinde mehr in deiner Nähe.")
 			}
 		case was == "the player's hull is":
@@ -163,8 +176,8 @@ func (c *Controller) aenderung(ev map[string]any, neu func(string) bool, jetzt t
 			for _, a := range alsListe(ev["missions"]) {
 				auftrag, _ := a.(map[string]any)
 				wo, _ := auftrag["where"].(map[string]any)
-				if textFeld(wo, "sector_name") == jetztWert && textFeld(wo, "name") != "" && neu("ziel"+fmt.Sprint(auftrag["id"])+jetztWert) {
-					text = c.t("Hier in %s liegt dein Ziel für „%s“: %s.", jetztWert, KuerzeText(textFeld(auftrag, "title"), titelLang), textFeld(wo, "name"))
+				if textFeld(wo, "sector_name") == jetztWert && textFeld(wo, "name") != "" && textFeld(wo, "name") != jetztWert && neu("ziel"+fmt.Sprint(auftrag["id"])+jetztWert) {
+					text = c.t("Hier in %s liegt dein Ziel: %s.", jetztWert, textFeld(wo, "name"))
 				}
 			}
 		}
@@ -268,6 +281,88 @@ func (c *Controller) beobachtung(ereignisse []map[string]any, jetzt time.Time) s
 	return ""
 }
 
+// kuemmertSich: Mit BRAIN soll ein Begleiter nach seinen Schiffen sehen, ohne dass
+// man ihn bittet. Volle Schiffe verkaufen und arbeiten weiter, Haendler und
+// Bergleute ohne Arbeit legen wieder los. Was der Spieler anhielt, bleibt stehen.
+func (c *Controller) kuemmertSich(ctx context.Context, tools []mcp.Tool, jetzt time.Time) string {
+	if !c.hatBrain || c.nurAufAnfrage {
+		return ""
+	}
+	for _, s := range nachKennung(c.buch.mitKennung()) {
+		tut := textFeld(s, "doing")
+		voll := reVoll.MatchString(tut)
+		frei := reArbeitslos.MatchString(tut) && arbeitAus(textFeld(s, "order")) == "" && !reVerkaufLaeuft.MatchString(textFeld(s, "order"))
+		if !voll && !frei {
+			delete(c.erwaehnt, "sorge"+fmt.Sprint(s["id"])) // beim naechsten vollen Frachtraum wieder
+		}
+		if c.istEigenes(s) || s["stopped"] == true || !voll && !frei || c.buch.gewohnteArbeit(s) == "continue" || !c.neuFuerIhn("sorge"+fmt.Sprint(s["id"]), jetzt) {
+			continue
+		}
+		gut, _, ok := c.gibBefehle(ctx, tools, "", anDieArbeit, "", []map[string]any{s})
+		if !ok || len(gut) == 0 || voll && !strings.Contains(gut[0], "(") {
+			continue // kein Kaeufer: dann sagt er, dass es voll ist
+		}
+		c.neuFuerIhn("voll"+fmt.Sprint(s["id"]), jetzt)
+		c.neuFuerIhn("frei"+fmt.Sprint(s["id"]), jetzt)
+		if voll {
+			_, was, _ := strings.Cut(gut[0], "(")
+			return c.t("%s war voll: %s. Danach geht die Arbeit weiter.", s["name"], strings.TrimSuffix(was, ")"))
+		}
+		return c.t("%s hatte nichts zu tun und ist wieder an der Arbeit.", gut[0])
+	}
+	if text := c.pflegtSchiffe(ctx, tools, jetzt); text != "" {
+		return text
+	}
+	return c.pflegtFraktion(ctx, tools, jetzt)
+}
+
+var reInPflege = regexp.MustCompile(`(?i)repar|nachlad|munition|rearm|rückzug|zieht sich zurück|retreat`)
+
+// pflegtSchiffe laesst Beschaedigte reparieren und leere Werfer nachladen, solange
+// beim Spieler Ruhe ist. Immer nur eines, damit er nicht allein dasteht. Was es
+// kosten darf, begrenzt das Spiel mit dem Rahmen, den der Spieler einstellt.
+func (c *Controller) pflegtSchiffe(ctx context.Context, tools []mcp.Tool, jetzt time.Time) string {
+	if c.buch.spieler == nil || c.buch.feinde > 0 || jetzt.Sub(c.kampf.zuletzt) < kampfPause || !kannDanach(tools) {
+		return ""
+	}
+	schiffe := nachKennung(c.buch.mitKennung())
+	for _, s := range schiffe {
+		if reInPflege.MatchString(textFeld(s, "order") + " " + textFeld(s, "doing")) {
+			return ""
+		}
+	}
+	for _, s := range schiffe {
+		id := nummer(s["id"])
+		befehl, text := "", ""
+		huelle, hatHuelle := s["hull"].(float64)
+		raketen, hatWerfer := s["missiles"].(float64)
+		switch {
+		case hatHuelle && huelle > 0 && huelle < huellePflege:
+			befehl, text = "repair", "%s ist beschädigt und fliegt zur Reparatur."
+		case hatWerfer && raketen == 0:
+			befehl, text = "rearm", "%s hat keine Raketen mehr und fliegt nachladen."
+		}
+		if befehl == "" || c.istEigenes(s) || s["stopped"] == true || c.rueckkehrer[id] != nil || c.fliegtAuftrag(id) || reImKampf.MatchString(textFeld(s, "order")+" "+textFeld(s, "doing")) || !c.neuFuerIhn("pflege"+befehl+id, jetzt) {
+			continue
+		}
+		vorher := textFeld(s, "order")
+		if grund := c.eigenerBefehl(ctx, tools, map[string]any{"order": befehl, "ship": s["id"]}); grund != "" {
+			c.protokoll("info", c.t("%v: Nachladen oder Reparieren geht gerade nicht: %s", s["name"], grund))
+			continue
+		}
+		danach := c.alteArbeit(s, vorher)
+		danach["after"] = true
+		if grund := c.eigenerBefehl(ctx, tools, danach); grund != "" {
+			c.protokoll("info", c.t("%v macht danach nicht von selbst weiter: %s", s["name"], grund))
+		}
+		return c.t(text, s["name"])
+	}
+	return ""
+}
+
+// huellePflege: Unter dieser Huelle geht ein Schiff in die Werft, wenn Ruhe ist.
+const huellePflege = 60
+
 // meldeBeobachtung sagt von allein hoechstens eine Tatsache. true heisst: Das
 // Ereignis war Alltag und ist damit erledigt. Wie schnell Saetze aufeinander
 // folgen duerfen, entscheidet das Spiel: Lehnt es einen ab, wartet er.
@@ -281,8 +376,11 @@ func (c *Controller) meldeBeobachtung(ctx context.Context, tools []mcp.Tool, raw
 	}
 	for _, ev := range ereignisse {
 		if text, gefahr := c.aenderung(ev, func(s string) bool { return c.neuFuerIhn(s, jetzt) }, jetzt); c.erzaehlIchs(text, jetzt) && text != "" {
-			c.offen = neuigkeit{text, gefahr, jetzt}
+			c.offen = neuigkeit{text: text, gefahr: gefahr, seit: jetzt}
 		}
+	}
+	if text := c.kuemmertSich(ctx, tools, jetzt); text != "" {
+		c.offen = neuigkeit{text: text, seit: jetzt}
 	}
 	if c.offen.text == "" || jetzt.Sub(c.offen.seit) > neuigkeitGilt {
 		c.offen = neuigkeit{text: c.beobachtung(ereignisse, jetzt), seit: jetzt}
@@ -301,7 +399,11 @@ func (c *Controller) meldeBeobachtung(ctx context.Context, tools []mcp.Tool, raw
 	if n.gefahr {
 		c.melde(ctx, tools, n.text)
 	} else {
-		c.sprich(ctx, tools, n.text)
+		if n.gesagt == "" {
+			n.gesagt = c.eigeneWorte(ctx, n.text)
+			c.offen.gesagt = n.gesagt
+		}
+		c.sprich(ctx, tools, n.gesagt)
 	}
 	if c.spielFehler == "" {
 		c.offen = neuigkeit{}

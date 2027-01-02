@@ -43,7 +43,7 @@ go run ./tools/checkpe -exe dist/Wingvox.exe
 sha256sum dist/Wingvox.exe
 ```
 
-Eine **Testversion** schreibt zusätzlich mit, was zwischen Spiel und Wingvox sowie zwischen Wingvox und der KI hin und her geht (`spielmitschnitt.txt` neben `config.json`). Bei jedem Start und nach 20 MB wird die Datei zu `spielmitschnitt-DATUM.txt`, die letzten 30 bleiben liegen. Alle 5 Sekunden kommt eine Zeile `system` dazu: Prozessor, Arbeitsspeicher und Grafikkarte, getrennt nach Spiel, KI und Wingvox (`internal/systemwerte`). Dafür kommt `-X main.mitschneiden=test7` in die `-ldflags`; der Name steht dann im Fenster. Die Datei bleibt auf dem PC, verschickt wird nichts. Veröffentlichte Versionen werden ohne diese Angabe gebaut und schreiben keinen Mitschnitt.
+Eine **Testversion** schreibt zusätzlich mit, was zwischen Spiel und Wingvox sowie zwischen Wingvox und der KI hin und her geht (`spielmitschnitt.txt` neben `config.json`). Bei jedem Start und nach 20 MB wird die Datei zu `spielmitschnitt-DATUM.txt`, die letzten 30 bleiben liegen. Alle 5 Sekunden kommt eine Zeile `system` dazu: Prozessor, Arbeitsspeicher und Grafikkarte, getrennt nach Spiel, KI und Wingvox, dazu unter `bilder` die Bilder pro Sekunde des Spiels, das längste Standbild und die Ruckler über 50 ms mit Uhrzeit (`internal/systemwerte`). Dafür kommt `-X main.mitschneiden=test7` in die `-ldflags`; der Name steht dann im Fenster. Die Datei bleibt auf dem PC, verschickt wird nichts. Veröffentlichte Versionen werden ohne diese Angabe gebaut und schreiben keinen Mitschnitt.
 
 Für die Diagnose kann zuerst ein Konsolen-Build ohne `-H=windowsgui` gebaut werden:
 

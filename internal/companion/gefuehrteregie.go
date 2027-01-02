@@ -21,21 +21,24 @@ import (
 // selbst, und das Modell schreibt nur, wie die Figur davon erzaehlt.
 
 type gefuehrteRegie struct {
-	benutzt  []string // Nachrichten, aus denen schon ein Auftrag wurde
-	ziele    []string // die letzten Ziele, damit es nicht zweimal dorthin geht
-	runde    int
-	letzte   string // erkundung, bote oder jagd: die Art des letzten Auftrags
-	dank     int
-	wuerfel  *int   // damit nicht jede Sitzung mit denselben Worten beginnt
-	geber    string // wer den laufenden Auftrag gab
-	worum    string // was zu tun ist, in einem Satz
-	hilfeAb  time.Time
-	hilfeNr  int
-	hilfeDa  bool // die zugesagten Schiffe sind im Spiel
-	maschine map[string]string
-	faden    *faden
-	imFaden  bool     // der laufende Auftrag gehoert zur Geschichte
-	reden    []string // die letzten Funksprueche zu Auftraegen
+	anfang  string   // die Lage beim Verbinden, siehe momentAus
+	benutzt []string // Nachrichten, aus denen schon ein Auftrag wurde
+	ziele   []string // die letzten Ziele, damit es nicht zweimal dorthin geht
+	runde   int
+	letzte  string // erkundung, bote oder jagd: die Art des letzten Auftrags
+	// der letzte angenommene Auftrag war ein Kampf. Ein abgelaufenes Angebot zaehlt nicht.
+	gekaempft bool
+	dank      int
+	wuerfel   *int   // damit nicht jede Sitzung mit denselben Worten beginnt
+	geber     string // wer den laufenden Auftrag gab
+	worum     string // was zu tun ist, in einem Satz
+	hilfeAb   time.Time
+	hilfeNr   int
+	hilfeDa   bool // die zugesagten Schiffe sind im Spiel
+	maschine  map[string]string
+	faden     *faden
+	imFaden   bool     // der laufende Auftrag gehoert zur Geschichte
+	reden     []string // die letzten Funksprueche zu Auftraegen
 }
 
 // laune waehlt reihum aus n, der Anfang ist jede Sitzung ein anderer.
@@ -45,6 +48,19 @@ func (r *gefuehrteRegie) laune(i, n int) int {
 		r.wuerfel = &w
 	}
 	return (i + *r.wuerfel) % n
+}
+
+// momentAus macht aus der Antwort auf take_pilot ein Ereignis ohne Anlass. Am Dock
+// schickt das Spiel sonst minutenlang nichts: In Dans Runde vom 2.1.2027 kam der
+// erste Auftrag erst nach viereinhalb Minuten, obwohl das Spiel ihn gleich verlangte.
+func momentAus(antwort string) string {
+	var doc struct {
+		Moment map[string]any `json:"moment"`
+	}
+	if json.Unmarshal([]byte(strings.TrimSpace(antwort)), &doc) != nil || doc.Moment == nil {
+		return ""
+	}
+	return alsJSON(map[string]any{"ok": true, "events": []any{}, "moment": doc.Moment})
 }
 
 const hilfePause = 15 * time.Minute
@@ -68,7 +84,9 @@ type auftragsplan struct {
 	ziel     sektor
 	titel    string // kleine Modelle reihen hier nur Stichwoerter auf
 	anlass   string // wahr, aus dem Spiel
+	wozu     string // was sich dadurch aendert
 	tun      string // was der Spieler tun soll, als Nebensatz mit „zu“
+	bitte    string // davon nur der Anfang, den Rest zeigt der Auftrag
 	schritte []any
 	lohn     float64
 	art      string // jagd, bote, erkundung
@@ -81,6 +99,7 @@ type auftragsplan struct {
 
 var (
 	reKartensektor = regexp.MustCompile(`^(\d+)\s+(.+?)\s+\((.+), (\d+) jumps?\)`)
+	reJaegerbau    = regexp.MustCompile(`(?i)jäger|fighter`)
 	reRumpfzeile   = regexp.MustCompile(`^(\w+):.*\bcrew (\d+), (\d+) Cr`)
 	// Zu gross fuer einen einzelnen Piloten, oder schon vorbei.
 	reNichtJagen = regexp.MustCompile(`(?i)zerstört|destroyed|erobert|conquer|captured|verloren|\blost\b|GROSSE|great rift|nest\b|hive\b|großkampf|capital ship|kriegshalle|war hall|schmiede|forge\b|erwartet|expected|eröffnet|opened in`)
@@ -207,7 +226,7 @@ func (c *Controller) bietePlanAn(ctx context.Context, tools []mcp.Tool, f *figur
 	r.ziele = r.ziele[max(0, len(r.ziele)-3):]
 	r.benutzt = append(append(r.benutzt, plan.quelle...), plan.anlass)
 	r.runde++
-	r.letzte = plan.art
+	r.letzte, r.gekaempft = plan.art, false
 	return true
 }
 
@@ -518,7 +537,8 @@ func (c *Controller) jaeger(ctx context.Context, tools []mcp.Tool, seite string)
 		if m == nil {
 			continue
 		}
-		if leute, _ := strconv.Atoi(m[2]); leute < 1 || leute > 2 {
+		// Axiom und Rift Brood fliegen ohne Besatzung, darum zaehlt zuerst die Bauart.
+		if leute, _ := strconv.Atoi(m[2]); leute > 2 || leute < 1 && !reJaegerbau.MatchString(fmt.Sprint(z)) {
 			continue // Drohnen und grosse Schiffe
 		}
 		preis, _ := strconv.Atoi(m[3])
@@ -548,7 +568,7 @@ var (
 		"Sie sagt es knapp, wie eine Meldung im Einsatz.",
 		"Sie gibt zu, dass ihr das keine Ruhe lässt.",
 		"Sie fragt offen, ob gerade Zeit dafür ist.",
-		"Sie sagt, dass sie dafür sonst niemanden hat.",
+		"Sie sagt, dass sie auf seine Hilfe zählt.",
 	}
 	ahnungen = []string{
 		"Sie glaubt, dass mehr dahintersteckt.",
@@ -581,11 +601,18 @@ func (c *Controller) auftragsWorte(ctx context.Context, f *figur, p *auftragspla
 		}
 	}
 	frage += c.t("Was gerade geschieht: %s", p.anlass) + "\n"
+	if p.wozu != "" {
+		frage += c.t("Darum hilft es: %s", p.wozu) + "\n"
+	}
 	if p.schluss {
 		frage += c.t("Es ist der letzte Auftrag dieser Geschichte, das weiß die Figur.") + "\n"
 	}
-	frage += c.t("Aufgabe: Schreib zwei ganze Sätze, in denen die Figur %s erzählt, was gerade geschieht, und darum bittet, %s. Nenne den Sektor %s beim Namen. %s Keine anderen Orte, keine Zahlen, keine Bezahlung.", name, p.tun, p.ziel.name, c.t(bittLaunen[r.laune(r.runde, len(bittLaunen))]))
-	tatsachen := p.anlass + " " + p.tun + " " + strings.Join(append([]string{p.ziel.name}, r.bisher()...), " ")
+	bitte := p.tun
+	if p.bitte != "" {
+		bitte = p.bitte
+	}
+	frage += c.t("Aufgabe: Schreib zwei kurze Sätze, zusammen höchstens 30 Wörter. Im ersten erzählt die Figur %s, was gerade geschieht, im zweiten bittet sie darum, %s. Nenne den Sektor %s beim Namen. %s Keine anderen Orte, keine Zahlen, keine Bezahlung.", name, bitte, p.ziel.name, c.t(bittLaunen[r.laune(r.runde, len(bittLaunen))]))
+	tatsachen := p.anlass + " " + p.wozu + " " + p.tun + " " + strings.Join(append([]string{p.ziel.name}, r.bisher()...), " ")
 	rede := c.frischeRede(ctx, "auftragsworte", frage, tatsachen, func(rede string) string { return c.pruefeRede(f, p, tatsachen, rede) })
 	if rede != "" {
 		return rede
@@ -600,28 +627,34 @@ func (r *gefuehrteRegie) bisher() []string {
 	return r.faden.bisher
 }
 
-// frischeRede fragt bis zu dreimal. Falsches gilt nie, eine abgenutzte Wendung nur,
-// wenn dem Modell nichts Besseres einfaellt.
+// frischeRede fragt bis zu dreimal. Falsches gilt nie. Eine abgenutzte Wendung kostet
+// hoechstens einen neuen Versuch: In Dans Runde vom 2.1.2027 wurden zwei von drei
+// Entwuerfen verworfen, das waren 20 Sekunden, in denen die Crew warten musste.
 func (c *Controller) frischeRede(ctx context.Context, zweck, frage, tatsachen string, pruefe func(string) string) string {
 	hinweis, notfalls := "", ""
-	for range 3 {
+	for versuch := range 3 {
+		beginn := time.Now()
 		m := argumentAlsMap(c.kurzeAnfrage(ctx, zweck, c.systemPromptFigur(), frage+hinweis, redeForm, 180))
 		rede := reInSektor.ReplaceAllString(figurenSatz(textFeld(m, "rede")), "im Sektor")
 		problem := pruefe(rede)
 		if problem == "" {
 			alt := c.erz.regie.abgenutzt(rede, tatsachen)
-			if alt == "" {
+			if alt == "" || notfalls != "" {
 				return rede
 			}
-			if notfalls == "" {
-				notfalls = rede
-			}
+			notfalls = rede
 			problem = c.t("Die Worte „%s“ hat sie zuletzt schon benutzt. Sag es anders.", alt)
+		} else if notfalls != "" {
+			return notfalls
 		}
+		c.notiere("storyteller", map[string]any{"was": zweck, "versuch": versuch + 1, "entwurf": rede, "verworfen": problem, "ms": time.Since(beginn).Milliseconds()})
 		hinweis = "\n" + c.t("Verbessere: %s", problem)
 	}
 	return notfalls
 }
+
+// reSiezt: Mitten im Satz gross geschrieben, also nicht „sie“ oder ein Satzanfang.
+var reSiezt = regexp.MustCompile(`[\p{Ll},] (?:Sie|Ihnen|Ihr(?:e[nmrs]?)?)\b`)
 
 func (c *Controller) pruefeRede(f *figur, p *auftragsplan, tatsachen, rede string) string {
 	for _, o := range []string{p.ziel.name, p.station} {
@@ -637,12 +670,14 @@ func (c *Controller) pruefeRede(f *figur, p *auftragsplan, tatsachen, rede strin
 		return c.t("Höchstens zwei kurze Sätze.")
 	case !strings.Contains(strings.ToLower(rede), strings.ToLower(p.ziel.name)):
 		return c.t("Der Sektor %s fehlt.", p.ziel.name)
-	case p.station != "" && !strings.Contains(strings.ToLower(rede), strings.ToLower(p.station)):
+	case p.station != "" && (p.bitte == "" || strings.Contains(p.bitte, p.station)) && !strings.Contains(strings.ToLower(rede), strings.ToLower(p.station)):
 		return c.t("Die Station %s fehlt, dort soll der Spieler andocken.", p.station)
 	case reHonorar.MatchString(rede):
 		return c.t("Sprich nicht über Bezahlung.")
 	case reHilfeVersprochen.MatchString(rede):
 		return c.t("Die Figur kann keine Schiffe schicken.")
+	case strings.HasPrefix(strings.ToLower(c.spielerSprache()), "german") && reSiezt.MatchString(rede):
+		return "Die Figur sagt du, nicht Sie."
 	case anredeAnSichSelbst(rede, f):
 		return c.t("Die Figur spricht zum Spieler, nicht zu sich selbst.")
 	case f.hatGesagt(rede):

@@ -66,8 +66,12 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 			{Gut: true, Text: "Kostenlos, du brauchst kein Abo. Heute benutzt: 15 von etwa 50 Gratis-Anfragen."}}}, nil
 	case "kitest":
 		return "Qwen3 4B: 29 von 31 richtig (erfundenes Beispiel)", nil
+	case "modelleGeladen":
+		return []webui.GeladenesModell{{ID: "a", Name: "Nemotron 3.5 Bolt E4B", Groesse: "6,2 GB", Benutzt: true}, {ID: "mein-modell:12b", Name: "mein-modell:12b", Groesse: "7,9 GB"}}, nil
+	case "modellLoeschen":
+		return "Modell gelöscht, 7,9 GB sind frei.", nil
 	case "neuerungen":
-		return []webui.Neuerung{{Version: "1.5.31", Punkte: []webui.NeuerungPunkt{
+		return []webui.Neuerung{{Version: "1.5.32", Punkte: []webui.NeuerungPunkt{
 			{Titel: "Lokale KI erinnert sich", Text: "Erzählst du der Crew etwas, weiß sie es auch nach einem Neustart noch."},
 			{Titel: "Token sparen vergisst weniger", Text: "Dein Gespräch bleibt länger im Gedächtnis."}}},
 			{Version: "1.5.10", Punkte: []webui.NeuerungPunkt{{Titel: "Beispiel", Text: "Ein Punkt aus der Version davor."}}}}, nil
@@ -88,6 +92,9 @@ func (d *demo) Aktion(name string, daten json.RawMessage) (any, error) {
 	case "probefunk":
 		d.s.Protokoll = append(d.s.Protokoll, webui.Zeile{Zeit: "20:20:00", Art: "probe", Pilot: "Nova", Text: "Nova hier. Ich fliege die Magpie und halte dir den Rücken frei."})
 	case "lokal":
+		if !strings.Contains(string(daten), `"bestaetigt":true`) {
+			return webui.Ladefrage{Laden: []webui.Ladeteil{{Was: "Ollama", Quelle: "ollama.com", Groesse: "1,7 GB"}, {Was: "Qwen4 35B", Quelle: "huggingface.co", Groesse: "23,9 GB"}}}, nil
+		}
 		d.s.LokalLaeuft, d.s.LokalProzent, d.s.LokalText = true, 42, "Qwen3 4B wird geladen: 1,0 von 2,5 GB"
 	default:
 		return nil, fmt.Errorf("In der Vorschau passiert bei %q nichts.", name)
@@ -110,12 +117,13 @@ func main() {
 	aus := flag.Bool("aus", false, "eingerichtet, das Spiel ist aus")
 	flag.Parse()
 	emp := lokal.EmpfehlungFuer(*gb, *gb > 0)
-	d := &demo{s: webui.Stand{Version: "Vorschau", Status: "getrennt", StatusText: "Drücke „Crew verbinden“, wenn dein Spielstand geladen ist.", PCGeprueft: true, PasstLokal: lokal.GrakaReicht(*gb, *gb > 0), Empfehlung: emp.Text(func(s string) string { return s })}}
+	d := &demo{s: webui.Stand{Version: "Vorschau", Status: "getrennt", StatusText: "Drücke „Crew verbinden“, wenn dein Spielstand geladen ist.", PCGeprueft: true, PasstLokal: lokal.GrakaReicht(*gb, *gb > 0), GrakaUnbekannt: *gb == 0, Empfehlung: emp.Text(func(s string) string { return s })}}
+	d.s.Einstellungen.ErzaehlerPCPasst = *gb >= 22
 	for _, p := range provider.Presets() {
 		a := webui.Anbieter{ID: p.ID, Name: p.Name, Kostenlos: p.Kostenlos, Kosten: p.KostenSatz, Anleitung: p.KontoHinweis, HatLink: p.KontoLink != ""}
 		if p.ID == "ollama" {
-			for i, m := range lokal.Auswahl(func(string) bool { return false }) {
-				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Groesse: strings.TrimSuffix(m.GroesseText, " (ungefähr)"), Hinweis: m.Beschreibung, Empfohlen: i == 0, Installiert: i == 0 && !*leer})
+			for _, m := range lokal.Auswahl(func(string) bool { return false }) {
+				a.Modelle = append(a.Modelle, webui.ModellWahl{ID: m.ID, Name: m.Anzeige + ", " + m.GroesseText, Groesse: strings.TrimSuffix(m.GroesseText, " (ungefähr)"), Hinweis: m.Beschreibung, Empfohlen: m.ID == emp.Modell.ID, Installiert: m.ID == emp.Modell.ID && !*leer})
 			}
 		}
 		if p.ID == "ollama" && !*leer {

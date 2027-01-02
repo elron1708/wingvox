@@ -627,7 +627,7 @@ func (c *Controller) systemPromptBuch() string {
 func (c *Controller) systemPromptFigur() string {
 	sprache, name := c.spielerSprache(), c.erz.nameDesSpielers()
 	if strings.HasPrefix(strings.ToLower(sprache), "german") {
-		sprache = "Deutsch. Die Figur duzt"
+		sprache = "Deutsch. Die Figur sagt immer du zu " + name + ", nie Sie"
 	}
 	return "Du schreibst die wörtliche Rede für einen spannenden Weltraumroman. " + name + " ist die Hauptfigur, die andere Figur spricht mit " + name + " über Funk.\n" +
 		"rede ist das, was die Figur sagt: ein bis zwei kurze, ganze, sprachlich richtige Sätze mit Satzzeichen, lebendig und so, wie Menschen wirklich reden. Sprache: " + sprache + ".\n" +
@@ -1075,6 +1075,9 @@ var (
 func figurenSatz(text string) string {
 	text = reSeufzer.ReplaceAllString(strings.TrimSpace(text), "")
 	text = saubererFunkspruch(reZeilenende.ReplaceAllString(reOhnePunkt.ReplaceAllString(strings.TrimSpace(text), "$1. "), " "), "", 300)
+	if r := []rune(text); len(r) > 2 && strings.ContainsRune("„“\"»", r[0]) && strings.ContainsRune("“”\"«", r[len(r)-1]) && !strings.ContainsAny(string(r[1:len(r)-1]), "„“”\"»«") {
+		text = strings.TrimSpace(string(r[1 : len(r)-1])) // das Modell zitierte sich selbst
+	}
 	saetze := inSaetze(text)
 	if n := len(saetze); n > 1 && reWeissNich.MatchString(strings.TrimSpace(saetze[n-1])) {
 		saetze = saetze[:n-1] // die Floskel haengt nur hinten dran

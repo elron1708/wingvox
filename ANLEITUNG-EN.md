@@ -2,14 +2,14 @@ Wingvox – Step by step
 
 **Quick start**
 
-1. **AI:** choose between “AI on this PC” (no account needed, see section 4) and “Service on the internet” (needs your own account, with the limits of the provider). Wingvox shows what your graphics card can handle, and the limit and rules of each service.
+1. **AI:** choose between “AI on this PC” (no account needed, see section 4) and “Service on the internet” (needs your own account, with the limits of the provider). Wingvox recommends one of the two to match your graphics card and tells you why. You can change it at any time under “AI”. It also shows what your graphics card can handle, and the limit and rules of each service.
 2. **Game:** click “Start game” or start Galaxy Unwritten through Steam as usual, then load your save. Wingvox notices by itself.
 3. **Companions:** invite one or more in the game under “AI companions”. Wingvox finds the names.
 4. **Take off:** click the button or wait 45 seconds. From then on Wingvox connects by itself whenever the game runs.
 
 If something does not work, click “Something not working?”.
 
-Who is Wingvox for? For players who can set up an AI service themselves. You decide which AI you use, Wingvox does not recommend any. The list only contains services where we found no rule against private use in a game (as of December 2026, no guarantee). You can enter anything else yourself at your own risk.
+Who is Wingvox for? For players who can set up an AI service themselves. You decide which AI you use, Wingvox only tells you whether your graphics card is enough for the AI on your PC, and recommends no particular service. The list only contains services where we found no rule against private use in a game (as of December 2026, no guarantee). You can enter anything else yourself at your own risk.
 
 Important: Wingvox is an unofficial hobby project and is not affiliated with the game developer or the AI providers. You use your own key and your own account at your own risk. All product, company and brand names mentioned belong to their respective owners and are used for description only.
 
@@ -78,6 +78,8 @@ On the processor an answer can take minutes. A service on the internet is the pl
 These models run crew and storyteller together. For longer stories there is a larger one for big cards, which then also does both. Download it under AI, “Storyteller” card, “Change”, at “Its own large model on your PC”:
 • 24 GB: Gemma 4 12B (about 7 GB).
 • From about 32 GB: Nemotron 3.5 Lightning 30B (about 19 GB).
+
+Qwen4 35B (about 24 GB, best with 32 GB of RAM or more) can be downloaded under “For advanced users”. It understands you best and decides for itself. The parts it needs often stay on the graphics card, the rest in RAM. When connecting, Wingvox measures the free space and adjusts the model to it, so start the game and load your save first. The first answer after connecting takes longer because the AI is reading in, on weaker PCs even a few minutes. After that it is usually faster. On weaker PCs later answers also take longer. On AMD cards it runs through Vulkan and is slower; this has not been checked on a real AMD card yet. If only little RAM is free alongside the game, Qwen4 reads part of the model from the SSD. This needs an extra program (llama.cpp, about 0.4 GB, NVIDIA cards only). Wingvox tells you and only downloads it if you agree. If there is not enough RAM even for that, Nemotron takes over for that session.
 Both have not been tested on real graphics cards of this size yet (as of 1 January 2027).
 Find the best model: under AI, “Advanced”, the button “Find the best model” gives every downloaded model the same 15 radio tasks, measures accuracy and speed on your PC and selects the best one.
 

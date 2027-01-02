@@ -102,7 +102,7 @@ func (c *Controller) funke(ctx context.Context, tools []mcp.Tool, ereignis strin
 		c.erz.ziel, c.erz.zusatz, c.erz.schiffskurs, c.erz.imGefecht = "", nil, nil, false
 	}()
 	for offen := ereignis; offen != ""; offen = c.erz.danach {
-		if err := c.erzaehleSzene(ctx, tools, nil, offen); err != nil || ctx.Err() != nil || c.getrennt {
+		if err := c.erzaehleSzene(ctx, tools, nil, offen); err != nil || ctx.Err() != nil || c.getrennt.Load() {
 			return err
 		}
 		if f := c.erz.figuren[c.erz.ziel]; f != nil && len(f.gesagt) > 0 {

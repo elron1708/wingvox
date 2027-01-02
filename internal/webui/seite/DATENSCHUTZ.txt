@@ -22,8 +22,9 @@ KI AUF DEINEM EIGENEN PC
 Deine Gespräche mit Helfer und Begleitern bleiben auf dem PC. Für den Storyteller („Storyteller mitnehmen“) gilt das nicht: Ist er eingeschaltet und hat er einen Zugang, gehen deine Gespräche mit den Figuren des Spiels und Spieldaten an den gewählten Dienst im Internet, auch wenn deine Crew auf deinem PC denkt. Willst du das nicht, schalte ihn unter Crew aus. Hast du für den Storyteller das große Modell auf deinem PC gewählt, bleiben auch diese Gespräche dort. Zum Herunterladen von Ollama und den Modellen braucht Wingvox ebenfalls das Internet. Ausnahme: Hast du außer dem Zugang für den Storyteller noch einen Dienst im Internet eingerichtet, kann er einspringen, wenn die KI auf deinem PC zu lange braucht.
 
 WOMIT SICH WINGVOX SONST VERBINDET
-- GitHub: beim Start, um nach einer neuen Version zu sehen, und zum Herunterladen von Updates und Ollama. Das Herunterladen neuer Versionen schaltest du unter Einstellungen mit „Automatisch aktualisieren“ ab.
-- Hugging Face: nur wenn du ein Modell für deinen PC herunterlädst.
+- GitHub: beim Start, um nach einer neuen Version zu sehen, und zum Herunterladen von Updates. Auch Ollama liegt dort und das Zusatzprogramm llama.cpp für Qwen4, das Wingvox nur nach deiner Bestätigung lädt. Das Herunterladen neuer Versionen schaltest du unter Einstellungen mit „Automatisch aktualisieren“ ab.
+- Hugging Face: nur wenn du ein Modell für deinen PC herunterlädst und das bestätigst.
+- ollama.com: nur wenn du dem Herunterladen von Ollama zustimmst.
 Beide sehen dabei deine IP-Adresse. Gespräche oder Spieldaten bekommen sie nicht.
 
 WAS AUF DEINEM PC GESPEICHERT WIRD

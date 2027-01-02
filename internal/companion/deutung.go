@@ -65,7 +65,7 @@ var befehlsSinn = []struct{ wort, de, en string }{
 	{"rearm", "Raketen und Munition nachladen", "reload missiles and ammunition"},
 	{"collect", "Container und Schrott einsammeln, die draußen im All treiben", "collect containers and scrap floating in space"},
 	{"buy", "Ware einkaufen", "buy goods"},
-	{"sell", "verkaufen, was das Schiff geladen hat, es zu Geld machen", "sell what the ship has on board, turn it into money"},
+	{"sell", "die Ladung verkaufen, loswerden, an den Mann bringen, zu Geld machen", "sell the cargo, get rid of it, turn it into money"},
 	{"take_mission", "einen Auftrag annehmen", "accept a mission"},
 	{"do_mission", "einen Auftrag des Spielers übernehmen, nur wenn er von einem Auftrag spricht", "take over a mission of the player, only if they speak of a mission"},
 	{"fit_module", "aufrüsten: ein Modul einbauen oder tauschen", "upgrade: fit or swap a module"},
@@ -175,7 +175,7 @@ func (c *Controller) befehlsarten(tools []mcp.Tool) []befehlsart {
 		gehabt[b.wort] = true
 	}
 	for _, a := range c.angebot {
-		if !gehabt[a.wort] {
+		if !gehabt[a.wort] && !istCeoBefehl(a.wort) {
 			if a.wort == c.lahmlegen {
 				a.sinn = c.lahmSinn()
 			}
@@ -287,6 +287,7 @@ var reFragtSinn = regexp.MustCompile(`(?i)\b(?:fragt|frage|wie ?viele?|wissen|as
 // Antwort, dann gilt der alte Weg.
 func (c *Controller) deute(ctx context.Context, tools []mcp.Tool) *deutung {
 	d := c.passeAn(c.deuteSatz(ctx, tools))
+	c.nurGemeldete(d, time.Now())
 	if d == nil || d.art != artBefehl {
 		if g := c.nurGeleit(tools); g != nil {
 			return g
@@ -430,6 +431,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 	if davor := c.davor(time.Now()); davor != "" {
 		text += c.t("Davor:") + " " + davor + "\n"
 	}
+	text += c.gemeldetText(time.Now())
 	text += c.lernHinweis(c.frage)
 	satz := "\n" + c.t("Der Spieler sagt: „%s“", KuerzeText(c.frage, 400))
 	ohneDavor := strings.Replace(text, c.t("Davor:")+" "+c.davor(time.Now())+"\n", "", 1) + satz
@@ -451,7 +453,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		roh.Orders = nil
 	}
-	if len(roh.Orders) == 0 && (c.klingtNachBefehl(roh.Art) || roh.Art == artPlausch && !istFrage(c.frage) && !nurVerbot(c.frage) && !reIchTue.MatchString(c.frage) && reSinnSoll.MatchString(roh.Sinn)) {
+	if len(roh.Orders) == 0 && (c.klingtNachBefehl(roh.Art) || roh.Art == artPlausch && !istFrage(c.frage) && !nurVerbot(c.frage) && !ichTue(c.frage) && reSinnSoll.MatchString(roh.Sinn)) {
 		// Kleine Modelle geben den Satz richtig wieder und lassen den Befehl weg.
 		if roh.Orders = c.fasseNach(ctx, arten, liste1, text); len(roh.Orders) > 0 {
 			roh.Art = artBefehl
@@ -462,8 +464,9 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		// davor lesen sie den Satz noch einmal.
 		roh.Orders = c.ohneFalschesHalten(roh.Orders, c.fasseNach(ctx, arten, liste1, ohneDavor))
 		if len(roh.Orders) == 0 {
+			war := roh.Art
 			roh.Art = artPlausch
-			if istFrage(c.frage) || c.kurzVorher("missions") {
+			if war == artFrage || istFrage(c.frage) || c.kurzVorher("missions") {
 				roh.Art = artFrage
 			}
 		}
@@ -516,7 +519,7 @@ func (c *Controller) deuteSatz(ctx context.Context, tools []mcp.Tool) *deutung {
 		}
 		return &deutung{sinn: d.sinn, art: artFrage, thema: thema}
 	}
-	if d.art == artBefehl && reIchTue.MatchString(c.frage) && !reAuchIhr.MatchString(c.frage) && !reUndIhr.MatchString(c.frage) && len(c.buch.beimNamen(c.frage)) == 0 {
+	if d.art == artBefehl && ichTue(c.frage) && !reAuchIhr.MatchString(c.frage) && !reUndIhr.MatchString(c.frage) && (!reIchTue.MatchString(c.frage) || len(c.buch.beimNamen(c.frage)) == 0) {
 		// „Ich fliege mal zur Station“: Er erzaehlt, was er selbst tut.
 		return &deutung{sinn: d.sinn, art: artPlausch, thema: d.thema}
 	}
@@ -684,7 +687,7 @@ func (c *Controller) klingtNachBefehl(art string) bool {
 	case artBefehl:
 		return true
 	case artPlausch:
-		return reAufforderung.MatchString(c.frage) || reUndIhr.MatchString(c.frage) || reBefehlswort.MatchString(c.frage) && !reIchTue.MatchString(c.frage)
+		return reAufforderung.MatchString(c.frage) || reUndIhr.MatchString(c.frage) || reBefehlswort.MatchString(c.frage) && !ichTue(c.frage)
 	}
 	return false
 }
@@ -851,8 +854,12 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return c.sprich(ctx, tools, text), true
 		}
 	}
-	if !hatSay || !hatOrder || c.mehrereFunksprueche(ereignis) || reBedingung.MatchString(c.frage) && !istFrage(c.frage) {
+	if !hatSay || !hatOrder || c.mehrereFunksprueche(ereignis) || reBedingung.MatchString(c.frage) && !istFrage(c.frage) && !ichTue(c.frage) {
 		return "", false
+	}
+	if text := c.ceoBestaetigt(ctx, tools, time.Now()); text != "" {
+		c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+		return c.sprich(ctx, tools, text), true
 	}
 	if text, gemeint := c.vergissGelerntes(); gemeint {
 		return c.sprich(ctx, tools, text), true
@@ -895,6 +902,16 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			return c.sprich(ctx, tools, c.berichtUeber(c.gefuehrteListe())), true
 		}
 	}
+	if text := c.ceoAuftrag(ctx, tools, time.Now()); text != "" {
+		c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+		return c.sprich(ctx, tools, text), true
+	}
+	if c.buch.ceo && reFraktionsfrage.MatchString(c.frage) && istFrage(c.frage) {
+		if text, _ := c.ausDemLagebild(ctx, tools, true); text != "" {
+			c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "other"}
+			return c.sprich(ctx, tools, text), true
+		}
+	}
 	for _, auskunft := range []func() string{
 		func() string { return c.stationsAuskunft(ctx, tools, time.Now()) },
 		func() string { return c.letzteAntwort(ctx, tools, time.Now()) },
@@ -917,7 +934,9 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 	} {
 		if text := auskunft(); text != "" {
 			c.deut = &deutung{sinn: c.frage, art: artFrage, thema: "game"}
-			return c.sprich(ctx, tools, text), true
+			text = c.sprich(ctx, tools, text)
+			c.zeigeWeg(ctx, tools, text)
+			return text, true
 		}
 	}
 	c.frage = ohneKorrekturwort(ganz)
@@ -1011,6 +1030,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 				if _, genannt := c.feind(ctx, tools, ereignis, a.was); genannt {
 					d.auftraege[i].befehl = "attack" // „schnapp dir den Reaver“ ist kein Ausflug
 				}
+			}
+		}
+		for _, a := range d.auftraege {
+			if a.befehl == "buy" && reMunition.MatchString(a.was) {
+				return c.sprich(ctx, tools, c.t("Raketen sind im Spiel keine Ware, darum kann kein Schiff sie holen. Jedes Schiff lädt sie selbst an einer Station nach.")+" "+c.raketenAuskunft(ctx, tools)), true
 			}
 		}
 		if text := c.klaereSchutz(ctx, tools, d); text != "" {
@@ -1125,12 +1149,16 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 		c.gelesen = nil
 		if text := c.fertigeAntwort(ctx, tools, c.themaZu(d.thema)); text != "" {
 			tatsachen = text
-			return c.sprich(ctx, tools, c.inSeinerArt(ctx, text)), true
+			text = c.sprich(ctx, tools, c.inSeinerArt(ctx, text))
+			if reStationGesucht.MatchString(c.frage) {
+				c.zeigeWeg(ctx, tools, text)
+			}
+			return text, true
 		}
 		if c.fuerLagebild(d.thema) {
 			if text, belegt := c.ausDemLagebild(ctx, tools, false); text != "" {
 				tatsachen = belegt
-				return c.sprich(ctx, tools, text), true
+				return c.sprich(ctx, tools, c.ganzeGruppe(text)), true
 			}
 		}
 		fakten := c.auskunftZuAllem(ctx, tools, d.thema)
@@ -1175,7 +1203,11 @@ func (c *Controller) beantworte(ctx context.Context, tools []mcp.Tool, ereignis 
 			}
 		}
 		tatsachen = belegt
-		return c.sprich(ctx, tools, text), true
+		text = c.sprich(ctx, tools, text)
+		if t := c.themaZu(d.thema); t == "game" || t == "screen" {
+			c.zeigeWeg(ctx, tools, text)
+		}
+		return text, true
 	}
 	if plauschAbsicht(c.frage) == plauschFrage && len(c.gefuehrteListe()) > 0 {
 		// Auch beim Plaudern erfindet er sonst, was im Spiel los ist.
@@ -1222,6 +1254,21 @@ var (
 )
 
 const plauschFrage = "Antworte ihm genau darauf, wie ein Freund, der mit an Bord ist. Nenne etwas Bestimmtes, biete nicht nur Hilfe an."
+
+// reWennIch: „Wenn ich mal reich bin, kauf ich mir …“ sagt, was er selbst vorhat.
+var (
+	reWennIch    = regexp.MustCompile(`(?i)^\W*(?:(?:wenn|sobald|falls|irgendwann) ich\b[^,.;]*,|irgendwann) *(?:dann |da )?(\pL+) ich\b|^\W*(?:if|when|once) i\b.*[, ]i(?:'ll| will) (\pL+)`)
+	reWunschVerb = regexp.MustCompile(`(?i)^(?:brauch|will|möcht|hätt|wünsch|erwart|need|want|expect)`)
+)
+
+// ichTue: Der Spieler erzaehlt, was er selbst tut oder vorhat.
+func ichTue(frage string) bool {
+	if reIchTue.MatchString(frage) {
+		return true
+	}
+	m := reWennIch.FindStringSubmatch(frage)
+	return m != nil && !reWunschVerb.MatchString(m[1]+m[2])
+}
 
 // plauschAbsicht gibt auch beim Plaudern genau eine Absicht vor, siehe
 // antwortAbsicht. Sonst sagt ein kleines Modell zu allem „Alles klar“.

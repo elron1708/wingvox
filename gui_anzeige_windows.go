@@ -22,6 +22,7 @@ import (
 	"github.com/lxn/win"
 	"github.com/wailsapp/go-webview2/pkg/edge"
 	"github.com/wailsapp/go-webview2/webviewloader"
+	"golang.org/x/sys/windows"
 )
 
 // Die Oberflaeche ist ein eigenes Fenster von Wingvox.exe. Gezeichnet wird sie
@@ -115,6 +116,13 @@ func (a *app) starteWebOberflaeche() error {
 	return nil
 }
 
+// Symbole haben Nummern statt Namen. lxn/win reicht sie als Zeiger weiter, und
+// daran bricht Go ab, wenn es im selben Moment seinen Speicher aufraeumt.
+var (
+	ladeBild   = windows.NewLazySystemDLL("user32.dll").NewProc("LoadImageW")
+	ladeZeiger = windows.NewLazySystemDLL("user32.dll").NewProc("LoadCursorW")
+)
+
 func (w *webFenster) erzeuge() error {
 	inst := win.GetModuleHandle(nil)
 	klasse, err := syscall.UTF16PtrFromString(webFensterKlasse)
@@ -126,12 +134,14 @@ func (w *webFenster) erzeuge() error {
 		return err
 	}
 	symbol := func(px int32) win.HICON {
-		return win.HICON(win.LoadImage(inst, win.MAKEINTRESOURCE(2), win.IMAGE_ICON, px, px, win.LR_SHARED))
+		h, _, _ := ladeBild.Call(uintptr(inst), 2, win.IMAGE_ICON, uintptr(px), uintptr(px), win.LR_SHARED)
+		return win.HICON(h)
 	}
 	webKlasseEinmal.Do(func() {
+		pfeil, _, _ := ladeZeiger.Call(0, win.IDC_ARROW)
 		k := win.WNDCLASSEX{
 			LpfnWndProc: syscall.NewCallback(webFensterProzedur), HInstance: inst, LpszClassName: klasse,
-			HCursor: win.LoadCursor(0, win.MAKEINTRESOURCE(win.IDC_ARROW)),
+			HCursor: win.HCURSOR(pfeil),
 			HIcon:   symbol(win.GetSystemMetrics(win.SM_CXICON)), HIconSm: symbol(win.GetSystemMetrics(win.SM_CXSMICON)),
 			HbrBackground: win.CreateBrushIndirect(&win.LOGBRUSH{LbStyle: win.BS_SOLID, LbColor: win.RGB(0x0B, 0x1A, 0x40)}),
 		}

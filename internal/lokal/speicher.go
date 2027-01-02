@@ -16,6 +16,8 @@ func BedarfGB(id string) float64 {
 	switch strings.TrimSpace(id) {
 	case nemotronID:
 		return 3 // Worttabellen bleiben im Arbeitsspeicher
+	case Qwen4ID:
+		return 3.6
 	case nemotronKleinID:
 		return 2.1 // auf dem Prozessor gemessen, auf einer Karte noch nicht
 	}

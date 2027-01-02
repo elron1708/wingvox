@@ -248,3 +248,24 @@ func TestEigeneKi(t *testing.T) {
 		t.Error("Schluessel des Storytellers an fremden Rechner")
 	}
 }
+
+func TestQwen4Runde(t *testing.T) {
+	c := config.Default()
+	c.Anbieter, c.Modell = "ollama", lokal.Qwen4ID
+	if !istQwen4(c) {
+		t.Fatal("nicht erkannt")
+	}
+	c.ErzaehlerAnbieter = config.ErzaehlerPC
+	r := qwen4Runde(c)
+	if istQwen4(r) || !r.LokalFrei || r.Anbieter != "custom" || r.BasisURL != lokal.Qwen4Basis {
+		t.Errorf("Crew: %+v", r)
+	}
+	e := qwen4Erzaehler(r)
+	if _, eigener := fuerErzaehler(e); eigener || e.Anbieter != "ollama" || e.LokalFrei {
+		t.Errorf("der Storyteller soll gefuehrt mit Qwen4 spielen: %+v", e)
+	}
+	c.Modell = "wingvox-nemotron-bolt:e4b"
+	if istQwen4(c) || qwen4Erzaehler(c).ErzaehlerAnbieter != config.ErzaehlerPC {
+		t.Error("Nemotron wird wie Qwen4 behandelt")
+	}
+}
