@@ -17,14 +17,16 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	"galaxyspar/internal/lokal"
 	"galaxyspar/internal/winproc"
 )
 
+var adresse = "http://127.0.0.1:11437"
+
 const (
-	adresse    = "http://127.0.0.1:11437"
 	platzGB    = 27.0
 	berichtTxt = "qwen4-messung.txt"
 )
@@ -45,8 +47,12 @@ func (b bericht) zeile(format string, a ...any) {
 }
 
 func main() {
-	ctx, ende := signal.NotifyContext(context.Background(), os.Interrupt)
-	err := lauf(ctx)
+	ctx, ende := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	messen := lauf
+	if strings.Contains(strings.ToLower(filepath.Base(os.Args[0])), "strata") {
+		messen = strataLauf
+	}
+	err := messen(ctx)
 	ende()
 	if err != nil {
 		fmt.Println("\nAbgebrochen:", err)
@@ -249,6 +255,10 @@ func miss(ctx context.Context, b bericht, ordner string, v variante) error {
 	}
 	b.zeile("geladen in %.0f s", time.Since(start).Seconds())
 
+	return befrage(ctx, b)
+}
+
+func befrage(ctx context.Context, b bericht) error {
 	schiffe := 130
 	if len(os.Args) > 2 { // kurze Probe ohne Grafikkarte
 		schiffe = 10
@@ -286,7 +296,7 @@ type antwort struct {
 }
 
 func frageKI(ctx context.Context, verlauf []map[string]string) (a antwort, err error) {
-	koerper, err := json.Marshal(map[string]any{"messages": verlauf, "max_tokens": 700, "temperature": 0.1})
+	koerper, err := json.Marshal(map[string]any{"messages": verlauf, "max_tokens": 700, "temperature": 0.1, "thinking_budget_tokens": 400})
 	if err != nil {
 		return a, err
 	}
@@ -317,6 +327,9 @@ func frageKI(ctx context.Context, verlauf []map[string]string) (a antwort, err e
 		return a, fmt.Errorf("keine Antwort: %v", d.Error)
 	}
 	a.text, a.dauer = d.Choices[0].Message.Content, time.Since(start)
+	if len(d.Timings) == 0 {
+		return a, nil
+	}
 	return a, json.Unmarshal(d.Timings, &a.T)
 }
 
