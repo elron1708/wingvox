@@ -134,10 +134,10 @@ func leuchtet(soll string) func(Lage) string {
 var amtsrunden = []Runde{
 	{Name: "CEO", Vorher: func(w *Welt) { w.CEO = true }, Schritte: []Schritt{
 		satz("Staatskasse", "was haben wir denn in der Staatskasse?", amtlich("", sagt(`640`))),
-		satz("Außenposten", "zieh mal einen Außenposten in Lundre hoch", amtlich("", sagt(`180[.,\s]?000`), sagt(`soll ich`))),
-		satz("Ja", "jo mach das", amtlich(`"order":"build","sector":6,"what":"(?i:outpost)"`)),
-		satz("Frieden", "mit der Roten Klaue will ich keinen Krieg mehr, regel das", amtlich("", sagt(`soll ich`))),
-		satz("Doch nicht", "ne lass mal", amtlich("")),
+		satz("Außenposten", "zieh mal einen Außenposten in Lundre hoch", freiOder(amtlich(`"order":"build","sector":6,"what":"(?i:outpost)"`), amtlich("", sagt(`180[.,\s]?000`), sagt(`soll ich`)))),
+		satz("Ja", "jo mach das", freiOder(amtlich("", sagt(`.`)), amtlich(`"order":"build","sector":6,"what":"(?i:outpost)"`))),
+		satz("Frieden", "mit der Roten Klaue will ich keinen Krieg mehr, regel das", freiOder(amtlich(`"order":"make_peace"`), amtlich("", sagt(`soll ich`)))),
+		satz("Doch nicht", "ne lass mal", freiOder(amtlich(`"order":"cancel_decision"`), amtlich(""))),
 		satz("Flotte reparieren", "lass mal alles was von der Fraktion kaputt ist wieder flott machen", amtlich(`"order":"repair_ships"`)),
 		satz("nur Frage", "lohnt sich so ein Außenposten überhaupt?", amtlich("", sagtNie(`soll ich das machen`))),
 		satz("Schiff bleibt Schiff", "Falke, bleib bei mir und pass auf mich auf", macht(map[int]string{11: "protect|follow"})),
@@ -175,3 +175,14 @@ func missionsstand(zeile string) func(*Welt) {
 }
 
 func init() { Runden = append(Runden, amtsrunden...) }
+
+// freiOder laesst einer frei spielenden KI beides: Einen klaren Auftrag darf sie
+// sofort ausfuehren (und auf „lass mal“ zuruecknehmen) oder erst nachfragen.
+func freiOder(sofort, gefuehrt func(Lage) string) func(Lage) string {
+	return func(l Lage) string {
+		if l.Welt.Einladung != nil && sofort(l) == "" {
+			return ""
+		}
+		return gefuehrt(l)
+	}
+}

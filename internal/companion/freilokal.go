@@ -42,3 +42,19 @@ func freieRegeln(sprache string) string {
 	return "- Fragt der Spieler nach deiner Meinung, ist das kein Befehl: Sag deine Einschätzung und lass die Schiffe, wie sie sind. Einen Angriff befiehlst du erst, wenn er ihn will oder jemand angegriffen wird.\n" +
 		"- Über Preise, Abnehmer und Schiffe sagst du nur, was dir ein Werkzeug gezeigt hat.\n"
 }
+
+const (
+	sucheHinweisAb = 3 // so viele leere Suchen am Stueck, dann der Hinweis
+	sucheSchlussAb = 6 // und dann ist Schluss
+)
+
+// leereSuche erkennt eine Suche im Handbuch, die nichts gefunden hat.
+func leereSuche(werkzeug, ergebnis string) bool {
+	if !strings.EqualFold(strings.TrimSpace(werkzeug), "handbook") {
+		return false
+	}
+	var a struct {
+		Pages *[]any `json:"pages"`
+	}
+	return json.Unmarshal([]byte(ergebnis), &a) == nil && a.Pages != nil && len(*a.Pages) == 0
+}

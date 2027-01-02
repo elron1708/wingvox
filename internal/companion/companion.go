@@ -1436,6 +1436,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			maxRunden = volleRunden
 		}
 	}
+	leereSuchen := 0                // am Stueck, sonst sucht eine frei spielende lokale KI endlos weiter
 	gefunkt, zumBefehl := false, "" // schon gesprochen; was er zum letzten gelungenen Befehl schrieb
 	for runde := 0; runde < maxRunden; runde++ {
 		if ctx.Err() != nil {
@@ -1712,6 +1713,16 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			if strings.EqualFold(tName, "nachschlagen") {
 				nachschlagenStichwort[tc.ID] = stichwortAusArgumenten(argumentAlsMap(tc.Arguments))
 			}
+			if c.cfg.LokalFrei && !istStory {
+				if leereSuche(tName, ergebnis) {
+					leereSuchen++
+				} else {
+					leereSuchen = 0
+				}
+				if leereSuchen >= sucheHinweisAb {
+					ergebnis += "\n" + c.t("Das Handbuch hat dazu nichts. Such nicht weiter, antworte jetzt mit dem, was du weißt, und sag ehrlich, was du nicht weißt.")
+				}
+			}
 			history = append(history, provider.Message{
 				Role:       "tool",
 				ToolCallID: tc.ID,
@@ -1721,6 +1732,13 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			if ctx.Err() != nil || c.getrennt {
 				return history, nil
 			}
+		}
+		if leereSuchen >= sucheSchlussAb {
+			c.protokoll("info", c.t("Der Begleiter sucht im Handbuch im Kreis und hört auf."))
+			if _, da := FindeTool(mcpTools, "say"); da && c.aktuelleAnfrageChat && !gefunkt {
+				c.sprich(ctx, mcpTools, c.t("Dazu finde ich nichts. Das weiß ich leider nicht."))
+			}
+			return history[:assistent], nil
 		}
 		if voll && !wartet {
 			continue // das Modell sagt selbst, wann es fertig ist
