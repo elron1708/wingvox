@@ -77,3 +77,11 @@ func TestVerschriebeneOrte(t *testing.T) {
 		}
 	}
 }
+
+func TestGleicheKaempfeWerdenEiner(t *testing.T) {
+	k := func(n int) baustein { return baustein{Tun: "vertreiben", Wo: "Halvern", Gegner: "Brut", Anzahl: n} }
+	besuch := baustein{Tun: "andocken", Wo: "Lundre"}
+	if got := zusammen([]baustein{k(2), k(1), besuch, k(3)}); len(got) != 3 || got[0].Anzahl != 3 || got[2].Anzahl != 3 {
+		t.Errorf("%+v", got)
+	}
+}

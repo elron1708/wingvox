@@ -41,7 +41,7 @@ func (a *app) starteQwen4(ctx context.Context) error {
 	}
 	if p.Langsam() {
 		a.ui(func() {
-			a.protokolliere("%s", a.t("Auf diesem PC ist gerade wenig Speicher frei. Qwen4 antwortet darum langsamer: Die erste Antwort kann Minuten dauern, weitere meist 10 bis 30 Sekunden."))
+			a.protokolliere("%s", a.t("Auf diesem PC ist gerade wenig Speicher frei. Qwen4 antwortet darum langsamer: Die erste Antwort kann Minuten dauern, weitere meist über 10 Sekunden."))
 		})
 	}
 	a.ui(func() { a.protokolliere("%s", a.t("Qwen4 wird geladen. Das dauert bis zu zwei Minuten …")) })

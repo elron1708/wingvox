@@ -36,7 +36,7 @@ func TestQwen4NebenDemSpiel(t *testing.T) {
 	if p.CacheGB != 1 || p.VonSSD || !slices.Contains(p.Schalter(), "1024") || !slices.Contains(p.Schalter(), "--cpu-moe") {
 		t.Errorf("%+v %v", p, p.Schalter())
 	}
-	if p := PlaneQwen4(5.2, 13, false); !p.Geht || p.CacheGB != 0.5 || !p.VonSSD {
+	if p := PlaneQwen4(5.2, 14, false); !p.Geht || p.CacheGB != 0.5 || !p.VonSSD {
 		t.Errorf("wenig Platz: %+v", p)
 	}
 	if p := PlaneQwen4(4.2, 16, false); !p.Klein || p.CacheGB != 0.25 || !slices.Contains(p.Schalter(), "256") || !slices.Contains(p.Schalter(), "512") {
@@ -52,7 +52,7 @@ func TestQwen4NebenDemSpiel(t *testing.T) {
 
 func TestQwen4OhnePlatzAufDerKarte(t *testing.T) {
 	p := PlaneQwen4(0, 16, false)
-	if !p.Prozessor || !p.Langsam() || p.Baustein() != "" || !slices.Contains(p.Schalter(), "none") {
+	if !p.Prozessor || !p.Langsam() || p.Baustein() != "" || !slices.Contains(p.Schalter(), "none") || !slices.Contains(p.Schalter(), "150") {
 		t.Errorf("ohne Karte: %+v %v", p, p.Schalter())
 	}
 	if p := PlaneQwen4(2, 16, false); !p.Prozessor || p.Baustein() != "cuda_v13" || slices.Contains(p.Schalter(), "none") {
@@ -66,5 +66,12 @@ func TestQwen4Vulkan(t *testing.T) {
 	}
 	if p := PlaneQwen4(5.2, 18, true); p.CacheGB != 0 || p.Klein || slices.Contains(p.Schalter(), "--moe-cache-mib") {
 		t.Errorf("AMD mit weniger Platz: %+v", p)
+	}
+}
+
+// 20 Sekunden Wartezeit sind zu lang, dann lieber Nemotron.
+func TestQwen4NichtVonDerSSDUeberlastet(t *testing.T) {
+	if p := PlaneQwen4(8, 10, false); p.Geht {
+		t.Errorf("zu wenig Arbeitsspeicher: %+v", p)
 	}
 }

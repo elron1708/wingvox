@@ -627,7 +627,7 @@ func (c *Controller) systemPromptBuch() string {
 func (c *Controller) systemPromptFigur() string {
 	sprache, name := c.spielerSprache(), c.erz.nameDesSpielers()
 	if strings.HasPrefix(strings.ToLower(sprache), "german") {
-		sprache = "Deutsch. Die Figur duzt"
+		sprache = "Deutsch. Die Figur sagt immer du zu " + name + ", nie Sie"
 	}
 	return "Du schreibst die wörtliche Rede für einen spannenden Weltraumroman. " + name + " ist die Hauptfigur, die andere Figur spricht mit " + name + " über Funk.\n" +
 		"rede ist das, was die Figur sagt: ein bis zwei kurze, ganze, sprachlich richtige Sätze mit Satzzeichen, lebendig und so, wie Menschen wirklich reden. Sprache: " + sprache + ".\n" +

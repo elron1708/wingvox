@@ -17,8 +17,10 @@ const (
 	qwen4Ganz     = 13.0 // dazu alle Experten auf der Karte
 	qwen4RAM      = 12.1 // Experten im Arbeitsspeicher
 	qwen4RAMCache = 1.1  // kommt dazu, sobald die Karte haeufige Experten haelt
-	qwen4RAMWenig = 7.0  // darunter wartet er zu oft auf die SSD
-	qwen4RAMOhne  = 1.5  // wenn alles auf der Karte liegt
+	// Die seltenen rund 3 GB duerfen von der SSD kommen. Mit nur 7 GB dauerten
+	// Folgefragen 20 Sekunden, das ist Dan zu lang. 10 ist geschaetzt.
+	qwen4RAMWenig = 10.0
+	qwen4RAMOhne  = 1.5 // wenn alles auf der Karte liegt
 
 	// Was frei bleiben muss, damit Spiel, Windows und Aufnahme Luft haben. Mit
 	// 0,8 GB freier Karte ruckelte das Spiel beim Sektorwechsel.
@@ -99,6 +101,15 @@ func PlaneQwen4(karteFrei, ramFrei float64, vulkan bool) Qwen4Plan {
 // Langsam sagt, ob der Spieler auf Antworten merklich warten muss.
 func (p Qwen4Plan) Langsam() bool { return p.Geht && (p.Halb || p.Prozessor || p.VonSSD) }
 
+// denken: Auf langsamen PCs hoechstens 150 statt 400 Token, in den Messfragen
+// genauso richtig.
+func (p Qwen4Plan) denken() string {
+	if p.Langsam() {
+		return "150"
+	}
+	return "400"
+}
+
 // Baustein ist der Teil von Ollama, der die Karte anspricht.
 func (p Qwen4Plan) Baustein() string {
 	switch {
@@ -135,6 +146,7 @@ func (p Qwen4Plan) Schalter() []string {
 		stueck = "512"
 	}
 	out := append([]string{"-t", fmt.Sprint(kerne), "-tb", fmt.Sprint(kerne), "-b", "2048", "-ub", stueck}, Qwen4Schalter...)
+	out[slices.Index(out, "--reasoning-budget")+1] = p.denken()
 	switch {
 	case p.Halb:
 		out[slices.Index(out, "-ngl")+1] = "20"

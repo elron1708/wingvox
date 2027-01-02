@@ -290,8 +290,21 @@ func (c *Controller) regieAnweisung(spieler string) string {
 		"wozu: ein kurzer Satz, der mit „Damit“ beginnt und sagt, was sich ändert, sobald " + spieler + " genau diese Schritte geflogen ist, zum Beispiel wer dann gewarnt oder wieder sicher ist. Es ist noch nicht geschehen.\n" +
 		"titel: zwei bis vier Wörter, die sagen, worum es geht. Nur Ortsnamen sind kein Titel.\n" +
 		"Der Anlass nennt den Ort, an den es geht, und was dort los ist. Er baut auf dem auf, was unter Nachrichten oder Bisher steht.\n" +
-		"Mehr gibt es nicht: keine Wracks, Frachter, Fracht, Notrufe oder verschwundenen Leute, denn die findet der Spieler dort nicht. Keine Bezahlung.\n" +
+		"Anlass und wozu handeln nur von den genannten Gegnern, Sektoren, Stationen und Nachrichten, auch wenn die Figur beruflich mit anderem zu tun hat. Mehr gibt es nicht: keine Wracks, Frachter, Kisten, Ladungen, Notrufe oder verschwundenen Leute, denn die findet der Spieler dort nicht. Keine Bezahlung.\n" +
 		"Nichts Sexuelles, keine echten Personen, keine Hetze. Sprache: " + sprache + ".\n"
+}
+
+// zusammen macht aus zwei gleichen Kaempfen hintereinander einen groesseren.
+func zusammen(schritte []baustein) []baustein {
+	var out []baustein
+	for _, s := range schritte {
+		if n := len(out); n > 0 && s.Tun == "vertreiben" && out[n-1].Tun == s.Tun && out[n-1].Wo == s.Wo && out[n-1].Gegner == s.Gegner {
+			out[n-1].Anzahl = min(max(out[n-1].Anzahl, 1)+max(s.Anzahl, 1), 3)
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
 }
 
 // baue uebersetzt den Entwurf in Schritte des Spiels, oder sagt, was nicht geht.
@@ -301,7 +314,8 @@ func (c *Controller) baue(ctx context.Context, tools []mcp.Tool, f *figur, e ent
 			*feld = c.ortRichtig(*feld, s.Wo, tatsachen)
 		}
 	}
-	anlass := strings.TrimSpace(reAnzahl.ReplaceAllString(e.Anlass, ""))
+	anlass := strings.Trim(reAnzahl.ReplaceAllString(e.Anlass, ""), " \t\n„“”\"")
+	e.Schritte = zusammen(e.Schritte)
 	// Ein Satz zu viel faellt weg, das erspart eine zweite Anfrage.
 	if k := ganzeSaetze(anlass, 260); reSatzende.MatchString(k) && len([]rune(k)) >= 60 {
 		anlass = k
