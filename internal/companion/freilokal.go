@@ -36,10 +36,12 @@ func (c *Controller) funkeText(ctx context.Context, zumBefehl, text string, tool
 // lokale KI im Gegensatz zu den grossen Diensten nicht von selbst beachtet.
 func freieRegeln(sprache string) string {
 	if sprache == "en" {
-		return "- Asking for your opinion is not an order: answer with your judgement and leave the ships as they are. Give a fight order only when the player wants the fight or somebody is under attack.\n" +
+		return "- Give orders and your line to the player together in one answer: call order and say side by side, not one after the other.\n" +
+			"- Asking for your opinion is not an order: answer with your judgement and leave the ships as they are. Give a fight order only when the player wants the fight or somebody is under attack.\n" +
 			"- Say about prices, buyers and ships only what a tool showed you.\n"
 	}
-	return "- Fragt der Spieler nach deiner Meinung, ist das kein Befehl: Sag deine Einschätzung und lass die Schiffe, wie sie sind. Einen Angriff befiehlst du erst, wenn er ihn will oder jemand angegriffen wird.\n" +
+	return "- Gib Befehle und deinen Satz an den Spieler in einer Antwort: Ruf order und say nebeneinander auf, nicht nacheinander.\n" +
+		"- Fragt der Spieler nach deiner Meinung, ist das kein Befehl: Sag deine Einschätzung und lass die Schiffe, wie sie sind. Einen Angriff befiehlst du erst, wenn er ihn will oder jemand angegriffen wird.\n" +
 		"- Über Preise, Abnehmer und Schiffe sagst du nur, was dir ein Werkzeug gezeigt hat.\n"
 }
 
@@ -57,4 +59,18 @@ func leereSuche(werkzeug, ergebnis string) bool {
 		Pages *[]any `json:"pages"`
 	}
 	return json.Unmarshal([]byte(ergebnis), &a) == nil && a.Pages != nil && len(*a.Pages) == 0
+}
+
+// freiFertig: Eine frei spielende lokale KI hat geantwortet und nichts mehr
+// offen. Ohne diese Pruefung wuerde sie noch einmal gefragt, nur um zu warten,
+// und das kostet etwa ein Viertel der Rechenzeit.
+func (c *Controller) freiFertig(gesagt string) bool {
+	if !c.aktuelleAnfrageChat || gesagt == "" {
+		return false
+	}
+	if c.gehandelt {
+		return len(c.offeneSchiffe()) == 0
+	}
+	// Ein Auftrag oder eine Zusage ohne Befehl: Die Tat kann noch kommen.
+	return !reZusage.MatchString(gesagt) && (istFrage(c.frage) && !c.istBitte() || !reBefehlswort.MatchString(c.frage))
 }

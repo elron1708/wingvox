@@ -453,7 +453,7 @@ func (c *Controller) pruefeArgumente(tool mcp.Tool, args map[string]any) (proble
 
 // reZusage erkennt Saetze, mit denen ein Begleiter eine Handlung ankuendigt.
 var reZusage = regexp.MustCompile(`(?i)` + strings.Join([]string{
-	`\bich (?:\S+ )?(?:fliege|greife|eskortiere|begleite|folge|lade|verkaufe|kaufe|docke|repariere|schicke|sende|sammle|baue|hole|bringe|kehre|übernehme|verteidige|beschütze|nehme)\b`,
+	`\bich (?:\S+ )?(?:(?:flieg|greif|eskortier|begleit|folg|lad|verkauf|kauf|dock|reparier|schick|send|bau|hol|bring|kehr|übernehm|verteidig|beschütz|nehm)e?|sammle)\b`,
 	`\b(?:wird erledigt|wird gemacht|bin unterwegs|bin dran|mach(?:e)? ich|mache mich auf|kurs (?:liegt an|gesetzt|steht)|auf dem weg|zu befehl)\b`,
 	`\bi(?:'m|'ll| am| will) (?:\S+ )?(?:on it|on my way|fly|flying|attack|attacking|escort|escorting|follow|following|dock|docking|sell|selling|buy|buying|mine|mining|send|sending|head|heading|return|returning|repair|repairing|defend|defending)\b`,
 	`\b(?:course set|will do|on my way|right away|consider it done)\b`,

@@ -1637,6 +1637,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 		nurSay := true
 		// Befehl und Bestaetigung in einer Antwort: fertig, keine weitere Anfrage.
 		hatSay, sonstiges, gescheitert := false, false, false
+		gesagt := ""
 		nurAct := istStory && len(antwort.ToolCalls) > 0
 		assistent := len(history) - 1
 		wartet, actGescheitert := false, false
@@ -1661,7 +1662,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			}
 			if !strings.EqualFold(tName, "say") {
 				nurSay = false
-			} else if gefuehrt && gescheitert {
+			} else if (gefuehrt || c.cfg.LokalFrei) && gescheitert {
 				// Die Bestaetigung waere falsch, der Befehl davor kam nicht an.
 				history = append(history, provider.Message{Role: "tool", ToolCallID: tc.ID, Name: tc.Name,
 					Content: c.t("Noch nicht gesprochen: Der Befehl davor ging nicht. Versuche es noch einmal oder sag ehrlich, warum es nicht geht.")})
@@ -1699,6 +1700,7 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 			switch strings.ToLower(tName) {
 			case "say":
 				hatSay, gefunkt = true, true
+				gesagt = sayRohtext(tc.Arguments)
 			case "order":
 				if c.uebergangen {
 					c.uebergangen = false // ausgenommenes Schiff, der Rest zaehlt
@@ -1739,6 +1741,9 @@ func (c *Controller) modellTurn(ctx context.Context, history []provider.Message,
 				c.sprich(ctx, mcpTools, c.t("Dazu finde ich nichts. Das weiß ich leider nicht."))
 			}
 			return history[:assistent], nil
+		}
+		if c.cfg.LokalFrei && !istStory && hatSay && !gescheitert && c.freiFertig(gesagt) {
+			return history, nil
 		}
 		if voll && !wartet {
 			continue // das Modell sagt selbst, wann es fertig ist
